@@ -226,6 +226,53 @@ static class CanvasExport
         </html>
         """;
 
+    /// <summary>El archivo de Mermaid que va al lado de la página de un diagrama vivo (la app lo trae adentro).</summary>
+    public const string MermaidFile = "mermaid.min.js";
+
+    /// <summary>
+    /// Un diagrama de Mermaid que el dibujo propio de Canvas no hace (secuencias, Gantt, clases, estados…), vivo dentro de
+    /// Claupet Canvas: lo dibuja Mermaid, que está al lado de la página (MermaidFile), sin internet. El texto del diagrama
+    /// es solo dato: va escapado en la página y en el guion, y Mermaid trabaja en modo estricto (sin HTML ni guiones en
+    /// las etiquetas). Le pasa a Claupet el alto y la rueda, como las secciones HTML; si no lo puede dibujar, muestra el
+    /// texto con el error.
+    /// </summary>
+    public static string LiveMermaid(CanvasSection s, bool dark, string text)
+    {
+        var source = s.Content.Trim();
+        var js = (string value) => JsonSerializer.Serialize(value); // con <, > y & escapados: no cierra el guion
+        return $$"""
+            <!doctype html>
+            <html>
+            <head>
+            <meta charset="utf-8">
+            <meta name="generator" content="Claupet Canvas">
+            <style>
+            html,body{margin:0;background:transparent;overflow:hidden}
+            body{box-sizing:border-box;padding:10px 6px;text-align:center;color:{{text}};font:13px "Segoe UI",system-ui,sans-serif}
+            pre.mermaid{margin:0;background:none}
+            svg{max-width:100%;height:auto}
+            .note{text-align:left;margin:0 0 8px;color:#E07A6B}
+            pre.source{text-align:left;margin:0;white-space:pre-wrap;font:12px Consolas,"Cascadia Mono",monospace;opacity:.85}
+            </style>
+            </head>
+            <body>
+            <pre class="mermaid">{{E(source)}}</pre>
+            <script src="{{MermaidFile}}"></script>
+            <script>(function(){var w=window.chrome&&chrome.webview;
+            function size(){if(w)w.postMessage({h:Math.ceil(document.body.getBoundingClientRect().bottom)})}
+            function fail(e){var n=document.createElement('p');n.className='note';n.textContent={{js(L.T("No se pudo dibujar el diagrama"))}}+(e&&e.message?': '+e.message:'.');
+            var p=document.createElement('pre');p.className='source';p.textContent={{js(source)}};document.body.replaceChildren(n,p);size()}
+            if(!window.mermaid){fail();return}
+            mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:{{(dark ? "'dark'" : "'default'")}}});
+            mermaid.run({querySelector:'pre.mermaid'}).then(size,fail);
+            if(window.ResizeObserver)new ResizeObserver(size).observe(document.body);
+            addEventListener('wheel',function(e){if(e.ctrlKey||!e.deltaY||!w)return;w.postMessage({w:e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?800:1)})},{passive:true});
+            })()</script>
+            </body>
+            </html>
+            """;
+    }
+
     /// <summary>
     /// Dentro del iframe de la sección viva: la rueda que no desplaza nada de la sección (ni un bloque con su barra ni la
     /// página) se le avisa a la página de afuera, en píxeles. Ctrl+rueda y lo que la sección ya atendió no se avisan.

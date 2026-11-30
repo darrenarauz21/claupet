@@ -34,6 +34,8 @@
     <EmbeddedResource Include="..\Core\Skills\*\SKILL.md" LogicalName="skills/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Los paquetes de Contratos Claupet que vienen dentro del motor (los mismos que lleva cpt). -->
     <EmbeddedResource Include="..\Core\Contratos\Paquetes\**\*.md" LogicalName="contratos/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Mermaid (MIT), para los diagramas de Canvas que el dibujo propio no hace (secuencias, Gantt, clases…): sin internet. -->
+    <EmbeddedResource Include="..\Console\Mermaid\mermaid.min.js" LogicalName="canvas/mermaid.min.js" />
     <!-- Las pruebas (Claupet.Tests) ven lo interno de la app. -->
     <InternalsVisibleTo Include="Claupet.Tests" />
   </ItemGroup>

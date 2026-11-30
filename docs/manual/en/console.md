@@ -101,7 +101,7 @@ Live documents you and any AI edit together, canvas style. A canvas is a list of
 | **Text** | Markdown: headings, lists, tables, links. |
 | **Code** | In any language. |
 | **HTML** | A whole page or app (with its CSS and JavaScript). On Windows it shows and works inside the canvas, sandboxed; on macOS and Linux, through the button that opens it in the browser. |
-| **Diagram** | Mermaid. Drawn in the app; those it can't draw show as code, and drawn in the browser and the PDF. |
+| **Diagram** | Mermaid. Flowcharts are drawn by the app; the rest (sequence, Gantt, class, state…), on Windows, by Mermaid, which comes inside the app and needs no internet. On Linux and macOS they show as code. In the browser and the PDF they all show drawn. |
 | **SVG**, **Data** (JSON or CSV, shown as a table or chart) and **Image** | Graphics, tables and results, images. |
 | **Plan** | Stages and tasks with a summary, a board and a timeline. |
 

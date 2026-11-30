@@ -1900,6 +1900,7 @@
   "Ctrl+Enter guarda · Esc cancela": "Ctrl+Enter saves · Esc cancels",
   "Vacía: «Editar» para escribir.": "Empty: “Edit” to write.",
   "Ver el diagrama": "View the diagram",
+  "No se pudo dibujar el diagrama": "Couldn't draw the diagram",
   "Abrir la imagen": "Open the image",
   "Resolver": "Resolve",
   "Documentos vivos que usted y cualquier IA editan a la vez: texto, código, páginas HTML, diagramas, datos e imágenes. Pídale a un agente de la Terminal «hazlo en un canvas»: Claude Code, Codex, Gemini CLI y Copilot ya saben usarlo.": "Live documents you and any AI edit together: text, code, HTML pages, diagrams, data and images. Ask an agent in the Terminal to “do it in a canvas”: Claude Code, Codex, Gemini CLI and Copilot already know how.",
