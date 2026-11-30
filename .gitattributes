@@ -1,3 +1,5 @@
 # Los scripts de Linux y macOS deben conservar saltos de línea de Unix.
 *.sh text eol=lf
 herramientas/Info.plist text eol=lf
+# Mermaid, tal cual viene de npm: sin cambiar saltos de línea ni mostrar diferencias (es de terceros).
+Console/Mermaid/mermaid.min.js -text -diff linguist-vendored
