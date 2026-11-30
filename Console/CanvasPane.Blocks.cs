@@ -373,7 +373,8 @@ sealed partial class CanvasPane
             (CanvasKinds.Plan, "code") => Code(section.Content, "json"),
             (_, "code") => Code(section.Content, section.Language ?? section.Kind),
             (CanvasKinds.Html or CanvasKinds.Svg, _) => Live(doc, section) ?? Stage(doc, section),
-            (CanvasKinds.Diagram, _) => Diagram(section.Content, animate: !_seen.Contains(section.Id)) ?? Code(section.Content, "mermaid"),
+            // Un flujo, con el dibujo propio; lo demás (secuencias, Gantt, clases…), con Mermaid; sin WebView2, el código.
+            (CanvasKinds.Diagram, _) => Diagram(section.Content, animate: !_seen.Contains(section.Id)) ?? LiveDiagram(doc, section) ?? Code(section.Content, "mermaid"),
             (CanvasKinds.Data, "chart") => Chart(section.Content, animate: !_seen.Contains(section.Id) || _flash.ContainsKey(section.Id)) ?? CsvGrid(section.Content),
             (CanvasKinds.Data, "table") => CsvGrid(section.Content),
             (CanvasKinds.Data, _) => Code(PrettyJson(section.Content), "json"),
@@ -524,13 +525,52 @@ sealed partial class CanvasPane
     }
 
     /// <summary>
-    /// Una página (HTML o SVG) viva dentro del canvas, en Windows (CanvasLivePage). Si no cambió, es la misma de antes,
-    /// sin volver a cargarla. Null donde no se puede (otro sistema, sin WebView2 o si falló): ahí va el escenario.
+    /// Un diagrama de Mermaid que el dibujo propio no hace (secuencias, Gantt, clases…), vivo y dibujado por Mermaid, que
+    /// la app trae adentro y deja junto a la página (sin internet). Null donde no se puede (otro sistema, sin WebView2):
+    /// ahí se ve su código. Solo los de Mermaid (el lenguaje de la sección, si lo dice).
     /// </summary>
-    Control? Live(CanvasDoc doc, CanvasSection section)
+    Control? LiveDiagram(CanvasDoc doc, CanvasSection section)
+    {
+        if (_liveOff || !CanvasLivePage.Available || !(section.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase)) return null;
+        var text = (_ink.Text as ISolidColorBrush)?.Color is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : "inherit";
+        if (!MermaidFileIn(System.IO.Path.Combine(_store.Root, "vista"))) return null;
+        return Live(doc, section, CanvasExport.LiveMermaid(section, _ink.Dark, text));
+    }
+
+    /// <summary>
+    /// Deja Mermaid (el recurso canvas/mermaid.min.js de la app) en esa carpeta, si falta o es otro (la app se actualizó).
+    /// false si no se pudo.
+    /// </summary>
+    internal static bool MermaidFileIn(string dir)
+    {
+        try
+        {
+            using var resource = typeof(CanvasPane).Assembly.GetManifestResourceStream("canvas/" + CanvasExport.MermaidFile);
+            if (resource is null) return false;
+            var file = System.IO.Path.Combine(dir, CanvasExport.MermaidFile);
+            if (new FileInfo(file) is { Exists: true } info && info.Length == resource.Length) return true;
+            Directory.CreateDirectory(dir);
+            var temp = file + ".tmp";
+            using (var output = File.Create(temp)) resource.CopyTo(output);
+            File.Move(temp, file, overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(ex);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Una página (HTML o SVG, o un diagrama de Mermaid con html) viva dentro del canvas, en Windows (CanvasLivePage). Si
+    /// no cambió, es la misma de antes, sin volver a cargarla. Null donde no se puede (otro sistema, sin WebView2 o si
+    /// falló): ahí va el escenario.
+    /// </summary>
+    Control? Live(CanvasDoc doc, CanvasSection section, string? html = null)
     {
         if (_liveOff || !CanvasLivePage.Available) return null;
-        var html = CanvasExport.Live(section);
+        html ??= CanvasExport.Live(section);
         _live.TryGetValue(section.Id, out var before);
         if (before?.Html == html)
         {

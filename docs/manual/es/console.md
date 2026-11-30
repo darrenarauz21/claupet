@@ -101,7 +101,7 @@ cada una con su tipo:
 | **Texto** | Markdown: títulos, listas, tablas, enlaces. |
 | **Código** | En cualquier lenguaje. |
 | **HTML** | Una página o una app entera (con su CSS y JavaScript). En Windows se ve y se usa dentro del canvas, aislada; en macOS y Linux, con el botón que la abre en el navegador. |
-| **Diagrama** | Mermaid. Se dibuja en la app; los que no sabe dibujar se ven como código, y dibujados en el navegador y el PDF. |
+| **Diagrama** | Mermaid. Los de flujo se dibujan en la app; los demás (secuencias, Gantt, clases, estados…), en Windows, con Mermaid, que viene dentro de la app y no necesita internet. En Linux y macOS se ven como código. En el navegador y el PDF se ven todos dibujados. |
 | **SVG**, **Datos** (JSON o CSV, que se ve como tabla o gráfico) e **Imagen** | Gráficos, tablas y resultados, imágenes. |
 | **Plan** | Etapas y tareas con resumen, tablero y cronograma. |
 
