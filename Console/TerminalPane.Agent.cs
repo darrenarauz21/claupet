@@ -800,8 +800,8 @@ sealed partial class TerminalPane
         if (block.Added + block.Removed > 0)
         {
             var counts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
-            if (block.Added > 0) counts.Children.Add(Ui.Text($"+{block.Added}", 11.5, Added, family: Mono));
-            if (block.Removed > 0) counts.Children.Add(Ui.Text($"−{block.Removed}", 11.5, _ink.Danger, family: Mono));
+            if (block.Added > 0) counts.Children.Add(Ui.Text($"+{block.Added}", 11.5, new SolidColorBrush(DiffAdded), family: Mono));
+            if (block.Removed > 0) counts.Children.Add(Ui.Text($"−{block.Removed}", 11.5, new SolidColorBrush(DiffRemoved), family: Mono));
             Grid.SetColumn(counts, 3);
             row.Children.Add(counts);
         }
@@ -835,20 +835,11 @@ sealed partial class TerminalPane
     {
         var lines = new StackPanel();
         if (block.Diff.Count > 0)
-            foreach (var line in block.Diff)
-            {
-                var sign = line.Length > 0 ? line[0] : ' ';
-                var text = Ui.Text(line.Length > 0 ? line : " ", 11.5, sign == '+' ? Added : sign == '-' ? _ink.Danger : _ink.Secondary, family: Mono);
-                text.TextTrimming = TextTrimming.CharacterEllipsis;
-                text.LineHeight = 11.5 * 1.7;
-                ApplyLigatures(text);
-                lines.Children.Add(new Border
-                {
-                    Background = sign == '+' ? Translucent(Added, 0.13) : sign == '-' ? Translucent(_ink.Danger, 0.11) : Brushes.Transparent,
-                    Padding = new Thickness(10, 0),
-                    Child = text,
-                });
-            }
+        {
+            var spans = DiffSpans(block.Diff);
+            for (var i = 0; i < block.Diff.Count; i++)
+                lines.Children.Add(DiffLine(block.Diff[i], spans.TryGetValue(i, out var span) ? span : null));
+        }
         else
         {
             var output = Selectable(block.Output ?? "", Mono, 11.5, _ink.Secondary);
@@ -865,6 +856,85 @@ sealed partial class TerminalPane
             ClipToBounds = true,
             Child = lines,
         };
+    }
+
+    /// <summary>
+    /// Una línea del cambio. La sumada y la quitada van con el color de texto de siempre (se leen bien con cualquier tema),
+    /// con el signo y el fondo en verde o en rojo, y lo que cambió dentro de la línea, más marcado. Las que siguen igual,
+    /// más apagadas y sin fondo.
+    /// </summary>
+    Border DiffLine(string line, (int Start, int Length)? changed)
+    {
+        var sign = line.Length > 0 ? line[0] : ' ';
+        Color? color = sign == '+' ? DiffAdded : sign == '-' ? DiffRemoved : null;
+        var text = new TextBlock
+        {
+            FontFamily = Mono,
+            FontSize = 11.5,
+            LineHeight = 11.5 * 1.7,
+            Foreground = color is null ? _ink.Secondary : _ink.Text,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        ApplyLigatures(text);
+        if (color is not { } c) text.Text = line.Length > 0 ? line : " ";
+        else
+        {
+            var inlines = new InlineCollection { new Run(line[..1]) { Foreground = new SolidColorBrush(c) } };
+            var (start, length) = changed ?? (line.Length, 0);
+            if (start > 1) inlines.Add(new Run(line[1..start]));
+            if (length > 0) inlines.Add(new Run(line.Substring(start, length)) { Background = new SolidColorBrush(c, _ink.Dark ? 0.42 : 0.28) });
+            if (start + length < line.Length) inlines.Add(new Run(line[(start + length)..]));
+            text.Inlines = inlines;
+        }
+        return new Border
+        {
+            Background = color is { } fill ? new SolidColorBrush(fill, _ink.Dark ? 0.16 : 0.11) : Brushes.Transparent,
+            Padding = new Thickness(10, 0),
+            Child = text,
+        };
+    }
+
+    /// <summary>
+    /// Lo sumado y lo quitado en un cambio: verde y rojo vivos, iguales con cualquier tema (los de antes, en pastel, se
+    /// veían pálidos sobre el fondo del código).
+    /// </summary>
+    Color DiffAdded => _ink.Dark ? Color.FromRgb(0x3F, 0xB9, 0x50) : Color.FromRgb(0x1A, 0x7F, 0x37);
+    Color DiffRemoved => _ink.Dark ? Color.FromRgb(0xF8, 0x51, 0x49) : Color.FromRgb(0xCF, 0x22, 0x2E);
+
+    /// <summary>
+    /// Lo que cambió dentro de cada línea de un cambio: cada quitada con la sumada que la reemplaza (en orden, en un tramo
+    /// de quitadas seguido de sumadas), sin lo que tienen igual al principio y al final. Solo si se parecen (lo igual, sin
+    /// espacios, llega a 4 letras): dos líneas distintas del todo no marcan nada. Índice de la línea → desde dónde (contando
+    /// el signo) y cuántas letras.
+    /// </summary>
+    internal static Dictionary<int, (int Start, int Length)> DiffSpans(IReadOnlyList<string> diff)
+    {
+        var spans = new Dictionary<int, (int Start, int Length)>();
+        var i = 0;
+        while (i < diff.Count)
+        {
+            if (!diff[i].StartsWith('-'))
+            {
+                i++;
+                continue;
+            }
+            var removed = i;
+            while (i < diff.Count && diff[i].StartsWith('-')) i++;
+            var added = i;
+            while (i < diff.Count && diff[i].StartsWith('+')) i++;
+            for (var k = 0; k < Math.Min(added - removed, i - added); k++)
+            {
+                var (a, b) = (diff[removed + k], diff[added + k]);
+                var prefix = 1; // después del signo
+                while (prefix < a.Length && prefix < b.Length && a[prefix] == b[prefix]) prefix++;
+                var suffix = 0;
+                while (suffix < a.Length - prefix && suffix < b.Length - prefix && a[^(suffix + 1)] == b[^(suffix + 1)]) suffix++;
+                if (a[1..prefix].Trim().Length + a[^suffix..].Trim().Length < 4) continue;
+                if (a.Length - prefix - suffix > 0) spans[removed + k] = (prefix, a.Length - prefix - suffix);
+                if (b.Length - prefix - suffix > 0) spans[added + k] = (prefix, b.Length - prefix - suffix);
+            }
+        }
+        return spans;
     }
 
     /// <summary>Las tareas, en una línea: la que se hace y cuántas van; al tocarla, la lista entera.</summary>
