@@ -18,6 +18,32 @@ public sealed class HistorialAgentesTests
     const string OpenCodeList = """{"sessions":[{"sessionId":"ses_a","cwd":"C:\\proyecto","title":"New session - 2026-11-10T21:25:51.184Z","updatedAt":"2026-11-10T21:25:51.645Z"},{"sessionId":"ses_b","cwd":"C:\\proyecto\\","title":"Arreglar el login","updatedAt":"2026-11-10T22:00:00.000Z"},{"sessionId":"ses_c","cwd":"C:\\otro","title":"De otra carpeta","updatedAt":"2026-11-10T22:00:00.000Z"}]}""";
 
     [Fact]
+    public void SoloSePreguntaALosAgentesQueYaTienenSesiones()
+    {
+        using var dir = new TempDir();
+        string Home(string kind) => Path.Combine(dir.Path, kind);
+        Assert.False(AgentHistory.HasSessions(AgentKinds.Gemini, Home)); // instalado y nunca usado: ni su carpeta
+        // Gemini CLI que se abrió sin la sesión de Google iniciada: deja su carpeta y tmp, pero ninguna conversación.
+        Directory.CreateDirectory(Path.Combine(Home(AgentKinds.Gemini), "tmp", "abc123"));
+        File.WriteAllText(Path.Combine(Home(AgentKinds.Gemini), "tmp", "abc123", "logs.json"), "[]");
+        File.WriteAllText(Path.Combine(Home(AgentKinds.Gemini), "projects.json"), "{}");
+        Assert.False(AgentHistory.HasSessions(AgentKinds.Gemini, Home));
+        Directory.CreateDirectory(Path.Combine(Home(AgentKinds.Gemini), "tmp", "abc123", "chats"));
+        File.WriteAllText(Path.Combine(Home(AgentKinds.Gemini), "tmp", "abc123", "chats", "session-2026-12-02T10-00-a1b2.jsonl"), "{}\n");
+        Assert.True(AgentHistory.HasSessions(AgentKinds.Gemini, Home));
+
+        Assert.False(AgentHistory.HasSessions(AgentKinds.Codex, Home));
+        Directory.CreateDirectory(Path.Combine(Home(AgentKinds.Codex), "sessions", "2026", "12", "02"));
+        File.WriteAllText(Path.Combine(Home(AgentKinds.Codex), "sessions", "2026", "12", "02", "rollout-2026-12-02-t1.jsonl"), "{}\n");
+        Assert.True(AgentHistory.HasSessions(AgentKinds.Codex, Home));
+
+        Assert.False(AgentHistory.HasSessions(AgentKinds.Copilot, Home));
+        Directory.CreateDirectory(Path.Combine(Home(AgentKinds.Copilot), "session-state", "s1"));
+        File.WriteAllText(Path.Combine(Home(AgentKinds.Copilot), "session-state", "s1", "events.jsonl"), "{}\n");
+        Assert.True(AgentHistory.HasSessions(AgentKinds.Copilot, Home));
+    }
+
+    [Fact]
     public void LeeLaListaDeOpenCode()
     {
         Assert.True(AgentHistory.CanList(Json(OpenCodeInit)));
