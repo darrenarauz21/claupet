@@ -736,6 +736,28 @@ sealed class TerminalAgent : IDisposable
     /// <summary>Terminó o no pudo abrir: no va a responder más (distinto de «todavía no arrancó»).</summary>
     public bool Ended { get; internal set; }
 
+    /// <summary>
+    /// Volvió al abrir Claupet Console y espera a que la retomen: no arrancó (no gasta un proceso) y se ve como terminada,
+    /// con «Retomar la sesión». Resume la arranca.
+    /// </summary>
+    public bool Paused { get; private set; }
+
+    /// <summary>La deja en pausa sin abrir el agente (las pestañas que vuelven al abrir la Console).</summary>
+    public void Pause()
+    {
+        if (_process is not null) return;
+        Paused = Ended = true;
+    }
+
+    /// <summary>Arranca la sesión en pausa: Start (si no abre, queda terminada con su aviso) y avisa del cambio.</summary>
+    public void Resume()
+    {
+        if (!Paused) return;
+        Paused = Ended = false;
+        Start();
+        Changed?.Invoke([]);
+    }
+
     /// <summary>El proceso de la sesión (para el panel de procesos), mientras corre.</summary>
     public int? ProcessId => _process is { HasExited: false } process ? process.Id : null;
 
