@@ -41,7 +41,7 @@ There's also the **Classic**, the one-color little critter that follows the app'
 
 ## How to pick your pet
 
-1. Open **Settings › Appearance** (in quick settings or in Claupet Console).
+1. Open **Settings › Pet** in Claupet Console, or the Appearance tab of quick settings.
 2. Under **Pet**, choose **Classic**, **Chibi**, **Dokki**, **Gemma** or **Ciel**.
 3. If you like, change the **Pet size**: Small, Medium, Normal or Large.
 

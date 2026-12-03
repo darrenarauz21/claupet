@@ -15,13 +15,14 @@ sealed record SearchPick(string Icon, string Name, string Where, Action Go, stri
 
 /// <summary>
 /// La búsqueda de la Console: Ctrl+K busca en Ajustes y Ctrl+Shift+K en toda la Console. Una tarjeta arriba, sobre un
-/// velo, con el cuadro y los resultados, como la de Proyectos: flechas, Intro y Esc, y un clic afuera la cierra. Busca sin
-/// mayúsculas ni tildes, y cada palabra escrita tiene que estar en el nombre, en dónde está o en lo que no se ve.
+/// velo, con el cuadro y los resultados, como la de Proyectos: flechas, Intro y Esc, y un clic afuera la cierra. Con un
+/// campo de donde abrirse (el «Buscar en Ajustes» de la lista), la tarjeta sale encima de él, como si el campo se abriera.
+/// Busca sin mayúsculas ni tildes, y cada palabra escrita tiene que estar en el nombre, en dónde está o en lo que no se ve.
 /// </summary>
 sealed class SearchPalette : Border
 {
     const int Max = 14;
-    const string Lens = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20";
+    internal const string Lens = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20";
 
     readonly TextBox _query = new() { MinHeight = 0, BorderThickness = new Thickness(0), Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center };
     readonly StackPanel _results = new() { Spacing = 1, Margin = new Thickness(6) };
@@ -69,14 +70,15 @@ sealed class SearchPalette : Border
     internal TextBox Query => _query;
     internal IReadOnlyList<SearchPick> Shown => _shown;
 
-    /// <summary>La abre con lo que se puede elegir; devuelve su número, para SetPicks.</summary>
-    public int Open(Ink ink, string placeholder, IReadOnlyList<SearchPick> picks)
+    /// <summary>La abre con lo que se puede elegir; devuelve su número, para SetPicks. field: el campo sobre el que se abre.</summary>
+    public int Open(Ink ink, string placeholder, IReadOnlyList<SearchPick> picks, Control? field = null)
     {
         _ink = ink;
         _all = picks;
         _selected = 0;
         _opened++;
         Paint(placeholder);
+        Place(field);
         _query.Text = "";
         Draw();
         IsVisible = true;
@@ -160,6 +162,25 @@ sealed class SearchPalette : Border
             none.HorizontalAlignment = HorizontalAlignment.Center;
             _results.Children.Add(none);
         }
+    }
+
+    /// <summary>
+    /// Arriba y al centro, sobre el velo; con un campo, encima de él (a su izquierda y a su altura), más ancha que el
+    /// campo, y con un velo más suave: se ve como el mismo campo abierto.
+    /// </summary>
+    void Place(Control? field)
+    {
+        if (field is not null && Parent is Visual holder && field.TranslatePoint(default, holder) is { } at)
+        {
+            _card.HorizontalAlignment = HorizontalAlignment.Left;
+            _card.Width = Math.Max(field.Bounds.Width + 12, 460);
+            _card.Margin = new Thickness(Math.Max(0, at.X - 6), Math.Max(0, at.Y - 6), 20, 20);
+            Background = PlanPanel.Translucent(Brushes.Black, 0.08);
+            return;
+        }
+        _card.HorizontalAlignment = HorizontalAlignment.Center;
+        _card.Width = 600;
+        _card.Margin = new Thickness(20, 90, 20, 20);
     }
 
     void Paint(string placeholder)

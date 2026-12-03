@@ -27,7 +27,7 @@ public sealed class SettingsPagesTests
     }
 
     [Theory]
-    [InlineData("respuestas")]
+    [InlineData("skills")]
     [InlineData("extensiones")]
     [InlineData("cuentas")]
     public void AlgunasSeccionesSoloEstanEnLaConsole(string id) =>
@@ -46,7 +46,7 @@ public sealed class SettingsPagesTests
     {
         // En «Personalizado», cada tipo de pregunta tiene su fila.
         var pages = SettingsPages.Build(Full with { AnswerCustom = true });
-        var answers = pages.Single(p => p.Id == "respuestas").Rows;
+        var answers = pages.Single(p => p.Id == "asistente").Rows;
         Assert.Contains(answers, r => r is { Key: "answerpreset", Kind: RowKind.Choice });
         Assert.Contains(answers, r => r is { Key: "topic:hora", Kind: RowKind.Choice });
         Assert.Contains(answers, r => r is { Text: "Internet, archivos y tareas", Kind: RowKind.Info }); // fijo: no se elige
@@ -120,7 +120,7 @@ public sealed class SettingsPagesTests
     [Fact]
     public void ConUnModoArmadoNoSeEligeTipoPorTipo()
     {
-        var answers = SettingsPages.Build(Full).Single(p => p.Id == "respuestas").Rows;
+        var answers = SettingsPages.Build(Full).Single(p => p.Id == "asistente").Rows;
         Assert.Contains(answers, r => r is { Key: "answerpreset", Kind: RowKind.Choice });
         Assert.DoesNotContain(answers, r => r.Key.StartsWith("topic:", StringComparison.Ordinal));
     }

@@ -200,13 +200,13 @@ una pestaña propia.
 ## Ajustes
 
 Todas las opciones de Claupet, en secciones: **General**, **Avisos**, **Apariencia**, **Mascota**,
-**Asistente**, **Respuestas**, **Extensiones**, **Isla**, **Cuentas** y **Sistema**, más **Terminal**. Los
+**Asistente**, **Extensiones**, **Isla**, **Cuentas**, **Skills**, **Consumo** y **Terminal**. Los
 ajustes rápidos del ícono traen solo lo de todos los días; aquí está todo.
 
 Las listas para elegir se manejan también con el teclado: flechas, **Intro** para elegir y **Esc** para
 cerrar.
 
-**Ctrl+K** busca entre todas las opciones, de cualquier sección: lleva a la opción elegida y la marca un momento.
+Arriba de la lista de secciones está el campo **Buscar en Ajustes**: haga clic en él o pulse **Ctrl+K** dentro de Ajustes. La búsqueda se abre sobre el campo, con los resultados debajo; al elegir uno, lleva a esa opción y la marca un momento.
 
 Cada opción está explicada en [Ajustes](ajustes.md).
 

@@ -16,7 +16,7 @@ Add voices, pets, sounds, skills and assistants made by others to Claupet, in si
 | What | What for |
 |---|---|
 | **Skills** | `/…` commands in the pet's chat, the island and the Console, and reactions to notifications, sessions or dropped files. |
-| **Pets** | A new character to pick in **Appearance › Pet**. |
+| **Pets** | A new character to pick in **Settings › Pet**. |
 | **Voices and sounds** | Another voice style or set of notification sounds. |
 | **Speech to text** | Another engine for the microphone, instead of Whisper. |
 | **Text to speech** | Another voice to read answers, instead of Claupet's. |

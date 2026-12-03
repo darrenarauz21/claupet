@@ -28,7 +28,7 @@ que pulse **Aplicar**, en el último paso.
 | **Inicio y avisos** | Iniciar Claupet con el sistema y las notificaciones. Aquí está **Aplicar**. |
 
 > [!TIP]
-> ¿Quiere volver a verlo? En Claupet Console, **Ajustes › Sistema › Avisos de permisos (hook) ›
+> ¿Quiere volver a verlo? En Claupet Console, **Ajustes › General › Avisos de permisos (hook) ›
 > Configurar…** abre el asistente otra vez.
 
 > [!NOTE]

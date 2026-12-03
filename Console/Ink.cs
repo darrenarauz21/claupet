@@ -13,12 +13,37 @@ sealed record Ink(bool Dark, IBrush Window, IBrush Surface, IBrush Raised, IBrus
     const string SansChain = "Segoe UI Variable Text, Segoe UI, SF Pro Text, Helvetica Neue, Ubuntu, Cantarell, Noto Sans, DejaVu Sans, Arial";
     const string DisplayChain = "Segoe UI Variable Display, Segoe UI, SF Pro Display, Helvetica Neue, Ubuntu, Noto Sans, Arial";
     static readonly FontFamily SansDefault = new(SansChain), DisplayDefault = new(DisplayChain);
-    static (string Font, FontFamily Sans, FontFamily Display)? _themed;
+    static (string Font, FontFamily Sans, FontFamily Display)? _themed, _chosen;
+    static string? _chosenMissing;
 
-    /// <summary>La letra del texto: la del tema propio elegido (si está instalada) delante de la cadena de siempre.</summary>
-    public static FontFamily Sans => Themed()?.Sans ?? SansDefault;
+    /// <summary>
+    /// La letra elegida en Ajustes › Apariencia (ConsoleText; solo Claupet Console): manda sobre la del tema. null: la del
+    /// tema, o la de siempre.
+    /// </summary>
+    public static string? ChosenFont { get; set; }
+
+    /// <summary>
+    /// La letra del texto: la elegida en Ajustes o, si no, la del tema propio (si está instalada), delante de la cadena de
+    /// siempre.
+    /// </summary>
+    public static FontFamily Sans => Chosen()?.Sans ?? Themed()?.Sans ?? SansDefault;
     /// <summary>La de los títulos, con la misma regla que Sans.</summary>
-    public static FontFamily Display => Themed()?.Display ?? DisplayDefault;
+    public static FontFamily Display => Chosen()?.Display ?? Themed()?.Display ?? DisplayDefault;
+
+    /// <summary>La elegida en Ajustes, si está instalada; se arma una vez por familia.</summary>
+    static (string Font, FontFamily Sans, FontFamily Display)? Chosen()
+    {
+        if (ChosenFont is not { Length: > 0 } font) return null;
+        if (_chosen is { } cached && cached.Font == font) return cached;
+        if (_chosenMissing == font) return null;
+        if (!Installed(font))
+        {
+            _chosenMissing = font; // no se vuelve a buscar con cada texto
+            return null;
+        }
+        _chosen = (font, new FontFamily(font + ", " + SansChain), new FontFamily(font + ", " + DisplayChain));
+        return _chosen;
+    }
     /// <summary>Sin ligaduras (Cascadia Mono y no Code): «&lt;=» se ve como se escribe, no como «≤».</summary>
     public static readonly FontFamily Mono = new("Cascadia Mono, Consolas, SF Mono, Menlo, Ubuntu Mono, DejaVu Sans Mono, monospace");
 
