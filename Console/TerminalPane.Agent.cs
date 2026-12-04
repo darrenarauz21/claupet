@@ -585,7 +585,8 @@ sealed partial class TerminalPane
     /// </summary>
     void Floating(Control anchor, Control content, double width, Control? focus = null)
     {
-        if (TopLevel.GetTopLevel(anchor) is not { Content: Panel host } top) return;
+        // El panel de la ventana, también dentro del zoom del tamaño del texto (antes, con el zoom, el menú no se abría).
+        if (Ui.Host(anchor) is not { } host) return;
         var popup = new Popup
         {
             PlacementTarget = anchor,
@@ -608,7 +609,8 @@ sealed partial class TerminalPane
         };
         // Va encima de anchor: su alto es lo que queda hasta el borde de arriba (antes, con decenas de modelos, la tarjeta
         // pasaba de la ventana y tapaba la caja de abajo).
-        var above = anchor.TranslatePoint(default, top)?.Y ?? top.Bounds.Height;
+        // Medido en el panel (dentro del zoom), en la misma escala que la tarjeta.
+        var above = anchor.TranslatePoint(default, host)?.Y ?? host.Bounds.Height;
         card.MaxHeight = Math.Max(160, above + popup.VerticalOffset - FloatingMargin);
         card.KeyDown += (_, e) =>
         {
