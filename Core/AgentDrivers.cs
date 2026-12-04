@@ -92,6 +92,9 @@ interface IAgentDriver
     IReadOnlyList<string> Efforts { get; }
     IReadOnlyList<string> Modes { get; }
 
+    /// <summary>Los comandos de barra («/») que ofrece el agente: los últimos que dijo o, si aún no habló, los guardados.</summary>
+    IReadOnlyList<AgentCommand> Commands { get; }
+
     /// <summary>La clave de esta sesión para Claupet Canvas (CanvasAgentModel): con ella cada cambio lleva el modelo.</summary>
     string CanvasKey { get; }
 }
@@ -143,6 +146,9 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
     public IReadOnlyList<string> Efforts => Launcher.Efforts;
     public IReadOnlyList<string> Modes => TerminalAgent.Modes;
 
+    IReadOnlyList<AgentCommand> _commands = AgentCommands.Known(AgentKinds.Claude);
+    public IReadOnlyList<AgentCommand> Commands => _commands;
+
     /// <summary>
     /// Los especialistas que esta sesión recibió como subagentes propios al abrir (--agents): con @ o por su cuenta, los usa
     /// sin salir de la sesión. Una sesión que ya es un especialista no los recibe.
@@ -172,6 +178,9 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
             _learned = offered;
             ClaudeModels.Learn(offered);
         }
+        // Los comandos de barra, igual: se guardan para que la lista de / siga ahí en la próxima sesión.
+        if (transcript.Commands is { Count: > 0 } commands && !ReferenceEquals(commands, _commands))
+            _commands = AgentCommands.Learn(AgentKinds.Claude, commands);
         return changed;
     }
 

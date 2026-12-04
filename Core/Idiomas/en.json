@@ -2472,5 +2472,8 @@
   "salida hoy": "output today",
   "{0} resp.": "{0} resp.",
   "no escribe sus límites": "doesn't write its limits",
-  "Ver detalle ›": "See details ›"
+  "Ver detalle ›": "See details ›",
+  "Abre el historial para retomar una sesión": "Open the history to resume a session",
+  "Empieza una pestaña nueva como esta": "Start a new tab like this",
+  "Intro o Tab elige · Esc cierra · el comando va con el próximo pedido": "Enter or Tab picks · Esc closes · the command goes with your next request"
 }

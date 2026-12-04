@@ -140,32 +140,40 @@ sealed partial class TerminalPane
     internal IReadOnlyList<string> MentionChoices => _mentionBar.IsVisible ? [.. _mentionPicks.Select(s => s.Name)] : [];
 
     /// <summary>
-    /// Lo escrito cambió: si el cursor está justo después de «@algo» (especialistas) o «#algo» (las otras sesiones de la
-    /// Terminal), la lista de los que coinciden.
+    /// Lo escrito cambió: si el cursor está justo después de «/algo» (los comandos de la sesión), «@algo» (especialistas)
+    /// o «#algo» (las otras sesiones de la Terminal), la lista de los que coinciden.
     /// </summary>
     void UpdateMentions()
     {
-        if (_current is not { Shell: null } || _creating)
+        if (_current is not { Shell: null } tab || _creating)
         {
             HideMentions();
             return;
         }
         var text = _input.Text ?? "";
         var caret = Math.Clamp(_input.CaretIndex, 0, text.Length);
-        var at = caret == 0 ? -1 : text.LastIndexOfAny(['@', '#'], caret - 1);
-        if (at < 0 || (at > 0 && !char.IsWhiteSpace(text[at - 1])) || text[at..caret].Any(char.IsWhiteSpace))
+        // El comando de barra va al principio de una línea: «/» y su nombre, sin espacios hasta el cursor.
+        var at = SlashAt(text, caret);
+        char mark;
+        if (at >= 0) mark = '/';
+        else
         {
-            HideMentions();
-            return;
+            at = caret == 0 ? -1 : text.LastIndexOfAny(['@', '#'], caret - 1);
+            if (at < 0 || (at > 0 && !char.IsWhiteSpace(text[at - 1])) || text[at..caret].Any(char.IsWhiteSpace))
+            {
+                HideMentions();
+                return;
+            }
+            mark = text[at];
         }
-        var mark = text[at];
-        // Al empezar uno nuevo: los de ahora (pudo crearse un especialista o abrirse una pestaña).
-        if (_mentionAt != at || _mentionMark != mark) _mentionAll = mark == '@' ? SpecialistItems() : SessionItems();
+        // Al empezar uno nuevo (o al escribir un comando, que puede llegar del agente): los de ahora.
+        if (mark == '/' || _mentionAt != at || _mentionMark != mark)
+            _mentionAll = mark == '/' ? SlashItems(tab) : mark == '@' ? SpecialistItems() : SessionItems();
         _mentionAt = at;
         _mentionMark = mark;
         var typed = SpecialistTools.Fold(text[(at + 1)..caret]);
         _mentionPicks = [.. _mentionAll.Where(m => typed.Length == 0 || SpecialistTools.Fold(m.Insert).Contains(typed, StringComparison.Ordinal)
-            || SpecialistTools.Fold(m.Detail).Contains(typed, StringComparison.Ordinal)).Take(6)];
+            || SpecialistTools.Fold(m.Detail).Contains(typed, StringComparison.Ordinal)).Take(mark == '/' ? 8 : 6)];
         if (_mentionPicks.Count == 0)
         {
             HideMentions();
@@ -173,6 +181,32 @@ sealed partial class TerminalPane
         }
         _mentionIndex = Math.Clamp(_mentionIndex, 0, _mentionPicks.Count - 1);
         DrawMentions();
+    }
+
+    /// <summary>Dónde empieza el «/comando» que se escribe (su posición en la caja); -1 si no hay uno.</summary>
+    static int SlashAt(string text, int caret)
+    {
+        var start = caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1;
+        if (start >= caret || text[start] != '/' || text[(start + 1)..caret].Any(char.IsWhiteSpace)) return -1;
+        return start;
+    }
+
+    /// <summary>
+    /// Los comandos que ofrece la caja cuando se escribe «/»: los de Claupet (/resume, /clear, /new) y los que anunció el
+    /// agente en su sesión (Claude Code, Gemini CLI, Copilot CLI, OpenCode), sin repetir.
+    /// </summary>
+    IReadOnlyList<MentionItem> SlashItems(Tab tab)
+    {
+        var local = new[]
+        {
+            new MentionItem("/resume", "/resume", L.T("Abre el historial para retomar una sesión"), _ink.Accent),
+            new MentionItem("/clear", "/clear", L.T("Empieza una pestaña nueva como esta"), _ink.Accent),
+            new MentionItem("/new", "/new", L.T("Empieza una pestaña nueva como esta"), _ink.Accent),
+        };
+        var agent = tab.Agent.Driver.Commands.Select(c =>
+            new MentionItem("/" + c.Name, "/" + c.Name, c.Description ?? AgentKinds.Label(tab.Agent.Options.Kind), _ink.Text));
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return [.. local.Concat(agent).Where(m => seen.Add(m.Insert))];
     }
 
     IReadOnlyList<MentionItem> SpecialistItems() =>
@@ -243,11 +277,13 @@ sealed partial class TerminalPane
             item.Background = i == _mentionIndex ? _ink.Pill : Brushes.Transparent;
             list.Children.Add(item);
         }
-        var hint = Ui.Text(_mentionMark == '@'
-            ? _current is { } tab && SubagentsOf(tab).Count > 0
-                ? L.T("Intro o Tab elige · Esc cierra · trabaja dentro de esta sesión, como subagente")
-                : L.T("Intro o Tab elige · Esc cierra · el agente de esta pestaña le delega la tarea")
-            : L.T("Intro o Tab elige · Esc cierra · el pedido lleva el contexto de esa sesión"), 11, _ink.Tertiary);
+        var hint = Ui.Text(_mentionMark == '/'
+            ? L.T("Intro o Tab elige · Esc cierra · el comando va con el próximo pedido")
+            : _mentionMark == '@'
+                ? _current is { } tab && SubagentsOf(tab).Count > 0
+                    ? L.T("Intro o Tab elige · Esc cierra · trabaja dentro de esta sesión, como subagente")
+                    : L.T("Intro o Tab elige · Esc cierra · el agente de esta pestaña le delega la tarea")
+                : L.T("Intro o Tab elige · Esc cierra · el pedido lleva el contexto de esa sesión"), 11, _ink.Tertiary);
         hint.Margin = new Thickness(10, 4, 10, 2);
         list.Children.Add(hint);
         _mentionBar.Background = _ink.Raised;

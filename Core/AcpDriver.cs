@@ -49,11 +49,14 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     readonly Dictionary<string, string> _modeIds = [];
     List<string> _modes = [], _models = [], _efforts = [];
     string? _modeConfig, _modelConfig, _effortConfig;
+    IReadOnlyList<AgentCommand> _commands = AgentCommands.Known(kind);
 
     public string Name => AgentKinds.Label(kind);
     public string CanvasKey { get; } = CanvasAgentModel.NewKey();
     public IReadOnlyList<string> Models => _models;
     public IReadOnlyList<string> Modes => _modes;
+    /// <summary>Los comandos de barra que anunció la sesión (available_commands_update); antes, los guardados.</summary>
+    public IReadOnlyList<AgentCommand> Commands => _commands;
 
     /// <summary>Los que anunció la sesión; antes de abrirla, los de «--reasoning-effort» de Copilot.</summary>
     public IReadOnlyList<string> Efforts =>
@@ -227,6 +230,10 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 break;
             case "config_option_update" when u.TryGetProperty("configOptions", out var options):
                 ConfigOptions(options);
+                break;
+            case "available_commands_update" when u.TryGetProperty("availableCommands", out var commands):
+                // La lista de comandos de barra del agente: reemplaza la de antes y se guarda para la próxima sesión.
+                if (AgentCommands.Parse(commands) is { Count: > 0 } parsed) _commands = AgentCommands.Learn(kind, parsed);
                 break;
             default:
                 transcript.AcpUpdate(u, changed);
