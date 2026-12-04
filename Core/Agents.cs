@@ -332,7 +332,11 @@ static class CodexReader
 static class GeminiReader
 {
     /// <summary>De un mensaje, lo que se usa: su tipo, su hora, el modelo y los tokens que generó.</summary>
-    readonly record struct Message(string? Type, DateTimeOffset? At, string? Model, long Tokens);
+    readonly record struct Message(string? Type, DateTimeOffset? At, string? Model, long Tokens)
+    {
+        /// <summary>Un mensaje de la conversación: un pedido o una respuesta (no el contexto que Gemini se pone solo).</summary>
+        public bool Spoken => Type is "user" or "gemini";
+    }
 
     /// <summary>Una sesión con todo lo leído de sus archivos.</summary>
     sealed class Conversation(FileInfo file, bool subagent)
@@ -361,7 +365,10 @@ static class GeminiReader
             var id = Agents.Child(message, "id") is { ValueKind: JsonValueKind.String } i ? i.GetString()! : "#" + _unnamed++;
             var tokens = Agents.Child(message, "tokens") is { ValueKind: JsonValueKind.Object } t
                 ? (long)((Agents.Number(t, "output") ?? 0) + (Agents.Number(t, "thoughts") ?? 0)) : 0;
-            Messages[id] = new(Agents.Child(message, "type") is { ValueKind: JsonValueKind.String } type ? type.GetString() : null,
+            var kind = Agents.Child(message, "type") is { ValueKind: JsonValueKind.String } type ? type.GetString() : null;
+            // Al abrir una sesión, Gemini CLI guarda como pedido su propio contexto (<session_context>…): no lo pidió nadie.
+            if (kind == "user" && IsContext(message)) kind = "context";
+            Messages[id] = new(kind,
                 Agents.Time(message, "timestamp"),
                 Agents.Child(message, "model") is { ValueKind: JsonValueKind.String } model ? model.GetString() : null, tokens);
         }
@@ -376,6 +383,11 @@ static class GeminiReader
         }
 
         public DateTimeOffset LastActivity => Updated ?? LastWrite;
+
+        static bool IsContext(JsonElement message) =>
+            Agents.Child(message, "content") is { ValueKind: JsonValueKind.Array } parts && parts.GetArrayLength() > 0
+            && parts[0].ValueKind == JsonValueKind.Object && Agents.Child(parts[0], "text") is { ValueKind: JsonValueKind.String } text
+            && text.GetString()!.StartsWith("<session_context>", StringComparison.Ordinal);
     }
 
     /// <summary>Un archivo de chat: chats/session-*.json o .jsonl, o el .jsonl de un subagente en chats/&lt;sesión&gt;/.</summary>
@@ -421,14 +433,15 @@ static class GeminiReader
                     responsesToday++;
                     tokensToday += message.Tokens;
                 }
-                if (!c.Subagent && message.Type is "user" or "gemini") messagesToday++;
+                if (!c.Subagent && message.Spoken) messagesToday++;
             }
-            if (c.Subagent) continue;
+            // Sin nada dicho: la abrió Gemini solo (al listar su historial, por ejemplo) y no es una sesión de nadie.
+            if (c.Subagent || !c.Messages.Values.Any(m => m.Spoken)) continue;
             var folder = c.ProjectDir is { } dir && projects.TryGetValue(dir, out var path) ? path
                 : c.ProjectHash is { } hash && projects.TryGetValue(hash, out var hashed) ? hashed : c.ProjectDir;
             var model = c.Messages.Values.LastOrDefault(m => m.Model is not null).Model;
             sessions.Add(new AgentSession(Agents.Gemini, c.Id!, folder, model, c.LastActivity,
-                c.Messages.Values.Count(m => m.Type is "user" or "gemini")));
+                c.Messages.Values.Count(m => m.Spoken)));
         }
         var today = sessions.Count(s => Agents.SameDay(s.LastActivity, now));
         return new AgentSnapshot(agent, agent.Label, true, [], sessions.OrderByDescending(s => s.LastActivity).ToList(), today,
