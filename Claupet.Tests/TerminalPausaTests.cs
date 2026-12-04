@@ -30,6 +30,29 @@ public sealed class TerminalPausaTests
     }
 
     [Fact]
+    public void EnPausaElModeloElEsfuerzoYElModoQuedanParaCuandoAbra()
+    {
+        using var dir = new TempDir();
+        var agent = new TerminalAgent(new AgentOptions(dir.Path, Model: "opus", Effort: "xhigh"), _ => { });
+        agent.Pause();
+        agent.SetEffort("low");
+        agent.SetModel("sonnet");
+        agent.SetPermissionMode("plan");
+        // Antes se perdían (solo valían con el agente abierto): la caja seguía diciendo «muy alto».
+        Assert.Equal("low", agent.Effort);
+        Assert.Equal(("sonnet", "low", "plan"), (agent.Options.Model, agent.Options.Effort, agent.Options.PermissionMode));
+        var args = TerminalAgent.Arguments(agent.Options);
+        Assert.Equal("low", args[args.IndexOf("--effort") + 1]);
+        Assert.Equal("sonnet", args[args.IndexOf("--model") + 1]);
+        Assert.Equal("plan", args[args.IndexOf("--permission-mode") + 1]);
+        // Lo que no es un esfuerzo o un modo del agente no cambia nada.
+        agent.SetEffort("turbo");
+        agent.SetPermissionMode("todo");
+        Assert.Equal(("low", "plan"), (agent.Effort, agent.Options.PermissionMode));
+        agent.Dispose();
+    }
+
+    [Fact]
     public void LasPestanasDeLaUltimaVezVuelvenEnPausa() => Headless.Run(() =>
     {
         using var dir = new TempDir();
