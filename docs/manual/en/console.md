@@ -56,9 +56,13 @@ On the left, the list of conversations; on the right, the open one.
 ### How to chat
 
 1. Press **New chat** (or pick a conversation from the list).
-2. Type in "Write to Claupet". **Enter** sends and **Shift+Enter** adds a new line.
-3. If you like, use **Attach a file** or **Talk** (with the microphone turned on).
-4. While it's answering, **Stop** cuts it off.
+2. Type in "Write to Claupet", or tap one of the starters an empty conversation shows. **Enter** sends and
+   **Shift+Enter** adds a new line.
+3. **Attach files** adds files from one folder: they show above the box, with an **×** to remove them, and the
+   assistant reads them when you send, with or without text.
+4. **Talk** listens with Claupet's microphone (turned on in **Settings › Assistant**). What it understands stays in
+   the box, so you can send it with **Enter**; tap the microphone again to finish sooner.
+5. While it's answering, **Stop** cuts it off.
 
 Next to the box you can **Change model** (**Automatic**, which picks the model and effort to fit the
 question; "Same as your sessions"; Haiku, Sonnet, Opus or Fable) and turn on **Read answers aloud**. Code

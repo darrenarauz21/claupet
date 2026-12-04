@@ -30,6 +30,8 @@ sealed record ConsoleMessage
     public IReadOnlyList<ConsoleOption>? Options { get; init; }
     public IReadOnlyList<ChatSummary>? Chats { get; init; }
     public ChatView? Chat { get; init; }
+    /// <summary>Con «chat-enviar»: los archivos adjuntos (rutas completas, de una misma carpeta).</summary>
+    public IReadOnlyList<string>? Files { get; init; }
     /// <summary>Con «estado»: la versión de la bandeja (con su commit) y su ejecutable, para que la Console note que se actualizó.</summary>
     public string? AppVersion { get; init; }
     public string? AppPath { get; init; }
@@ -44,6 +46,18 @@ static class ConsoleLink
     public const string State = "estado", Options = "opciones", Show = "mostrar", Action = "accion", Pick = "elegir";
     public const string Chats = "chats", Chat = "chat", ChatOpen = "chat-abrir", ChatNew = "chat-nuevo", ChatSend = "chat-enviar",
         ChatStop = "chat-parar", ChatDelete = "chat-borrar", ChatClear = "chat-limpiar";
+
+    /// <summary>
+    /// La voz en el chat de la Console: ChatMic (Console → bandeja, Key: la conversación) empieza a escuchar o termina;
+    /// ChatVoice (bandeja → Console) dice cómo va, en Token (Voice*), y lo oído o un aviso en Value.
+    /// </summary>
+    public const string ChatMic = "chat-microfono", ChatVoice = "chat-voz";
+
+    /// <summary>
+    /// Cómo va la voz (Token de ChatVoice): apagada (con un aviso, si algo faltó), escuchando, lo que va entendiendo,
+    /// pasándolo a texto y lo oído (Value; vacío si no entendió nada).
+    /// </summary>
+    public const int VoiceOff = 0, VoiceListening = 1, VoicePartial = 2, VoiceConverting = 3, VoiceHeard = 4;
     /// <summary>
     /// El título corto de una sesión del historial: la Console manda su id (Key) y su primer pedido (Value); la bandeja
     /// responde con el mismo id y el título (Value null si el asistente no pudo).
