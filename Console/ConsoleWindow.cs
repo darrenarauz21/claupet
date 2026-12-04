@@ -461,6 +461,9 @@ sealed partial class ConsoleWindow : Window
             case ConsoleLink.Chat when message.Chat is { } chat && chat.Id == _chatId:
                 _chat.Show(chat);
                 break;
+            case ConsoleLink.ChatVoice:
+                _chat.Voice(message);
+                break;
             case ConsoleLink.SessionTitle when message.Key is { Length: > 0 } session:
                 _terminal.TitleArrived(session, message.Value);
                 break;

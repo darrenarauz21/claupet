@@ -10,7 +10,7 @@ namespace Claupet.Tests;
 
 /// <summary>
 /// La conversación vacía del chat de la Console: el saludo al medio de lo que hay sobre la caja, pedidos para empezar
-/// que quedan en la caja al tocarlos, y sin botones que no hacen nada.
+/// que quedan en la caja al tocarlos.
 /// </summary>
 public sealed class ChatVistaTests
 {
@@ -40,9 +40,6 @@ public sealed class ChatVistaTests
             var box = pane.GetLogicalDescendants().OfType<A.TextBox>().Single();
             Assert.Equal(L.T("¿Qué clima hará hoy?"), box.Text);
 
-            // Adjuntar y el micrófono no se ven mientras no hacen nada.
-            Assert.DoesNotContain(pane.GetLogicalDescendants().OfType<A.Control>(),
-                c => Avalonia.Automation.AutomationProperties.GetName(c) is "Adjuntar un archivo" or "Hablar");
         }
         finally { window.Close(); }
     });

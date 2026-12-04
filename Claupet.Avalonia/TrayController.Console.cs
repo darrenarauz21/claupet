@@ -348,11 +348,15 @@ sealed partial class TrayController : IConsoleApp
         ? L.T("Es la misma conversación de la nubecita; se olvida a los 10 minutos sin escribir.")
         : L.T("Para preguntas sueltas; se olvida a los 10 minutos sin escribir.");
 
-    void IConsoleApp.AskQuick(string text)
+    void IConsoleApp.AskQuick(string text) => AskQuick(text, []);
+
+    void IConsoleApp.AskQuick(string text, IReadOnlyList<string> files) => AskQuick(text, files);
+
+    void AskQuick(string text, IReadOnlyList<string> files)
     {
         _quickAsking?.Cancel();
         _quickAsking = new CancellationTokenSource();
-        _ = AskChatAsync(QuickChat, text, _quickAsking.Token);
+        _ = AskChatAsync(QuickChat, text, _quickAsking.Token, files);
     }
 
     void IConsoleApp.StopQuick() => _quickAsking?.Cancel();
@@ -374,15 +378,20 @@ sealed partial class TrayController : IConsoleApp
 
     Task IConsoleApp.AskAsync(ChatTarget chat, string text, CancellationToken cancel) => AskChatAsync(chat, text, cancel);
 
+    Task IConsoleApp.AskAsync(ChatTarget chat, string text, IReadOnlyList<string> files, CancellationToken cancel) =>
+        AskChatAsync(chat, text, cancel, files);
+
     /// <summary>
     /// Le pregunta al asistente (sin IA, el modelo local o la nube, según Respuestas) con el modelo de las conversaciones.
     /// Lo que va llegando se ve en la Console (y en la isla). Una tarea se ofrece abrir; las acciones en el equipo todavía no
-    /// están en esta app: se dice.
+    /// están en esta app: se dice. Con archivos adjuntos, el asistente los lee (ChatAttachments).
     /// </summary>
-    async Task AskChatAsync(ChatTarget chat, string text, CancellationToken cancel)
+    async Task AskChatAsync(ChatTarget chat, string text, CancellationToken cancel, IReadOnlyList<string>? attached = null)
     {
+        var files = ChatAttachments.Usable(attached);
+        if (text.Length == 0 && files.Count == 0) return;
         var history = chat.Log.Turns.TakeLast(40).ToList();
-        chat.Log.Add(new ChatTurn(true, text));
+        chat.Log.Add(new ChatTurn(true, ChatAttachments.Turn(text, files)));
         chat.Streaming = "";
         chat.Show(true);
         // Con la voz encendida, la respuesta no se muestra mientras llega: sale cuando empieza a sonar.
@@ -417,7 +426,7 @@ sealed partial class TrayController : IConsoleApp
             _ = Task.Delay(100).ContinueWith(_ => Dispatcher.UIThread.Post(Flush), TaskScheduler.Default);
         }
         // «/comando …»: lo atiende la habilidad de una extensión, no el asistente.
-        if (SkillCommand(text) is { } command)
+        if (files.Count == 0 && SkillCommand(text) is { } command)
         {
             var answer = await RunSkillCommandAsync(command, Stream, cancel);
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -440,7 +449,8 @@ sealed partial class TrayController : IConsoleApp
         }
         var request = new AssistantRequest
         {
-            Prompt = text,
+            Prompt = ChatAttachments.Prompt(text, files),
+            File = ChatAttachments.Target(files),
             Voice = chat.Voice,
             Model = _settings.IslandModel,
             ConfigDir = AssistantAccounts.ConfigDir(_settings),

@@ -55,9 +55,13 @@ A la izquierda, la lista de conversaciones; a la derecha, la abierta.
 ### Cómo conversar
 
 1. Pulse **Chat nuevo** (o elija una conversación de la lista).
-2. Escriba en «Escríbale a Claupet». **Intro** envía y **Mayús+Intro** hace otra línea.
-3. Si quiere, use **Adjuntar un archivo** o **Hablar** (con el micrófono encendido).
-4. Mientras responde, **Detener** la corta.
+2. Escriba en «Escríbale a Claupet», o toque uno de los pedidos para empezar que trae una conversación vacía.
+   **Intro** envía y **Mayús+Intro** hace otra línea.
+3. **Adjuntar archivos** suma archivos de una misma carpeta: se ven sobre el cuadro, con una **×** para quitarlos,
+   y el asistente los lee al enviar, con texto o sin él.
+4. **Hablar** escucha con el micrófono de Claupet (encendido en **Ajustes › Asistente**). Lo que entiende queda en
+   el cuadro, para enviarlo con **Intro**; toque el micrófono otra vez para terminar antes.
+5. Mientras responde, **Detener** la corta.
 
 Junto al cuadro puede **Cambiar de modelo** (**Automático**, que elige el modelo y el esfuerzo según la
 pregunta; «El de sus sesiones»; Haiku, Sonnet, Opus o Fable) y encender **Leer en voz alta las respuestas**. Los bloques de

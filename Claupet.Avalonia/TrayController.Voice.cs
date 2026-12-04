@@ -13,6 +13,34 @@ sealed partial class TrayController
     ReadAloud? _readAloud;
     /// <summary>A quién se le habla esta vez, si se usó el micrófono de la isla y si está escuchando.</summary>
     bool _voiceToIsland, _micFromIsland, _voiceActive;
+    /// <summary>
+    /// El chat de Claupet Console que pidió el micrófono (_micForConsole, hasta que empieza a escuchar) y al que va lo oído
+    /// esta vez (_voiceToConsole): ahí vuelve como texto en la caja, no a la isla ni a la nubecita.
+    /// </summary>
+    string? _micForConsole, _voiceToConsole;
+
+    /// <summary>
+    /// El micrófono del chat de la Console: empieza a escuchar para esa conversación o, si ya la escuchaba, termina. Sin el
+    /// micrófono encendido en Ajustes, se le dice a la Console.
+    /// </summary>
+    void IConsoleApp.ListenFor(string chat)
+    {
+        if (_voice is not { } voice)
+        {
+            ConsoleHost.Voice(chat, ConsoleLink.VoiceOff, !_settings.Mic
+                ? L.T("Encienda el micrófono en Ajustes › Asistente.")
+                : L.T("Para hablarle, encienda también el chat con la mascota o la isla (Ajustes › Asistente)."));
+            return;
+        }
+        if (_voiceActive && _voiceToConsole is not null)
+        {
+            voice.Toggle(); // ya escuchaba para la Console: termina y lo pasa a texto
+            return;
+        }
+        if (voice.Listening) return; // le hablan a la isla o a la mascota: no se corta
+        _micForConsole = chat;
+        voice.Toggle();
+    }
     CancellationTokenSource? _modelDownload, _speechDownload;
     int? _modelPercent, _speechPercent;
     string? _modelError, _speechError;
@@ -32,17 +60,20 @@ sealed partial class TrayController
             voice.Started += OnVoiceStarted;
             voice.Level += level =>
             {
+                if (_voiceToConsole is not null) return;
                 if (_voiceToIsland) _island?.SetVoiceLevel(level);
                 else _chatBubble?.SetLevel(level);
             };
             voice.Partial += text =>
             {
-                if (_voiceToIsland) _island?.SetHeard(text);
+                if (_voiceToConsole is { } chat) ConsoleHost.Voice(chat, ConsoleLink.VoicePartial, text);
+                else if (_voiceToIsland) _island?.SetHeard(text);
                 else _chatBubble?.SetHeard(text);
             };
             voice.Converting += () =>
             {
-                if (_voiceToIsland) _island?.ConvertingVoice();
+                if (_voiceToConsole is { } chat) ConsoleHost.Voice(chat, ConsoleLink.VoiceConverting);
+                else if (_voiceToIsland) _island?.ConvertingVoice();
                 else _chatBubble?.Converting();
             };
             voice.Heard += OnVoiceHeard;
@@ -75,6 +106,17 @@ sealed partial class TrayController
     {
         if (_voice is not { } voice) return;
         _readAloud?.Stop();
+        // Lo pidió el chat de la Console: lo oído vuelve a su caja (ni la isla ni la nubecita se abren).
+        _voiceToConsole = _micForConsole;
+        _micForConsole = null;
+        if (_voiceToConsole is { } chat)
+        {
+            _voiceToIsland = _micFromIsland = false;
+            _voiceTrigger = null;
+            _voiceActive = true;
+            ConsoleHost.Voice(chat, ConsoleLink.VoiceListening, voice.Hint(L.T("el micrófono")));
+            return;
+        }
         _voiceToIsland = VoiceToIsland();
         _micFromIsland = false;
         var hint = voice.Hint(_voiceTrigger ?? TalkKeyLabel);
@@ -103,6 +145,12 @@ sealed partial class TrayController
     void OnVoiceHeard(string text)
     {
         _voiceActive = false;
+        if (_voiceToConsole is { } chat)
+        {
+            _voiceToConsole = null;
+            ConsoleHost.Voice(chat, ConsoleLink.VoiceHeard, text);
+            return;
+        }
         if (_voiceToIsland)
         {
             if (_island is not { } island) return;
@@ -124,6 +172,12 @@ sealed partial class TrayController
     void OnVoiceCanceled()
     {
         _voiceActive = false;
+        if ((_voiceToConsole ?? _micForConsole) is { } chat)
+        {
+            _voiceToConsole = _micForConsole = null;
+            ConsoleHost.Voice(chat, ConsoleLink.VoiceOff);
+            return;
+        }
         if (_voiceToIsland)
         {
             _island?.StopListening();
@@ -135,6 +189,14 @@ sealed partial class TrayController
     /// <summary>Un aviso corto de la voz (falta el modelo, no hay micrófono…) donde se le iba a hablar.</summary>
     void VoiceNote(string message)
     {
+        // Lo pidió el chat de la Console: el aviso va allí (falta el modelo, no hay micrófono…).
+        if ((_micForConsole ?? (_voiceActive ? _voiceToConsole : null)) is { } chat)
+        {
+            _voiceActive = false;
+            _voiceToConsole = _micForConsole = null;
+            ConsoleHost.Voice(chat, ConsoleLink.VoiceOff, message);
+            return;
+        }
         var toIsland = _voiceActive ? _voiceToIsland : VoiceToIsland();
         _voiceActive = _micFromIsland = false;
         if (toIsland && _island is { } island)
