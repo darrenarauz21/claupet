@@ -78,7 +78,9 @@ Un editor sencillo para documentos y código.
 |---|---|
 | **Texto** | El Markdown se ve sin sus marcas (títulos, negritas, enlaces, viñetas), salvo en la línea del cursor. |
 | **Código** | Números de línea y colores para C#, JavaScript, Python, PowerShell, SQL, HTML, CSS, JSON, XML y otros. |
-| **Archivos** | **Mostrar los archivos** lista los abiertos y los recientes. Las pestañas llevan un punto si hay cambios sin guardar. |
+| **Archivos del proyecto** | El panel de la izquierda (**Ctrl+B**) muestra la carpeta del proyecto como árbol, con el estado de git de cada archivo; lo ignorado por .gitignore se ve con el ojo. Crea archivos y carpetas, **F2** cambia el nombre, **Supr** manda a la Papelera (con **Deshacer**) y arrastrar mueve. Arriba se cambia de proyecto. |
+| **Abrir rápido** | **Ctrl+P** busca por nombre con letras salteadas («edp» encuentra EditorPane); «archivo:40» abre en la línea 40. |
+| **Buscar en los archivos** | **Ctrl+Mayús+F**, con mayúsculas, palabra completa, expresión regular y «Solo en» («Console/*.cs»). Un clic abre en esa línea. |
 | **Cambios de afuera** | Si un agente u otro programa cambia un archivo abierto, se recarga solo (Ctrl+Z lo devuelve). Si usted tiene cambios sin guardar, pregunta qué conservar; guardar tampoco pisa nada sin preguntar. |
 
 | Tecla | Qué hace |
@@ -88,8 +90,11 @@ Un editor sencillo para documentos y código.
 | Ctrl+S | Guardar |
 | Ctrl+Mayús+S | Guardar como… |
 | Ctrl+W | Cerrar |
+| Ctrl+P | Abrir rápido |
+| Ctrl+Mayús+F | Buscar en los archivos |
+| Ctrl+B | Mostrar u ocultar los archivos del proyecto |
 
-Guarda en UTF-8 y, si cierra un archivo con cambios, pregunta antes.
+Guarda en UTF-8 y, si cierra un archivo con cambios, pregunta antes. Las pestañas llevan un punto si hay cambios sin guardar.
 
 ## Canvas
 

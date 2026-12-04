@@ -79,7 +79,9 @@ A simple editor for documents and code.
 |---|---|
 | **Text** | Markdown shows without its marks (headings, bold, links, bullets), except on the cursor's line. |
 | **Code** | Line numbers and colors for C#, JavaScript, Python, PowerShell, SQL, HTML, CSS, JSON, XML and more. |
-| **Files** | **Show files** lists the open and recent ones. Tabs get a dot when there are unsaved changes. |
+| **Project files** | The left panel (**Ctrl+B**) shows the project folder as a tree, with each file's git status; what .gitignore ignores shows with the eye. Create files and folders, **F2** renames, **Delete** moves to the Recycle Bin (with **Undo**) and dragging moves. Switch projects at the top. |
+| **Quick open** | **Ctrl+P** finds by name with skipped letters ("edp" finds EditorPane); "file:40" opens at line 40. |
+| **Search in files** | **Ctrl+Shift+F**, with match case, whole word, regular expression and "Only in" ("Console/*.cs"). A click opens at that line. |
 | **Outside changes** | If an agent or another program changes an open file, it reloads on its own (Ctrl+Z brings it back). If you have unsaved changes, it asks what to keep; saving doesn't overwrite anything without asking either. |
 
 | Key | What it does |
@@ -89,8 +91,11 @@ A simple editor for documents and code.
 | Ctrl+S | Save |
 | Ctrl+Shift+S | Save as… |
 | Ctrl+W | Close |
+| Ctrl+P | Quick open |
+| Ctrl+Shift+F | Search in files |
+| Ctrl+B | Show or hide the project files |
 
-It saves in UTF-8 and, if you close a file with changes, asks first.
+It saves in UTF-8 and, if you close a file with changes, asks first. Tabs get a dot when there are unsaved changes.
 
 ## Canvas
 
