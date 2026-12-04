@@ -25,7 +25,7 @@ static class DropList
     /// <summary>Muestra la lista bajo anchor. reply: el id elegido, o null si se cerró sin elegir.</summary>
     public static void Show(Control anchor, Ink ink, IReadOnlyList<Entry> entries, Action<string?> reply)
     {
-        if (TopLevel.GetTopLevel(anchor)?.Content is not Panel host || entries.Count == 0)
+        if (Ui.Host(anchor) is not { } host || entries.Count == 0)
         {
             reply(null);
             return;

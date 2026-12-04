@@ -14,7 +14,7 @@ static class ConfirmCard
 {
     public static Task<bool> Ask(Control anchor, Ink ink, string title, string text, string yes, string no)
     {
-        if (TopLevel.GetTopLevel(anchor)?.Content is not Panel host) return Task.FromResult(true);
+        if (Ui.Host(anchor) is not { } host) return Task.FromResult(true);
         var done = new TaskCompletionSource<bool>();
         var scrim = new Border { Background = new SolidColorBrush(Color.FromArgb(0x66, 0, 0, 0)), Focusable = true };
         // La ventana puede ser una grilla: la cubre entera, no solo su primera casilla.

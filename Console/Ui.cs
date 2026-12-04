@@ -13,6 +13,18 @@ static class Ui
 {
     public static readonly Cursor Hand = new(StandardCursorType.Hand);
 
+    /// <summary>
+    /// El panel de la ventana donde van las listas, tarjetas y menús que flotan: su contenido o, si va dentro del zoom del
+    /// tamaño del texto (Ajustes › Apariencia; un Decorator), el panel de adentro, que se agranda con lo demás. null si la
+    /// ventana no tiene ninguno.
+    /// </summary>
+    public static Panel? Host(Visual anchor) => TopLevel.GetTopLevel(anchor)?.Content switch
+    {
+        Panel panel => panel,
+        Decorator { Child: Panel inner } => inner,
+        _ => null,
+    };
+
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal, FontFamily? family = null) => new()
     {
         Text = text,
