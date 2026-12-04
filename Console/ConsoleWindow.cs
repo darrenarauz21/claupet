@@ -489,6 +489,12 @@ sealed partial class ConsoleWindow : Window
         if (rebuild)
         {
             Themes.Paint(Resources, _ink);
+            // El título de la columna se crea una vez: con otro tema (o otra letra elegida), su letra también cambia.
+            _heading.FontFamily = Ink.Display;
+            // Ajustes › Terminal y Consumo se guardan armados: se rehacen al volver a verlos, con el tema y la letra de ahora
+            // (antes quedaban con los de cuando se abrieron por primera vez).
+            if (!_terminalSettings) _terminalPage = null;
+            if (!_usageSettings) _usagePage = null;
             _header.Child = Header();
             _rail.Child = Rail();
             _scene.Show(CustomThemes.Selected?.Scene);
