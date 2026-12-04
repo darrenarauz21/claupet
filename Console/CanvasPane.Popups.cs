@@ -146,7 +146,7 @@ sealed partial class CanvasPane
             ShouldUseOverlayLayer = true,
             Child = new Border { Padding = new Thickness(12), Child = card },
         };
-        if (TopLevel.GetTopLevel(this)?.Content is not Panel host) return card;
+        if (Ui.Host(this) is not { } host) return card;
         // Las páginas vivas y la mesa son ventanas nativas: le dejan el hueco mientras está abierta.
         popup.Closed += (_, _) =>
         {

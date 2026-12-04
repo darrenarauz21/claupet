@@ -25,10 +25,19 @@ interface IConsoleApp
     /// <summary>Lo que dice la conversación rápida abierta y vacía: qué es.</summary>
     string QuickAbout { get; }
     void AskQuick(string text);
+    /// <summary>Con archivos adjuntos (de una misma carpeta): el asistente los lee.</summary>
+    void AskQuick(string text, IReadOnlyList<string> files) => AskQuick(text);
     void StopQuick();
     void ClearQuick();
     /// <summary>Pregunta en una conversación guardada; lo que llega lo muestra chat.Show.</summary>
     Task AskAsync(ChatTarget chat, string text, CancellationToken cancel);
+    /// <summary>Con archivos adjuntos (de una misma carpeta): el asistente los lee.</summary>
+    Task AskAsync(ChatTarget chat, string text, IReadOnlyList<string> files, CancellationToken cancel) => AskAsync(chat, text, cancel);
+    /// <summary>
+    /// El micrófono del chat de la Console: empieza a escuchar para esa conversación (o termina, si ya escuchaba). Cómo va
+    /// y lo oído se le cuentan con ConsoleHost.Voice.
+    /// </summary>
+    void ListenFor(string chat) { }
     /// <summary>El modelo que dice la cabecera del chat.</summary>
     string ChatModel { get; }
     bool ReadAloud { get; }
@@ -116,14 +125,24 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
                 PushChats();
                 PushChat(created.Id);
                 break;
-            case ConsoleLink.ChatSend when message.Key is { Length: > 0 } id && message.Value is { Length: > 0 } text:
-                if (id == ConsoleLink.QuickChat) app.AskQuick(text);
+            // Con archivos, el texto puede faltar (el asistente cuenta qué hay en ellos).
+            case ConsoleLink.ChatSend when message.Key is { Length: > 0 } id && message.Value is { } text
+                && (text.Length > 0 || message.Files is { Count: > 0 }):
+                var files = message.Files ?? [];
+                if (id == ConsoleLink.QuickChat)
+                {
+                    if (files.Count > 0) app.AskQuick(text, files);
+                    else app.AskQuick(text);
+                }
                 else if (Chat(id) is { } chat)
                 {
                     if (_asking.Remove(id, out var previous)) previous.Cancel();
                     var cancel = _asking[id] = new CancellationTokenSource();
-                    _ = app.AskAsync(chat, text, cancel.Token);
+                    _ = files.Count > 0 ? app.AskAsync(chat, text, files, cancel.Token) : app.AskAsync(chat, text, cancel.Token);
                 }
+                break;
+            case ConsoleLink.ChatMic when message.Key is { Length: > 0 } listen:
+                app.ListenFor(listen);
                 break;
             case ConsoleLink.ChatStop when message.Key is { Length: > 0 } id:
                 if (id == ConsoleLink.QuickChat) app.StopQuick();
@@ -168,6 +187,12 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
         catch (Exception ex) when (ex is not OutOfMemoryException) { }
         finally { _titling.Release(); }
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.SessionTitle, Key = session, Value = title });
+    }
+
+    /// <summary>Cómo va la voz del chat de la Console (ConsoleLink.Voice*), con lo oído o un aviso.</summary>
+    public void Voice(string chat, int state, string? text = null)
+    {
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.ChatVoice, Key = chat, Token = state, Value = text });
     }
 
     /// <summary>

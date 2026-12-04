@@ -41,6 +41,9 @@ sealed class SettingsView : StackPanel
     /// <summary>Muestra la página; back es el título de la sección a la que vuelve (solo en las páginas de adentro).</summary>
     public void Show(SettingsPage page, Ink ink, bool rebuild, string? back = null)
     {
+        // El título y su descripción se crean una vez: la letra se pone cada vez (el tema o la elegida pudieron cambiar).
+        _title.FontFamily = Ink.Display;
+        _description.FontFamily = Ink.Sans;
         var rows = page.Rows.ToList();
         var shape = string.Join("|", rows.Select(r => $"{r.Kind}:{r.Key}:{r.Tone}:{r.Text.Length > 0}"));
         if (!rebuild && page.Id == _page && shape == _shape && (_rows.Count > 0 || _gallery is not null || _market is not null))

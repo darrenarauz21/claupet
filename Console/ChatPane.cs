@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
 /// <summary>
@@ -51,6 +52,12 @@ sealed class ChatPane : Grid
     Border _modelPill = new();
     Border _readAloud = new();
     Border _send = new();
+    /// <summary>El micrófono de la caja y el texto de al lado (cómo se envía o, mientras escucha, cómo va).</summary>
+    Border _mic = new();
+    TextBlock _hint = new();
+    /// <summary>Los archivos adjuntos que van con el próximo pedido (de una misma carpeta) y su fila sobre la caja.</summary>
+    readonly List<string> _files = [];
+    readonly WrapPanel _fileRow = new() { IsVisible = false };
     /// <summary>Los botones de la cabecera y, en su lugar mientras se pregunta, «¿Borrar esta conversación?».</summary>
     StackPanel _tools = new();
     StackPanel _confirm = new();
@@ -150,6 +157,9 @@ sealed class ChatPane : Grid
             _messages.Children.Clear();
             _streaming = null;
             _empty = null;
+            // Lo adjuntado era para la conversación de antes.
+            _files.Clear();
+            PaintFiles();
         }
         if (_empty is not null)
         {
@@ -561,21 +571,29 @@ sealed class ChatPane : Grid
         foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
             _input.Resources[key] = _ink.Tertiary;
 
-        // Sin los botones de adjuntar y de micrófono mientras no hacen nada (se veían apagados, como rotos).
-        var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var hint = Ui.Text(L.T("Intro envía · Mayús+Intro, otra línea"), 12, _ink.Tertiary);
-        hint.HorizontalAlignment = HorizontalAlignment.Right;
-        hint.Margin = new Thickness(0, 0, 10, 0);
-        tools.Children.Add(hint);
+        // Adjuntar (el asistente lee los archivos) y hablar (la voz de la bandeja: lo oído queda en la caja).
+        var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
+        tools.Children.Add(Round(AttachIcon, L.T("Adjuntar archivos"), () => _ = PickFilesAsync()));
+        _mic = Round(MicIcon, L.T("Hablar"), () => Ask(ConsoleLink.ChatMic));
+        Grid.SetColumn(_mic, 1);
+        tools.Children.Add(_mic);
+        _hint = Ui.Text(SendHint, 12, _ink.Tertiary);
+        _hint.HorizontalAlignment = HorizontalAlignment.Right;
+        _hint.Margin = new Thickness(10, 0, 10, 0);
+        Grid.SetColumn(_hint, 2);
+        tools.Children.Add(_hint);
         _send = Ui.Press(Icon(SendIcon, Brushes.Black, 16, 2.2), Submit, null, L.T("Enviar"));
         _send.Width = 36;
         _send.Height = 36;
         _send.CornerRadius = new CornerRadius(999);
         _send.Background = _ink.Accent;
-        Grid.SetColumn(_send, 1);
+        Grid.SetColumn(_send, 3);
         tools.Children.Add(_send);
 
         var card = new StackPanel { Spacing = 6 };
+        (_fileRow.Parent as Panel)?.Children.Remove(_fileRow);
+        card.Children.Add(_fileRow);
+        PaintFiles();
         card.Children.Add(_input);
         card.Children.Add(tools);
         return new Border
@@ -616,13 +634,141 @@ sealed class ChatPane : Grid
             return;
         }
         var text = _input.Text?.Trim() ?? "";
-        if (text.Length == 0) return;
+        // Con archivos, el texto puede faltar: el asistente cuenta qué hay en ellos.
+        if (text.Length == 0 && _files.Count == 0) return;
         _toEnd = true;
         // Los textos pegados vuelven a su lugar (los de las marcas que siguen en la caja).
         text = LongText.ExpandPastes(text, _pastes);
         _pastes.Clear();
-        Request?.Invoke(new ConsoleMessage { Type = ConsoleLink.ChatSend, Key = chat.Id, Value = text });
+        Request?.Invoke(new ConsoleMessage
+        {
+            Type = ConsoleLink.ChatSend, Key = chat.Id, Value = text, Files = _files.Count > 0 ? _files.ToList() : null,
+        });
         _input.Text = "";
+        _files.Clear();
+        PaintFiles();
+        if (!_listening) _hint.Text = SendHint;
+    }
+
+    static string SendHint => L.T("Intro envía · Mayús+Intro, otra línea");
+
+    // ── Adjuntos ────────────────────────────────────────────────────────────────────────────
+
+    async Task PickFilesAsync()
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage) return;
+        var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = L.T("Adjuntar archivos") });
+        AddFiles(picked.Select(f => f.TryGetLocalPath()).OfType<string>());
+    }
+
+    /// <summary>
+    /// Suma archivos al próximo pedido. Van de una misma carpeta (el asistente lee esa carpeta): los de otra carpeta
+    /// reemplazan a los de antes.
+    /// </summary>
+    internal void AddFiles(IEnumerable<string> paths)
+    {
+        var picked = paths.Where(File.Exists).ToList();
+        if (picked.Count == 0) return;
+        var folder = Path.GetDirectoryName(picked[0]);
+        if (_files.Count > 0 && !string.Equals(Path.GetDirectoryName(_files[0]), folder, StringComparison.OrdinalIgnoreCase)) _files.Clear();
+        foreach (var path in picked)
+            if (string.Equals(Path.GetDirectoryName(path), folder, StringComparison.OrdinalIgnoreCase)
+                && !_files.Contains(path, StringComparer.OrdinalIgnoreCase))
+                _files.Add(path);
+        PaintFiles();
+        _input.Focus();
+    }
+
+    /// <summary>Lo adjuntado, para las pruebas.</summary>
+    internal IReadOnlyList<string> Files => _files;
+
+    /// <summary>Los adjuntos sobre la caja: el nombre de cada uno (con su ruta al pasar el mouse) y una × para quitarlo.</summary>
+    void PaintFiles()
+    {
+        _fileRow.Children.Clear();
+        _fileRow.IsVisible = _files.Count > 0;
+        foreach (var file in _files)
+        {
+            var path = file;
+            var name = Ui.Text(Path.GetFileName(path), 12.5, _ink.Text);
+            name.MaxWidth = 240;
+            var remove = Ui.Press(Ui.Text("×", 14, _ink.Secondary), () =>
+            {
+                _files.Remove(path);
+                PaintFiles();
+            }, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, L.T("Quitar {0}", Path.GetFileName(path)));
+            remove.Width = 20;
+            remove.Height = 20;
+            remove.CornerRadius = new CornerRadius(999);
+            remove.Margin = new Thickness(6, 0, 0, 0);
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Icon(AttachIcon, _ink.Secondary, 13, 1.8), name, remove } };
+            var chip = new Border
+            {
+                Background = _ink.Pill,
+                CornerRadius = new CornerRadius(999),
+                Padding = new Thickness(10, 4, 4, 4),
+                Margin = new Thickness(0, 0, 6, 6),
+                Child = content,
+            };
+            ToolTip.SetTip(chip, path);
+            _fileRow.Children.Add(chip);
+        }
+    }
+
+    // ── Voz ─────────────────────────────────────────────────────────────────────────────────
+
+    bool _listening;
+
+    /// <summary>
+    /// Cómo va la voz que pidió el micrófono de la caja (ConsoleLink.ChatVoice): mientras escucha se ve lo que entiende, y
+    /// lo oído queda en la caja, para enviarlo con Intro (o cambiarlo antes).
+    /// </summary>
+    public void Voice(ConsoleMessage message)
+    {
+        if (_chat?.Id != message.Key)
+        {
+            // Escuchaba para otra conversación (se cambió mientras hablaba): el micrófono vuelve a quedar quieto.
+            if (message.Token is ConsoleLink.VoiceHeard or ConsoleLink.VoiceOff) Listening(false);
+            return;
+        }
+        switch (message.Token)
+        {
+            case ConsoleLink.VoiceListening:
+                Listening(true, message.Value is { Length: > 0 } how ? L.T("Escuchando… {0}", how) : L.T("Escuchando…"));
+                break;
+            case ConsoleLink.VoicePartial when message.Value is { Length: > 0 } partial:
+                Listening(true, $"«{partial.Trim()}»");
+                break;
+            case ConsoleLink.VoiceConverting:
+                Listening(true, L.T("Pasando a texto…"));
+                break;
+            case ConsoleLink.VoiceHeard when message.Value is { Length: > 0 } heard:
+                Listening(false);
+                var current = _input.Text?.TrimEnd() ?? "";
+                var text = current.Length == 0 ? heard.Trim() : current + " " + heard.Trim();
+                _input.Text = text;
+                _input.CaretIndex = text.Length;
+                _input.Focus();
+                break;
+            case ConsoleLink.VoiceHeard:
+                Listening(false, L.T("No se entendió nada. Pruebe otra vez, más cerca del micrófono."));
+                break;
+            case ConsoleLink.VoiceOff:
+                Listening(false, message.Value);
+                break;
+        }
+    }
+
+    /// <summary>El micrófono encendido (en el acento) o quieto, y lo que dice al lado: cómo va, un aviso o cómo se envía.</summary>
+    void Listening(bool on, string? note = null)
+    {
+        _listening = on;
+        _mic.Tag = on;
+        _mic.Background = on ? _ink.Pill : Brushes.Transparent;
+        _mic.Child = Icon(MicIcon, on ? _ink.Accent : _ink.Secondary, 17, 1.7);
+        ToolTip.SetTip(_mic, on ? L.T("Terminar") : L.T("Hablar"));
+        _hint.Text = note ?? SendHint;
+        _hint.Foreground = on ? _ink.Accent : note is null ? _ink.Tertiary : _ink.Secondary;
     }
 
     void Ask(string type)
