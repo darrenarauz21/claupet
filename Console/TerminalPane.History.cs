@@ -169,7 +169,8 @@ sealed partial class TerminalPane
 
     /// <summary>
     /// Sigue en una pestaña nueva lo que terminó, en la misma carpeta y con lo escrito en la caja (no se envía solo): Claude
-    /// Code retoma su conversación si la tiene guardada; lo demás abre de nuevo.
+    /// Code retoma su conversación si la tiene guardada; lo demás abre de nuevo. Una pestaña en pausa (volvió al abrir la
+    /// Console) se retoma en ella misma.
     /// </summary>
     internal void Reopen(Tab tab)
     {
@@ -179,6 +180,11 @@ sealed partial class TerminalPane
         {
             if (_ended.Children.OfType<TextBlock>().FirstOrDefault() is { } message)
                 message.Text = L.T("La carpeta «{0}» ya no existe: no se puede abrir de nuevo aquí.", o.Folder);
+            return;
+        }
+        if (tab.Agent.Paused)
+        {
+            ResumePaused(tab);
             return;
         }
         tab.Reopening = true;

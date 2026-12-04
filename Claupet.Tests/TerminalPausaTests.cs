@@ -1,0 +1,76 @@
+using System.Reflection;
+using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+// El proyecto de pruebas también trae WinForms (nombres iguales a los de Avalonia).
+using Panel = Avalonia.Controls.Panel;
+using TextBox = Avalonia.Controls.TextBox;
+using Window = Avalonia.Controls.Window;
+
+namespace Claupet.Tests;
+
+/// <summary>
+/// Al abrir Claupet Console, las pestañas de la última vez vuelven en pausa: con lo de antes, pero sin abrir ningún agente
+/// (abrirlos todos juntos la ponía lenta). Se retoman como una sesión que terminó.
+/// </summary>
+public sealed class TerminalPausaTests
+{
+    [Fact]
+    public void PausarNoAbreElAgente()
+    {
+        using var dir = new TempDir();
+        var agent = new TerminalAgent(new AgentOptions(dir.Path), _ => { });
+        agent.Pause();
+        Assert.True(agent.Paused);
+        Assert.True(agent.Ended); // se ve como una que terminó: con «Retomar la sesión»
+        Assert.False(agent.Running);
+        Assert.Null(agent.ProcessId);
+        agent.Dispose();
+    }
+
+    [Fact]
+    public void LasPestanasDeLaUltimaVezVuelvenEnPausa() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var saved = DataFolder.In("terminal-pestanas.json");
+        File.WriteAllText(saved, JsonSerializer.Serialize(new
+        {
+            Tabs = new[]
+            {
+                new { Folder = dir.Path, Kind = AgentKinds.Claude, ConfigDir = (string?)null, Model = (string?)null, Effort = (string?)null,
+                    Mode = (string?)null, Session = (string?)null, Shell = (string?)null, Distro = (string?)null, Draft = "sigo con esto" },
+            },
+            Current = 0,
+        }));
+        var pane = new TerminalPane();
+        pane.SetInk(Ink.For(true));
+        var window = new Window { Width = 1200, Height = 900, Content = new Panel { Children = { pane } } };
+        window.Show();
+        try
+        {
+            pane.RestoreOpen();
+            var tabs = (System.Collections.IList)typeof(TerminalPane).GetField("_tabs", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(pane)!;
+            for (var i = 0; i < 200 && tabs.Count == 0; i++)
+            {
+                Thread.Sleep(10);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Headless.Frame(window);
+            var tab = Assert.IsType<TerminalPane.Tab>(Assert.Single(tabs));
+            Assert.True(tab.Agent.Paused);
+            Assert.False(tab.Agent.Running); // ningún Claude Code abierto
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(),
+                t => t.IsEffectivelyVisible && t.Text == L.T("En pausa desde que se cerró Claupet Console: lo que escriba no llega hasta retomarla."));
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == L.T("Abrir de nuevo"));
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBox>(), t => t.Text == "sigo con esto");
+        }
+        finally
+        {
+            pane.CloseAll();
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            File.Delete(saved);
+        }
+    });
+}

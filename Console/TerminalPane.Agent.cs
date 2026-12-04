@@ -297,7 +297,10 @@ sealed partial class TerminalPane
         };
         _arrangeComposer = Arrange;
         var resumable = agent.Transcript.SessionId is not null || agent.Options.Resume is not null;
-        _ended = EndedBar(L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla."), claude && resumable ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab));
+        _ended = EndedBar(agent.Paused
+                ? L.T("En pausa desde que se cerró Claupet Console: lo que escriba no llega hasta retomarla.")
+                : L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla."),
+            claude && resumable ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab));
         _ended.IsVisible = agent.Ended;
         width = Bounds.Width > 0 ? Bounds.Width - (_projects.PanelOpen ? _projects.PanelWidth : 0) - 24 : 800;
         Arrange();

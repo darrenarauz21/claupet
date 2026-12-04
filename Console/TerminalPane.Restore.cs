@@ -1,12 +1,14 @@
 namespace Claupet;
 
 using System.Text.Json;
+using Avalonia.Controls;
 using Avalonia.Threading;
 
 /// <summary>
 /// Las pestañas abiertas sobreviven a cerrar Claupet Console: al cerrarla se anotan (carpeta, cuenta, modelo, esfuerzo,
-/// la sesión de Claude Code y lo escrito en la caja) y al abrirla vuelven en el mismo orden. Claude Code retoma su
-/// conversación con --resume y con lo de antes a la vista; las terminales y los otros agentes abren de nuevo en su carpeta.
+/// la sesión de Claude Code y lo escrito en la caja) y al abrirla vuelven en el mismo orden, en pausa: con lo de antes a la
+/// vista, pero sin abrir ningún agente (abrirlos todos juntos hacía lenta la Console). Cada una se retoma al pedirlo, como
+/// una sesión que terminó: Claude Code con --resume; los otros agentes, de nuevo en su carpeta. Las terminales abren.
 /// </summary>
 sealed partial class TerminalPane
 {
@@ -113,7 +115,7 @@ sealed partial class TerminalPane
         {
             try { ClaudeHistory.Replay(path!, agent.Transcript); }
             catch (Exception) { }
-            agent.Transcript.Notice(L.T("Sesión retomada al abrir Claupet: lo de arriba es lo de antes. Siga escribiendo abajo."));
+            agent.Transcript.Notice(L.T("Lo de arriba es de antes de cerrar Claupet Console."));
         }
         return agent;
     }
@@ -139,10 +141,25 @@ sealed partial class TerminalPane
         Add(tab);
         // Add deja la caja vacía: lo escrito de esta pestaña vuelve a ella (y se guarda bien al abrir la siguiente).
         _input.Text = tab.Draft;
-        agent.Start();
-        // Con Claude Code vuelve también el modelo del especialista (el esfuerzo ya quedó anotado como el de la pestaña).
-        if (claude && tab.Role is { Agent: AgentKinds.Claude, Model: { } model }) agent.SetModel(model);
+        // En pausa: el agente abre al retomarla (ResumePaused), no ahora.
+        agent.Pause();
         return tab;
+    }
+
+    /// <summary>
+    /// Retoma una pestaña que volvió en pausa: abre su agente en la misma pestaña (Claude Code con --resume) y, con Claude
+    /// Code, vuelve también el modelo del especialista (el esfuerzo ya quedó anotado como el de la pestaña).
+    /// </summary>
+    void ResumePaused(Tab tab)
+    {
+        tab.Agent.Resume();
+        if (tab.Agent.Running && tab.Agent.Options.Kind == AgentKinds.Claude && tab.Role is { Agent: AgentKinds.Claude, Model: { } model })
+            tab.Agent.SetModel(model);
+        if (tab != _current) return;
+        // Si después termina, la franja dice eso y no «en pausa».
+        if (_ended.Children.OfType<TextBlock>().FirstOrDefault() is { } message)
+            message.Text = L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla.");
+        FocusInput();
     }
 
     /// <summary>
