@@ -75,7 +75,7 @@ static class Answers
             return new AssistantResult(apology, null, null, null, null, Spoken: apology, By: new AnswerSource(Engine.None, "Open-Meteo"));
         if (result is null)
             return failed ?? (localMissing
-                ? new AssistantResult("", null, null, null, L.T("El modelo local no está descargado: descárguelo en Claupet Console › Respuestas."))
+                ? new AssistantResult("", null, null, null, L.T("El modelo local no está descargado: descárguelo en Claupet Console › Asistente."))
                 : new AssistantResult(L.T("No te entendí bien. ¿Me lo dices de otra forma? (・_・?)"), null, null, null, null,
                     By: new AnswerSource(Engine.None, L.T(Instant))));
         // Lo entendió el modelo local aunque responda la app: cuenta como suyo.

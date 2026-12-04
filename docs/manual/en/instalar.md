@@ -96,7 +96,7 @@ Since version 2.3.0, Claupet looks for new versions on its own.
 
 1. Once a day it checks the latest version published on GitHub (without signing in anywhere).
 2. If there's a newer one, it tells you once: "Claupet X is available". The row also stays in
-   **Settings › System**.
+   **Settings › General**.
 3. Choose **Download and install…**. Claupet tells you how big it is and asks you to confirm.
 4. It downloads the signature first and then the file, and checks that the signature is Claupet's, for
    that file and that version. If anything doesn't match, it deletes it and installs nothing.
@@ -108,7 +108,7 @@ Since version 2.3.0, Claupet looks for new versions on its own.
    close it and open it again.
 
 > [!TIP]
-> If you'd rather update by hand, turn off **Check for updates** in **Settings › System** (in Claupet
+> If you'd rather update by hand, turn off **Check for updates** in **Settings › General** (in Claupet
 > Console). Nothing is ever installed without asking you.
 
 > [!NOTE]
@@ -126,7 +126,7 @@ Since version 2.3.0, Claupet looks for new versions on its own.
 
 **macOS and Linux**
 
-1. In Claupet Console, open **Settings › System** and use **Remove hook and start at login › Remove…**.
+1. In Claupet Console, open **Settings › General** and use **Remove hook and start at login › Remove…**.
 2. Quit Claupet from the icon's menu.
 3. Delete the app:
    - **macOS:** `Claupet` from **Applications**.

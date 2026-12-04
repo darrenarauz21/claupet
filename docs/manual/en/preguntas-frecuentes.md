@@ -76,7 +76,7 @@ Claude Code. Automatic configuration (PAC) isn't read.
 ### Permission notifications don't reach me
 
 1. Check that **Settings › Alerts › Notifications** is on.
-2. In Claupet Console, use **Settings › System › Permission notifications (hook) › Set up…** and apply.
+2. In Claupet Console, use **Settings › General › Permission notifications (hook) › Set up…** and apply.
 3. If nothing changes, use **Copy diagnostics** and look in the result for:
 
 | It says | What it means |
@@ -145,7 +145,7 @@ is missing, check that it's installed.
 
 ### It doesn't tell me about new versions
 
-- Check that **Settings › System › Check for updates** is on. It checks once a day.
+- Check that **Settings › General › Check for updates** is on. It checks once a day.
 - Versions before 2.3.0 don't check on their own: install the latest one by hand from
   [Releases](https://github.com/darrenarauz21/claupet/releases).
 
@@ -177,7 +177,7 @@ the cursor close.
 
 ## How to get help
 
-1. In **Settings › System**, press **Copy diagnostics**.
+1. In **Settings › General**, press **Copy diagnostics**.
 2. Open an [issue on GitHub](https://github.com/darrenarauz21/claupet/issues) and paste the result, along with
    what happened and your system.
 

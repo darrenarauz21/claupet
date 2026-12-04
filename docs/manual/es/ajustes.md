@@ -6,7 +6,7 @@ Cada sección de Ajustes y qué hace cada opción, en el orden en que aparecen.
 
 **En esta página:** [Dónde están](#dónde-están-los-ajustes) · [General](#general) · [Avisos](#avisos) ·
 [Apariencia](#apariencia) · [Mascota](#mascota) · [Asistente](#asistente) · [Respuestas](#respuestas) ·
-[Extensiones](#extensiones) · [Isla](#isla) · [Cuentas](#cuentas) · [Consumo](#consumo) · [Sistema](#sistema) ·
+[Extensiones](#extensiones) · [Isla](#isla) · [Cuentas](#cuentas) · [Consumo](#consumo) ·
 [Terminal](#terminal)
 
 ## Dónde están los ajustes
@@ -14,7 +14,7 @@ Cada sección de Ajustes y qué hace cada opción, en el orden en que aparecen.
 | Lugar | Cómo se abre | Qué trae |
 |---|---|---|
 | **Ajustes rápidos** | El engranaje del pie de la ventana del ícono, o **Ajustes…** en su menú. | Lo de todos los días, en cinco pestañas: Avisos, Apariencia, Asistente, Isla y Sistema. |
-| **Claupet Console** | **Ajustes** en el riel, o **Todos los ajustes › Abrir** al pie de los rápidos. | Todo, en secciones. |
+| **Claupet Console** | **Ajustes** en el riel, o **Todos los ajustes › Abrir** al pie de los rápidos. | Todo, en secciones. Arriba de la lista, el campo **Buscar en Ajustes** encuentra cualquier opción. |
 
 <p align="center">
   <img src="../../capturas/manual/ajustes.png" alt="Los ajustes de Claupet en Claupet Console" width="720">
@@ -22,6 +22,10 @@ Cada sección de Ajustes y qué hace cada opción, en el orden en que aparecen.
 
 En las tablas, 🪟 marca lo que solo está en Claupet Console. Las opciones que su sistema todavía no tiene no
 aparecen; una sección que queda vacía dice «Todavía no está disponible en este sistema.».
+
+**Buscar en Ajustes** está arriba de la lista de secciones de Claupet Console. Haga clic en el campo, o pulse
+Ctrl+K dentro de Ajustes: la búsqueda se abre sobre el campo, con los resultados debajo. Al elegir uno, lo lleva a
+esa opción y la resalta un momento. Ctrl+Mayús+K busca en toda la Console.
 
 ## General
 
@@ -33,6 +37,26 @@ El idioma, el inicio de Claupet y sus accesos directos.
 | **Iniciar con Windows** / **Iniciar con el sistema** | Abre Claupet al encender el equipo. |
 | **Accesos directos › En el menú Inicio** 🪟 | *Windows.* Un acceso que abre Claupet Console (encendido de entrada). |
 | **Accesos directos › En el escritorio** 🪟 | *Windows.* Lo mismo, en el escritorio. |
+
+### Hook y diagnóstico
+
+El hook de permisos y el diagnóstico.
+
+| Opción | Qué hace |
+|---|---|
+| **Avisos de permisos (hook) › Configurar…** 🪟 | Abre el asistente de configuración. |
+| **Si algo no funciona › Copiar diagnóstico** | Copia un resumen, sin correos ni tokens, para pedir ayuda. |
+| **Quitar hook e inicio con Windows › Quitar…** 🪟 | Quita los hooks de Claude Code y el inicio con el sistema. |
+
+### Actualizaciones
+
+Las versiones nuevas.
+
+| Opción | Qué hace |
+|---|---|
+| **Versión instalada** 🪟 | La versión que corre. |
+| **Buscar actualizaciones** 🪟 | Una vez al día, en GitHub. Nada se instala sin preguntarle. |
+| **Claupet X está disponible** | Aparece con una versión nueva: **Descargar e instalar…**, el avance o **Reiniciar ahora**. |
 
 ## Avisos
 
@@ -48,26 +72,31 @@ Cómo le avisa Claupet cuando una sesión termina o necesita algo.
 
 ## Apariencia
 
-El color de la app, sus temas y la mascota que la acompaña.
+El color y la letra de la app, y sus temas.
 
 | Opción | Qué hace |
 |---|---|
 | **Color** | Terracota, Océano, Bosque, Lavanda, Rosa o Grafito. Elegir uno quita el tema propio. |
-| **Mascota** | Clásica, Chibi, Dokki, Gemma o Ciel; o solo una animación al actualizar: Asterisco, Puntos o Ninguna. |
-| **Tamaño de la mascota** | Pequeño, Mediano, Normal o Grande. |
+| **Texto › Letra** 🪟 | La fuente de toda Claupet Console: cualquiera instalada, o **La del tema** (de entrada), que usa la del tema. |
+| **Texto › Tamaño** 🪟 | 90 %, 100 % (de entrada), 110 % o 125 %. Agranda toda la ventana de la Console, con los íconos, como el zoom de un navegador. |
 | **Temas** 🪟 | Las tarjetas de sus temas propios. Tocar una la elige; su menú **⋯** la exporta o la elimina. |
 | **Tema nuevo** 🪟 | Describa un tema y pulse **Crear**: Claude lo diseña. |
 | **Calidad** 🪟 | Rápida (Sonnet), Media (Opus) o Alta (Fable). Si la cuenta no tiene ese modelo, usa el siguiente. |
 | **Importar un tema** 🪟 | Trae un tema exportado (`.json`). |
 
-Más detalles en [Las mascotas](mascotas.md#colores-y-temas).
+La letra de la Terminal, la del código, sigue en **Ajustes › Terminal**. Más detalles en
+[Las mascotas](mascotas.md#colores-y-temas).
 
 ## Mascota
 
-Lo que hace la mascota en el escritorio. Las filas aparecen con **Mascota en el escritorio** encendida.
+Qué personaje es la mascota, cómo se ve y qué hace en el escritorio. Las filas desde **Mascota en el escritorio**
+aparecen con esa opción encendida. En los ajustes rápidos, **Mascota** y **Tamaño de la mascota** siguen en la
+pestaña Apariencia.
 
 | Opción | Qué hace |
 |---|---|
+| **Mascota** | Clásica, Chibi, Dokki, Gemma o Ciel; o solo una animación al actualizar: Asterisco, Puntos o Ninguna. |
+| **Tamaño de la mascota** | Pequeño, Mediano, Normal o Grande. |
 | **Mascota en el escritorio** | La mascota vive sobre sus ventanas. |
 | **En todos los escritorios** 🪟 | Le sigue al cambiar de escritorio virtual (en macOS, de Espacio). |
 | **Gestos del flujo (lo que hace la sesión)** 🪟 | Muestra cada paso: lee, busca, teclea, construye. Apagado, baila mientras trabaja. |
@@ -82,7 +111,7 @@ Lo que hace la mascota en el escritorio. Las filas aparecen con **Mascota en el 
 
 ## Asistente
 
-El chat con la mascota, la voz y las teclas.
+El chat con la mascota, las respuestas, la voz y las teclas.
 
 | Opción | Qué hace |
 |---|---|
@@ -91,18 +120,8 @@ El chat con la mascota, la voz y las teclas.
 | **Cuenta que responde** 🪟 | Con qué cuenta de Claude Code. |
 | **Carpeta de las tareas** 🪟 | Dónde se abren las sesiones de las tareas que el asistente encarga a Claude Code. |
 | **Analizar los archivos que le suelte** 🪟 | Resume los archivos que suelta sobre la mascota. |
-| **Permisos** 🪟 | Un interruptor por capacidad (capturas, agendar, notas, recordatorios, ventanas, equipo, brillo, estado, portapapeles, carpetas). Apagado: se pregunta la primera vez. |
-| **Micrófono** | Hablarle con la voz. Descarga el modelo Whisper la primera vez. |
-| **Tecla para hablar** 🪟 | Ctrl derecho (de entrada), Alt derecho, Mayús derecha u otra grabada. |
-| **Leer las respuestas en voz alta** | Las respuestas suenan. |
-| **Voz** 🪟 | Femenina o Masculina (la voz de Claupet) o la del sistema. |
-| **Atajo del chat** 🪟 | *Windows.* Ctrl+Alt+Espacio, u otra combinación grabada. |
-| **Tecla Copilot** 🪟 | *Windows.* La tecla Copilot abre el chat o, con el micrófono, escucha. |
-| **Atajos de teclado › Ver…** 🪟 | *Windows.* La lista de atajos y si alguno está en uso por otra app. |
 
-Más detalles en [Asistente y voz](asistente-y-voz.md).
-
-## Respuestas
+### Respuestas
 
 🪟 *Solo en Claupet Console.* Quién responde cada pregunta: sin IA, el modelo local o la nube.
 
@@ -113,11 +132,26 @@ Más detalles en [Asistente y voz](asistente-y-voz.md).
 | **Tarjeta gráfica** | *Windows.* Automático, Siempre o Nunca. |
 | **Liberar la memoria tras** | *Windows.* Los minutos sin uso tras los que el modelo local suelta la memoria. |
 | **Nube** | El modelo de la nube que se usa. |
-| **Modo** | Por defecto, Ahorro de tokens, Solo en este equipo o Personalizado (con una fila por tipo de pregunta). |
-| **Pasar al siguiente motor** | Hasta dónde sigue una pregunta que no se entendió. |
+| **Quién responde primero › Modo** | Por defecto, Ahorro de tokens, Solo en este equipo o Personalizado (con una fila por tipo de pregunta). |
+| **Si no entiende › Pasar al siguiente motor** | Hasta dónde sigue una pregunta que no se entendió. |
 | **Mostrar quién respondió** | Un chip debajo de cada respuesta. |
-| **Mi ciudad** | Para el clima: por la IP, la ubicación de Windows o una ciudad escrita. |
-| **Esta semana, sin la nube** | Cuántas respuestas no gastaron tokens. |
+| **Clima › Mi ciudad** | Para el clima: por la IP, la ubicación de Windows o una ciudad escrita. |
+| **Ahorro › Esta semana, sin la nube** | Cuántas respuestas no gastaron tokens. |
+
+### Permisos, voz y teclas
+
+| Opción | Qué hace |
+|---|---|
+| **Permisos** 🪟 | Un interruptor por capacidad (capturas, agendar, notas, recordatorios, ventanas, equipo, brillo, estado, portapapeles, carpetas). Apagado: se pregunta la primera vez. |
+| **Micrófono** | Hablarle con la voz. Descarga el modelo Whisper la primera vez. |
+| **Tecla para hablar** 🪟 | Ctrl derecho (de entrada), Alt derecho, Mayús derecha u otra grabada. |
+| **Leer las respuestas en voz alta** | Las respuestas suenan. |
+| **Voz** 🪟 | Femenina o Masculina (la voz de Claupet) o la del sistema. |
+| **Atajo del chat** 🪟 | *Windows.* Ctrl+Alt+Espacio, u otra combinación grabada. |
+| **Tecla Copilot** 🪟 | *Windows.* La tecla Copilot abre el chat o, con el micrófono, escucha. |
+| **Atajos de teclado › Ver…** 🪟 | *Windows.* La lista de atajos y si alguno está en uso por otra app. |
+
+Más detalles en [Asistente y voz](asistente-y-voz.md).
 
 ## Extensiones
 
@@ -169,19 +203,6 @@ tardar unos segundos); después, cada minuto, solo lo nuevo.
 El costo aparece solo si el agente lo escribe: OpenCode, en dólares; Copilot CLI, en solicitudes premium. Claude
 Code, Codex y Gemini CLI no lo escriben, y Claupet no lo estima. Solo cuentan los agentes que se siguen en
 [Cuentas](#cuentas).
-
-## Sistema
-
-El hook de permisos, el diagnóstico y las versiones nuevas.
-
-| Opción | Qué hace |
-|---|---|
-| **Avisos de permisos (hook) › Configurar…** 🪟 | Abre el asistente de configuración. |
-| **Si algo no funciona › Copiar diagnóstico** | Copia un resumen, sin correos ni tokens, para pedir ayuda. |
-| **Quitar hook e inicio con Windows › Quitar…** 🪟 | Quita los hooks de Claude Code y el inicio con el sistema. |
-| **Versión instalada** 🪟 | La versión que corre. |
-| **Buscar actualizaciones** 🪟 | Una vez al día, en GitHub. Nada se instala sin preguntarle. |
-| **Claupet X está disponible** | Aparece con una versión nueva: **Descargar e instalar…**, el avance o **Reiniciar ahora**. |
 
 ## Terminal
 

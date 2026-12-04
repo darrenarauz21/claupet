@@ -9,7 +9,8 @@ namespace Claupet;
 /// <summary>
 /// El historial de los agentes que no son Claude Code, preguntándoselo a cada uno por su protocolo (así no depende de
 /// dónde ni cómo guarda sus sesiones): Codex con thread/list (app-server) y Gemini CLI, Copilot CLI y OpenCode con
-/// session/list (ACP), si lo anuncian. Se abre el agente, se pregunta, se cierra. Solo las de esa carpeta.
+/// session/list (ACP), si lo anuncian. Se abre el agente, se pregunta, se cierra. Solo las de esa carpeta, y solo a los
+/// agentes que ya guardaron alguna sesión en este equipo; nunca abre el navegador.
 /// </summary>
 static partial class AgentHistory
 {
@@ -20,11 +21,14 @@ static partial class AgentHistory
     /// <summary>Las sesiones de ese agente en esa carpeta, la más reciente primero; vacío si no está o no sabe listarlas.</summary>
     public static async Task<IReadOnlyList<PastSession>> ListAsync(string kind, string folder, CancellationToken cancel = default)
     {
-        if (kind == AgentKinds.Claude) return [];
+        if (kind == AgentKinds.Claude || !HasSessions(kind)) return [];
         var driver = AgentKinds.Driver(kind, new AgentTranscript());
         var options = new AgentOptions(folder, Kind: kind);
         if (driver.Start(options) is not { } start) return [];
         start.WorkingDirectory = Directory.Exists(folder) ? folder : start.WorkingDirectory;
+        // Solo se pregunta: si el agente quiere iniciar sesión, que falle en vez de abrir el navegador (Gemini CLI lo abría
+        // con cada sesión nueva de la Terminal cuando no tenía la de Google).
+        start.Environment["NO_BROWSER"] = "true";
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         limit.CancelAfter(Limit);
         using var process = new Process { StartInfo = start };
@@ -50,6 +54,13 @@ static partial class AgentHistory
             Assistant.Kill(process);
         }
     }
+
+    /// <summary>
+    /// Si el agente guardó alguna sesión en este equipo (Agents.LastWrite: solo mira fechas de archivos). Sin ninguna no hay
+    /// qué listar y no se abre: un agente instalado y sin usar puede no tener la sesión iniciada. folders: para las pruebas.
+    /// </summary>
+    internal static bool HasSessions(string kind, Func<string, string>? folders = null) =>
+        Agents.LastWrite(new AgentAccount { Kind = kind, Folder = (folders ?? Agents.DefaultFolder)(kind) }) is not null;
 
     static async Task<IReadOnlyList<PastSession>> AcpAsync(Rpc rpc, string kind, string folder, JsonElement init, CancellationToken cancel)
     {

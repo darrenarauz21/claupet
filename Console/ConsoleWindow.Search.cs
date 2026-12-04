@@ -9,8 +9,9 @@ using Avalonia.Threading;
 /// </summary>
 sealed partial class ConsoleWindow
 {
-    /// <summary>Ctrl+K en Ajustes.</summary>
-    void OpenSettingsSearch() => _search.Open(_ink, L.T("Buscar en Ajustes"), SettingsPicks(global: false));
+    /// <summary>Ctrl+K en Ajustes, o un clic en «Buscar en Ajustes»: la búsqueda se abre encima de ese campo.</summary>
+    void OpenSettingsSearch() => _search.Open(_ink, L.T("Buscar en Ajustes"), SettingsPicks(global: false),
+        _mode == Mode.Settings && _searchField is { IsEffectivelyVisible: true } field ? field : null);
 
     /// <summary>Ctrl+Shift+K en cualquier sección.</summary>
     void OpenGlobalSearch()

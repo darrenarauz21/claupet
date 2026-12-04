@@ -16,7 +16,7 @@ Sume a Claupet voces, mascotas, sonidos, habilidades y asistentes de otros, en p
 | Qué | Para qué |
 |---|---|
 | **Habilidades** | Comandos `/…` en el chat de la mascota, la isla y la Console, y reacciones a avisos, sesiones o archivos soltados. |
-| **Mascotas** | Un personaje nuevo para elegir en **Apariencia › Mascota**. |
+| **Mascotas** | Un personaje nuevo para elegir en **Ajustes › Mascota**. |
 | **Voces y sonidos** | Otro estilo de voz o de sonidos para los avisos. |
 | **Voz a texto** | Otro motor para el micrófono, en lugar de Whisper. |
 | **Texto a voz** | Otra voz para leer las respuestas, en lugar de la de Claupet. |

@@ -104,6 +104,8 @@ sealed partial class AgentTranscript
                     think = Add(new AgentBlock { Kind = AgentBlockKind.Think, Id = Json.Str(u, "messageId") ?? "", Open = true }, changed);
                 }
                 think.Append(thought);
+                // ACP no cuenta los tokens de lo que piensa: se estiman por el largo (unos 4 caracteres por token).
+                think.Tokens = (think.Text.Length + 3) / 4;
                 Touch(think, changed);
                 break;
             case "tool_call" or "tool_call_update":
@@ -220,10 +222,21 @@ sealed partial class AgentTranscript
         var path = u.TryGetProperty("locations", out var locations) && locations.ValueKind == JsonValueKind.Array
             ? locations.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.Object).Select(l => Json.Str(l, "path")).FirstOrDefault(p => p is not null)
             : null;
-        path ??= AcpString(input["path"]) ?? AcpString(input["fileName"]);
+        // OpenCode manda «cmd» en vez de «command» en algunos comandos.
+        if (tool == "Bash" && input["command"] is null && AcpString(input["cmd"]) is { } cmd) input["command"] = cmd;
+        // De un comando o una búsqueda, la ubicación es la carpeta donde corre o donde busca (OpenCode manda la de
+        // trabajo): no es el archivo del paso, que se nombra por el comando o el patrón.
+        if (tool is "Bash" or "Grep") return AcpTitled(input, u, tool);
+        path ??= AcpString(input["path"]) ?? AcpString(input["filePath"]) ?? AcpString(input["fileName"]);
         if (path is null && u.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array)
             path = content.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object && Json.Str(p, "type") == "diff").Select(p => Json.Str(p, "path")).FirstOrDefault(p => p is not null);
         if (path is not null && input["file_path"] is null) input["file_path"] = path;
+        return AcpTitled(input, u, tool);
+    }
+
+    /// <summary>El título del paso como descripción y, si no hay comando, como comando (Gemini CLI no manda rawInput).</summary>
+    static JsonObject AcpTitled(JsonObject input, JsonElement u, string? tool)
+    {
         if (Json.Str(u, "title") is { Length: > 0 } title)
         {
             if (input["description"] is null) input["description"] = title;

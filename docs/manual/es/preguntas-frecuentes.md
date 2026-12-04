@@ -76,7 +76,7 @@ La configuración automática (PAC) no se lee.
 ### No me llegan los avisos de permisos
 
 1. Revise que **Ajustes › Avisos › Notificaciones** esté encendido.
-2. En Claupet Console, use **Ajustes › Sistema › Avisos de permisos (hook) › Configurar…** y aplique.
+2. En Claupet Console, use **Ajustes › General › Avisos de permisos (hook) › Configurar…** y aplique.
 3. Si sigue igual, use **Copiar diagnóstico** y busque en el resultado:
 
 | Dice | Qué significa |
@@ -145,7 +145,7 @@ falta uno, revise que esté instalado.
 
 ### No me avisa de las versiones nuevas
 
-- Revise que **Ajustes › Sistema › Buscar actualizaciones** esté encendido. Mira una vez al día.
+- Revise que **Ajustes › General › Buscar actualizaciones** esté encendido. Mira una vez al día.
 - Las versiones anteriores a la 2.3.0 no buscan solas: instale la última a mano desde
   [Releases](https://github.com/darrenarauz21/claupet/releases).
 
@@ -176,7 +176,7 @@ Con Wayland, la isla solo ve el cursor mientras está sobre una app de X11, y pu
 
 ## Cómo pedir ayuda
 
-1. En **Ajustes › Sistema**, pulse **Copiar diagnóstico**.
+1. En **Ajustes › General**, pulse **Copiar diagnóstico**.
 2. Abra un [issue en GitHub](https://github.com/darrenarauz21/claupet/issues) y pegue el resultado, con lo
    que pasó y su sistema.
 

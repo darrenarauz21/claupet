@@ -88,6 +88,8 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
     public string CanvasKey { get; } = CanvasAgentModel.NewKey();
     public IReadOnlyList<string> Models => [.. _models.Select(m => m.Id)];
     public IReadOnlyList<string> Modes => CodexModes;
+    /// <summary>Codex no anuncia comandos de barra en su protocolo: la lista queda vacía.</summary>
+    public IReadOnlyList<AgentCommand> Commands => [];
 
     /// <summary>Los esfuerzos del modelo elegido (o el de la sesión), según model/list.</summary>
     public IReadOnlyList<string> Efforts => ModelInfo(_model ?? transcript.Model) is { } model && model.Efforts.Count > 0 ? model.Efforts : DefaultEfforts;

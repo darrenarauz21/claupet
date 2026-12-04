@@ -45,7 +45,7 @@ La mascota responde corto, a su manera y con su personalidad; la isla y la Conso
 
 ## Quién responde cada pregunta
 
-En Claupet Console, **Ajustes › Respuestas** reparte las preguntas entre tres motores:
+En Claupet Console, **Ajustes › Asistente › Respuestas** reparte las preguntas entre tres motores:
 
 | Motor | Qué es | Gasta tokens |
 |---|---|:---:|
@@ -85,7 +85,7 @@ un error a Opus. **Cuenta que responde** elige con qué cuenta de Claude Code.
 *Solo en Windows.* Un modelo pequeño (Qwen3.5) que corre en su equipo, responde lo simple sin gastar tokens y
 funciona sin internet.
 
-1. En **Ajustes › Respuestas › Modelo local**, elija el tamaño:
+1. En **Ajustes › Asistente › Modelo local**, elija el tamaño:
 
    | Modelo | Descarga | Memoria al responder |
    |---|---|---|

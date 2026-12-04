@@ -1,6 +1,7 @@
 namespace Claupet;
 
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -20,8 +21,27 @@ sealed partial class ConsoleWindow : Window
 {
     enum Mode { Chat, Terminal, Editor, Canvas, Projects, Specialists, Settings }
 
+    /// <summary>
+    /// La letra y el tamaño elegidos (Ajustes › Apariencia). Primero que todo: la letra tiene que estar puesta antes de
+    /// armar el resto de la ventana.
+    /// </summary>
+    readonly ConsoleText _text = LoadText();
+
+    static ConsoleText LoadText()
+    {
+        var text = ConsoleText.Load();
+        Ink.ChosenFont = text.Font;
+        return text;
+    }
+
     readonly ConsoleClient _client = new();
     readonly Grid _root = new() { RowDefinitions = new RowDefinitions("48,*") };
+    /// <summary>El tamaño del texto: agranda toda la ventana (ConsoleText.Scale).</summary>
+    readonly LayoutTransformControl _zoom = new();
+    /// <summary>Las secciones como llegan de la bandeja; _pages les suma la letra y el tamaño (ConsoleText.With).</summary>
+    IReadOnlyList<SettingsPage> _trayPages = [];
+    /// <summary>El campo «Buscar en Ajustes» de arriba de la lista: Ctrl+K abre la búsqueda encima de él.</summary>
+    Control? _searchField;
     readonly Grid _body = new() { ColumnDefinitions = new ColumnDefinitions("60,210,*"), Margin = new Thickness(0, 0, 10, 10) };
     readonly Border _header = new();
     readonly Border _rail = new();
@@ -104,7 +124,7 @@ sealed partial class ConsoleWindow : Window
         _mode = ConsoleApp.Files.Count > 0 ? Mode.Editor : _openSession is not null ? Mode.Terminal : section is null ? Mode.Chat : Mode.Settings;
         // Ajustes › Consumo es de la Console, no una sección de la bandeja («Ver detalle» en Uso).
         _usageSettings = section == ConsoleLink.Usage;
-        _section = section is null || _usageSettings ? "general" : section;
+        _section = section is null || _usageSettings ? "general" : SettingsPages.Section(section);
         Title = "Claupet Console";
         Icon = Ui.LogoIcon();
         Width = 1080;
@@ -121,7 +141,12 @@ sealed partial class ConsoleWindow : Window
         _scroll.Content = new Border { Child = _view, Padding = new Thickness(32, 28, 32, 32) };
         // La columna ocupa lo que haya, hasta 700 (las tarjetas no se encogen a lo que dicen sus filas).
         _scroll.SizeChanged += (_, e) => _view.Width = Math.Clamp(e.NewSize.Width - 64, 0, 700);
-        _view.Action += (key, value) => _client.Send(new ConsoleMessage { Type = ConsoleLink.Action, Key = key, Value = value });
+        _view.Action += (key, value) =>
+        {
+            // La letra y el tamaño son de la Console: no van a la bandeja.
+            if (key is ConsoleText.FontKey or ConsoleText.ScaleKey) TextOptions(key);
+            else _client.Send(new ConsoleMessage { Type = ConsoleLink.Action, Key = key, Value = value });
+        };
         _view.Navigate += Select;
         // El ✦ de Canvas le pide el cambio a un agente de la Terminal; si no había ninguno, se ve la Terminal para enviarlo.
         // El chat de la mesa de diseño habla con las sesiones de la Terminal sin salir de Canvas.
@@ -257,7 +282,9 @@ sealed partial class ConsoleWindow : Window
         // La búsqueda va encima de todo, también de la barra de arriba.
         Grid.SetRowSpan(_search, 2);
         _root.Children.Add(_search);
-        Content = _root;
+        _zoom.Child = _root;
+        _zoom.LayoutTransform = new ScaleTransform(_text.Scale, _text.Scale);
+        Content = _zoom;
         Render(rebuild: true);
         _editor.RestoreSession();
         foreach (var file in ConsoleApp.Files) _editor.Open(file);
@@ -273,7 +300,7 @@ sealed partial class ConsoleWindow : Window
         PropertyChanged += (_, e) =>
         {
             // Maximizada, Windows deja una parte fuera de la pantalla: se compensa para que no se corte.
-            if (e.Property == WindowStateProperty) _root.Margin = WindowState == WindowState.Maximized ? OffScreenMargin : default;
+            if (e.Property == WindowStateProperty) _zoom.Margin = WindowState == WindowState.Maximized ? OffScreenMargin : default;
             // El fondo animado no se mueve si no se ve.
             if (e.Property == WindowStateProperty || e.Property == IsVisibleProperty)
                 _scene.Paused = WindowState == WindowState.Minimized || !IsVisible;
@@ -380,7 +407,8 @@ sealed partial class ConsoleWindow : Window
                     rebuild = true;
                 }
                 rebuild |= _pages.Count == 0;
-                _pages = message.Pages ?? [];
+                _trayPages = message.Pages ?? [];
+                _pages = _text.With(_trayPages);
                 if (rebuild) Render(rebuild: true);
                 else (_stateGuard ??= new PressGuard(_aside, () => Render(false))).Run();
                 break;
@@ -401,7 +429,7 @@ sealed partial class ConsoleWindow : Window
                     _usageSettings = true;
                     Render(rebuild: true);
                 }
-                else if (message.Key is { Length: > 0 } section && _pages.Any(p => p.Id == section))
+                else if (message.Key is { Length: > 0 } asked && SettingsPages.Section(asked) is var section && _pages.Any(p => p.Id == section))
                 {
                     _terminalSettings = _usageSettings = false;
                     var moved = section != _section;
@@ -566,6 +594,7 @@ sealed partial class ConsoleWindow : Window
     {
         _sectionsShown = key;
         _sections.Children.Clear();
+        _sections.Children.Add(_searchField = SettingsSearchField());
         foreach (var page in _pages.Where(p => p.Parent is null))
         {
             var id = page.Id;
@@ -593,14 +622,77 @@ sealed partial class ConsoleWindow : Window
         usage.Padding = new Thickness(12, 0);
         usage.CornerRadius = new CornerRadius(12);
         if (_usageSettings) usage.Background = _ink.Pill;
-        // Sistema va siempre al final: Consumo y la Terminal, justo antes.
-        var system = _pages.Where(p => p.Parent is null).ToList().FindIndex(p => p.Id == SystemSection);
-        _sections.Children.Insert(system < 0 ? _sections.Children.Count : system, terminal);
-        _sections.Children.Insert(system < 0 ? _sections.Children.Count - 1 : system, usage);
+        // Al final, Consumo y la Terminal (Sistema quedó dentro de General).
+        _sections.Children.Add(usage);
+        _sections.Children.Add(terminal);
     }
 
-    /// <summary>La sección que cierra la lista de Ajustes (SettingsPages.MachinePage).</summary>
-    const string SystemSection = "sistema";
+    /// <summary>
+    /// «Buscar en Ajustes», arriba de la lista: al tocarlo (o con Ctrl+K) se abre la búsqueda justo encima, con los
+    /// resultados debajo; elegir uno lleva a su fila.
+    /// </summary>
+    Control SettingsSearchField()
+    {
+        var lens = PlanPanel.Icon(SearchPalette.Lens, _ink.Tertiary, 15, 1.9);
+        lens.Margin = new Thickness(0, 0, 8, 0);
+        var hint = Ui.Text(L.T("Buscar en Ajustes"), 13.5, _ink.Tertiary);
+        var keys = new Border
+        {
+            Background = _ink.Pill,
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(6, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = Ui.Text("Ctrl K", 11, _ink.Secondary, family: Ink.Mono),
+        };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { lens } };
+        Grid.SetColumn(hint, 1);
+        row.Children.Add(hint);
+        Grid.SetColumn(keys, 2);
+        row.Children.Add(keys);
+        var field = Ui.Press(row, OpenSettingsSearch, (b, on) => b.BorderBrush = on ? _ink.Secondary : _ink.Hairline, L.T("Buscar en Ajustes"));
+        field.Background = _ink.Raised;
+        field.BorderBrush = _ink.Hairline;
+        field.BorderThickness = new Thickness(1);
+        field.CornerRadius = new CornerRadius(10);
+        field.Height = 36;
+        field.Padding = new Thickness(10, 0);
+        field.Margin = new Thickness(0, 0, 0, 10);
+        return field;
+    }
+
+    /// <summary>Las opciones de la letra o del tamaño (de la Console): al elegir, se guarda y se ve en toda la ventana.</summary>
+    void TextOptions(string key)
+    {
+        var anchor = _view.AnchorFor(key) ?? _main;
+        if (key == ConsoleText.FontKey)
+        {
+            List<DropList.Entry> fonts = [new("", L.T("La del tema"), Selected: _text.Font is null)];
+            fonts.AddRange(Ink.Families().Select(f => new DropList.Entry(f, f, Selected: string.Equals(f, _text.Font, StringComparison.OrdinalIgnoreCase))));
+            DropList.Show(anchor, _ink, fonts, picked =>
+            {
+                if (picked is null) return;
+                _text.Font = picked.Length == 0 ? null : picked;
+                _text.Save();
+                Ink.ChosenFont = _text.Font;
+                // Todo se arma de nuevo con la letra nueva (como al cambiar de tema).
+                _heading.FontFamily = Ink.Display;
+                _ink = Ink.For(IsDark());
+                _pages = _text.With(_trayPages);
+                Render(rebuild: true);
+            });
+            return;
+        }
+        DropList.Show(anchor, _ink, ConsoleText.Scales.Select(s => new DropList.Entry(s.ToString(CultureInfo.InvariantCulture),
+            ConsoleText.ScaleLabel(s), Selected: s == _text.Scale)).ToList(), picked =>
+        {
+            if (picked is null || !double.TryParse(picked, NumberStyles.Float, CultureInfo.InvariantCulture, out var scale)) return;
+            _text.Scale = ConsoleText.Nearest(scale);
+            _text.Save();
+            _zoom.LayoutTransform = new ScaleTransform(_text.Scale, _text.Scale);
+            _pages = _text.With(_trayPages);
+            Render(rebuild: false);
+        });
+    }
 
     /// <summary>Arrastrar el borde cambia el ancho de la lista (entre TerminalProjects.MinWidth y MaxWidth); al soltar, se guarda.</summary>
     void Grip()

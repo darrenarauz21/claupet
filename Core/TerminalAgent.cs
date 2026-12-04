@@ -107,6 +107,8 @@ sealed partial class AgentTranscript
     public string? Model { get; private set; }
     /// <summary>Los modelos que ofrece Claude Code en esta sesión (la respuesta a initialize); null hasta que responde.</summary>
     public IReadOnlyList<ClaudeModel>? Offered { get; private set; }
+    /// <summary>Los comandos de barra («/») que anunció el agente en esta sesión; vacío hasta que los diga.</summary>
+    public IReadOnlyList<AgentCommand> Commands { get; private set; } = [];
     public string? Cwd { get; private set; }
     public string? PermissionMode { get; private set; }
     /// <summary>El modo con el que abrió la sesión: el configurado en Claude Code si Claupet no le pidió otro.</summary>
@@ -224,6 +226,12 @@ sealed partial class AgentTranscript
                 Cwd = Json.Str(r, "cwd") ?? Cwd;
                 PermissionMode = Json.Str(r, "permissionMode") ?? PermissionMode;
                 SessionMode ??= PermissionMode;
+                // Los comandos de barra de la sesión (/model, /compact, los del proyecto…): los menús los muestran tal cual.
+                if (r.TryGetProperty("slash_commands", out var slash) && AgentCommands.Parse(slash) is { Count: > 0 } commands) Commands = commands;
+                break;
+            case "commands_changed" when r.TryGetProperty("commands", out var updated) && AgentCommands.Parse(updated) is { Count: > 0 } list:
+                // A mitad de la sesión (skills o comandos que aparecen al trabajar en una carpeta): la lista nueva reemplaza la de antes.
+                Commands = list;
                 break;
             case "thinking_tokens":
                 // Antes del bloque de lo que pensó (o sin mensajes parciales) llega solo la cuenta de tokens.
@@ -735,6 +743,28 @@ sealed class TerminalAgent : IDisposable
 
     /// <summary>Terminó o no pudo abrir: no va a responder más (distinto de «todavía no arrancó»).</summary>
     public bool Ended { get; internal set; }
+
+    /// <summary>
+    /// Volvió al abrir Claupet Console y espera a que la retomen: no arrancó (no gasta un proceso) y se ve como terminada,
+    /// con «Retomar la sesión». Resume la arranca.
+    /// </summary>
+    public bool Paused { get; private set; }
+
+    /// <summary>La deja en pausa sin abrir el agente (las pestañas que vuelven al abrir la Console).</summary>
+    public void Pause()
+    {
+        if (_process is not null) return;
+        Paused = Ended = true;
+    }
+
+    /// <summary>Arranca la sesión en pausa: Start (si no abre, queda terminada con su aviso) y avisa del cambio.</summary>
+    public void Resume()
+    {
+        if (!Paused) return;
+        Paused = Ended = false;
+        Start();
+        Changed?.Invoke([]);
+    }
 
     /// <summary>El proceso de la sesión (para el panel de procesos), mientras corre.</summary>
     public int? ProcessId => _process is { HasExited: false } process ? process.Id : null;

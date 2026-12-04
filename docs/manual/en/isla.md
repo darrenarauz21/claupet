@@ -32,7 +32,7 @@ Up to four at a time, and they stay put while the cursor is over them. A click o
 
 > [!IMPORTANT]
 > The **Needs your permission** notification depends on a hook Claupet adds to Claude Code (with a backup of
-> your `settings.json`). If you don't get them, use **Settings › System › Permission notifications (hook) ›
+> your `settings.json`). If you don't get them, use **Settings › General › Permission notifications (hook) ›
 > Set up…**.
 
 ## The island

@@ -215,9 +215,15 @@ static class SettingsPages
 {
     public static IReadOnlyList<SettingsPage> Build(SettingsState s) =>
     [
-        GeneralPage(s), NoticesPage(s), LooksPage(s), MascotPage(s), AssistantPage(s), AnswersPage(s), ExtensionsPage(s),
-        IslandPage(s), AccountsPage(s), SkillsPage(s), MachinePage(s),
+        GeneralPage(s), NoticesPage(s), LooksPage(s), MascotPage(s), AssistantPage(s), ExtensionsPage(s),
+        IslandPage(s), AccountsPage(s), SkillsPage(s),
     ];
+
+    /// <summary>
+    /// La sección de un id, también de los de antes: Respuestas quedó dentro de Asistente y Sistema dentro de General (los
+    /// enlaces y las pruebas que los nombran siguen llegando).
+    /// </summary>
+    public static string Section(string id) => id switch { "respuestas" => "asistente", "sistema" => "general", _ => id };
 
     /// <summary>Las claves de Ajustes › Skills: el interruptor de las de Claupet, agregar (la ruta en Value), abrir y quitar.</summary>
     public const string SkillBundledKey = "skill-claupet:", SkillAddKey = "skill-add", SkillOpenKey = "skill-open:", SkillRemoveKey = "skill-remove:",
@@ -253,7 +259,9 @@ static class SettingsPages
                 Switch(L.T("En el escritorio"), "desktoplink", s.DesktopShortcut),
                 Note(L.T("Abren Claupet Console, como cualquier app; si Claupet no estaba abierto, lo abren también.")),
             }.Select(Full));
-        return new("general", L.T("General"), L.T("El idioma, el inicio de Claupet y sus accesos directos."), "Sistema", rows);
+        rows.AddRange(MachineRows(s));
+        return new("general", L.T("General"), L.T("El idioma, el inicio de Claupet, sus accesos directos, el hook de permisos y las versiones nuevas."),
+            "Sistema", rows);
     }
 
     static SettingsPage NoticesPage(SettingsState s) => new("avisos", L.T("Avisos"), L.T("Cómo le avisa Claupet cuando una sesión termina o necesita algo."), "Avisos",
@@ -270,10 +278,8 @@ static class SettingsPages
         List<SettingsRow> rows = [new(RowKind.Choice, L.T("Color"), "palette", s.Palette, Swatch: true)];
         if (custom is not null)
             rows.Add(Full(Note(L.T("Ahora manda el tema «{0}»: al elegir un color, se quita.", custom.Name))));
-        rows.Add(Choice(L.T("Mascota"), "mascot", s.Mascot));
-        if (s.Has(PlatformFeatures.MascotSize)) rows.Add(Choice(L.T("Tamaño de la mascota"), "size", s.MascotSize));
         if (s.CustomThemesHere) rows.AddRange(ThemeRows(s, custom).Select(Full));
-        return new("apariencia", L.T("Apariencia"), L.T("El color de la app, sus temas y la mascota que la acompaña."), "Apariencia", rows);
+        return new("apariencia", L.T("Apariencia"), L.T("El color de la app, sus temas, la letra y el tamaño del texto."), "Apariencia", rows);
     }
 
     /// <summary>
@@ -310,7 +316,9 @@ static class SettingsPages
 
     static SettingsPage MascotPage(SettingsState s)
     {
-        List<SettingsRow> rows = [Switch(L.T("Mascota en el escritorio"), "desk", s.DesktopMascot)];
+        List<SettingsRow> rows = [Choice(L.T("Mascota"), "mascot", s.Mascot)];
+        if (s.Has(PlatformFeatures.MascotSize)) rows.Add(Choice(L.T("Tamaño de la mascota"), "size", s.MascotSize));
+        rows.Add(Switch(L.T("Mascota en el escritorio"), "desk", s.DesktopMascot));
         if (s.DesktopMascot)
             rows.AddRange(new[]
             {
@@ -335,7 +343,7 @@ static class SettingsPages
                 foreach (var agent in agents)
                     rows.Add(Full(Choice(L.T("Mascota de {0}", agent.Label), "agentpet:" + agent.Kind, agent.Pet)));
         }
-        return new("mascota", L.T("Mascota"), L.T("Lo que hace la mascota en el escritorio."), "Apariencia", rows);
+        return new("mascota", L.T("Mascota"), L.T("Cuál es, su tamaño y lo que hace en el escritorio."), "Apariencia", rows);
     }
 
     static SettingsPage AssistantPage(SettingsState s)
@@ -352,6 +360,7 @@ static class SettingsPages
             }.Select(Full));
             if (s.Has(PlatformFeatures.FileDrops)) rows.Add(Full(Switch(L.T("Analizar los archivos que le suelte"), "drops", s.AnalyzeDrops)));
         }
+        rows.AddRange(AnswerRows(s).Select(Full));
         // Lo que hace en el equipo (captura, calendario, ventanas…) se pide desde el chat o la isla: un interruptor por capacidad.
         if ((s.Chat || s.Island) && s.Has(PlatformFeatures.Actions))
         {
@@ -384,15 +393,16 @@ static class SettingsPages
                 rows.Add(Full(Switch(s.Mic ? L.T("Tecla Copilot: chat y voz") : L.T("Tecla Copilot: abre el chat"), "copilot", s.CopilotKey)));
             rows.Add(Full(Link(L.T("Atajos de teclado"), L.T("Ver…"), "shortcuts")));
         }
-        if (rows.Count == 0) rows.Add(NotHere());
-        return new("asistente", L.T("Asistente"), L.T("El chat con la mascota, la voz y las teclas."), "Asistente", rows);
+        return new("asistente", L.T("Asistente"), L.T("El chat con la mascota, quién responde cada pregunta, la voz y las teclas."), "Asistente", rows);
     }
 
-    static SettingsPage AnswersPage(SettingsState s)
+    /// <summary>Quién responde cada pregunta (sin IA, el modelo local o la nube), dentro de Asistente.</summary>
+    static List<SettingsRow> AnswerRows(SettingsState s)
     {
         List<SettingsRow> rows =
         [
-            Caption(L.T("Motores")),
+            Caption(L.T("Respuestas")),
+            Note(L.T("Quién responde cada pregunta: sin IA, el modelo local o la nube.")),
             Info(L.T("Sin IA"), L.T("Siempre activo · 0 tokens")),
         ];
         if (s.Has(PlatformFeatures.LocalModel))
@@ -424,7 +434,7 @@ static class SettingsPages
         ]);
         if (s.SavedDetail.Length > 0) rows.Add(Note(s.SavedDetail));
         rows.Add(Note(L.T("Sin IA no gasta tokens ni sale del equipo, salvo el clima (Open-Meteo, y la ubicación por la IP con ipwho.is). Internet, archivos y tareas van siempre a la nube.")));
-        return new("respuestas", L.T("Respuestas"), L.T("Quién responde cada pregunta: sin IA, el modelo local o la nube."), null, rows);
+        return rows;
     }
 
     /// <summary>
@@ -509,10 +519,12 @@ static class SettingsPages
         return new("skills", L.T("Skills"), L.T("Lo que Claude Code sabe hacer además: instrucciones que usa cuando vienen al caso."), null, rows);
     }
 
-    static SettingsPage MachinePage(SettingsState s)
+    /// <summary>El hook de permisos, el diagnóstico y las versiones nuevas, al final de General.</summary>
+    static List<SettingsRow> MachineRows(SettingsState s)
     {
         List<SettingsRow> rows =
         [
+            Caption(L.T("Hook y diagnóstico")),
             Full(Link(L.T("Avisos de permisos (hook)"), L.T("Configurar…"), "setup")),
             Link(L.T("Si algo no funciona"), L.T("Copiar diagnóstico"), "diag"),
             Full(Link(OperatingSystem.IsWindows() ? L.T("Quitar hook e inicio con Windows") : L.T("Quitar hook e inicio con el sistema"),
@@ -534,6 +546,6 @@ static class SettingsPages
                 rows.Add(s.UpdateAction.Length > 0 ? row : Full(row));
             }
         }
-        return new("sistema", L.T("Sistema"), L.T("El hook de permisos, el diagnóstico y las versiones nuevas."), "Sistema", rows);
+        return rows;
     }
 }

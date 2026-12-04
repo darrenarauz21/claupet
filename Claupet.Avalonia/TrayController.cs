@@ -665,7 +665,7 @@ sealed partial class TrayController
     {
         if (notice == _updateNotice)
         {
-            _ = OpenConsoleAsync("sistema");
+            _ = OpenConsoleAsync("general");
             return;
         }
         if (notice.SessionId is { } id) View.FocusSession(id);
@@ -948,7 +948,7 @@ sealed partial class TrayController
         if (localMissing)
         {
             if (!relaunch) _ = DownloadLocalModelAsync();
-            lines.Add(L.T("El modelo local se descarga en segundo plano; el avance está en Claupet Console › Respuestas."));
+            lines.Add(L.T("El modelo local se descarga en segundo plano; el avance está en Claupet Console › Asistente."));
         }
         PushSettings();
 
