@@ -227,6 +227,34 @@ public sealed class AcpDriverTests
     }
 
     [Fact]
+    public void ElComandoDeOpenCodeSeNombraPorElComandoYNoPorLaCarpetaDeTrabajo()
+    {
+        var s = Gemini();
+        s.Ask("lista");
+        // OpenCode: al empezar, sin entrada; la ubicación de un comando es la carpeta donde corre.
+        s.Feed(Update("""{"sessionUpdate":"tool_call","toolCallId":"oc-1","status":"pending","title":"bash","kind":"execute","rawInput":{},"locations":[]}"""));
+        s.Feed(Update("""{"sessionUpdate":"tool_call_update","toolCallId":"oc-1","status":"in_progress","title":"git status","kind":"execute","rawInput":{"command":"git status","description":"Muestra el estado","cwd":"C:\\proyecto"},"locations":[{"path":"C:\\proyecto"}]}"""));
+        var step = s.Transcript.Blocks[^1];
+        Assert.Equal("Bash", step.Tool);
+        Assert.Equal("git status", step.Text);
+
+        // Una búsqueda se nombra por el patrón, no por la carpeta donde busca.
+        s.Feed(Update("""{"sessionUpdate":"tool_call","toolCallId":"oc-2","status":"in_progress","title":"grep","kind":"search","rawInput":{"pattern":"TODO","path":"C:\\proyecto"},"locations":[{"path":"C:\\proyecto"}]}"""));
+        Assert.Equal("TODO", s.Transcript.Blocks[^1].Text);
+    }
+
+    [Fact]
+    public void LoQuePiensaUnAgenteAcpEstimaSusTokens()
+    {
+        var s = Gemini();
+        s.Ask("piensa");
+        s.Feed(Update("""{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Primero miro el archivo "}}"""));
+        s.Feed(Update("""{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"y luego lo cambio."}}"""));
+        var think = Assert.Single(s.Transcript.Blocks, b => b.Kind == AgentBlockKind.Think);
+        Assert.Equal(11, think.Tokens);
+    }
+
+    [Fact]
     public void ElAvisoDeModoDeGeminiNoEsRespuesta()
     {
         var s = Gemini();

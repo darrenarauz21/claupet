@@ -142,6 +142,12 @@ public sealed class AgentsTests
             $$"""{"sessionId":"ffff0000","projectHash":"h1","startTime":"{{Iso(noon.AddDays(-2))}}","lastUpdated":"{{Iso(noon.AddDays(-2))}}"}""",
             $$$"""{"id":"g9","timestamp":"{{{Iso(noon.AddDays(-2))}}}","type":"gemini","content":"","tokens":{"input":9,"output":999,"cached":0,"total":1008}}"""));
 
+        // La que Gemini CLI guarda solo al abrirse (al listar su historial): nada más que su contexto; no es una sesión.
+        dir.Write("gemini/tmp/demo/chats/session-2026-10-29T17-00-eeee0000.jsonl", string.Join("\n",
+            $$"""{"sessionId":"eeee0000","projectHash":"h1","startTime":"{{At(-5)}}","lastUpdated":"{{At(-5)}}","kind":"main"}""",
+            $$"""{"id":"ctx","timestamp":"{{At(-5)}}","type":"user","content":[{"text":"<session_context>\nThis is the Gemini CLI."}]}""",
+            $$$"""{"$set":{"lastUpdated":"{{{At(-5)}}}"}}"""));
+
         // Lo que no es un chat no se lee ni ocupa el lugar de las sesiones; un .jsonl sin una línea entendible no se entiende.
         dir.Write("gemini/tmp/demo/logs.json", "[]");
         dir.Write("gemini/tmp/demo/chats/session-2026-10-29T16-30-abcd1234.jsonl.unreadable-1", "{rota");
