@@ -245,7 +245,7 @@ sealed partial class EditorPane
     void ShowGroupList(EditorGroup group, Control pill, bool rename)
     {
         CloseGroupList();
-        if (TopLevel.GetTopLevel(this)?.Content is not Panel host) return;
+        if (Ui.Host(this) is not { } host) return;
         var popup = new Popup
         {
             PlacementTarget = pill,

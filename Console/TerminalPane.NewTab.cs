@@ -60,7 +60,7 @@ sealed partial class TerminalPane
             return;
         }
         anchor ??= _addButton is { } add && TopLevel.GetTopLevel(add) is not null && add.IsEffectivelyVisible ? add : this;
-        if (TopLevel.GetTopLevel(anchor)?.Content is not Panel host) return;
+        if (Ui.Host(anchor) is not { } host) return;
 
         var recents = TerminalRecents.Load();
         var where = folder is not null && Directory.Exists(folder) ? folder

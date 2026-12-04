@@ -716,7 +716,7 @@ sealed class SpecialistsPane : Panel
     /// <summary>El color y el ícono, en una tarjeta que flota bajo el ícono grande.</summary>
     void ShowLooks(Control anchor, Specialist s)
     {
-        if (TopLevel.GetTopLevel(anchor)?.Content is not Panel host) return;
+        if (Ui.Host(anchor) is not { } host) return;
         var popup = new Popup { PlacementTarget = anchor, Placement = PlacementMode.BottomEdgeAlignedLeft, VerticalOffset = 6, IsLightDismissEnabled = true, ShouldUseOverlayLayer = true };
         var body = new StackPanel { Spacing = 2 };
         void Draw()
