@@ -62,6 +62,8 @@ sealed class ChatPane : Grid
     {
         RowDefinitions = new RowDefinitions("56,*,Auto");
         _scroll.Content = new Border { Child = _messages, Padding = new Thickness(24, 8, 24, 24) };
+        // Sin mensajes, el saludo va al medio de lo que hay sobre la caja (no arriba, con un hueco hasta la caja).
+        _scroll.SizeChanged += (_, e) => { if (_empty is Grid holder) holder.MinHeight = EmptyHeight(e.NewSize.Height); };
         // Intro envía y Mayús+Intro hace otra línea: se atiende antes de que el cuadro ponga el salto.
         _input.AddHandler(KeyDownEvent, OnInputKey, RoutingStrategies.Tunnel);
         // Pegar (Ctrl+V o el menú de la caja): un texto largo entra como «[Texto #1 · 240 líneas]» y va entero al enviar.
@@ -471,10 +473,22 @@ sealed class ChatPane : Grid
         _ => language,
     };
 
-    /// <summary>Una conversación sin mensajes: qué es (la rápida lo dice la bandeja) y qué se puede hacer.</summary>
+    /// <summary>
+    /// Para empezar, lo que el asistente sabe responder (el clima, el uso y el estado del equipo, sin gastar tokens; un
+    /// recordatorio): al tocar uno queda en la caja, para enviarlo con Intro o cambiarlo antes.
+    /// </summary>
+    static readonly string[] Starters = ["¿Qué clima hará hoy?", "¿Cuánto llevo usado de Claude?", "¿Cómo está el equipo?", "Recuérdame revisar el correo a las 5"];
+
+    /// <summary>Lo que mide el lugar del saludo: el alto de la conversación, sin su relleno de arriba y de abajo.</summary>
+    static double EmptyHeight(double scroll) => Math.Max(0, scroll - 40);
+
+    /// <summary>
+    /// Una conversación sin mensajes: qué es (la rápida lo dice la bandeja) y con qué empezar, al medio de lo que hay sobre
+    /// la caja.
+    /// </summary>
     Control Empty(string? about)
     {
-        var panel = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 96, 0, 0), MaxWidth = 420 };
+        var panel = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 820 };
         panel.Children.Add(new AppLogo { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center });
         panel.Children.Add(new TextBlock
         {
@@ -490,11 +504,34 @@ sealed class ChatPane : Grid
             Text = about ?? L.T("Esta conversación se guarda en este equipo y queda en la lista de la izquierda."),
             FontFamily = Ink.Sans,
             FontSize = 13.5,
-            Foreground = _ink.Tertiary,
+            Foreground = _ink.Secondary,
+            MaxWidth = 480,
             TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
         });
-        return panel;
+        var starters = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, ItemsAlignment = WrapPanelItemsAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+        foreach (var starter in Starters) starters.Children.Add(Starter(L.T(starter)));
+        panel.Children.Add(starters);
+        return new Grid { MinHeight = EmptyHeight(_scroll.Bounds.Height), Children = { panel } };
+    }
+
+    /// <summary>Un pedido para empezar: al tocarlo queda en la caja, con el cursor al final.</summary>
+    Control Starter(string text)
+    {
+        var chip = Ui.Press(Ui.Text(text, 13, _ink.Text), () =>
+        {
+            _input.Text = text;
+            _input.CaretIndex = text.Length;
+            _input.Focus();
+        }, (b, on) => b.Background = on ? _ink.Pill : _ink.Raised, text);
+        chip.Background = _ink.Raised;
+        chip.BorderBrush = _ink.Hairline;
+        chip.BorderThickness = new Thickness(1);
+        chip.CornerRadius = new CornerRadius(999);
+        chip.Padding = new Thickness(14, 8);
+        chip.Margin = new Thickness(4);
+        return chip;
     }
 
     // ── Cuadro para escribir ────────────────────────────────────────────────────────────────
@@ -524,23 +561,18 @@ sealed class ChatPane : Grid
         foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
             _input.Resources[key] = _ink.Tertiary;
 
-        var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
-        var attach = Round(AttachIcon, L.T("Adjuntar un archivo"), () => { }, enabled: false);
-        tools.Children.Add(attach);
-        var mic = Round(MicIcon, L.T("Hablar"), () => { }, enabled: false);
-        Grid.SetColumn(mic, 1);
-        tools.Children.Add(mic);
+        // Sin los botones de adjuntar y de micrófono mientras no hacen nada (se veían apagados, como rotos).
+        var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var hint = Ui.Text(L.T("Intro envía · Mayús+Intro, otra línea"), 12, _ink.Tertiary);
         hint.HorizontalAlignment = HorizontalAlignment.Right;
         hint.Margin = new Thickness(0, 0, 10, 0);
-        Grid.SetColumn(hint, 2);
         tools.Children.Add(hint);
         _send = Ui.Press(Icon(SendIcon, Brushes.Black, 16, 2.2), Submit, null, L.T("Enviar"));
         _send.Width = 36;
         _send.Height = 36;
         _send.CornerRadius = new CornerRadius(999);
         _send.Background = _ink.Accent;
-        Grid.SetColumn(_send, 3);
+        Grid.SetColumn(_send, 1);
         tools.Children.Add(_send);
 
         var card = new StackPanel { Spacing = 6 };
