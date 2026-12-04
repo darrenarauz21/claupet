@@ -695,7 +695,8 @@ sealed record AgentOptions(string Folder, string? ConfigDir = null, string? Mode
 /// </summary>
 sealed class TerminalAgent : IDisposable
 {
-    readonly AgentOptions _options;
+    /// <summary>Con qué se abre: el modelo, el esfuerzo y el modo elegidos sin el agente abierto quedan aquí (SetModel…).</summary>
+    AgentOptions _options;
     readonly Action<Action> _post;
     readonly IAgentDriver _driver;
     readonly System.Collections.Concurrent.ConcurrentQueue<string> _lines = new();
@@ -918,22 +919,31 @@ sealed class TerminalAgent : IDisposable
     /// <summary>El esfuerzo de la sesión: el elegido al abrirla o el último que se cambió.</summary>
     public string? Effort { get; private set; }
 
-    /// <summary>Cambia el modelo para los turnos que siguen (null: el de la cuenta). La respuesta llega por la transcripción.</summary>
+    /// <summary>
+    /// Cambia el modelo para los turnos que siguen (null: el de la cuenta). La respuesta llega por la transcripción. Sin
+    /// el agente abierto (en pausa al volver a abrir la Console, o terminado), queda para cuando abra: antes se perdía.
+    /// </summary>
     public void SetModel(string? model)
     {
         if (Running) Write(_driver.SetModel(model));
+        else _options = _options with { Model = model };
     }
 
+    /// <summary>El modo de permisos; sin el agente abierto, queda para cuando abra.</summary>
     public void SetPermissionMode(string mode)
     {
-        if (Running && _driver.Modes.Contains(mode)) Write(_driver.SetMode(mode));
+        if (!_driver.Modes.Contains(mode)) return;
+        if (Running) Write(_driver.SetMode(mode));
+        else _options = _options with { PermissionMode = mode };
     }
 
+    /// <summary>El esfuerzo; sin el agente abierto, queda para cuando abra (--effort).</summary>
     public void SetEffort(string effort)
     {
-        if (!Running || !_driver.Efforts.Contains(effort)) return;
+        if (!_driver.Efforts.Contains(effort)) return;
         Effort = effort;
-        Write(_driver.SetEffort(effort));
+        if (Running) Write(_driver.SetEffort(effort));
+        else _options = _options with { Effort = effort };
     }
 
     /// <summary>Corta el turno en curso (como Esc en la TUI). La sesión sigue abierta.</summary>
