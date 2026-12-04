@@ -6,7 +6,7 @@ Every section of Settings and what each option does, in the order they appear.
 
 **On this page:** [Where they are](#where-to-find-settings) · [General](#general) · [Alerts](#alerts) ·
 [Appearance](#appearance) · [Pet](#pet) · [Assistant](#assistant) · [Answers](#answers) ·
-[Extensions](#extensions) · [Island](#island) · [Accounts](#accounts) · [Consumption](#consumption) · [System](#system) ·
+[Extensions](#extensions) · [Island](#island) · [Accounts](#accounts) · [Consumption](#consumption) ·
 [Terminal](#terminal)
 
 ## Where to find settings
@@ -14,7 +14,7 @@ Every section of Settings and what each option does, in the order they appear.
 | Place | How to open it | What's in it |
 |---|---|---|
 | **Quick settings** | The gear at the bottom of the icon's window, or **Settings…** in its menu. | The everyday ones, in five tabs: Alerts, Appearance, Assistant, Island and System. |
-| **Claupet Console** | **Settings** on the rail, or **All settings › Open** at the bottom of quick settings. | Everything, in sections. |
+| **Claupet Console** | **Settings** on the rail, or **All settings › Open** at the bottom of quick settings. | Everything, in sections. At the top of the list, the **Search settings** field finds any option. |
 
 <p align="center">
   <img src="../../capturas/manual/ajustes.png" alt="Claupet's settings in Claupet Console" width="720">
@@ -22,6 +22,10 @@ Every section of Settings and what each option does, in the order they appear.
 
 In the tables, 🪟 marks what's only in Claupet Console. Options your system doesn't have yet don't appear; a
 section left empty says "Not available on this system yet."
+
+**Search settings** is at the top of the section list in Claupet Console. Click the field, or press Ctrl+K inside
+Settings: the search opens over the field, with the results below. Choosing one takes you to that option and
+highlights it for a moment. Ctrl+Shift+K searches the whole Console.
 
 ## General
 
@@ -33,6 +37,26 @@ The language, how Claupet starts and its shortcuts.
 | **Start with Windows** / **Start at login** | Opens Claupet when you turn on your computer. |
 | **Shortcuts › In the Start menu** 🪟 | *Windows.* A shortcut that opens Claupet Console (on by default). |
 | **Shortcuts › On the desktop** 🪟 | *Windows.* The same, on the desktop. |
+
+### Hook and diagnostics
+
+The permission hook and diagnostics.
+
+| Option | What it does |
+|---|---|
+| **Permission notifications (hook) › Set up…** 🪟 | Opens the setup assistant. |
+| **If something isn't working › Copy diagnostics** | Copies a summary, without emails or tokens, so you can ask for help. |
+| **Remove hook and Windows startup › Remove…** 🪟 | Removes the Claude Code hooks and starting with the system. |
+
+### Updates
+
+New versions.
+
+| Option | What it does |
+|---|---|
+| **Installed version** 🪟 | The version that's running. |
+| **Check for updates** 🪟 | Once a day, on GitHub. Nothing is installed without asking you. |
+| **Claupet X is available** | Shows up when there's a new version: **Download and install…**, the progress or **Restart now**. |
 
 ## Alerts
 
@@ -48,26 +72,30 @@ How Claupet lets you know when a session finishes or needs something.
 
 ## Appearance
 
-The app's color, your themes and the pet that keeps you company.
+The app's color and font, and your themes.
 
 | Option | What it does |
 |---|---|
 | **Color** | Terracotta, Ocean, Forest, Lavender, Rose or Graphite. Picking one removes your own theme. |
-| **Pet** | Classic, Chibi, Dokki, Gemma or Ciel; or just a refresh animation: Asterisk, Dots or None. |
-| **Pet size** | Small, Medium, Normal or Large. |
+| **Text › Font** 🪟 | The font of all of Claupet Console: any installed one, or **The theme's** (by default), which uses the theme's font. |
+| **Text › Size** 🪟 | 90 %, 100 % (default), 110 % or 125 %. It enlarges the whole Console window, icons included, like a browser's zoom. |
 | **Themes** 🪟 | The cards for your own themes. Tapping one selects it; its **⋯** menu exports or deletes it. |
 | **New theme** 🪟 | Describe a theme and press **Create**: Claude designs it. |
 | **Quality** 🪟 | Fast (Sonnet), Medium (Opus) or High (Fable). If the account doesn't have that model, it uses the next one. |
 | **Import a theme** 🪟 | Brings in an exported theme (`.json`). |
 
-More details in [The pets](mascotas.md#colors-and-themes).
+The Terminal's code font stays in **Settings › Terminal**. More details in
+[The pets](mascotas.md#colors-and-themes).
 
 ## Pet
 
-What the pet does on the desktop. These rows appear when **Desktop pet** is on.
+What the pet looks like and does on the desktop. Rows from **Desktop pet** down appear when that option is on.
+In quick settings, **Pet** and **Pet size** are still in the Appearance tab.
 
 | Option | What it does |
 |---|---|
+| **Pet** | Classic, Chibi, Dokki, Gemma or Ciel; or just a refresh animation: Asterisk, Dots or None. |
+| **Pet size** | Small, Medium, Normal or Large. |
 | **Desktop pet** | The pet lives on top of your windows. |
 | **On every desktop** 🪟 | Follows you when you switch virtual desktops (Spaces on macOS). |
 | **Flow gestures (what the session is doing)** 🪟 | Shows each step: reading, searching, typing, building. Off, it dances while working. |
@@ -82,7 +110,7 @@ What the pet does on the desktop. These rows appear when **Desktop pet** is on.
 
 ## Assistant
 
-The chat with the pet, the voice and the keys.
+The chat with the pet, the answers, the voice and the keys.
 
 | Option | What it does |
 |---|---|
@@ -91,18 +119,8 @@ The chat with the pet, the voice and the keys.
 | **Answering account** 🪟 | Which Claude Code account answers. |
 | **Task folder** 🪟 | Where sessions open for the tasks the assistant hands to Claude Code. |
 | **Analyze files you drop on it** 🪟 | Summarizes files you drop on the pet. |
-| **Permissions** 🪟 | One switch per capability (screenshots, calendar, notes, reminders, windows, computer, brightness, status, clipboard, folders). Off: it asks the first time. |
-| **Microphone** | Talk to it with your voice. Downloads the Whisper model the first time. |
-| **Push-to-talk key** 🪟 | Right Ctrl (default), Right Alt, Right Shift or another one you record. |
-| **Read answers aloud** | Answers are spoken. |
-| **Voice** 🪟 | Female or Male (Claupet's voice) or the system one. |
-| **Chat shortcut** 🪟 | *Windows.* Ctrl+Alt+Space, or another combination you record. |
-| **Copilot key** 🪟 | *Windows.* The Copilot key opens the chat or, with the microphone on, listens. |
-| **Keyboard shortcuts › View…** 🪟 | *Windows.* The list of shortcuts, and whether another app is using any of them. |
 
-More details in [Assistant and voice](asistente-y-voz.md).
-
-## Answers
+### Answers
 
 🪟 *Claupet Console only.* Who answers each question: no AI, the local model or the cloud.
 
@@ -113,11 +131,26 @@ More details in [Assistant and voice](asistente-y-voz.md).
 | **Graphics card** | *Windows.* Automatic, Always or Never. |
 | **Free the memory after** | *Windows.* Minutes without use before the local model frees the memory. |
 | **Cloud** | The cloud model to use. |
-| **Mode** | Default, Token saver, Only on this computer or Custom (with a row per type of question). |
-| **Pass to the next engine** | How far a question goes when it isn't understood. |
+| **Who answers first › Mode** | Default, Token saver, Only on this computer or Custom (with a row per type of question). |
+| **If it doesn't understand › Pass to the next engine** | How far a question goes when it isn't understood. |
 | **Show who answered** | A chip below each answer. |
-| **My city** | For the weather: by IP, the Windows location or a city you type. |
-| **This week, without the cloud** | How many answers didn't spend tokens. |
+| **Weather › My city** | For the weather: by IP, the Windows location or a city you type. |
+| **Savings › This week, without the cloud** | How many answers didn't spend tokens. |
+
+### Permissions, voice and keys
+
+| Option | What it does |
+|---|---|
+| **Permissions** 🪟 | One switch per capability (screenshots, calendar, notes, reminders, windows, computer, brightness, status, clipboard, folders). Off: it asks the first time. |
+| **Microphone** | Talk to it with your voice. Downloads the Whisper model the first time. |
+| **Push-to-talk key** 🪟 | Right Ctrl (default), Right Alt, Right Shift or another one you record. |
+| **Read answers aloud** | Answers are spoken. |
+| **Voice** 🪟 | Female or Male (Claupet's voice) or the system one. |
+| **Chat shortcut** 🪟 | *Windows.* Ctrl+Alt+Space, or another combination you record. |
+| **Copilot key** 🪟 | *Windows.* The Copilot key opens the chat or, with the microphone on, listens. |
+| **Keyboard shortcuts › View…** 🪟 | *Windows.* The list of shortcuts, and whether another app is using any of them. |
+
+More details in [Assistant and voice](asistente-y-voz.md).
 
 ## Extensions
 
@@ -170,19 +203,6 @@ take a few seconds); after that, every minute, only what's new.
 The cost only shows up if the agent writes it: OpenCode, in dollars; Copilot CLI, in premium requests. Claude Code,
 Codex and Gemini CLI don't write it, and Claupet doesn't estimate it. Only the agents followed in
 [Accounts](#accounts) count.
-
-## System
-
-The permission hook, diagnostics and new versions.
-
-| Option | What it does |
-|---|---|
-| **Permission notifications (hook) › Set up…** 🪟 | Opens the setup assistant. |
-| **If something isn't working › Copy diagnostics** | Copies a summary, without emails or tokens, so you can ask for help. |
-| **Remove hook and Windows startup › Remove…** 🪟 | Removes the Claude Code hooks and starting with the system. |
-| **Installed version** 🪟 | The version that's running. |
-| **Check for updates** 🪟 | Once a day, on GitHub. Nothing is installed without asking you. |
-| **Claupet X is available** | Shows up when there's a new version: **Download and install…**, the progress or **Restart now**. |
 
 ## Terminal
 

@@ -32,7 +32,7 @@ Hay hasta cuatro a la vez, y con el cursor encima no se van. Un clic abre lo que
 
 > [!IMPORTANT]
 > El aviso **Necesita su permiso** depende de un hook que Claupet agrega a Claude Code (con un respaldo de su
-> `settings.json`). Si no le llegan, use **Ajustes › Sistema › Avisos de permisos (hook) › Configurar…**.
+> `settings.json`). Si no le llegan, use **Ajustes › General › Avisos de permisos (hook) › Configurar…**.
 
 ## La isla
 

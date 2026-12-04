@@ -173,7 +173,7 @@ public sealed class UpdatesTests
     [Fact]
     public void BuscarActualizacionesLlevaSuBotonDeRefrescar()
     {
-        var row = SettingsPages.Build(new SettingsState()).Single(p => p.Id == "sistema").Rows.Single(r => r.Key == "updates");
+        var row = SettingsPages.Build(new SettingsState()).Single(p => p.Id == "general").Rows.Single(r => r.Key == "updates");
         var icon = Assert.Single(row.Icons!);
         Assert.Equal(RowIconKind.Refresh, icon.Icon);
         Assert.Equal(SettingsPages.UpdatesNowKey, icon.Key);
@@ -319,12 +319,12 @@ public sealed class UpdatesTests
     public void AjustesSistemaTieneElInterruptorYLaVersionNueva()
     {
         var page = SettingsPages.Build(new SettingsState { UpdateStatus = "Claupet 2.3.0 está disponible", UpdateAction = "Ver la versión nueva" })
-            .Single(p => p.Id == "sistema");
+            .Single(p => p.Id == "general");
         Assert.Contains(page.Rows, r => r is { Kind: RowKind.Switch, Key: "updates", On: true, Place: RowPlace.Console });
         // Con algo que hacer, también en los rápidos.
         Assert.Contains(page.Rows, r => r is { Kind: RowKind.Link, Key: "update", Place: RowPlace.Both });
 
-        var without = SettingsPages.Build(new SettingsState { Features = PlatformFeatures.All & ~PlatformFeatures.Updates }).Single(p => p.Id == "sistema");
+        var without = SettingsPages.Build(new SettingsState { Features = PlatformFeatures.All & ~PlatformFeatures.Updates }).Single(p => p.Id == "general");
         Assert.DoesNotContain(without.Rows, r => r.Key is "updates" or "update");
         Assert.True(new AppSettings().CheckUpdates); // encendido de entrada
     }

@@ -48,7 +48,7 @@ answers.
 
 ## Who answers each question
 
-In Claupet Console, **Settings › Answers** splits questions among three engines:
+In Claupet Console, **Settings › Assistant › Answers** splits questions among three engines:
 
 | Engine | What it is | Uses tokens |
 |---|---|:---:|
@@ -90,7 +90,7 @@ analysis or an error to Opus. **Answering account** picks which Claude Code acco
 *Windows only.* A small model (Qwen3.5) that runs on your computer, answers simple things without spending
 tokens and works offline.
 
-1. In **Settings › Answers › Local model**, choose the size:
+1. In **Settings › Assistant › Local model**, choose the size:
 
    | Model | Download | Memory while answering |
    |---|---|---|

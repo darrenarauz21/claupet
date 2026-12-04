@@ -198,12 +198,12 @@ its review rules and the GitHub server. You use it inside any Terminal tab (pick
 ## Settings
 
 All of Claupet's options, in sections: **General**, **Alerts**, **Appearance**, **Pet**, **Assistant**,
-**Answers**, **Extensions**, **Island**, **Accounts** and **System**, plus **Terminal**. The icon's quick
+**Extensions**, **Island**, **Accounts**, **Skills**, **Consumption** and **Terminal**. The icon's quick
 settings only have the everyday ones; everything is here.
 
 Dropdown lists work with the keyboard too: the arrows, **Enter** to choose and **Esc** to close.
 
-**Ctrl+K** searches every option, in any section: it goes to the option you pick and highlights it for a moment.
+At the top of the section list, the **Search settings** field searches every option: click it, or press Ctrl+K inside Settings. The search opens over the field, with the results below; choosing one takes you to that option and highlights it for a moment.
 
 Every option is explained in [Settings](ajustes.md).
 

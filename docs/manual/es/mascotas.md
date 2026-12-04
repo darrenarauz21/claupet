@@ -41,7 +41,7 @@ la **Clásica**, la criaturita de un color que sigue al color de la app.
 
 ## Cómo elegir su mascota
 
-1. Abra **Ajustes › Apariencia** (en los ajustes rápidos o en Claupet Console).
+1. Abra **Ajustes › Mascota** en Claupet Console, o la pestaña Apariencia de los ajustes rápidos.
 2. En **Mascota**, elija **Clásica**, **Chibi**, **Dokki**, **Gemma** o **Ciel**.
 3. Si quiere, cambie el **Tamaño de la mascota**: Pequeño, Mediano, Normal o Grande.
 

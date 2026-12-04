@@ -116,10 +116,9 @@ public sealed class ClaudeSkillsTests
     }
 
     [Fact]
-    public void LaPaginaDeSkillsEstaSoloEnLaConsoleYSistemaVaAlFinal()
+    public void LaPaginaDeSkillsEstaSoloEnLaConsole()
     {
         var pages = SettingsPages.Build(new SettingsState { Skills = [new("claupet-plan", "Planes", true), new("notas", "Toma notas.", false)] });
-        Assert.Equal("sistema", pages[^1].Id);
         var skills = pages.Single(p => p.Id == "skills");
         Assert.Null(skills.Tab);
         Assert.Contains(skills.Rows, r => r is { Kind: RowKind.Switch, Key: SettingsPages.SkillBundledKey + "claupet-plan", On: true });
@@ -144,7 +143,7 @@ public sealed class RowIconsTests
         var view = new SettingsView();
         var acts = new List<string>();
         view.Action += (key, _) => acts.Add(key);
-        view.Show(pages.Single(p => p.Id == "sistema"), Ink.For(true), rebuild: true);
+        view.Show(pages.Single(p => p.Id == "general"), Ink.For(true), rebuild: true);
         var refresh = view.GetLogicalDescendants().OfType<Avalonia.Controls.Border>()
             .Single(c => Avalonia.Automation.AutomationProperties.GetName(c) == L.T("Buscar ahora"));
         Assert.Equal(L.T("Buscar ahora"), Avalonia.Controls.ToolTip.GetTip(refresh));

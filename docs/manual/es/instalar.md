@@ -95,7 +95,7 @@ Desde la versión 2.3.0, Claupet busca versiones nuevas por su cuenta.
 
 1. Una vez al día mira la última versión publicada en GitHub (sin iniciar sesión en ningún lado).
 2. Si hay una más nueva, le avisa una vez: «Claupet X está disponible». La fila queda también en
-   **Ajustes › Sistema**.
+   **Ajustes › General**.
 3. Elija **Descargar e instalar…**. Claupet le dice cuánto pesa y le pide confirmarlo.
 4. Descarga primero la firma y después el archivo, y comprueba que la firma sea de Claupet, de ese
    archivo y de esa versión. Si algo no coincide, lo borra y no instala nada.
@@ -107,7 +107,7 @@ Desde la versión 2.3.0, Claupet busca versiones nuevas por su cuenta.
    cerrarla y abrirla otra vez.
 
 > [!TIP]
-> Si prefiere actualizar a mano, apague **Buscar actualizaciones** en **Ajustes › Sistema** (en Claupet
+> Si prefiere actualizar a mano, apague **Buscar actualizaciones** en **Ajustes › General** (en Claupet
 > Console). Nada se instala nunca sin preguntarle.
 
 > [!NOTE]
@@ -125,7 +125,7 @@ Desde la versión 2.3.0, Claupet busca versiones nuevas por su cuenta.
 
 **macOS y Linux**
 
-1. En Claupet Console, abra **Ajustes › Sistema** y use **Quitar hook e inicio con el sistema › Quitar…**.
+1. En Claupet Console, abra **Ajustes › General** y use **Quitar hook e inicio con el sistema › Quitar…**.
 2. Salga de Claupet desde el menú del ícono.
 3. Borre la app:
    - **macOS:** `Claupet` de **Aplicaciones**.

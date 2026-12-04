@@ -28,7 +28,7 @@ until you press **Apply**, on the last step.
 | **Startup and alerts** | Starting Claupet with your computer, and notifications. **Apply** is here. |
 
 > [!TIP]
-> Want to see it again? In Claupet Console, **Settings › System › Permission notifications (hook) ›
+> Want to see it again? In Claupet Console, **Settings › General › Permission notifications (hook) ›
 > Set up…** opens the assistant again.
 
 > [!NOTE]
