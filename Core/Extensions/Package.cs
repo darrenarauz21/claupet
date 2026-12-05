@@ -126,6 +126,10 @@ sealed class StagedPackage : IDisposable
             }
             if (manifest is not null && manifest.MinClaupet is { } min && SemVersion.App < min)
                 allErrors.Add(L.T("Necesita Claupet {0} o más nuevo (esta es la {1}).", min, SemVersion.App));
+            // Lo que pide en «requires» y esta app no tiene: se dice qué falta (aunque el autor no haya subido «claupet»).
+            else if (manifest is not null && HostMethods.Missing(manifest.Requires) is { Count: > 0 } missing)
+                allErrors.Add(L.T("Usa funciones que esta versión de Claupet ({0}) no tiene: {1}. Actualice Claupet para instalarla.",
+                    SemVersion.App, string.Join(", ", missing)));
             return new StagedPackage(folder, files, manifest, allErrors, signature);
         }
         catch

@@ -65,10 +65,13 @@ sealed class Supertonic : IDisposable
         return new Voice(Read("style_ttl"), Read("style_dp"));
     }
 
-    /// <summary>Una frase (o un trozo de hasta 300 caracteres) en el idioma de la app, como muestras de -1 a 1.</summary>
-    public float[] Speak(string text, Voice voice)
+    /// <summary>
+    /// Una frase (o un trozo de hasta 300 caracteres) en el idioma de la app, o en language (uno de los 31 de Supertonic 3,
+    /// HostVoice.Languages), como muestras de -1 a 1.
+    /// </summary>
+    public float[] Speak(string text, Voice voice, string? language = null)
     {
-        var processed = Preprocess(text);
+        var processed = Preprocess(text, language);
         var ids = processed.Select(c => c < _indexer.Length ? _indexer[c] : 0).ToArray();
         var textIds = new DenseTensor<long>(ids, [1, ids.Length]);
         var textMask = new DenseTensor<float>(Enumerable.Repeat(1f, ids.Length).ToArray(), [1, 1, ids.Length]);
@@ -122,7 +125,7 @@ sealed class Supertonic : IDisposable
     }
 
     /// <summary>La limpieza del texto del ejemplo, en el mismo orden, y la marca de idioma.</summary>
-    static string Preprocess(string text)
+    static string Preprocess(string text, string? language = null)
     {
         text = text.Normalize(NormalizationForm.FormKD);
         text = WithoutEmojis(text);
@@ -134,7 +137,8 @@ sealed class Supertonic : IDisposable
         while (text.Contains("''")) text = text.Replace("''", "'");
         text = Regex.Replace(text, @"\s+", " ").Trim();
         if (!Regex.IsMatch(text, @"[.!?;:,'""“”‘’)\]}…。」』】〉》›»]$")) text += ".";
-        return $"<{L.Language}>{text}</{L.Language}>";
+        var lang = language ?? L.Language;
+        return $"<{lang}>{text}</{lang}>";
     }
 
     static readonly (string From, string To)[] Replacements =

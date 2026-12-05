@@ -106,13 +106,15 @@ repositorio (`--extension-catalog`).
   "commands": [ { "name": "nota", "description": { "es": "Guarda una nota", "en": "Saves a note" } } ],
   "events": ["notice"],
   "permissions": ["pet"],
+  "requires": ["pet/say"],
   "settings": [ { "key": "maximo", "type": "number", "label": "Notas que se guardan", "default": 50 } ]
 }
 ```
 
 Se valida entero al instalar y al cargar. Lo que no se entiende en una lista cerrada (ranuras, permisos,
 formatos, eventos) rechaza el paquete; las claves desconocidas se ignoran, para que un manifiesto con
-campos opcionales nuevos siga sirviendo. Se permiten comentarios y comas finales.
+campos opcionales nuevos siga sirviendo. Se permiten comentarios y comas finales. Si `claupet` pide una versión
+más nueva que la instalada, la revisión dice eso en vez de una lista de cosas desconocidas.
 
 | Campo | Obligatorio | Qué es |
 |---|---|---|
@@ -130,6 +132,7 @@ campos opcionales nuevos siga sirviendo. Se permiten comentarios y comas finales
 | `commands` | No | Solo con `skill`: hasta 32, `name` como `^[a-z][a-z0-9-]{0,31}$` y `description` de hasta 120 caracteres |
 | `events` | No | Solo con `skill`: `notice`, `toolUse`, `session`, `drop` y `chat` (sección 7) |
 | `permissions` | No | Sección 5 |
+| `requires` | No | Los métodos de la API (sección 8) sin los que no funciona, hasta 64. Cada uno con su permiso en `permissions`. Si esta versión de Claupet no tiene alguno, no se instala y la revisión dice cuál falta ([Compatibilidad](#compatibilidad-capacidades-y-requires)) |
 | `settings` | No | Hasta 32 ajustes (abajo) |
 | `voices` | Con `voice-style` | Sección 10 |
 | `pet` | Con `pet` | Sección 10 |
@@ -284,18 +287,20 @@ Un modelo local con Ollama:
 |---|---|---|
 | `pet` | `pet/animate`, `pet/say` | Sí |
 | `notices` | `notice/show` | Sí |
-| `island` | `island/card` | Sí |
-| `voice` | `voice/speak` | Sí |
-| `microphone` | `audio/subscribe` con `source: "microphone"` | Sí |
+| `island` | `island/card`, `island/choose`, `island/ask` | Sí |
+| `voice` | `voice/speak`, `voice/stop`, `voice/voices`, `voice/synthesize`, `audio/play`, `audio/stop` | Sí |
+| `microphone` | `voice/listen`, `audio/subscribe` con `source: "microphone"` | Sí |
 | `audio:system` | `audio/subscribe` con `source: "system"` (lo que suena en el equipo) | Sí |
 | `claude` | `claude/ask` (gasta del uso de la persona) | Sí |
+| `assistant` | `assistant/ask` (como diga **Ajustes › Respuestas**; si responde la nube, gasta del uso de la persona) | Sí |
 | `sessions` | `sessions/list` y los eventos `session` y `toolUse` | Sí |
 | `clipboard` | `clipboard/read`, `clipboard/write` | Sí |
 | `network`, `network:<host>` | Conectarse a internet, o a ese host (`*.dominio` vale) | Solo en `http`; en un programa, se declara y se muestra |
 | `files:<ruta>` | Usar archivos en esa ruta | Se declara y se muestra |
 
 Un método sin su permiso responde el error `-32001`. Si una actualización pide permisos nuevos, se
-muestran al instalarla.
+muestran al instalarla. `voice/transcribe` y `files/pick` no piden permiso: el primero solo lee archivos que la
+extensión ya tiene, y en el segundo elige la persona.
 
 ---
 
@@ -316,7 +321,7 @@ de Claupet, la extensión puede pedirle algo a Claupet y esperar su respuesta (l
 
 | Método | Cuándo | `params` | Respuesta | Tiempo |
 |---|---|---|---|---|
-| `initialize` | Al arrancar | `claupetApi`, `claupet` (versión), `language`, `platform`, `extension {id, version, packageFolder, dataFolder}`, `permissions` (los concedidos), `settings` | Un objeto (puede ir vacío) | 20 s |
+| `initialize` | Al arrancar | `claupetApi`, `claupet` (versión), `language`, `platform`, `extension {id, version, packageFolder, dataFolder}`, `permissions` (los concedidos), `settings`, `capabilities` ([Compatibilidad](#compatibilidad-capacidades-y-requires)) | Un objeto (puede ir vacío) | 20 s |
 | `shutdown` | Al detenerla | `{}` | `null` | 3 s |
 | `exit` (notificación) | Después de `shutdown` | — | Terminar el proceso. A los 3 s, Claupet lo cierra | — |
 | `settings/changed` (notificación) | La persona cambió un ajuste | Los ajustes, como en `initialize` | — | — |
@@ -365,25 +370,38 @@ pero se muestran al instalar («Se entera de…»).
 
 ## 8. La API del anfitrión: lo que la extensión le pide a Claupet
 
-Por el mismo canal (o `host->call` en una DLL, o la API local de la sección 9):
+Por el mismo canal (o `host->call` en una DLL, o la API local de la sección 9). La columna «API local» dice si un
+programa con un token también puede pedirlo; lo que no, es solo para extensiones (necesita su carpeta, su canal o los
+archivos que eligió la persona) y por la API local responde `-32601`.
 
-| Método | Permiso | `params` | Respuesta |
-|---|---|---|---|
-| `host/info` | — | — | `claupet`, `language`, `platform`, `permissions` |
-| `settings/get` | — | — | Sus ajustes |
-| `settings/set` | — | `key`, `value` (texto, número, booleano o `null`) | `null` |
-| `log` (también como notificación) | — | `message` (hasta 2000 caracteres) | `null` |
-| `pet/animate` | `pet` | `move`, `ms` (100 a 60000) | `null` |
-| `pet/say` | `pet` | `text` (hasta 300) | `null` |
-| `notice/show` | `notices` | `title` (hasta 80), `text` (hasta 300) | `null` |
-| `island/card` | `island` | `title` (hasta 80), `text` (hasta 4000) | `null` |
-| `voice/speak` | `voice` | `text` (hasta 4000), `voice` | `null`, cuando termina de hablar |
-| `claude/ask` | `claude` | `prompt` (hasta 20000), `model` | `{"text"}` |
-| `sessions/list` | `sessions` | — | `[{id, title, state, folder, account, model, action, awaitingAnswer, startedAt}]` |
-| `clipboard/read` | `clipboard` | — | `{"text"}` |
-| `clipboard/write` | `clipboard` | `text` (hasta 100000) | `null` |
-| `audio/subscribe` | `microphone` o `audio:system` | `source`: `microphone` o `system` | `{"subscription"}` |
-| `audio/unsubscribe` | — | `subscription` | `null` |
+| Método | Permiso | API local | `params` | Respuesta |
+|---|---|---|---|---|
+| `host/info` | — | Sí | — | `claupet`, `language`, `platform`, `permissions`, `capabilities` |
+| `settings/get` | — | No | — | Sus ajustes |
+| `settings/set` | — | No | `key`, `value` (texto, número, booleano o `null`) | `null` |
+| `log` (también como notificación) | — | No | `message` (hasta 2000 caracteres) | `null` |
+| `pet/animate` | `pet` | Sí | `move`, `ms` (100 a 60000) | `null` |
+| `pet/say` | `pet` | Sí | `text` (hasta 300) | `null` |
+| `notice/show` | `notices` | Sí | `title` (hasta 80), `text` (hasta 300) | `null` |
+| `island/card` | `island` | Sí | `title` (hasta 80), `text` (hasta 4000) | `null` |
+| `island/choose` | `island` | Sí | `title` (hasta 80), `text` (hasta 1000), `options` (de 1 a 6: textos o `{id, label}`), `default` | `{"choice"}`: el `id` elegido, o `null` |
+| `island/ask` | `island` | Sí | `title` (hasta 80), `text` (hasta 1000), `placeholder` (hasta 80), `value` | `{"text"}`: lo escrito, o `null` |
+| `voice/speak` | `voice` | Sí | `text` (hasta 4000), `voice`, `language` | `null`, cuando termina de hablar (o lo cortan) |
+| `voice/stop` | `voice` | Sí | — | `{"stopped"}` |
+| `voice/voices` | `voice` | Sí | — | `{"voices": [{id, name}], "current", "languages", "synthesize", "listen"}` |
+| `voice/synthesize` | `voice` | No | `text` (hasta 4000), `voice`, `language`, `name` | `{"path", "seconds", "language"}` |
+| `voice/listen` | `microphone` | No | `seconds` (1 a 60, 15 de entrada), `silenceMs` (300 a 5000, 1200 de entrada), `language` | `{"text", "seconds", "language"}` |
+| `voice/transcribe` | — | No | `path` (un WAV de hasta 5 minutos), `language` | `{"text", "seconds", "language"}` |
+| `audio/play` | `voice` | No | `path` (un WAV de hasta 10 minutos) | `{"seconds", "stopped"}`, cuando termina de sonar (o lo cortan) |
+| `audio/stop` | `voice` | No | — | `{"stopped"}` |
+| `audio/subscribe` | `microphone` o `audio:system` | No | `source`: `microphone` o `system` | `{"subscription"}` |
+| `audio/unsubscribe` | — | No | `subscription` | `null` |
+| `files/pick` | — | No | `title` (hasta 80), `filters` (hasta 8: `{name, extensions}`), `multiple` | `{"files": [rutas]}`: vacía si no eligió |
+| `claude/ask` | `claude` | Sí | `prompt` (hasta 20000), `model` | `{"text"}` |
+| `assistant/ask` | `assistant` | Sí | `prompt` (hasta 20000) | `{"text", "engine", "model", "action"}` |
+| `sessions/list` | `sessions` | Sí | — | `[{id, title, state, folder, account, model, action, awaitingAnswer, startedAt}]` |
+| `clipboard/read` | `clipboard` | Sí | — | `{"text"}` |
+| `clipboard/write` | `clipboard` | Sí | `text` (hasta 100000) | `null` |
 
 - `pet/animate`: `move` es un gesto: `idle`, `dance`, `wave`, `cheer`, `think`, `dizzy`, `sleep`,
   `maracas`, `pout`, `sulk`, `fury`, `calm`, `listen`, `talk`, `read`, `search`, `edit`, `run`, `web`,
@@ -398,7 +416,58 @@ Por el mismo canal (o `host->call` en una DLL, o la API local de la sección 9):
   extensión escucha, Claupet lo avisa. La suscripción termina con `audio/unsubscribe` o al detener la
   extensión.
 
-`settings/get`, `settings/set`, `log` y `audio/*` son solo para extensiones, no para la API local.
+- **Voz e idiomas.** `language` es uno de los 31 idiomas de la voz de Claupet (Supertonic 3), por su código ISO 639-1:
+  `en`, `es`, `fr`, `de`, `it`, `pt`, `nl`, `ja`, `ko`, `ar`, `hi`, `ru`, `uk`, `pl`, `cs`, `sk`, `sl`, `hr`, `bg`, `ro`,
+  `hu`, `el`, `tr`, `vi`, `id`, `da`, `sv`, `fi`, `et`, `lt` y `lv` (`pt-BR` vale como `pt`). Sin él, el de la app;
+  otro responde `-32602`. Whisper entiende los mismos.
+- `voice/synthesize` dice el texto con la voz de Claupet (o la de la extensión de texto a voz) sin que suene, y lo
+  guarda como WAV de 16 bits en `audio/` de la carpeta de datos de la extensión, con `name` (letras, cifras, `-`,
+  `_`; sin él, la fecha y la hora). Necesita la voz de Claupet descargada.
+- `voice/listen` escucha el micrófono hasta que la persona se calla (`silenceMs` después de hablar), hasta `seconds`,
+  o 8 s sin que empiece a hablar, y lo pasa a texto con Whisper (o con la extensión de voz a texto) en `language`.
+  Sin voz, `text` llega vacío. Claupet avisa que está escuchando. Necesita el modelo de Whisper descargado.
+
+- **Detener.** `voice/stop` corta lo que la misma extensión (o el mismo token) está diciendo con `voice/speak`, y
+  `audio/stop` lo que hace sonar con `audio/play`; el pedido cortado responde enseguida (`audio/play`, con `"stopped":
+  true`). `stopped` dice si había algo que cortar. Lo que piden otros no se corta, pero la voz es una sola: decir algo o
+  hacer sonar un audio corta lo que estuviera sonando antes.
+- `voice/voices`: `voices` son las de Claupet y las de los paquetes `voice-style` encendidos (su `id` es lo que va en
+  `voice`); `current`, la elegida en Ajustes; `synthesize` y `listen` dicen si ahora pueden andar `voice/synthesize` y
+  `voice/listen` o `voice/transcribe` (la voz de Claupet y Whisper descargados, o una extensión en esa ranura).
+- **Archivos.** `audio/play` y `voice/transcribe` reciben `path`, relativo a su carpeta de datos o completo: un archivo
+  de su carpeta de datos, de su paquete o uno que la persona eligió con `files/pick` (vale hasta que la extensión se
+  detiene). Otro responde `-32001`; un enlace, también. El WAV puede ser PCM de 8, 16, 24 o 32 bits o flotante de 32, de
+  1 a 8 canales y de 8 a 192 kHz. `voice/transcribe` lo pasa a texto como `voice/listen`, sin el micrófono.
+- **Preguntas que esperan.** `island/choose` e `island/ask` muestran una tarjeta en la isla, con el nombre de la
+  extensión, y responden cuando la persona elige o escribe; `null` si la descarta, si otra pregunta la reemplaza o a los
+  10 minutos. Con la isla apagada, preguntan en una ventana. En `options`, un texto vale como `id` y como botón.
+- `files/pick` abre el diálogo del sistema para elegir archivos, con el nombre de la extensión en el título. Las
+  `extensions` de cada filtro van sin punto (`["txt", "md"]`); con `multiple`, hasta 20 archivos.
+- `assistant/ask` responde como la mascota, repartido según **Ajustes › Respuestas** (sin IA, el modelo local o la
+  nube), pero sin la conversación, sin el contexto de las sesiones y sin la ubicación del equipo. `engine` es `none`,
+  `local` o `cloud`. Si la pregunta es una acción de la app (abrir algo, una nota), Claupet no la hace: `action` dice
+  cuál y `text` puede llegar vacío.
+
+### Compatibilidad: capacidades y `requires`
+
+Una extensión no tiene que adivinar qué sabe hacer la app por su número de versión. `initialize` y `host/info` traen
+`capabilities`:
+
+```json
+"capabilities": {
+  "methods": ["host/info", "settings/get", "voice/speak", "voice/listen", "island/choose", "…"],
+  "languages": ["en", "ko", "ja", "es", "…"],
+  "events": ["notice", "toolUse", "session", "drop", "chat"]
+}
+```
+
+- `methods`: los métodos de esta sección que puede pedir (por la API local, sin los que son solo para extensiones).
+  `languages`: los idiomas de la voz. `events`: los de la sección 7.
+- Lo que es opcional se mira ahí: si falta `voice/listen`, la extensión puede ofrecer escribir en vez de hablar.
+- Lo imprescindible va en `requires` del manifiesto (sección 3). Si esta versión de Claupet no tiene alguno de esos
+  métodos, no se instala y la revisión dice cuáles faltan, aunque el autor no haya subido `claupet`.
+- Un método que la app no tiene responde `-32601`. Los métodos nuevos se suman a esta tabla sin cambiar los que ya
+  están; por eso `api` sigue en `1`.
 
 ---
 

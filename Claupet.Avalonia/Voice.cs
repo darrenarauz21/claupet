@@ -456,9 +456,10 @@ sealed class ReadAloud : IDisposable
 
     /// <summary>
     /// Lo dice. started corre una sola vez, justo antes de que empiece a sonar (para mostrar el texto a la vez que la
-    /// voz); si no hay nada que decir o la voz falla, corre igual. Puede correr en otro hilo.
+    /// voz); si no hay nada que decir o la voz falla, corre igual. Puede correr en otro hilo. language: uno de los 31
+    /// idiomas de la voz de Claupet (HostVoice.Languages); sin él, el de la app.
     /// </summary>
-    public void Say(string text, string voice, Action? started = null)
+    public void Say(string text, string voice, Action? started = null, string? language = null, Action? finished = null)
     {
         Stop();
         var once = 0;
@@ -466,17 +467,27 @@ sealed class ReadAloud : IDisposable
         {
             if (Interlocked.Exchange(ref once, 1) == 0) started?.Invoke();
         }
-        // Sin las caritas de texto, que se leerían letra por letra.
-        var clean = Regex.Replace(text, @"\([^\p{L}\d\s]{1,8}\)|[\\/]\(.{1,6}\)[\\/]|[♪♫]", " ").Trim();
-        if (clean.Length == 0)
+        var ended = 0;
+        void Finished()
         {
             Started();
+            if (Interlocked.Exchange(ref ended, 1) == 0) finished?.Invoke();
+        }
+        // Sin las caritas de texto, que se leerían letra por letra.
+        var clean = Clean(text);
+        if (clean.Length == 0)
+        {
+            Finished();
             return;
         }
         if (External?.Invoke() is { } tts)
         {
             var cancel = _speaking = new CancellationTokenSource();
-            _ = Task.Run(() => SpeakExternalAsync(tts, clean, Started, cancel.Token));
+            _ = Task.Run(async () =>
+            {
+                try { await SpeakExternalAsync(tts, clean, Started, cancel.Token, language); }
+                finally { Finished(); }
+            });
         }
         else if (voice.StartsWith(ExtensionManager.PackPrefix, StringComparison.Ordinal) && ClaupetVoiceModel.Ready && PackVoice is { } find)
         {
@@ -485,26 +496,50 @@ sealed class ReadAloud : IDisposable
             {
                 string? file = null;
                 try { file = await find(voice, cancel.Token); }
-                catch (OperationCanceledException) { Started(); return; }
+                catch (OperationCanceledException) { Finished(); return; }
                 catch (Exception ex) { ErrorLog.Write(ex); }
                 // El paquete ya no está (o no pasó la verificación): la voz femenina de Claupet.
-                SpeakClaupet(clean, file is null ? ClaupetVoices.Female : voice, Started, cancel.Token, file);
+                try { SpeakClaupet(clean, file is null ? ClaupetVoices.Female : voice, Started, cancel.Token, file, language); }
+                finally { Finished(); }
             });
         }
         else if (ClaupetVoices.IsClaupet(voice) && ClaupetVoiceModel.Ready)
         {
             var cancel = _speaking = new CancellationTokenSource();
-            _ = Task.Run(() => SpeakClaupet(clean, voice, Started, cancel.Token));
+            _ = Task.Run(() =>
+            {
+                try { SpeakClaupet(clean, voice, Started, cancel.Token, language: language); }
+                finally { Finished(); }
+            });
         }
         else
         {
             Started();
-            _system.Say(Expressions.Strip(clean));
+            _system.Say(Expressions.Strip(clean), Finished);
         }
     }
 
+    /// <summary>
+    /// Lo dice y espera a que termine (o a que lo corten: otra cosa que decir, o cancel). Para las extensiones
+    /// (voice/speak), que leen por partes: cada parte espera a la anterior.
+    /// </summary>
+    public Task SayAsync(string text, string voice, string? language, CancellationToken cancel)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Say(text, voice, language: language, finished: () => done.TrySetResult());
+        if (cancel.CanBeCanceled)
+        {
+            var registration = cancel.Register(() => { if (!done.Task.IsCompleted) Stop(); });
+            done.Task.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
+        }
+        return done.Task;
+    }
+
+    /// <summary>Sin las caritas de texto, que se leerían letra por letra.</summary>
+    static string Clean(string text) => Regex.Replace(text, @"\([^\p{L}\d\s]{1,8}\)|[\\/]\(.{1,6}\)[\\/]|[♪♫]", " ").Trim();
+
     /// <summary>styleFile: el estilo de una voz de un paquete; sin él, el de la voz de Claupet (voice).</summary>
-    void SpeakClaupet(string text, string voice, Action started, CancellationToken cancel, string? styleFile = null)
+    void SpeakClaupet(string text, string voice, Action started, CancellationToken cancel, string? styleFile = null, string? language = null)
     {
         try
         {
@@ -522,7 +557,7 @@ sealed class ReadAloud : IDisposable
                         var engine = _engine ??= new Supertonic(ClaupetVoiceModel.Folder);
                         if (!_voices.TryGetValue(voice, out var style))
                             _voices[voice] = style = Supertonic.LoadVoice(styleFile ?? ClaupetVoiceModel.VoiceFile(voice));
-                        samples = engine.Speak(chunk, style);
+                        samples = engine.Speak(chunk, style, language);
                         rate = engine.SampleRate;
                     }
                     if (cancel.IsCancellationRequested) return;
@@ -554,13 +589,13 @@ sealed class ReadAloud : IDisposable
     /// Con la extensión: el audio llega por partes y suena a medida que llega. Sin expresiones si no las entiende. Si
     /// falla antes de sonar nada, lo dice la voz del sistema.
     /// </summary>
-    async Task SpeakExternalAsync(ITextToSpeech tts, string text, Action started, CancellationToken cancel)
+    async Task SpeakExternalAsync(ITextToSpeech tts, string text, Action started, CancellationToken cancel, string? language = null)
     {
         AudioOut? output = null;
         var rate = 0;
         try
         {
-            await tts.SpeakAsync(tts.Expressive ? text : Expressions.Strip(text), null, L.Language, (samples, r) =>
+            await tts.SpeakAsync(tts.Expressive ? text : Expressions.Strip(text), null, language ?? L.Language, (samples, r) =>
             {
                 if (cancel.IsCancellationRequested || samples.Length == 0) return;
                 if (output is not null && r != rate)
@@ -599,6 +634,89 @@ sealed class ReadAloud : IDisposable
             }
             started();
         }
+    }
+
+    /// <summary>
+    /// Lo dice sin que suene (para las extensiones: voice/synthesize): sus muestras, de -1 a 1, y su frecuencia. Con la
+    /// extensión de texto a voz, si la hay; si no, con la voz de Claupet (o la de un paquete). Sin la voz de Claupet
+    /// descargada no se puede: la del sistema no da el audio.
+    /// </summary>
+    public async Task<(float[] Samples, int Rate)> RenderAsync(string text, string voice, string language, CancellationToken cancel)
+    {
+        var clean = Clean(text);
+        if (clean.Length == 0) return ([], 0);
+        if (External?.Invoke() is { } tts)
+        {
+            var parts = new List<float>();
+            var rate = 0;
+            await tts.SpeakAsync(tts.Expressive ? clean : Expressions.Strip(clean), null, language, (samples, r) =>
+            {
+                lock (parts)
+                {
+                    if (rate == 0) rate = r;
+                    if (r == rate) parts.AddRange(samples); // otra frecuencia a mitad de camino no se mezcla
+                }
+            }, cancel);
+            return ([.. parts], rate);
+        }
+        if (!ClaupetVoiceModel.Ready)
+            throw new InvalidOperationException(L.T("Falta la voz de Claupet: se descarga en Claupet Console › Ajustes › Asistente."));
+        string? styleFile = null;
+        if (voice.StartsWith(ExtensionManager.PackPrefix, StringComparison.Ordinal) && PackVoice is { } find) styleFile = await find(voice, cancel);
+        var style = styleFile is not null || ClaupetVoices.IsClaupet(voice) ? voice : ClaupetVoices.Female;
+        return await Task.Run(() =>
+        {
+            _idle.Change(Timeout.Infinite, Timeout.Infinite);
+            try
+            {
+                var all = new List<float>();
+                var rate = 0;
+                foreach (var chunk in Supertonic.Chunks(clean))
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    lock (_engineLock)
+                    {
+                        var engine = _engine ??= new Supertonic(ClaupetVoiceModel.Folder);
+                        if (!_voices.TryGetValue(style, out var loaded))
+                            _voices[style] = loaded = Supertonic.LoadVoice(styleFile ?? ClaupetVoiceModel.VoiceFile(style));
+                        rate = engine.SampleRate;
+                        if (all.Count > 0) all.AddRange(new float[(int)(Pause * rate)]);
+                        all.AddRange(engine.Speak(chunk, loaded, language));
+                    }
+                }
+                return (all.ToArray(), rate);
+            }
+            finally { _idle.Change(KeepLoaded, Timeout.InfiniteTimeSpan); }
+        }, cancel);
+    }
+
+    /// <summary>
+    /// Hace sonar el audio de una extensión (audio/play) por la misma salida que la voz: corta lo que se esté diciendo y lo
+    /// corta lo siguiente que se diga. Termina cuando acaba de sonar, cuando lo cortan o con cancel. Lanza IOException si
+    /// no hay por dónde sonar.
+    /// </summary>
+    public Task PlayAsync(float[] samples, int rate, CancellationToken cancel)
+    {
+        Stop();
+        var playing = _speaking = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        return Task.Run(() =>
+        {
+            AudioOut? output = null;
+            try
+            {
+                _output = output = new AudioOut(rate);
+                output.Play(samples);
+                output.Drain(playing.Token);
+            }
+            finally
+            {
+                if (output is not null)
+                {
+                    Interlocked.CompareExchange(ref _output, null, output);
+                    output.Dispose();
+                }
+            }
+        }, CancellationToken.None);
     }
 
     public void Stop()

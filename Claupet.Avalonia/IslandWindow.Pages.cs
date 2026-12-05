@@ -1043,6 +1043,13 @@ sealed partial class IslandWindow
         var detailY = row + titleH + 4;
         var detailH = _choiceDetail.Length > 0 ? MeasureWrapped(_choiceDetail, Small, tw).Height : 0;
         var buttonsY = Math.Max(row + head, detailY + detailH) + 12;
+        // Si pide un texto (island/ask), el campo va antes de los botones; lo escribe el TextBox encima, como en el chat.
+        var field = _choiceInput is null ? default : new Rect(tx, buttonsY, tw, 36);
+        if (_choiceInput is not null)
+        {
+            if (dc is not null) _inputBounds = new Rect(field.X + 10, field.Y + 8, field.Width - 20, 20);
+            buttonsY = field.Bottom + 10;
+        }
         var card = new Rect(x, top, width, buttonsY + 32 + pad - top);
         if (dc is not null)
         {
@@ -1050,6 +1057,7 @@ sealed partial class IslandWindow
             AlertHead(dc, new Rect(x + pad, row, head, head));
             Para(dc, _choiceTitle, BodyStrong, Ink, new Rect(tx, row, tw, titleH + 2));
             if (detailH > 0) Para(dc, _choiceDetail, Small, Dim, new Rect(tx, detailY, tw, detailH + 2));
+            if (_choiceInput is not null) Gfx.Outline(dc, InputFocused ? SD.Color.FromArgb(160, _accent) : Edge, field, 10);
         }
         var bx = tx;
         foreach (var (id, label) in _choiceOptions) bx = CardButton(dc, "ch:" + id, label, id == _choicePrimary, bx, buttonsY, tag: id);
