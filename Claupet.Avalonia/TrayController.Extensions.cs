@@ -451,6 +451,92 @@ sealed partial class TrayController : IExtensionsHost
             }
         }
 
+        public HostVoices Voices() => new(
+            ClaupetVoices.Choices.Concat(app.Extensions.PackVoices()).ToList(),
+            app._settings.ReadAloudVoice,
+            Synthesize: ReadAloud.External?.Invoke() is not null || ClaupetVoiceModel.Ready,
+            Listen: VoiceInput.External?.Invoke() is not null || VoiceModel.Ready);
+
+        public async Task PlayAsync(string extensionId, float[] samples, int rate, CancellationToken cancel)
+        {
+            var reader = await OnUiAsync(() => app._readAloud ??= new ReadAloud());
+            try { await reader.PlayAsync(samples, rate, cancel); }
+            catch (IOException ex) { throw new JsonRpcException(JsonRpcException.InternalError, ex.Message); }
+        }
+
+        /// <summary>«De la extensión X» debajo del texto: así nadie se hace pasar por Claupet en una tarjeta.</summary>
+        string Signed(string extensionId, string text) =>
+            (text.Length > 0 ? text + "\n\n" : "") + L.T("De la extensión «{0}»", NameOf(extensionId));
+
+        /// <summary>En la isla, que se puede quitar si el pedido se cancela; si la isla está apagada, en una ventana.</summary>
+        public async Task<string?> ChooseAsync(string extensionId, string title, string text, IReadOnlyList<(string Id, string Label)> options,
+            string primary, CancellationToken cancel)
+        {
+            var detail = Signed(extensionId, text);
+            var (island, choosing) = await OnUiAsync<(IslandWindow?, Task<string?>)>(() => app._island is { } i
+                ? (i, i.Choose(title, detail, options, primary))
+                : (null, Dialogs.Choose($"{title}\n\n{detail}", app._theme, options, primary)));
+            using var registration = cancel.Register(() => Dispatcher.UIThread.Post(() => island?.CancelChoice(choosing)));
+            return await choosing.WaitAsync(cancel);
+        }
+
+        public async Task<string?> AskTextAsync(string extensionId, string title, string text, string? placeholder, string? value, CancellationToken cancel)
+        {
+            var detail = Signed(extensionId, text);
+            var (island, asking) = await OnUiAsync<(IslandWindow?, Task<string?>)>(() => app._island is { } i
+                ? (i, i.Ask(title, detail, placeholder ?? L.T("Escriba aquí…"), value))
+                : (null, Dialogs.Ask(title, detail, value ?? "", app._theme)));
+            using var registration = cancel.Register(() => Dispatcher.UIThread.Post(() => island?.CancelChoice(asking)));
+            return await asking.WaitAsync(cancel);
+        }
+
+        /// <summary>
+        /// El diálogo de Windows para elegir archivos, con el nombre de la extensión en el título. Lo abre una ventana
+        /// invisible propia (la isla y la mascota pueden estar escondidas), que se cierra al terminar.
+        /// </summary>
+        public Task<IReadOnlyList<string>> PickFilesAsync(string extensionId, string title, IReadOnlyList<FileFilter> filters, bool multiple, CancellationToken cancel) =>
+            OnUiAsync(async () =>
+            {
+                var name = NameOf(extensionId);
+                var owner = new Avalonia.Controls.Window
+                {
+                    Width = 1, Height = 1, Opacity = 0, ShowInTaskbar = false, Topmost = true, CanResize = false,
+                    SystemDecorations = Avalonia.Controls.SystemDecorations.None,
+                    WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.CenterScreen,
+                };
+                owner.Show();
+                try
+                {
+                    var files = await owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                    {
+                        Title = title.Length > 0 ? $"{name} · {title}" : L.T("«{0}» le pide un archivo", name),
+                        AllowMultiple = multiple,
+                        FileTypeFilter = filters.Count == 0 ? null
+                            : filters.Select(f => new Avalonia.Platform.Storage.FilePickerFileType(f.Name) { Patterns = f.Extensions.Select(e => "*." + e).ToList() }).ToList(),
+                    }).WaitAsync(cancel);
+                    return (IReadOnlyList<string>)files.Select(Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath).OfType<string>().ToList();
+                }
+                finally { owner.Close(); }
+            }).Unwrap();
+
+        /// <summary>
+        /// Como una pregunta a la mascota, repartida según Ajustes › Respuestas, pero sin lo que la app sabe de la persona: sin
+        /// la conversación, sin el contexto de sus sesiones y sin la ubicación del equipo. Una acción (abrir algo, una nota)
+        /// no se hace: se dice cuál era.
+        /// </summary>
+        public async Task<HostAnswer> AskAssistantAsync(string extensionId, string prompt, CancellationToken cancel)
+        {
+            var (request, settings) = await OnUiAsync(() => (new AssistantRequest
+            {
+                Prompt = prompt, Voice = AssistantVoice.Mascot, Model = app.MascotModel, ConfigDir = AssistantAccounts.ConfigDir(app._settings),
+                Mascot = Mascots.Selected, NoLocation = true,
+            }, app._settings));
+            var result = await Answers.AskAsync(request, settings, cancel: cancel);
+            if (result.Failed) throw new JsonRpcException(JsonRpcException.InternalError, result.Error!);
+            var engine = result.By?.Engine switch { Engine.None => "none", Engine.Local => "local", _ => "cloud" };
+            return new HostAnswer(result.Text.Trim(), engine, result.By?.Detail ?? result.Model, result.Action?.Kind);
+        }
+
         public async Task<string> AskClaudeAsync(string extensionId, string prompt, string? model, CancellationToken cancel)
         {
             var (text, error) = await Assistant.AskPlainAsync(prompt, model, AssistantAccounts.ConfigDir(app._settings), cancel);

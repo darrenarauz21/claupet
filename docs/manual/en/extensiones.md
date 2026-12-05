@@ -69,11 +69,12 @@ something new, its review opens.
 |---|---|
 | Move the pet and make it talk | Animate it and give it lines. |
 | Show notices | Notifications like Claupet's. |
-| Show cards on the island | Its own cards on the island. |
-| Speak with Claupet's voice | Say something out loud. |
+| Show cards on the island | Its own cards on the island, and ask you something with buttons or for you to type. |
+| Speak and play audio with Claupet's voice | Say something out loud or play its audio. |
 | Listen to the microphone | Receive what comes in through the microphone. |
 | Listen to what's playing on the computer | Receive the computer's audio. |
 | Ask Claude with your account (uses your usage) | Use Claude Code with your plan. |
+| Ask Claupet's assistant, as set in Settings › Answers | Ask the assistant questions, without your conversation or your location. If the cloud answers, it uses your usage. |
 | See your Claude Code sessions | Know about your sessions and their steps. |
 | Read and write the clipboard | Use the clipboard. |
 | Connect to the internet (or to a site) | Go online. |

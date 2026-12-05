@@ -67,11 +67,12 @@ pide algo nuevo, se abre su revisión.
 |---|---|
 | Mover y hacer hablar a la mascota | Animarla y ponerle frases. |
 | Mostrar avisos | Avisos como los de Claupet. |
-| Mostrar tarjetas en la isla | Tarjetas propias en la isla. |
-| Hablar con la voz de Claupet | Decir algo en voz alta. |
+| Mostrar tarjetas en la isla | Tarjetas propias en la isla, y preguntarle algo con botones o para que escriba. |
+| Hablar y reproducir audio con la voz de Claupet | Decir algo en voz alta o hacer sonar sus audios. |
 | Escuchar el micrófono | Recibir lo que entra por el micrófono. |
 | Escuchar lo que suena en el equipo | Recibir el audio del equipo. |
 | Preguntarle a Claude con su cuenta (gasta de su uso) | Usar Claude Code con su plan. |
+| Preguntarle al asistente de Claupet, como diga Ajustes › Respuestas | Hacerle preguntas al asistente, sin su conversación ni su ubicación. Si responde la nube, gasta de su uso. |
 | Ver sus sesiones de Claude Code | Enterarse de las sesiones y sus pasos. |
 | Leer y escribir el portapapeles | Usar el portapapeles. |
 | Conectarse a internet (o a un sitio) | Salir a la red. |

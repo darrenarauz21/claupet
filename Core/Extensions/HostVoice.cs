@@ -3,8 +3,9 @@ using System.Text;
 namespace Claupet;
 
 /// <summary>
-/// La voz para las extensiones (voice/speak, voice/listen y voice/synthesize): los idiomas de la voz de Claupet
-/// (Supertonic 3), que Whisper también entiende, un nombre de archivo seguro y lo dicho guardado como WAV.
+/// La voz para las extensiones (voice/speak, voice/listen, voice/synthesize, voice/transcribe y audio/play): los idiomas
+/// de la voz de Claupet (Supertonic 3), que Whisper también entiende, un nombre de archivo seguro y los WAV (guardar lo
+/// dicho y leer el de una extensión).
 /// </summary>
 static class HostVoice
 {
@@ -44,6 +45,118 @@ static class HostVoice
         w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
         w.Write("data"u8); w.Write(samples.Length * 2);
         foreach (var s in samples) w.Write((short)Math.Round(Math.Clamp(s, -1f, 1f) * short.MaxValue));
+    }
+
+    /// <summary>Un WAV de más de esto no se lee (10 minutos estéreo a 48 kHz en 32 bits caben).</summary>
+    const long MaxWavBytes = 256L << 20;
+
+    /// <summary>
+    /// Un WAV (PCM de 8, 16, 24 o 32 bits, o flotante de 32; de 1 a 8 canales; de 8 a 192 kHz) en un canal, con muestras de
+    /// -1 a 1, y su frecuencia. Lanza InvalidDataException si no es un WAV que se entienda o si dura más de maxSeconds.
+    /// </summary>
+    public static (float[] Samples, int Rate) ReadWav(string path, int maxSeconds)
+    {
+        var name = Path.GetFileName(path);
+        using var stream = File.OpenRead(path);
+        if (stream.Length > MaxWavBytes) throw new InvalidDataException(L.T("«{0}» es demasiado grande para leerlo.", name));
+        using var r = new BinaryReader(stream, Encoding.ASCII);
+        var head = r.ReadBytes(12);
+        if (head.Length < 12 || Encoding.ASCII.GetString(head, 0, 4) != "RIFF" || Encoding.ASCII.GetString(head, 8, 4) != "WAVE")
+            throw new InvalidDataException(L.T("«{0}» no es un WAV.", name));
+        int format = 0, channels = 0, rate = 0, bits = 0;
+        while (stream.Position + 8 <= stream.Length)
+        {
+            var id = Encoding.ASCII.GetString(r.ReadBytes(4));
+            var size = r.ReadUInt32();
+            var next = stream.Position + size + (size & 1);
+            if (id == "fmt " && size >= 16)
+            {
+                format = r.ReadUInt16();
+                channels = r.ReadUInt16();
+                rate = r.ReadInt32();
+                r.ReadInt32();
+                r.ReadUInt16();
+                bits = r.ReadUInt16();
+                // WAVE_FORMAT_EXTENSIBLE: el formato de verdad son los primeros 2 bytes del subformato.
+                if (format == 0xFFFE && size >= 40)
+                {
+                    r.ReadBytes(8);
+                    format = r.ReadUInt16();
+                }
+            }
+            else if (id == "data")
+            {
+                var pcm = format == 1 && bits is 8 or 16 or 24 or 32;
+                var flt = format == 3 && bits == 32;
+                if (!(pcm || flt) || channels is < 1 or > 8 || rate is < 8000 or > 192_000)
+                    throw new InvalidDataException(L.T("«{0}» no es un WAV que Claupet sepa leer (PCM o flotante, de 8 a 192 kHz).", name));
+                var bytes = (int)Math.Min(size, stream.Length - stream.Position);
+                var frame = channels * bits / 8;
+                var frames = bytes / frame;
+                if (frames > (long)maxSeconds * rate)
+                    throw new InvalidDataException(maxSeconds % 60 == 0
+                        ? L.T("«{0}» dura más de {1} minutos.", name, maxSeconds / 60)
+                        : L.T("«{0}» dura más de {1} segundos.", name, maxSeconds));
+                var data = r.ReadBytes(frames * frame);
+                var samples = new float[frames];
+                var at = 0;
+                for (var i = 0; i < frames; i++)
+                {
+                    double sum = 0;
+                    for (var c = 0; c < channels; c++)
+                    {
+                        sum += bits switch
+                        {
+                            8 => (data[at] - 128) / 128.0,
+                            16 => BitConverter.ToInt16(data, at) / 32768.0,
+                            24 => ((data[at] | data[at + 1] << 8 | (sbyte)data[at + 2] << 16)) / 8388608.0,
+                            _ when flt => BitConverter.ToSingle(data, at),
+                            _ => BitConverter.ToInt32(data, at) / 2147483648.0,
+                        };
+                        at += bits / 8;
+                    }
+                    samples[i] = (float)Math.Clamp(sum / channels, -1, 1);
+                }
+                return (samples, rate);
+            }
+            if (next > stream.Length) break;
+            stream.Position = next;
+        }
+        throw new InvalidDataException(L.T("«{0}» no es un WAV que Claupet sepa leer (PCM o flotante, de 8 a 192 kHz).", name));
+    }
+
+    /// <summary>
+    /// Lo que oye Whisper: 16 kHz, un canal, 16 bits. Al bajar la frecuencia, cada muestra es el promedio de las que cubre
+    /// (así no se cuelan los agudos como ruido); al subirla, se interpola.
+    /// </summary>
+    public static short[] ToPcm16k(float[] samples, int rate)
+    {
+        const int target = 16000;
+        if (samples.Length == 0 || rate <= 0) return [];
+        var count = (int)((long)samples.Length * target / rate);
+        var pcm = new short[count];
+        var step = rate / (double)target;
+        for (var i = 0; i < count; i++)
+        {
+            double value;
+            if (step > 1)
+            {
+                var from = (int)(i * step);
+                var to = Math.Min(samples.Length, Math.Max(from + 1, (int)((i + 1) * step)));
+                double sum = 0;
+                for (var j = from; j < to; j++) sum += samples[j];
+                value = sum / (to - from);
+            }
+            else
+            {
+                var at = i * step;
+                var j = (int)at;
+                var next = Math.Min(j + 1, samples.Length - 1);
+                value = samples[j] + (samples[next] - samples[j]) * (at - j);
+            }
+            pcm[i] = (short)Math.Round(Math.Clamp(value, -1, 1) * short.MaxValue);
+        }
+        return pcm;
     }
 }
 

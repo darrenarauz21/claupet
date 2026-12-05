@@ -690,6 +690,35 @@ sealed class ReadAloud : IDisposable
         }, cancel);
     }
 
+    /// <summary>
+    /// Hace sonar el audio de una extensión (audio/play) por la misma salida que la voz: corta lo que se esté diciendo y lo
+    /// corta lo siguiente que se diga. Termina cuando acaba de sonar, cuando lo cortan o con cancel. Lanza IOException si
+    /// no hay por dónde sonar.
+    /// </summary>
+    public Task PlayAsync(float[] samples, int rate, CancellationToken cancel)
+    {
+        Stop();
+        var playing = _speaking = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        return Task.Run(() =>
+        {
+            AudioOut? output = null;
+            try
+            {
+                _output = output = new AudioOut(rate);
+                output.Play(samples);
+                output.Drain(playing.Token);
+            }
+            finally
+            {
+                if (output is not null)
+                {
+                    Interlocked.CompareExchange(ref _output, null, output);
+                    output.Dispose();
+                }
+            }
+        }, CancellationToken.None);
+    }
+
     public void Stop()
     {
         _speaking?.Cancel();
