@@ -459,7 +459,7 @@ sealed class ReadAloud : IDisposable
     /// voz); si no hay nada que decir o la voz falla, corre igual. Puede correr en otro hilo. language: uno de los 31
     /// idiomas de la voz de Claupet (HostVoice.Languages); sin él, el de la app.
     /// </summary>
-    public void Say(string text, string voice, Action? started = null, string? language = null)
+    public void Say(string text, string voice, Action? started = null, string? language = null, Action? finished = null)
     {
         Stop();
         var once = 0;
@@ -467,17 +467,27 @@ sealed class ReadAloud : IDisposable
         {
             if (Interlocked.Exchange(ref once, 1) == 0) started?.Invoke();
         }
+        var ended = 0;
+        void Finished()
+        {
+            Started();
+            if (Interlocked.Exchange(ref ended, 1) == 0) finished?.Invoke();
+        }
         // Sin las caritas de texto, que se leerían letra por letra.
         var clean = Clean(text);
         if (clean.Length == 0)
         {
-            Started();
+            Finished();
             return;
         }
         if (External?.Invoke() is { } tts)
         {
             var cancel = _speaking = new CancellationTokenSource();
-            _ = Task.Run(() => SpeakExternalAsync(tts, clean, Started, cancel.Token, language));
+            _ = Task.Run(async () =>
+            {
+                try { await SpeakExternalAsync(tts, clean, Started, cancel.Token, language); }
+                finally { Finished(); }
+            });
         }
         else if (voice.StartsWith(ExtensionManager.PackPrefix, StringComparison.Ordinal) && ClaupetVoiceModel.Ready && PackVoice is { } find)
         {
@@ -486,22 +496,43 @@ sealed class ReadAloud : IDisposable
             {
                 string? file = null;
                 try { file = await find(voice, cancel.Token); }
-                catch (OperationCanceledException) { Started(); return; }
+                catch (OperationCanceledException) { Finished(); return; }
                 catch (Exception ex) { ErrorLog.Write(ex); }
                 // El paquete ya no está (o no pasó la verificación): la voz femenina de Claupet.
-                SpeakClaupet(clean, file is null ? ClaupetVoices.Female : voice, Started, cancel.Token, file, language);
+                try { SpeakClaupet(clean, file is null ? ClaupetVoices.Female : voice, Started, cancel.Token, file, language); }
+                finally { Finished(); }
             });
         }
         else if (ClaupetVoices.IsClaupet(voice) && ClaupetVoiceModel.Ready)
         {
             var cancel = _speaking = new CancellationTokenSource();
-            _ = Task.Run(() => SpeakClaupet(clean, voice, Started, cancel.Token, language: language));
+            _ = Task.Run(() =>
+            {
+                try { SpeakClaupet(clean, voice, Started, cancel.Token, language: language); }
+                finally { Finished(); }
+            });
         }
         else
         {
             Started();
-            _system.Say(Expressions.Strip(clean));
+            _system.Say(Expressions.Strip(clean), Finished);
         }
+    }
+
+    /// <summary>
+    /// Lo dice y espera a que termine (o a que lo corten: otra cosa que decir, o cancel). Para las extensiones
+    /// (voice/speak), que leen por partes: cada parte espera a la anterior.
+    /// </summary>
+    public Task SayAsync(string text, string voice, string? language, CancellationToken cancel)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Say(text, voice, language: language, finished: () => done.TrySetResult());
+        if (cancel.CanBeCanceled)
+        {
+            var registration = cancel.Register(() => { if (!done.Task.IsCompleted) Stop(); });
+            done.Task.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
+        }
+        return done.Task;
     }
 
     /// <summary>Sin las caritas de texto, que se leerían letra por letra.</summary>

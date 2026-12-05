@@ -395,11 +395,15 @@ sealed partial class TrayController : IExtensionsHost
         public Task SpeakAsync(string extensionId, string text, string? voice, CancellationToken cancel) =>
             SpeakAsync(extensionId, text, voice, L.Language, cancel);
 
-        public Task SpeakAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel) => OnUiAsync(() =>
+        /// <summary>
+        /// Responde cuando termina de hablar (o lo cortan), como dice la guía: antes respondía enseguida y la parte
+        /// siguiente cortaba a la anterior. Como mucho 10 minutos (el texto llega hasta 4000 caracteres).
+        /// </summary>
+        public async Task SpeakAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel)
         {
-            (app._readAloud ??= new ReadAloud()).Say(text, VoiceFor(voice), language: language);
-            return true;
-        });
+            var spoken = await OnUiAsync(() => (app._readAloud ??= new ReadAloud()).SayAsync(text, VoiceFor(voice), language, cancel));
+            await Task.WhenAny(spoken, Task.Delay(TimeSpan.FromMinutes(10), cancel));
+        }
 
         /// <summary>La voz pedida, si es de Claupet o de un paquete instalado; si no, la elegida en Ajustes.</summary>
         string VoiceFor(string? voice) =>
