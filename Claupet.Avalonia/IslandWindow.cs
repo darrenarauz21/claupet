@@ -531,6 +531,7 @@ sealed partial class IslandWindow : Window
     /// </summary>
     public Task<string?> Choose(string title, string detail, IReadOnlyList<(string Id, string Label)> options, string primary)
     {
+        EndAsk();
         _choiceTask?.TrySetResult(null);
         if (_page != Page.Choice) _choiceReturn = _page is Page.Chat or Page.Home ? _page : Page.Chat;
         (_choiceTitle, _choiceDetail, _choiceOptions, _choicePrimary) = (title, detail, options, primary);
@@ -545,9 +546,48 @@ sealed partial class IslandWindow : Window
         if (_choiceTask?.Task == which) ResolveChoice(null, reopen: _shape == Shape.Open);
     }
 
+    // ── Pedir un texto (island/ask de una extensión) ────────────────────────────────────────
+
+    const string AskSend = "ask:send", AskCancel = "ask:cancel";
+    /// <summary>La pregunta de la tarjeta pide un texto: lo que dice el campo vacío. null: es una pregunta con botones.</summary>
+    string? _choiceInput;
+    /// <summary>Lo que había escrito en el campo del chat cuando llegó la pregunta: vuelve al terminar.</summary>
+    string? _chatDraft;
+
+    /// <summary>
+    /// Pide un texto con una tarjeta como la de Choose y un campo para escribir: Enter o «Enviar» responden lo escrito y
+    /// «Cancelar», null (también si otra pregunta la reemplaza). Lo que había en el campo del chat vuelve al terminar.
+    /// </summary>
+    public Task<string?> Ask(string title, string detail, string placeholder, string? value)
+    {
+        var task = Choose(title, detail, [(AskSend, L.T("Enviar")), (AskCancel, L.T("Cancelar"))], AskSend);
+        _chatDraft = _box.Text;
+        _choiceInput = placeholder;
+        _box.Text = value ?? "";
+        FocusText();
+        return task;
+    }
+
+    /// <summary>Deja de pedir el texto: el campo vuelve a ser el del chat, con lo que tenía.</summary>
+    void EndAsk()
+    {
+        if (_choiceInput is null) return;
+        _choiceInput = null;
+        _box.Text = _chatDraft ?? "";
+        _chatDraft = null;
+    }
+
     /// <summary>Responde la pregunta y vuelve a la página de antes (reopen: false, con la isla plegada).</summary>
     void ResolveChoice(string? id, bool reopen = true)
     {
+        if (_choiceInput is not null)
+        {
+            // Pedía un texto: «Enviar» sin nada escrito no responde; lo demás (Cancelar, descartarla) es null.
+            var typed = (_box.Text ?? "").Trim();
+            if (id == AskSend && typed.Length == 0) return;
+            id = id == AskSend ? typed : null;
+            EndAsk();
+        }
         var task = _choiceTask;
         _choiceTask = null;
         if (_page == Page.Choice)
@@ -901,7 +941,8 @@ sealed partial class IslandWindow : Window
     /// <summary>El campo va encima del dibujo, solo con el chat abierto y quieto.</summary>
     void PlaceInput()
     {
-        var show = _shape == Shape.Open && _page == Page.Chat && AnimProgress >= 1 && _inputBounds.Width > 0 && !VoiceInField;
+        var asking = _page == Page.Choice && _choiceInput is not null;
+        var show = _shape == Shape.Open && (_page == Page.Chat || asking) && AnimProgress >= 1 && _inputBounds.Width > 0 && !VoiceInField;
         if (!show)
         {
             if (_box.IsVisible) _box.IsVisible = false;
@@ -911,7 +952,8 @@ sealed partial class IslandWindow : Window
         Canvas.SetTop(_box, _inputBounds.Y);
         _box.Width = _inputBounds.Width;
         _box.Height = _inputBounds.Height;
-        var cue = _asking ? L.T("Respondiendo… (clic en el botón para cancelar)") : L.T("Pregunte algo o suelte un archivo aquí…");
+        var cue = asking ? _choiceInput!
+            : _asking ? L.T("Respondiendo… (clic en el botón para cancelar)") : L.T("Pregunte algo o suelte un archivo aquí…");
         if (_box.Watermark != cue) _box.Watermark = cue;
         _box.IsVisible = true;
         if (_focusPending)
@@ -949,7 +991,8 @@ sealed partial class IslandWindow : Window
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            SendInput();
+            if (_page == Page.Choice && _choiceInput is not null) ResolveChoice(AskSend);
+            else SendInput();
         }
         else if (e.Key == Key.Escape)
         {

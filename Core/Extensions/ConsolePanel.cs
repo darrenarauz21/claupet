@@ -54,7 +54,7 @@ sealed class ExtensionsPanel(IExtensionsHost host, IConsoleSurface console)
     static readonly string[] TokenPermissions =
     [
         ExtensionPermissions.Pet, ExtensionPermissions.Notices, ExtensionPermissions.Island, ExtensionPermissions.Voice,
-        ExtensionPermissions.Claude, ExtensionPermissions.Sessions, ExtensionPermissions.Clipboard,
+        ExtensionPermissions.Claude, ExtensionPermissions.Assistant, ExtensionPermissions.Sessions, ExtensionPermissions.Clipboard,
     ];
 
     /// <summary>Un paquete que espera la revisión de la persona, o por qué no se puede instalar.</summary>

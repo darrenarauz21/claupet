@@ -24,9 +24,75 @@ sealed class FakeHostApi : IExtensionHostApi
     public Task ClipboardWriteAsync(string text) { Clipboard = text; return Task.CompletedTask; }
     public IDisposable SubscribeAudio(string extensionId, string source, Action<short[]> chunk)
     {
-        chunk(new short[1600]);
+        foreach (var piece in Audio) chunk(piece);
         return new Unsubscribe();
     }
+
+    /// <summary>Lo que «oye» el micrófono al suscribirse, en trozos de 100 ms (de entrada, uno en silencio).</summary>
+    public List<short[]> Audio { get; } = [new short[1600]];
+
+    /// <summary>Lo dicho con la voz, con su idioma.</summary>
+    public List<(string Text, string Language)> Spoken { get; } = new();
+
+    /// <summary>Lo que tarda en decir algo o en sonar un audio (0: enseguida), para probar voice/stop y audio/stop.</summary>
+    public int SpeakMs { get; set; }
+
+    public async Task SpeakAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel)
+    {
+        lock (Spoken) Spoken.Add((text, language));
+        if (SpeakMs > 0) await Task.Delay(SpeakMs, cancel);
+    }
+
+    /// <summary>Lo que sonó con audio/play: cuántas muestras y a qué frecuencia.</summary>
+    public List<(int Samples, int Rate)> Played { get; } = new();
+
+    public async Task PlayAsync(string extensionId, float[] samples, int rate, CancellationToken cancel)
+    {
+        lock (Played) Played.Add((samples.Length, rate));
+        if (SpeakMs > 0) await Task.Delay(SpeakMs, cancel);
+    }
+
+    public HostVoices Voices() => new([("F1", "Femenina"), ("M1", "Masculina")], "F1", Synthesize: true, Listen: false);
+
+    /// <summary>Las tarjetas de island/choose e island/ask que se mostraron (título y opciones).</summary>
+    public List<(string Title, IReadOnlyList<(string Id, string Label)> Options, string Primary)> Choices { get; } = new();
+
+    /// <summary>Lo que «elige» la persona (null: la descarta); sin ponerlo, espera hasta que la cancelen.</summary>
+    public Func<IReadOnlyList<(string Id, string Label)>, string?>? Choose { get; set; }
+
+    public async Task<string?> ChooseAsync(string extensionId, string title, string text, IReadOnlyList<(string Id, string Label)> options,
+        string primary, CancellationToken cancel)
+    {
+        lock (Choices) Choices.Add((title, options, primary));
+        if (Choose is { } choose) return choose(options);
+        await Task.Delay(Timeout.Infinite, cancel);
+        return null;
+    }
+
+    /// <summary>Lo que «escribe» la persona en island/ask (null: la descarta).</summary>
+    public string? Typed { get; set; } = "lo escrito";
+
+    public Task<string?> AskTextAsync(string extensionId, string title, string text, string? placeholder, string? value, CancellationToken cancel) =>
+        Task.FromResult(Typed);
+
+    /// <summary>Lo que «elige» la persona en files/pick, y los filtros con que se abrió el diálogo.</summary>
+    public List<string> Picked { get; } = new();
+    public List<FileFilter> Filters { get; } = new();
+
+    public Task<IReadOnlyList<string>> PickFilesAsync(string extensionId, string title, IReadOnlyList<FileFilter> filters, bool multiple, CancellationToken cancel)
+    {
+        lock (Filters) Filters.AddRange(filters);
+        return Task.FromResult<IReadOnlyList<string>>(Picked.ToList());
+    }
+
+    public Task<HostAnswer> AskAssistantAsync(string extensionId, string prompt, CancellationToken cancel) =>
+        Task.FromResult(new HostAnswer($"respuesta a «{prompt}»", "local", "Gemma", null));
+
+    public Task<string> TranscribeAsync(string extensionId, short[] pcm, string language, CancellationToken cancel) =>
+        Task.FromResult($"oído en {language} ({pcm.Length} muestras)");
+
+    public Task<(float[] Samples, int Rate)> SynthesizeAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel) =>
+        Task.FromResult((Enumerable.Repeat(0.5f, 4410).ToArray(), 44100));
 
     sealed class Unsubscribe : IDisposable { public void Dispose() { } }
 }

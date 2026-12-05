@@ -372,19 +372,39 @@ sealed class SystemVoice : IDisposable
 {
     System.Speech.Synthesis.SpeechSynthesizer? _windows;
     Process? _process;
+    /// <summary>Lo que corre cuando termina lo que está diciendo (o lo cortan); una sola vez.</summary>
+    Action? _finished;
 
-    public void Say(string text)
+    /// <summary>Lo dice; finished corre cuando termina, cuando lo cortan o enseguida si no hay ninguna voz.</summary>
+    public void Say(string text, Action? finished = null)
     {
         Stop();
+        _finished = finished;
         try
         {
             if (OperatingSystem.IsWindows()) SayWindows(text);
             else if (OperatingSystem.IsMacOS()) _process = Run("say", [text]);
             else _process = Run("spd-say", ["-w", "-l", L.Language, "--", text]) ?? Run("espeak-ng", ["-v", L.Language, "--", text])
                 ?? Run("espeak", ["-v", L.Language, "--", text]);
+            if (!OperatingSystem.IsWindows())
+            {
+                if (_process is { } process)
+                {
+                    process.EnableRaisingEvents = true;
+                    process.Exited += (_, _) => Finished();
+                    if (process.HasExited) Finished();
+                }
+                else Finished();
+            }
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { ErrorLog.Write(ex); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ErrorLog.Write(ex);
+            Finished();
+        }
     }
+
+    void Finished() => Interlocked.Exchange(ref _finished, null)?.Invoke();
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     void SayWindows(string text)
@@ -393,6 +413,7 @@ sealed class SystemVoice : IDisposable
         {
             _windows = new System.Speech.Synthesis.SpeechSynthesizer();
             _windows.SetOutputToDefaultAudioDevice();
+            _windows.SpeakCompleted += (_, _) => Finished();
             var same = _windows.GetInstalledVoices().FirstOrDefault(v => v.Enabled && v.VoiceInfo.Culture.TwoLetterISOLanguageName == L.Language);
             if (same is not null) _windows.SelectVoice(same.VoiceInfo.Name);
         }
@@ -419,6 +440,7 @@ sealed class SystemVoice : IDisposable
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         _process?.Dispose();
         _process = null;
+        Finished(); // lo que se cortaba también terminó
     }
 
     public void Dispose()

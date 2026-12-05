@@ -56,10 +56,13 @@ static class ExtensionSlots
 static class ExtensionPermissions
 {
     public const string Pet = "pet", Notices = "notices", Island = "island", Voice = "voice", Microphone = "microphone",
-        SystemAudio = "audio:system", Claude = "claude", Sessions = "sessions", Clipboard = "clipboard",
+        SystemAudio = "audio:system", Claude = "claude", Assistant = "assistant", Sessions = "sessions", Clipboard = "clipboard",
         Network = "network", Files = "files";
 
-    static readonly string[] Plain = [Pet, Notices, Island, Voice, Microphone, SystemAudio, Claude, Sessions, Clipboard, Network];
+    static readonly string[] Plain = [Pet, Notices, Island, Voice, Microphone, SystemAudio, Claude, Assistant, Sessions, Clipboard, Network];
+
+    /// <summary>Uno de los permisos sin argumento (pet, voice…), no network:host ni files:ruta.</summary>
+    public static bool IsPlain(string permission) => Plain.Contains(permission);
 
     static readonly Regex Host = new(@"^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:\d{1,5})?$", RegexOptions.CultureInvariant);
 
@@ -93,10 +96,11 @@ static class ExtensionPermissions
         Pet => L.T("Mover y hacer hablar a la mascota"),
         Notices => L.T("Mostrar avisos"),
         Island => L.T("Mostrar tarjetas en la isla"),
-        Voice => L.T("Hablar con la voz de Claupet"),
+        Voice => L.T("Hablar y reproducir audio con la voz de Claupet"),
         Microphone => L.T("Escuchar el micrófono"),
         SystemAudio => L.T("Escuchar lo que suena en el equipo"),
         Claude => L.T("Preguntarle a Claude con su cuenta (gasta de su uso)"),
+        Assistant => L.T("Preguntarle al asistente de Claupet, como diga Ajustes › Respuestas (si responde la nube, gasta de su uso)"),
         Sessions => L.T("Ver sus sesiones de Claude Code"),
         Clipboard => L.T("Leer y escribir el portapapeles"),
         Network => L.T("Conectarse a internet"),
@@ -296,6 +300,11 @@ sealed record ExtensionManifest
     public PetSpec? Pet { get; init; }
     public IReadOnlyDictionary<string, string> Sounds { get; init; } = new Dictionary<string, string>();
     public IReadOnlyList<string> Permissions { get; init; } = [];
+    /// <summary>
+    /// Los métodos de la API del anfitrión sin los que no funciona («requires»). Los que esta app no tiene no tiran el
+    /// manifiesto: la revisión dice que hace falta un Claupet más nuevo (HostMethods.Missing).
+    /// </summary>
+    public IReadOnlyList<string> Requires { get; init; } = [];
     public IReadOnlyList<SettingSpec> Settings { get; init; } = [];
     /// <summary>Los servidores MCP que trae (la ranura «mcp»): se suman a los agentes.</summary>
     public IReadOnlyList<McpServerSpec> Mcp { get; init; } = [];
@@ -359,6 +368,7 @@ sealed record ExtensionManifest
             var permissions = Strings(r, "permissions", errors);
             foreach (var p in permissions.Where(p => !ExtensionPermissions.IsValid(p)))
                 errors.Add(L.T("Permiso desconocido: «{0}».", p));
+            var requires = RequiresOf(r, errors, permissions);
 
             var settings = SettingsOf(r, errors);
             var runtime = RuntimeOf(r, errors, files, settings);
@@ -392,14 +402,38 @@ sealed record ExtensionManifest
             if (provides.Contains(ExtensionSlots.Agent) != (agents.Count > 0))
                 errors.Add(L.T("«agent» en «provides» va con al menos un especialista en «agents»."));
 
+            // Hecha para un Claupet más nuevo: lo que no se entiende (un permiso, una ranura o un evento que llegó después)
+            // es por eso, y se dice así, en vez de una lista de cosas «desconocidas».
+            if (errors.Count > 0 && min is { } newer && SemVersion.App < newer)
+                return (null, [L.T("Necesita Claupet {0} o más nuevo (esta es la {1}).", newer, SemVersion.App)]);
             if (errors.Count > 0) return (null, errors);
             return (new ExtensionManifest
             {
                 Id = id, Version = version!.Value, Name = name, Description = description, Author = author, License = license,
                 Homepage = homepage, MinClaupet = min, Api = api, Provides = provides, Runtime = runtime, Commands = commands,
-                Events = events, Voices = voices, Pet = pet, Sounds = sounds, Permissions = permissions, Settings = settings, Mcp = mcp, Agents = agents,
+                Events = events, Voices = voices, Pet = pet, Sounds = sounds, Permissions = permissions, Requires = requires, Settings = settings,
+                Mcp = mcp, Agents = agents,
             }, errors);
         }
+    }
+
+    /// <summary>
+    /// «requires»: hasta 64 nombres de métodos bien escritos y sin repetir. De los que esta app conoce, su permiso tiene
+    /// que estar en «permissions» (si no, la extensión pediría algo que le van a negar); los que no conoce se guardan.
+    /// </summary>
+    static IReadOnlyList<string> RequiresOf(JsonElement r, List<string> errors, IReadOnlyList<string> permissions)
+    {
+        var requires = Strings(r, "requires", errors);
+        if (requires.Count > 64) errors.Add(L.T("«requires» admite hasta {0} métodos.", 64));
+        if (requires.Count != requires.Distinct().Count()) errors.Add(L.T("«requires» repite un método."));
+        foreach (var method in requires)
+        {
+            if (!HostMethods.ValidName(method)) errors.Add(L.T("«requires»: «{0}» no es el nombre de un método.", method));
+            else if (HostMethods.Find(method) is { Permission: { } needed } && !permissions.Contains(needed)
+                && !(method == "audio/subscribe" && permissions.Contains(ExtensionPermissions.SystemAudio)))
+                errors.Add(L.T("«requires» pide «{0}», que necesita el permiso «{1}» en «permissions».", method, needed));
+        }
+        return requires;
     }
 
     /// <summary>Una ruta del paquete que el manifiesto nombra: relativa, con «/», y que exista (si se sabe).</summary>
