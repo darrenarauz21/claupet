@@ -285,8 +285,8 @@ Un modelo local con Ollama:
 | `pet` | `pet/animate`, `pet/say` | Sí |
 | `notices` | `notice/show` | Sí |
 | `island` | `island/card` | Sí |
-| `voice` | `voice/speak` | Sí |
-| `microphone` | `audio/subscribe` con `source: "microphone"` | Sí |
+| `voice` | `voice/speak`, `voice/synthesize` | Sí |
+| `microphone` | `voice/listen`, `audio/subscribe` con `source: "microphone"` | Sí |
 | `audio:system` | `audio/subscribe` con `source: "system"` (lo que suena en el equipo) | Sí |
 | `claude` | `claude/ask` (gasta del uso de la persona) | Sí |
 | `sessions` | `sessions/list` y los eventos `session` y `toolUse` | Sí |
@@ -377,7 +377,9 @@ Por el mismo canal (o `host->call` en una DLL, o la API local de la sección 9):
 | `pet/say` | `pet` | `text` (hasta 300) | `null` |
 | `notice/show` | `notices` | `title` (hasta 80), `text` (hasta 300) | `null` |
 | `island/card` | `island` | `title` (hasta 80), `text` (hasta 4000) | `null` |
-| `voice/speak` | `voice` | `text` (hasta 4000), `voice` | `null`, cuando termina de hablar |
+| `voice/speak` | `voice` | `text` (hasta 4000), `voice`, `language` | `null`, cuando termina de hablar |
+| `voice/synthesize` | `voice` | `text` (hasta 4000), `voice`, `language`, `name` | `{"path", "seconds", "language"}` |
+| `voice/listen` | `microphone` | `seconds` (1 a 60, 15 de entrada), `silenceMs` (300 a 5000, 1200 de entrada), `language` | `{"text", "seconds", "language"}` |
 | `claude/ask` | `claude` | `prompt` (hasta 20000), `model` | `{"text"}` |
 | `sessions/list` | `sessions` | — | `[{id, title, state, folder, account, model, action, awaitingAnswer, startedAt}]` |
 | `clipboard/read` | `clipboard` | — | `{"text"}` |
@@ -398,7 +400,19 @@ Por el mismo canal (o `host->call` en una DLL, o la API local de la sección 9):
   extensión escucha, Claupet lo avisa. La suscripción termina con `audio/unsubscribe` o al detener la
   extensión.
 
-`settings/get`, `settings/set`, `log` y `audio/*` son solo para extensiones, no para la API local.
+- **Voz e idiomas.** `language` es uno de los 31 idiomas de la voz de Claupet (Supertonic 3), por su código ISO 639-1:
+  `en`, `es`, `fr`, `de`, `it`, `pt`, `nl`, `ja`, `ko`, `ar`, `hi`, `ru`, `uk`, `pl`, `cs`, `sk`, `sl`, `hr`, `bg`, `ro`,
+  `hu`, `el`, `tr`, `vi`, `id`, `da`, `sv`, `fi`, `et`, `lt` y `lv` (`pt-BR` vale como `pt`). Sin él, el de la app;
+  otro responde `-32602`. Whisper entiende los mismos.
+- `voice/synthesize` dice el texto con la voz de Claupet (o la de la extensión de texto a voz) sin que suene, y lo
+  guarda como WAV de 16 bits en `audio/` de la carpeta de datos de la extensión, con `name` (letras, cifras, `-`,
+  `_`; sin él, la fecha y la hora). Necesita la voz de Claupet descargada.
+- `voice/listen` escucha el micrófono hasta que la persona se calla (`silenceMs` después de hablar), hasta `seconds`,
+  o 8 s sin que empiece a hablar, y lo pasa a texto con Whisper (o con la extensión de voz a texto) en `language`.
+  Sin voz, `text` llega vacío. Claupet avisa que está escuchando. Necesita el modelo de Whisper descargado.
+
+`settings/get`, `settings/set`, `log`, `audio/*`, `voice/listen` y `voice/synthesize` son solo para extensiones, no
+para la API local.
 
 ---
 

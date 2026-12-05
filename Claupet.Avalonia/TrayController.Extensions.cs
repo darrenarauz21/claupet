@@ -392,12 +392,60 @@ sealed partial class TrayController : IExtensionsHost
             return true;
         });
 
-        public Task SpeakAsync(string extensionId, string text, string? voice, CancellationToken cancel) => OnUiAsync(() =>
+        public Task SpeakAsync(string extensionId, string text, string? voice, CancellationToken cancel) =>
+            SpeakAsync(extensionId, text, voice, L.Language, cancel);
+
+        public Task SpeakAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel) => OnUiAsync(() =>
         {
-            var known = voice is not null && (ClaupetVoices.Choices.Any(c => c.Id == voice) || app.Extensions.PackVoices().Any(v => v.Id == voice));
-            (app._readAloud ??= new ReadAloud()).Say(text, known ? voice! : app._settings.ReadAloudVoice);
+            (app._readAloud ??= new ReadAloud()).Say(text, VoiceFor(voice), language: language);
             return true;
         });
+
+        /// <summary>La voz pedida, si es de Claupet o de un paquete instalado; si no, la elegida en Ajustes.</summary>
+        string VoiceFor(string? voice) =>
+            voice is not null && (ClaupetVoices.Choices.Any(c => c.Id == voice) || app.Extensions.PackVoices().Any(v => v.Id == voice))
+                ? voice : app._settings.ReadAloudVoice;
+
+        public async Task<(float[] Samples, int Rate)> SynthesizeAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel)
+        {
+            var reader = await OnUiAsync(() => app._readAloud ??= new ReadAloud());
+            try { return await reader.RenderAsync(text, await OnUiAsync(() => VoiceFor(voice)), language, cancel); }
+            catch (InvalidOperationException ex) { throw new JsonRpcException(JsonRpcException.InternalError, ex.Message); }
+        }
+
+        /// <summary>
+        /// Whisper para las extensiones, aparte del micrófono de Claupet (que lo suelta al no usarlo): se carga al pedirlo y
+        /// se suelta al minuto sin uso, para no tener 850 MB ocupados.
+        /// </summary>
+        Transcriber? _transcriber;
+        System.Threading.Timer? _transcriberIdle;
+        readonly object _transcriberGate = new();
+
+        public async Task<string> TranscribeAsync(string extensionId, short[] pcm, string language, CancellationToken cancel)
+        {
+            if (VoiceInput.External?.Invoke() is { } external) return await external.TranscribeAsync(pcm, language, cancel);
+            if (!VoiceModel.Ready)
+                throw new JsonRpcException(JsonRpcException.InternalError, L.T("Falta el modelo de voz (Whisper): se descarga al encender el micrófono en Ajustes › Asistente."));
+            Transcriber transcriber;
+            lock (_transcriberGate)
+            {
+                transcriber = _transcriber ??= new Transcriber();
+                _transcriberIdle ??= new System.Threading.Timer(_ =>
+                {
+                    lock (_transcriberGate)
+                    {
+                        _transcriber?.Dispose();
+                        _transcriber = null;
+                    }
+                });
+                _transcriberIdle.Change(Timeout.Infinite, Timeout.Infinite);
+            }
+            try { return await transcriber.TranscribeAsync(pcm, cancel, language); }
+            finally
+            {
+                lock (_transcriberGate) _transcriberIdle?.Change(TimeSpan.FromMinutes(1), Timeout.InfiniteTimeSpan);
+            }
+        }
 
         public async Task<string> AskClaudeAsync(string extensionId, string prompt, string? model, CancellationToken cancel)
         {

@@ -122,6 +122,8 @@ sealed class Transcriber : IDisposable
 {
     /// <summary>Por debajo de este nivel (RMS de 16 bits, en trozos de 100 ms) no hay voz.</summary>
     const double Quiet = 350;
+    /// <summary>Por debajo de este nivel no hay voz (lo usan también las extensiones que escuchan, ListenBuffer).</summary>
+    internal const double QuietLevel = Quiet;
     /// <summary>Con silencio o ruido, Whisper «oye» frases de los subtítulos con que se entrenó.</summary>
     static readonly string[] Phantoms = ["amara.org", "subtítulos realizados", "subtitulado por", "suscríbete", "gracias por ver",
         "thanks for watching", "thank you for watching", "subtitles by", "please subscribe"];
@@ -177,8 +179,11 @@ sealed class Transcriber : IDisposable
         if (extracted is not null) Whisper.net.LibraryLoader.RuntimeOptions.LibraryPath = Path.Combine(extracted, "whisper.dll");
     }
 
-    /// <summary>El texto de lo grabado; vacío si no hubo voz (o solo se «oyó» una frase fantasma).</summary>
-    public async Task<string> TranscribeAsync(short[] pcm, CancellationToken cancel = default)
+    /// <summary>
+    /// El texto de lo grabado; vacío si no hubo voz (o solo se «oyó» una frase fantasma). language: el idioma de lo dicho
+    /// (una extensión que practica otro idioma); sin él, el de la app.
+    /// </summary>
+    public async Task<string> TranscribeAsync(short[] pcm, CancellationToken cancel = default, string? language = null)
     {
         if (!HasVoice(pcm)) return "";
         await _one.WaitAsync(cancel);
@@ -190,8 +195,9 @@ sealed class Transcriber : IDisposable
                 // await using: si se cancela a mitad (un trozo parcial, al soltar la tecla), Dispose fallaría
                 // mientras Whisper todavía procesa; DisposeAsync espera a que termine.
                 await using var processor = Factory().CreateBuilder()
-                    .WithLanguage(L.Language)
-                    .WithPrompt(Prompt)
+                    .WithLanguage(language ?? L.Language)
+                    // La pista ayuda a escribir «Claude» en el idioma de la app; en otro, despistaría.
+                    .WithPrompt(language is null || language == L.Language ? Prompt : "")
                     .WithThreads(Threads)
                     .WithNoSpeechThreshold(0.6f)
                     .WithAudioContextSize(AudioContext(padded.Length))

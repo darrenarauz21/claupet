@@ -24,9 +24,27 @@ sealed class FakeHostApi : IExtensionHostApi
     public Task ClipboardWriteAsync(string text) { Clipboard = text; return Task.CompletedTask; }
     public IDisposable SubscribeAudio(string extensionId, string source, Action<short[]> chunk)
     {
-        chunk(new short[1600]);
+        foreach (var piece in Audio) chunk(piece);
         return new Unsubscribe();
     }
+
+    /// <summary>Lo que «oye» el micrófono al suscribirse, en trozos de 100 ms (de entrada, uno en silencio).</summary>
+    public List<short[]> Audio { get; } = [new short[1600]];
+
+    /// <summary>Lo dicho con la voz, con su idioma.</summary>
+    public List<(string Text, string Language)> Spoken { get; } = new();
+
+    public Task SpeakAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel)
+    {
+        lock (Spoken) Spoken.Add((text, language));
+        return Task.CompletedTask;
+    }
+
+    public Task<string> TranscribeAsync(string extensionId, short[] pcm, string language, CancellationToken cancel) =>
+        Task.FromResult($"oído en {language} ({pcm.Length} muestras)");
+
+    public Task<(float[] Samples, int Rate)> SynthesizeAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel) =>
+        Task.FromResult((Enumerable.Repeat(0.5f, 4410).ToArray(), 44100));
 
     sealed class Unsubscribe : IDisposable { public void Dispose() { } }
 }

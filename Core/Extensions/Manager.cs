@@ -68,6 +68,24 @@ interface IExtensionHostApi
     Task ClipboardWriteAsync(string text);
     /// <summary>Audio de 16 kHz, mono, 16 bits, en trozos de 100 ms: del micrófono o de lo que suena en el equipo.</summary>
     IDisposable SubscribeAudio(string extensionId, string source, Action<short[]> chunk);
+
+    /// <summary>Lo dice en ese idioma (uno de HostVoice.Languages); sin implementarlo, en el de la app.</summary>
+    Task SpeakAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel) =>
+        SpeakAsync(extensionId, text, voice, cancel);
+
+    /// <summary>
+    /// Pasa a texto lo oído (16 kHz, mono, 16 bits) en ese idioma, con Whisper o con la extensión de voz a texto. Sin
+    /// implementarlo, voice/listen no está disponible.
+    /// </summary>
+    Task<string> TranscribeAsync(string extensionId, short[] pcm, string language, CancellationToken cancel) =>
+        throw new JsonRpcException(JsonRpcException.InternalError, L.T("Esta app todavía no pasa la voz a texto para las extensiones."));
+
+    /// <summary>
+    /// Lo dice con la voz de Claupet sin que suene: sus muestras (de -1 a 1) y su frecuencia. Sin implementarlo,
+    /// voice/synthesize no está disponible.
+    /// </summary>
+    Task<(float[] Samples, int Rate)> SynthesizeAsync(string extensionId, string text, string? voice, string language, CancellationToken cancel) =>
+        throw new JsonRpcException(JsonRpcException.InternalError, L.T("Esta app todavía no guarda la voz para las extensiones."));
 }
 
 /// <summary>
@@ -637,6 +655,8 @@ sealed class ExtensionManager : IAsyncDisposable
         ["notice/show"] = ExtensionPermissions.Notices,
         ["island/card"] = ExtensionPermissions.Island,
         ["voice/speak"] = ExtensionPermissions.Voice,
+        ["voice/synthesize"] = ExtensionPermissions.Voice,
+        ["voice/listen"] = ExtensionPermissions.Microphone,
         ["claude/ask"] = ExtensionPermissions.Claude,
         ["sessions/list"] = ExtensionPermissions.Sessions,
         ["clipboard/read"] = ExtensionPermissions.Clipboard,
@@ -654,7 +674,8 @@ sealed class ExtensionManager : IAsyncDisposable
     internal async Task<JsonNode?> HandleAsync(HostCaller caller, string method, JsonElement p, CancellationToken cancel)
     {
         var granted = caller.Granted;
-        if (caller.Extension is null && method is "settings/get" or "settings/set" or "log" or "audio/subscribe" or "audio/unsubscribe")
+        if (caller.Extension is null && method is "settings/get" or "settings/set" or "log" or "audio/subscribe" or "audio/unsubscribe"
+            or "voice/listen" or "voice/synthesize")
             throw new JsonRpcException(JsonRpcException.MethodNotFound, L.T("«{0}» es solo para extensiones.", method));
         var ext = caller.Extension!;
         var needed = method == "audio/subscribe"
@@ -712,8 +733,37 @@ sealed class ExtensionManager : IAsyncDisposable
                 await api.IslandCardAsync(caller.Id, Clip(Required(p, "title"), 80), Clip(Str(p, "text") ?? "", 4000));
                 return null;
             case "voice/speak":
-                await api.SpeakAsync(caller.Id, Clip(Required(p, "text"), 4000), Str(p, "voice"), cancel);
+                await api.SpeakAsync(caller.Id, Clip(Required(p, "text"), 4000), Str(p, "voice"), LanguageOf(p), cancel);
                 return null;
+            case "voice/synthesize":
+                {
+                    var language = LanguageOf(p);
+                    var (samples, rate) = await api.SynthesizeAsync(caller.Id, Clip(Required(p, "text"), 4000), Str(p, "voice"), language, cancel);
+                    if (samples.Length == 0 || rate <= 0) throw new JsonRpcException(JsonRpcException.InternalError, L.T("La voz no devolvió audio."));
+                    // Solo en su carpeta de datos (audio/), con un nombre seguro: nunca donde la extensión diga.
+                    var folder = Path.Combine(ext.DataFolder, "audio");
+                    Directory.CreateDirectory(folder);
+                    var name = HostVoice.FileName(Str(p, "name")) ?? DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
+                    var path = Path.Combine(folder, name.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ? name : name + ".wav");
+                    HostVoice.WriteWav(path, samples, rate);
+                    return new JsonObject { ["path"] = path, ["seconds"] = Math.Round(samples.Length / (double)rate, 2), ["language"] = language };
+                }
+            case "voice/listen":
+                {
+                    var language = LanguageOf(p);
+                    var max = Math.Clamp(IntOf(p, "seconds") ?? 15, 1, 60) * 1000;
+                    var silence = Math.Clamp(IntOf(p, "silenceMs") ?? 1200, 300, 5000);
+                    var buffer = new ListenBuffer(max, silence);
+                    var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    using (var subscription = api.SubscribeAudio(ext.Id, "microphone", chunk => { if (buffer.Add(chunk)) done.TrySetResult(); }))
+                    {
+                        // Por si el micrófono deja de mandar audio: no espera más que lo pedido.
+                        await Task.WhenAny(done.Task, Task.Delay(max + 2000, cancel));
+                        cancel.ThrowIfCancellationRequested();
+                    }
+                    var text = buffer.Spoke ? (await api.TranscribeAsync(caller.Id, buffer.Pcm, language, cancel)).Trim() : "";
+                    return new JsonObject { ["text"] = text, ["seconds"] = Math.Round(buffer.Seconds, 2), ["language"] = language };
+                }
             case "claude/ask":
                 return new JsonObject { ["text"] = await api.AskClaudeAsync(caller.Id, Clip(Required(p, "prompt"), 20_000), Str(p, "model"), cancel) };
             case "sessions/list":
@@ -757,6 +807,16 @@ sealed class ExtensionManager : IAsyncDisposable
     }
 
     static string? Str(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object ? Json.Str(e, name) : null;
+
+    static int? IntOf(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.TryGetInt32(out var n) ? n : null;
+
+    /// <summary>El idioma pedido (language), si la voz de Claupet lo habla; sin pedir, el de la app.</summary>
+    static string LanguageOf(JsonElement e)
+    {
+        try { return HostVoice.Language(Str(e, "language")); }
+        catch (ArgumentException ex) { throw new JsonRpcException(JsonRpcException.InvalidParams, ex.Message); }
+    }
 
     static string Required(JsonElement e, string name) =>
         Str(e, name) is { Length: > 0 } v ? v : throw new JsonRpcException(JsonRpcException.InvalidParams, L.T("Falta «{0}».", name));
