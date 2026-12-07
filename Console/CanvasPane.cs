@@ -25,8 +25,11 @@ sealed partial class CanvasPane : Grid
 {
     /// <summary>Cambió la lista de canvas (uno nuevo, otro título, otra versión): la columna de la izquierda se redibuja.</summary>
     public event Action? ListChanged;
-    /// <summary>Un agente pidió mostrar un canvas: la Console pasa a Canvas.</summary>
-    public event Action? OpenRequested;
+    /// <summary>
+    /// Un agente pidió mostrar un canvas (el pedido y el título del canvas): la Console lo avisa, sin abrirlo. Antes pasaba
+    /// a Canvas sola y sacaba a la persona de lo que estaba haciendo.
+    /// </summary>
+    public event Action<CanvasOpenRequest, string>? Offered;
     /// <summary>Se pidió mostrar u ocultar la lista de canvas.</summary>
     public event Action? ListToggled;
     /// <summary>Se pidió ver en Proyectos el plan ligado.</summary>
@@ -230,13 +233,16 @@ sealed partial class CanvasPane : Grid
         Render(keepScroll: true);
     }
 
-    /// <summary>Un canvas que un agente pidió mostrar (al abrirse la Console o mientras está abierta).</summary>
+    /// <summary>Los canvas que los agentes pidieron mostrar (al abrirse la Console o mientras está abierta): se avisan.</summary>
     public void CheckOpenRequest()
     {
-        if (_store.TakeOpenRequest() is not { } id) return;
-        if (!EnsureLoaded(id)) Reload();
-        Select(id);
-        OpenRequested?.Invoke();
+        foreach (var request in _store.TakeOpenRequests())
+        {
+            CanvasDoc? doc = null;
+            try { doc = _store.Load(request.Id); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { ErrorLog.Write(ex); }
+            if (doc is not null) Offered?.Invoke(request, doc.Title.Length > 0 ? doc.Title : L.T("Sin título"));
+        }
     }
 
     /// <summary>Muestra un canvas que puede ser nuevo (lo creó Proyectos): primero vuelve a leer la lista.</summary>

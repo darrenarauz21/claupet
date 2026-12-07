@@ -246,24 +246,48 @@ sealed class CanvasStore(string root)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>Que la Console muestre este canvas (lo pide un agente; si la Console no está abierta, lo verá al abrirla).</summary>
-    public void RequestOpen(string id)
+    /// <summary>
+    /// Que la Console le avise a la persona de este canvas (lo pide un agente; si la Console no está abierta, lo verá al
+    /// abrirla). session: la clave de la sesión que lo pide (CanvasAgentModel), para nombrarla y avisar cuando termine su
+    /// turno; author: su agente. Cada pedido va en su línea: dos agentes seguidos ya no se pisan.
+    /// </summary>
+    public void RequestOpen(string id, string? session = null, string? author = null)
     {
-        Directory.CreateDirectory(Root);
-        File.WriteAllText(OpenRequestPath, SafeId(id), new UTF8Encoding(false));
+        var line = string.Join('\t', SafeId(id),
+            session is { Length: > 0 and <= 64 } s && s.All(char.IsAsciiHexDigit) ? s : "",
+            author is null ? "" : new string(author.Where(c => !char.IsControl(c)).Take(60).ToArray()).Trim());
+        WithLock(() => File.AppendAllText(OpenRequestPath, line + "\n", new UTF8Encoding(false)));
     }
 
-    /// <summary>El canvas que se pidió mostrar, una sola vez (se borra el pedido).</summary>
-    public string? TakeOpenRequest()
+    /// <summary>
+    /// Los canvas que se pidió mostrar, una sola vez (se borran los pedidos), sin repetir: de un mismo canvas vale el último
+    /// pedido. Lee también el pedido de antes (solo el id), el de una sesión que corre con una versión anterior.
+    /// </summary>
+    public IReadOnlyList<CanvasOpenRequest> TakeOpenRequests()
     {
         try
         {
-            if (!File.Exists(OpenRequestPath)) return null;
-            var id = File.ReadAllText(OpenRequestPath).Trim();
-            File.Delete(OpenRequestPath);
-            return id.Length > 0 && File.Exists(FileOf(id)) ? id : null;
+            var lines = WithLock(() =>
+            {
+                if (!File.Exists(OpenRequestPath)) return [];
+                var all = File.ReadAllLines(OpenRequestPath);
+                File.Delete(OpenRequestPath);
+                return all;
+            });
+            var requests = new List<CanvasOpenRequest>();
+            foreach (var line in lines)
+            {
+                var parts = line.Split('\t');
+                var id = parts[0].Trim();
+                try { if (id.Length == 0 || !File.Exists(FileOf(id))) continue; }
+                catch (CanvasException) { continue; }
+                requests.RemoveAll(r => r.Id == id);
+                requests.Add(new CanvasOpenRequest(id, parts.ElementAtOrDefault(1) is { Length: > 0 } s ? s : null,
+                    parts.ElementAtOrDefault(2) is { Length: > 0 } a ? a : null));
+            }
+            return requests;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { return []; }
     }
 
     // ── Archivos ────────────────────────────────────────────────────────────────────────────
@@ -322,6 +346,12 @@ sealed class CanvasStore(string root)
 
     void WithLock(Action action) => WithLock(() => { action(); return 0; });
 }
+
+/// <summary>
+/// Un agente pidió mostrar un canvas: cuál, la clave de su sesión (CanvasAgentModel; null si no se sabe, como desde una
+/// versión anterior) y su agente («Claude Code», «Codex»…).
+/// </summary>
+sealed record CanvasOpenRequest(string Id, string? Session, string? Author);
 
 /// <summary>
 /// Avisa cuando cambia un canvas en disco (lo cambió la app, otro proceso o un agente por MCP), o cuando un agente pide

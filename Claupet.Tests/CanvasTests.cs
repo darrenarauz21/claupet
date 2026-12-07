@@ -236,7 +236,8 @@ public sealed class CanvasTests : IDisposable
         }));
         Assert.Contains("<section id=\"s2\" kind=\"data\" language=\"json\"", created);
         var id = _store.List().Single().Id;
-        Assert.Equal(id, _store.TakeOpenRequest());
+        var asked = Assert.Single(_store.TakeOpenRequests());
+        Assert.Equal((id, null, "Gemini CLI"), (asked.Id, asked.Session, asked.Author));
         Assert.Equal("C:\\proyecto", _store.Load(id)!.Folder);
 
         var edited = ToolText(Ask(server, 2, "tools/call", new

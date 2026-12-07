@@ -7,6 +7,13 @@ sealed partial class TerminalPane
     internal bool WorkingIn(string folder) =>
         _tabs.Any(t => t.Shell is null && t.Agent.Transcript.Busy && global::Claupet.Account.SamePath(t.Agent.Options.Folder, folder));
 
+    /// <summary>
+    /// La pestaña de la sesión con esa clave de Canvas (CanvasAgentModel, la que lleva su servidor MCP): su título y si sigue
+    /// en su turno. Null si no es una pestaña de esta Console (un agente de afuera, o ya se cerró).
+    /// </summary>
+    internal (string Title, bool Busy)? CanvasSessionOf(string key) =>
+        _tabs.FirstOrDefault(t => t.Shell is null && t.Agent.Driver.CanvasKey == key) is { } tab ? (Title(tab), tab.Agent.Transcript.Busy) : null;
+
     /// <summary>Las carpetas vinculadas, para buscar en ellas los planes.</summary>
     internal IReadOnlyList<string> ProjectFolders() => Projects();
 

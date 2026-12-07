@@ -111,7 +111,9 @@ cada una con su tipo:
 
 **Con los agentes.** Pídale a un agente de la [Terminal](terminal.md) «hazlo en un canvas»: Claude Code, Codex, Gemini
 CLI y Copilot reciben Claupet Canvas al abrirse (es un servidor MCP), con el modelo que usen. El canvas aparece en la
-Console y se actualiza mientras el agente lo edita; lo que acaba de cambiar se marca un momento. El agente no reescribe
+lista de Canvas y se actualiza mientras el agente lo edita; lo que acaba de cambiar se marca un momento. La Console no
+cambia de vista sola: cuando la sesión termina su turno, un aviso abajo a la derecha dice qué sesión terminó qué canvas,
+con **Ver canvas** y **Cerrar**. El agente no reescribe
 todo: cambia el pedazo que hace falta, así que puede seguir escribiendo usted en otra sección. Lo que usted le pide desde
 el canvas (Ctrl+J o el chat de la mesa de diseño) va a una sesión del proyecto del canvas, nunca a la de otro; si no hay
 ninguna, se abre una en su carpeta.

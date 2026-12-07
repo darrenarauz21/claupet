@@ -65,6 +65,8 @@ sealed partial class ConsoleWindow : Window
     readonly TerminalPane _terminal = new();
     /// <summary>Claupet Canvas: dibuja el Markdown de sus secciones con el de la Terminal.</summary>
     readonly CanvasPane _canvas;
+    /// <summary>Los avisos de un canvas listo (un agente lo creó o pidió mostrarlo): abajo a la derecha, sobre cualquier vista.</summary>
+    readonly CanvasNotices _canvasNotices;
     readonly StackPanel _canvasList = new() { Spacing = 2 };
     /// <summary>Claupet Proyectos: los planes de las carpetas vinculadas, con sus vistas.</summary>
     readonly ProjectsPane _projects;
@@ -208,8 +210,13 @@ sealed partial class ConsoleWindow : Window
             else _canvasFiles = _canvasFilesBeforeMesa;
             if (_mode == Mode.Canvas) Render(rebuild: true);
         };
-        // Un agente creó o pidió mostrar un canvas: se ve en seguida.
-        _canvas.OpenRequested += () => SetMode(Mode.Canvas);
+        // Un agente creó o pidió mostrar un canvas: se avisa (cuando su sesión termina el turno), sin cambiar de vista.
+        _canvasNotices = new CanvasNotices(_ink, _terminal.CanvasSessionOf, () => _mode == Mode.Canvas ? _canvas.CurrentId : null, id =>
+        {
+            _canvas.Show(id);
+            SetMode(Mode.Canvas);
+        });
+        _canvas.Offered += _canvasNotices.Offer;
         _chat.Request += OnChatRequest;
         _chat.FileLinkOpened += OpenChatFile;
         _editor.FilesToggled += () =>
@@ -279,7 +286,9 @@ sealed partial class ConsoleWindow : Window
         Grid.SetColumn(_main, 2);
         _body.Children.Add(_main);
         _root.Children.Add(_body);
-        // La búsqueda va encima de todo, también de la barra de arriba.
+        // Los avisos de canvas, sobre las vistas; la búsqueda, encima de todo, también de la barra de arriba.
+        Grid.SetRowSpan(_canvasNotices, 2);
+        _root.Children.Add(_canvasNotices);
         Grid.SetRowSpan(_search, 2);
         _root.Children.Add(_search);
         _zoom.Child = _root;
@@ -508,6 +517,7 @@ sealed partial class ConsoleWindow : Window
             _editor.SetInk(_ink);
             _terminal.SetInk(_ink);
             _canvas.SetInk(_ink);
+            _canvasNotices.SetInk(_ink);
             _projects.SetInk(_ink);
             _specialists.SetInk(_ink);
             _body.ColumnDefinitions[1].Width = new GridLength(_mode switch
@@ -547,6 +557,7 @@ sealed partial class ConsoleWindow : Window
         {
             RenderCanvasList();
             if (_main.Child != _canvas) _main.Child = _canvas;
+            _canvasNotices.Seen(_canvas.CurrentId);
             return;
         }
         if (_mode == Mode.Projects)
