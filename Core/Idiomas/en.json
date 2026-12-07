@@ -2498,5 +2498,13 @@
   "«{0}» terminó de trabajar en este canvas.": "«{0}» finished working on this canvas.",
   "{0} lo dejó listo.": "{0} got it ready.",
   "Un agente": "An agent",
-  "Ver canvas": "View canvas"
+  "Ver canvas": "View canvas",
+  "espera su respuesta": "waiting for your answer",
+  "corriendo un comando": "running a command",
+  "el último turno falló": "the last turn failed",
+  "terminó y no la ha visto": "finished, not seen yet",
+  "con tareas en segundo plano": "with background tasks",
+  "cerrada": "closed",
+  "clic para desplegar": "click to unfold",
+  "clic para plegar": "click to fold"
 }
