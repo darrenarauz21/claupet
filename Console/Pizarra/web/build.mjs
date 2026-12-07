@@ -13,21 +13,33 @@ const skipFonts = new Set(["Xiaolai"]);
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 
-// Excalidraw pone su CDN (esm.sh) como respaldo de cada fuente, y el navegador llega a pedirlo. La pizarra nunca sale a
-// internet: el respaldo pasa a ser la misma carpeta local. Si una versión nueva cambia ese texto, el armado se corta.
+// Dos cambios a Excalidraw al armarlo. Si una versión nueva cambia esos textos, el armado se corta en vez de seguir sin ellos.
+// - Pone su CDN (esm.sh) como respaldo de cada fuente, y el navegador llega a pedirlo. La pizarra nunca sale a internet:
+//   el respaldo pasa a ser la misma carpeta local.
+// - Pasa a su interfaz de teléfono por debajo de 730 px de ancho, o de 500 de alto con menos de 1000 de ancho: una pizarra
+//   dentro de un documento queda ahí. Con 480 y 360 sigue la de escritorio, que es la de una app con mouse.
 const fallback = "`https://esm.sh/${";
-const noInternet = {
-  name: "sin-internet",
+const phone = /([A-Za-z_$][\w$]*)=730,([A-Za-z_$][\w$]*)=1e3,([A-Za-z_$][\w$]*)=500,/;
+const patches = {
+  name: "claupet",
   setup(b) {
-    let patched = 0;
+    const found = { fallback: 0, phone: 0 };
     b.onLoad({ filter: /[\\/]@excalidraw[\\/]excalidraw[\\/]dist[\\/]prod[\\/][^\\/]+\.js$/ }, async (args) => {
-      const code = await readFile(args.path, "utf8");
-      if (!code.includes(fallback)) return undefined;
-      patched++;
-      return { contents: code.replace(fallback, "`${window.EXCALIDRAW_ASSET_PATH}#${"), loader: "js" };
+      let code = await readFile(args.path, "utf8");
+      const before = code;
+      if (code.includes(fallback)) {
+        found.fallback++;
+        code = code.replace(fallback, "`${window.EXCALIDRAW_ASSET_PATH}#${");
+      }
+      if (phone.test(code)) {
+        found.phone++;
+        code = code.replace(phone, "$1=480,$2=1e3,$3=360,");
+      }
+      return code === before ? undefined : { contents: code, loader: "js" };
     });
     b.onEnd(() => {
-      if (patched !== 1) throw new Error(`No se encontró el respaldo de fuentes de Excalidraw (${patched}): revisar build.mjs.`);
+      if (found.fallback !== 1) throw new Error(`No se encontró el respaldo de fuentes de Excalidraw (${found.fallback}): revisar build.mjs.`);
+      if (found.phone !== 1) throw new Error(`No se encontraron los tamaños de la interfaz de teléfono de Excalidraw (${found.phone}): revisar build.mjs.`);
     });
   },
 };
@@ -46,7 +58,7 @@ const result = await build({
   conditions: ["production"],
   // Una sola versión del conversor de Mermaid (la 3, sin Mermaid adentro), también para el diálogo de Excalidraw.
   alias: { "@excalidraw/mermaid-to-excalidraw": path.join(here, "node_modules", "@excalidraw", "mermaid-to-excalidraw") },
-  plugins: [noInternet],
+  plugins: [patches],
   logLevel: "warning",
 });
 await writeFile(path.join(out, "meta.json"), JSON.stringify(result.metafile));
@@ -56,12 +68,14 @@ for (const name of await readdir(fonts)) {
 }
 
 // La ruta de las fuentes tiene que ser completa: con file:// el origen es "null" y Excalidraw no resuelve "./".
-const head = (csp) =>
+// Las páginas de prueba: como la de la app (CanvasExport.LiveBoard), con los colores de la hoja por defecto.
+const head = (csp, mode = "inline") =>
   `<!doctype html><html><head><meta charset="utf-8">${csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : ""}` +
-  `<link rel="stylesheet" href="pizarra.css"><style>html,body,#root{margin:0;height:100%}</style>` +
+  `<link rel="stylesheet" href="pizarra.css"><script type="application/json" id="cfg">{"lang":"es","theme":"dark","mode":"${mode}"}</script>` +
   `<script>window.EXCALIDRAW_ASSET_PATH = new URL("./", location.href).href;</script></head>`;
 const body = `<body><div id="root"></div><script src="pizarra.js"></script></body></html>`;
 await writeFile(path.join(out, "index.html"), head(null) + body);
+await writeFile(path.join(out, "index-full.html"), head(null, "full") + body);
 const csp = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:";
 await writeFile(path.join(out, "index-csp.html"), head(csp) + body);
 

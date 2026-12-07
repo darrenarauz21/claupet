@@ -48,6 +48,7 @@ static class CanvasExport
         var sb = new StringBuilder();
         sb.Append($"<canvas id=\"{doc.Id}\" version=\"{doc.Version}\" title=\"{Attr(doc.Title)}\" updated=\"{doc.Updated:O}\"");
         if (doc.Plan is { } plan) sb.Append($" plan=\"{Attr(plan)}\"");
+        if (doc.Type is { } type) sb.Append($" type=\"{Attr(type)}\"");
         sb.Append(">\n");
         if (doc.Sections.Count == 0) sb.Append("(empty: add sections with canvas_edit op \"insert\")\n");
         foreach (var s in doc.Sections)
@@ -89,6 +90,7 @@ static class CanvasExport
                 CanvasKinds.Markdown => s.Content.TrimEnd(),
                 CanvasKinds.Image => $"![{s.Title ?? ""}]({s.Content.Trim()})",
                 CanvasKinds.Board when CanvasBoard.IsPreview(s.Preview) => $"![{s.Title ?? CanvasKinds.Label(s.Kind)}]({s.Preview})",
+                CanvasKinds.Embed => "> " + EmbedMissing(s.Content),
                 _ => Fence(FenceLanguage(s), s.Content),
             }).Append("\n\n");
         }
@@ -167,6 +169,10 @@ static class CanvasExport
                         ? $"<img src=\"{s.Preview}\" alt=\"{E(s.Title ?? CanvasKinds.Label(s.Kind))}\">"
                         : $"<p class=\"missing\">{E(BoardWithoutPreview)}</p>");
                     break;
+                // Lo insertado ya vino reemplazado (CanvasStore.Expanded): si queda, es que ese canvas ya no está.
+                case CanvasKinds.Embed:
+                    body.Append($"<p class=\"missing\">{E(EmbedMissing(s.Content))}</p>");
+                    break;
                 default:
                     body.Append($"<pre><code class=\"language-{E(FenceLanguage(s))}\">{E(s.Content)}</code></pre>");
                     break;
@@ -198,6 +204,9 @@ static class CanvasExport
 
     /// <summary>Lo que se muestra de una pizarra que todavía no tiene imagen (la hace la Console al mostrarla).</summary>
     internal static string BoardWithoutPreview => L.T("Pizarra sin imagen todavía: ábrala en Claupet Canvas y vuelva a exportar.");
+
+    /// <summary>Lo que se muestra de un canvas insertado que ya no está.</summary>
+    internal static string EmbedMissing(string id) => L.T("Aquí iba el canvas {0}, que ya no está.", id);
 
     /// <summary>Lo que puede el iframe de una sección: correr sus guiones, formularios, avisos y ventanas; nada de la página ni de los archivos.</summary>
     internal const string Sandbox = "allow-scripts allow-forms allow-modals allow-popups";
@@ -245,14 +254,20 @@ static class CanvasExport
     /// <summary>
     /// La página de una pizarra viva dentro de Claupet Canvas (CanvasPane.Board): Excalidraw, que está en BoardFolder, servida
     /// desde un host virtual (no file://, para que sus fuentes y su exportación sean del mismo origen) y con una CSP que no
-    /// la deja salir a internet. No lleva la escena: Canvas se la manda por mensajes, así la página no cambia al dibujar.
+    /// la deja salir a internet. Lleva los colores del tema de la Console (su hoja, src/claupet.css, los usa) y el modo:
+    /// dentro de un documento o a pantalla completa. No lleva la escena: Canvas se la manda por mensajes, así la página no
+    /// cambia al dibujar.
     /// </summary>
-    public static string LiveBoard(string language, bool dark, string accent)
+    public static string LiveBoard(string language, CanvasDesk.Theme theme, string onAccent, bool full)
     {
-        if (!System.Text.RegularExpressions.Regex.IsMatch(accent, "^#[0-9A-Fa-f]{6}$")) accent = "#D97757";
+        // Los colores vienen de la app, pero igual se limpian: solo #hex o rgba(…) de números.
+        static string Color(string value, string fallback) =>
+            System.Text.RegularExpressions.Regex.IsMatch(value, @"^(#[0-9A-Fa-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},[0-9.]{1,5}\))$") ? value : fallback;
         var lang = new string(language.Where(char.IsAsciiLetter).Take(8).ToArray()) is { Length: > 0 } l ? l : "es";
-        var cfg = JsonSerializer.Serialize(new { lang, theme = dark ? "dark" : "light" });
-        var theme = dark ? ".excalidraw.theme--dark" : ".excalidraw";
+        var cfg = JsonSerializer.Serialize(new { lang, theme = theme.Dark ? "dark" : "light", mode = full ? "full" : "inline" });
+        var vars = $"--cp-window:{Color(theme.Back, "#262624")};--cp-raised:{Color(theme.Raised, "#2F2F2C")};--cp-pill:{Color(theme.Pill, "#3A3A37")};"
+            + $"--cp-line:{Color(theme.Line, "rgba(255,255,255,0.07)")};--cp-text:{Color(theme.Text, "#F5F4EF")};--cp-sec:{Color(theme.Secondary, "#BFBDB5")};"
+            + $"--cp-ter:{Color(theme.Tertiary, "#9A988F")};--cp-accent:{Color(theme.Accent, "#D97757")};--cp-on-accent:{Color(onAccent, "#1E1E1C")}";
         return $$"""
             <!doctype html>
             <html lang="{{lang}}">
@@ -261,14 +276,7 @@ static class CanvasExport
             <meta name="generator" content="Claupet Canvas">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:">
             <link rel="stylesheet" href="{{BoardFolder}}/pizarra.css">
-            <style>
-            html,body,#root{margin:0;height:100%;overflow:hidden;background:transparent}
-            #root{box-sizing:border-box;border:1px solid rgba(127,127,127,.22);border-radius:12px;overflow:hidden}
-            {{theme}}{--color-primary:{{accent}};--color-primary-darker:{{accent}};--color-primary-darkest:{{accent}}}
-            .default-sidebar-trigger{display:none}
-            .claupet-hint{position:absolute;right:12px;bottom:10px;padding:4px 10px;border-radius:999px;font:12px "Segoe UI",system-ui,sans-serif;color:rgba(127,127,127,.95);background:rgba(127,127,127,.14);pointer-events:none}
-            .claupet-done{height:32px;padding:0 14px;border:0;border-radius:999px;background:{{accent}};color:#1E1E1C;font:600 13px "Segoe UI",system-ui,sans-serif;cursor:pointer}
-            </style>
+            <style>:root{{{vars}}}</style>
             <script type="application/json" id="cfg">{{cfg}}</script>
             <script>window.EXCALIDRAW_ASSET_PATH = new URL("{{BoardFolder}}/", location.href).href; window.EXCALIDRAW_EXPORT_SOURCE = "claupet";</script>
             </head>

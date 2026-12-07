@@ -7,46 +7,63 @@ using Avalonia.Controls;
 using Avalonia.Media;
 
 /// <summary>
-/// Las pizarras de Canvas (secciones board): Excalidraw en una página viva (CanvasLivePage) servida desde un host virtual,
-/// con la página armada en Console/Pizarra (recursos canvas/pizarra/…). Lo que la persona dibuja vuelve como un cambio
-/// suyo, con la imagen de la pizarra para exportarla; lo que cambia otro (un agente) le llega a la página sin recargarla.
+/// Las pizarras de Canvas: Excalidraw en una página viva (CanvasLivePage) servida desde un host virtual, con la página
+/// armada en Console/Pizarra (recursos canvas/pizarra/…). Cada página muestra una sección board de un canvas: una del
+/// documento que se ve, la de una pizarra insertada (otro canvas) o, a pantalla completa, la de una pizarra o la que se
+/// pidió ver entera. Lo que la persona dibuja vuelve como un cambio suyo en ese canvas, con la imagen de la pizarra; lo
+/// que cambia otro (un agente) le llega a la página sin recargarla.
 /// </summary>
 sealed partial class CanvasPane
 {
     /// <summary>El host virtual que sirve a la pizarra la carpeta de las páginas vivas (https://…): un dominio que no existe.</summary>
     internal const string BoardHost = "canvas.claupet.example";
 
-    const double BoardHeight = 480;
+    /// <summary>El alto de una pizarra dentro de un documento (desde 360, Excalidraw muestra su interfaz de escritorio).</summary>
+    const double BoardHeight = 520;
 
-    /// <summary>Lo último que tiene la página de cada pizarra (lo que se le mandó o lo que mandó ella): no se le repite.</summary>
+    /// <summary>La página de la pizarra a pantalla completa (las de adentro del documento van por el id de su sección).</summary>
+    const string FullKey = "~completa";
+
+    /// <summary>Lo que muestra cada página: el canvas y la sección de donde sale (otro canvas, si es una pizarra insertada).</summary>
+    readonly Dictionary<string, (string Doc, string Section)> _boardTarget = [];
+
+    /// <summary>Lo último que tiene cada página (lo que se le mandó o lo que mandó ella): no se le repite.</summary>
     readonly Dictionary<string, string> _boardScene = [];
 
-    /// <summary>Las pizarras en las que la persona está dibujando.</summary>
+    /// <summary>Las páginas en las que la persona está dibujando.</summary>
     readonly HashSet<string> _boardDrawing = [];
 
+    /// <summary>La pizarra a pantalla completa, si la hay; el documento queda debajo.</summary>
+    readonly Grid _boardArea = new() { IsVisible = false };
+
+    /// <summary>La sección pizarra del documento que se pidió ver entera («Pantalla completa»).</summary>
+    string? _expanded;
+
     /// <summary>
-    /// La pizarra viva, o null donde no se puede (otro sistema, sin WebView2, o si falló): ahí se ve su imagen. La página no
-    /// cambia con el dibujo, así que se reusa siempre; si el contenido cambió, se le manda.
+    /// La página de la pizarra (key: de qué lugar es), o null donde no se puede (otro sistema, sin WebView2, o si falló):
+    /// ahí se ve su imagen. La página no cambia con el dibujo, así que se reusa siempre; si el contenido cambió, se le manda.
     /// </summary>
-    Control? LiveBoard(CanvasDoc doc, CanvasSection section)
+    Control? LiveBoard(string key, CanvasDoc target, CanvasSection section, bool full = false)
     {
         if (_liveOff || !CanvasLivePage.Available) return null;
         var dir = System.IO.Path.Combine(_store.Root, "vista");
         if (!BoardFilesIn(dir)) return null;
-        var html = CanvasExport.LiveBoard(L.Language, _ink.Dark, Hex(_ink.Accent));
-        _live.TryGetValue(section.Id, out var before);
+        var html = CanvasExport.LiveBoard(L.Language, DeskTheme(), Hex(Ink.On(_ink.Accent)), full);
+        _boardTarget[key] = (target.Id, section.Id);
+        _live.TryGetValue(key, out var before);
         if (before?.Html == html)
         {
-            _liveShown.Add(section.Id);
+            _liveShown.Add(key);
             before.SetBackground(PageBackground()); // el tema pudo cambiar
-            SendBoard(before, section);
+            SendBoard(before, key, section);
             return Detach(before);
         }
         string file;
         try
         {
             Directory.CreateDirectory(dir);
-            file = System.IO.Path.Combine(dir, $"{doc.Id}-{section.Id}-pizarra.html");
+            // La página es la misma para todas (la escena llega por mensajes): una por modo.
+            file = System.IO.Path.Combine(dir, full ? "pizarra-completa.html" : "pizarra.html");
             File.WriteAllText(file, html, new UTF8Encoding(false));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -54,19 +71,19 @@ sealed partial class CanvasPane
             ErrorLog.Write(ex);
             return null;
         }
-        var id = section.Id;
-        var page = new CanvasLivePage(file, html, BoardHeight, PageBackground(), () => _overlaysOn, fill: true, host: BoardHost) { Height = BoardHeight };
-        page.Message += m => OnBoardMessage(page, id, m);
+        var page = new CanvasLivePage(file, html, full ? 0 : BoardHeight, PageBackground(), () => _overlaysOn, fill: true, host: BoardHost);
+        if (!full) page.Height = BoardHeight;
+        page.Message += m => OnBoardMessage(key, m);
         page.Failed += () =>
         {
             if (_liveOff) return;
             _liveOff = true;
             Render(keepScroll: true);
         };
-        _boardScene.Remove(id);
-        _boardDrawing.Remove(id);
-        _live[id] = page;
-        _liveShown.Add(id);
+        _boardScene.Remove(key);
+        _boardDrawing.Remove(key);
+        _live[key] = page;
+        _liveShown.Add(key);
         return page;
     }
 
@@ -75,42 +92,57 @@ sealed partial class CanvasPane
         ? ImageView(section.Preview!)
         : new TextBlock { Text = L.T("Esta pizarra se dibuja en Claupet para Windows por ahora."), FontSize = 13.5, Foreground = _ink.Tertiary, FontStyle = FontStyle.Italic, TextWrapping = TextWrapping.Wrap };
 
-    /// <summary>Le manda a la página el contenido de la pizarra, si no es lo que ya tiene (y si se puede dibujar).</summary>
-    void SendBoard(CanvasLivePage page, CanvasSection section)
+    /// <summary>La sección que muestra esa página, como está ahora (del documento que se ve o de su canvas, si es otro).</summary>
+    CanvasSection? BoardSectionOf(string key)
+    {
+        if (!_boardTarget.TryGetValue(key, out var target)) return null;
+        var shown = _past ?? _doc;
+        var doc = shown?.Id == target.Doc ? shown : _store.Load(target.Doc);
+        return doc?.Section(target.Section) is { Kind: CanvasKinds.Board } section ? section : null;
+    }
+
+    /// <summary>Le manda a la página el contenido de su pizarra, si no es lo que ya tiene (y si se puede dibujar).</summary>
+    void SendBoard(CanvasLivePage page, string key, CanvasSection section)
     {
         var editable = _past is null;
         var mark = (editable ? "e:" : "r:") + section.Content;
-        if (_boardScene.TryGetValue(section.Id, out var shown) && shown == mark) return;
-        _boardScene[section.Id] = mark;
+        if (_boardScene.TryGetValue(key, out var shown) && shown == mark) return;
+        _boardScene[key] = mark;
         page.Post(JsonSerializer.Serialize(new { t = "scene", scene = section.Content, editable, needsPreview = !CanvasBoard.IsPreview(section.Preview) }));
     }
 
-    void OnBoardMessage(CanvasLivePage page, string id, JsonElement m)
+    void OnBoardMessage(string key, JsonElement m)
     {
+        if (!_live.TryGetValue(key, out var page) || !_boardTarget.TryGetValue(key, out var target)) return;
         string? Str(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
         switch (Str("t"))
         {
             case "ready":
                 // La página es nueva (o se volvió a cargar): no tiene nada.
-                _boardScene.Remove(id);
-                _boardDrawing.Remove(id);
-                if ((_past ?? _doc)?.Section(id) is { Kind: CanvasKinds.Board } shown) SendBoard(page, shown);
+                _boardScene.Remove(key);
+                _boardDrawing.Remove(key);
+                if (BoardSectionOf(key) is { } shown) SendBoard(page, key, shown);
                 break;
             case "editing":
-                if (m.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True) _boardDrawing.Add(id);
-                else _boardDrawing.Remove(id);
+                if (m.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True) _boardDrawing.Add(key);
+                else _boardDrawing.Remove(key);
                 break;
             case "save" when _past is null && Str("scene") is { } scene:
-                if (_doc?.Section(id) is not { Kind: CanvasKinds.Board } current || current.Content == scene) break;
-                _boardScene[id] = "e:" + scene;
-                // Un cambio de la persona, con la imagen nueva. Si no se pudo (un error sale en un aviso), la página lo
-                // vuelve a mandar en el próximo trazo.
-                if (!Apply(new CanvasOp("replace", Id: id, Content: scene, Preview: Str("png") ?? ""))) _boardScene.Remove(id);
-                else _bar.Child = Bar();
+                SaveBoard(key, target, scene, Str("png") ?? "");
                 break;
-            case "preview" when Str("scene") is { } drawn && Str("png") is { } png && _doc is { } doc:
+            case "preview" when Str("scene") is { } drawn && Str("png") is { } png:
                 // La imagen de una pizarra que no tenía (la cambió un agente): se guarda sin crear una versión.
-                if (_store.SetPreview(doc.Id, id, drawn, png) && doc.Section(id) is { } section && section.Content == drawn) section.Preview = png;
+                if (_store.SetPreview(target.Doc, target.Section, drawn, png) && _doc?.Id == target.Doc && _doc.Section(target.Section) is { } own && own.Content == drawn)
+                    own.Preview = png;
+                break;
+            case "expand":
+                // La del documento se ve entera aquí mismo; la de otro canvas, abriéndolo.
+                if (_doc?.Id == target.Doc)
+                {
+                    _expanded = target.Section;
+                    Render();
+                }
+                else Select(target.Doc);
                 break;
             case "wheel" when m.TryGetProperty("dy", out var dy) && dy.TryGetDouble(out var delta) && double.IsFinite(delta):
                 // Lo mismo que avanza la rueda en el canvas (unos 50 por paso; el navegador manda 100).
@@ -120,11 +152,83 @@ sealed partial class CanvasPane
         }
     }
 
+    /// <summary>Lo dibujado, como un cambio de la persona en el canvas de esa pizarra (con la imagen nueva).</summary>
+    void SaveBoard(string key, (string Doc, string Section) target, string scene, string png)
+    {
+        var op = new CanvasOp("replace", Id: target.Section, Content: scene, Preview: png);
+        if (_doc?.Id == target.Doc)
+        {
+            if (_doc.Section(target.Section) is not { Kind: CanvasKinds.Board } current || current.Content == scene) return;
+            _boardScene[key] = "e:" + scene;
+            // Si no se pudo (un error sale en un aviso), la página lo vuelve a mandar en el próximo trazo.
+            if (!Apply(op)) _boardScene.Remove(key);
+            else _bar.Child = Bar();
+            return;
+        }
+        try
+        {
+            _boardScene[key] = "e:" + scene;
+            _store.Apply(target.Doc, [op], CanvasJson.User);
+            Reload();
+            ListChanged?.Invoke();
+        }
+        catch (CanvasException ex)
+        {
+            _boardScene.Remove(key);
+            Toast(ex.Message, CanvasIcons.Warn);
+        }
+    }
+
     /// <summary>Un clic en otra parte de Canvas: las pizarras en las que se dibujaba guardan y vuelven a verse.</summary>
     void StopDrawing()
     {
-        foreach (var id in _boardDrawing.ToList())
-            if (_live.TryGetValue(id, out var page)) page.Post("""{"t":"done"}""");
+        foreach (var key in _boardDrawing.ToList())
+            if (_live.TryGetValue(key, out var page)) page.Post("""{"t":"done"}""");
+    }
+
+    // ── A pantalla completa ─────────────────────────────────────────────────────────────
+
+    /// <summary>La pizarra que se ve entera: la de un canvas pizarra o la sección que se pidió ver así; null si ninguna.</summary>
+    (CanvasDoc Doc, CanvasSection Section)? FullBoard()
+    {
+        if ((_past ?? _doc) is not { } doc) return null;
+        if (_expanded is { } id)
+        {
+            if (doc.Section(id) is { Kind: CanvasKinds.Board } section) return (doc, section);
+            _expanded = null;
+        }
+        if (CanvasTypes.Of(doc) == CanvasTypes.Board && doc.Sections.FirstOrDefault(s => s.Kind == CanvasKinds.Board) is { } board) return (doc, board);
+        return null;
+    }
+
+    void RenderFullBoard(CanvasDoc doc, CanvasSection section)
+    {
+        // Ya está, con la misma página: solo se le manda lo nuevo.
+        if (_live.TryGetValue(FullKey, out var page) && page.Parent == _boardArea && _boardTarget.TryGetValue(FullKey, out var target)
+            && target == (doc.Id, section.Id) && page.Html == CanvasExport.LiveBoard(L.Language, DeskTheme(), Hex(Ink.On(_ink.Accent)), full: true))
+        {
+            _liveShown.Add(FullKey);
+            SendBoard(page, FullKey, section);
+            return;
+        }
+        var view = LiveBoard(FullKey, doc, section, full: true) ?? BoardImage(section);
+        _boardArea.Children.Clear();
+        _boardArea.Children.Add(view);
+    }
+
+    /// <summary>
+    /// Otro canvas cambió: lo que de él se ve aquí se pone al día (la pizarra insertada, sin recargarse; una mesa o un
+    /// documento insertados, rehaciendo su sección).
+    /// </summary>
+    void RefreshInserted(string id)
+    {
+        foreach (var (key, target) in _boardTarget.ToList())
+            if (target.Doc == id && _live.TryGetValue(key, out var page) && BoardSectionOf(key) is { } section) SendBoard(page, key, section);
+        if (_doc is not { } doc || _mesa) return;
+        var inserted = doc.Sections.Where(s => s.Kind == CanvasKinds.Embed && s.Content == id).Select(s => s.Id).ToList();
+        if (inserted.Count == 0) return;
+        foreach (var section in inserted) _blocks.Remove(section);
+        Render(keepScroll: true);
     }
 
     static string Hex(IBrush brush) => (brush as ISolidColorBrush)?.Color is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : "#D97757";

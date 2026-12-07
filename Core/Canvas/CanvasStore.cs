@@ -11,7 +11,7 @@ namespace Claupet;
 /// resúmenes iguales sigan siendo iguales.
 /// </summary>
 sealed record CanvasSummary(string Id, string Title, DateTimeOffset Updated, int Version, int Sections, string? LastAuthor, string? Plan = null,
-    string? Project = null, string Authors = "")
+    string? Project = null, string Authors = "", string Type = CanvasTypes.Document)
 {
     /// <summary>Cada autor con un modelo (o sin él, si no se sabe), del más reciente al más viejo.</summary>
     public IReadOnlyList<(string Author, string? Model)> Entries => Authors.Length == 0 ? []
@@ -31,7 +31,7 @@ sealed record CanvasSummary(string Id, string Title, DateTimeOffset Updated, int
         string.Join('\n', doc.Changes.AsEnumerable().Reverse().Select(c => (c.Author, c.Model))
             .Concat(doc.Sections.OrderByDescending(s => s.Updated).Select(s => (s.Author, s.Model)))
             .Select(e => (e.Author ?? CanvasJson.User) + (e.Model is { Length: > 0 } m ? "\t" + m : ""))
-            .Distinct()));
+            .Distinct()), CanvasTypes.Of(doc));
 }
 
 /// <summary>
@@ -54,9 +54,9 @@ sealed class CanvasStore(string root)
     string FileOf(string id) => Path.Combine(Root, SafeId(id) + Extension);
 
     /// <summary>Un id es lo que se generó aquí (letras, números, guiones): nada que salga de la carpeta.</summary>
-    static string SafeId(string id) =>
-        id.Length is > 0 and <= 64 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
-            ? id : throw new CanvasException(L.T("Id de canvas no válido: {0}", id));
+    static string SafeId(string id) => IsId(id) ? id : throw new CanvasException(L.T("Id de canvas no válido: {0}", id));
+
+    public static bool IsId(string id) => id.Length is > 0 and <= 64 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>
     /// El resumen de cada archivo ya leído, con su fecha y tamaño: la lista solo vuelve a leer (y a interpretar) los que
@@ -95,13 +95,20 @@ sealed class CanvasStore(string root)
     /// Un canvas nuevo, vacío o con sus primeras secciones (las de un modelo: se validan como cualquier insert). model: con
     /// qué modelo trabajaba el agente, si se sabe; queda en el cambio y en las secciones que hizo.
     /// </summary>
-    public CanvasDoc Create(string? title, string? author, IReadOnlyList<CanvasOp>? sections = null, string? folder = null, string? model = null)
+    public CanvasDoc Create(string? title, string? author, IReadOnlyList<CanvasOp>? sections = null, string? folder = null, string? model = null,
+        string? type = null)
     {
+        type ??= CanvasTypes.Document;
+        if (!CanvasTypes.IsValid(type)) throw new CanvasException(L.T("Tipo de canvas «{0}» no válido; puede ser: {1}.", type, string.Join(", ", CanvasTypes.All)));
+        // Una pizarra es una sección board; si no la traen, va vacía.
+        if (type == CanvasTypes.Board && sections?.Any(s => s.Kind == CanvasKinds.Board) != true)
+            sections = [new CanvasOp("insert", Kind: CanvasKinds.Board), .. sections ?? []];
         var now = DateTimeOffset.Now;
         var doc = new CanvasDoc
         {
             Id = NewId(),
-            Title = string.IsNullOrWhiteSpace(title) ? L.T("Canvas sin título") : title.Trim()[..Math.Min(title.Trim().Length, CanvasEngine.MaxTitle)],
+            Title = string.IsNullOrWhiteSpace(title) ? CanvasTypes.Untitled(type) : title.Trim()[..Math.Min(title.Trim().Length, CanvasEngine.MaxTitle)],
+            Type = type == CanvasTypes.Document ? null : type,
             Folder = folder,
             Created = now,
             Updated = now,
@@ -143,6 +150,37 @@ sealed class CanvasStore(string root)
         Save(current, applied.Doc, author, now, applied.Summary, applied.Sections, model);
         return applied;
     });
+
+    /// <summary>
+    /// Para exportar: el canvas con cada canvas insertado reemplazado por lo que se ve de él (la pizarra, las pantallas de
+    /// una mesa o las secciones de un documento), un solo nivel. Uno que ya no está queda igual: la exportación lo avisa.
+    /// </summary>
+    public CanvasDoc Expanded(CanvasDoc doc)
+    {
+        if (!doc.Sections.Any(s => s.Kind == CanvasKinds.Embed)) return doc;
+        var copy = doc.Clone();
+        var sections = new List<CanvasSection>();
+        foreach (var section in copy.Sections)
+        {
+            if (section.Kind != CanvasKinds.Embed || section.Content == doc.Id || !IsId(section.Content) || Load(section.Content) is not { } target)
+            {
+                sections.Add(section);
+                continue;
+            }
+            var desk = CanvasTypes.Of(target) == CanvasTypes.Desk;
+            var first = true;
+            foreach (var inner in target.Sections.Where(s => s.Kind != CanvasKinds.Embed && (!desk || CanvasDesk.IsScreen(s))))
+            {
+                inner.Id = section.Id + "-" + inner.Id;
+                // El nombre del canvas insertado, arriba de lo suyo (el Markdown no lleva título: va su texto).
+                if (first && inner.Title is null && inner.Kind != CanvasKinds.Markdown) inner.Title = target.Title;
+                first = false;
+                sections.Add(inner);
+            }
+        }
+        copy.Sections = sections;
+        return copy;
+    }
 
     /// <summary>
     /// Guarda cómo se ve una pizarra (su PNG) sin crear una versión: no es un cambio de nadie, solo lo que la Console dibujó

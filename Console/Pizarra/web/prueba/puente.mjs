@@ -112,3 +112,53 @@ test("el puente con la Console", async (t) => {
     await edge.close();
   }
 });
+
+test("los botones, la pizarra vacía y la pantalla completa", async (t) => {
+  const edge = await openEdge({ folder, http: true, initScript });
+  const { run, log } = edge;
+  const until = (expr, ms = 5000) => run(`new Promise((res) => { const t0 = Date.now(); (function w() {
+    const v = (${expr}); if (v) res(v); else if (Date.now() - t0 > ${ms}) res(null); else setTimeout(w, 50); })(); })`, ms + 3000);
+  const sent = (type) => `window.__sent.filter((m) => m.t === ${JSON.stringify(type)})`;
+  const host = (message) => run(`window.__host(${JSON.stringify(message)})`);
+  const empty = scene();
+
+  try {
+    await t.test("vacía, dice qué es y cómo se empieza", async () => {
+      assert.equal((await edge.open("index.html")).ready, true);
+      await host({ t: "scene", scene: empty, editable: true, needsPreview: false });
+      assert.ok(await until(`document.querySelector(".claupet-empty")?.textContent.includes("Pizarra vacía")`));
+    });
+
+    await t.test("«Dibujar» empieza y «Pantalla completa» la pide entera", async () => {
+      await run(`[...document.querySelectorAll(".claupet-tool")].find((b) => b.textContent.includes("Dibujar")).click()`);
+      assert.ok(await until(`${sent("editing")}.at(-1)?.on === true`));
+      assert.ok(await until(`document.body.classList.contains("editing") && !document.querySelector(".claupet-empty")`));
+      await run(`document.querySelector(".claupet-done").click()`);
+      assert.ok(await until(`${sent("editing")}.at(-1)?.on === false`));
+      await run(`document.querySelector(".claupet-tool.icon").click()`);
+      assert.ok(await until(`${sent("expand")}.length === 1`));
+    });
+
+    await t.test("a pantalla completa se dibuja siempre, sin «Listo» y sin pasar la rueda", async () => {
+      assert.equal((await edge.open("index-full.html")).ready, true);
+      await host({ t: "scene", scene: scene(rect("grande", 40)), editable: true, needsPreview: false });
+      assert.ok(await until(`board.state().editing === true`));
+      assert.equal(await run(`board.state().full`), true);
+      assert.equal(await run(`!!document.querySelector(".claupet-done") || !!document.querySelector(".claupet-tools")`), false);
+      await run(`document.querySelector(".excalidraw canvas.interactive").dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }))`);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(await run(`${sent("wheel")}.length`), 0);
+      // Un clic en el resto de Canvas solo guarda: sigue dibujando.
+      await host({ t: "done" });
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(await run(`board.state().editing`), true);
+    });
+
+    await t.test("nunca sale a internet ni falla", () => {
+      assert.deepEqual(log.internet, []);
+      assert.deepEqual(log.exceptions, []);
+    });
+  } finally {
+    await edge.close();
+  }
+});

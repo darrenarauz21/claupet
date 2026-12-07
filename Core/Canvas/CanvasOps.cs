@@ -235,6 +235,13 @@ static class CanvasEngine
     /// </summary>
     static void Settle(CanvasSection section, bool changed, string? preview)
     {
+        // Un canvas insertado es solo el id del otro.
+        if (section.Kind == CanvasKinds.Embed && changed)
+        {
+            var id = section.Content.Trim();
+            if (!CanvasStore.IsId(id)) throw new CanvasException(L.T("Un canvas insertado lleva el id de otro canvas (como 20261207-a3e0a6)."));
+            section.Content = id;
+        }
         if (section.Kind != CanvasKinds.Board)
         {
             section.Preview = null;

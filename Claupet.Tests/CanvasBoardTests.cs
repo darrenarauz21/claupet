@@ -133,19 +133,25 @@ public sealed class CanvasBoardTests : IDisposable
     [Fact]
     public void LaPaginaNoSaleAInternetNiDejaColarNada()
     {
-        var html = CanvasExport.LiveBoard("es", dark: true, "#D97757");
+        var dark = new CanvasDesk.Theme("rgba(38,38,36,1)", "rgba(47,47,44,1)", "rgba(47,47,44,1)", "rgba(58,58,55,1)", "rgba(255,255,255,0.071)",
+            "rgba(245,244,239,1)", "rgba(191,189,181,1)", "rgba(154,152,143,1)", "rgba(217,119,87,1)", "rgba(245,244,239,0.17)", Dark: true);
+        var html = CanvasExport.LiveBoard("es", dark, "#1E1E1C", full: false);
         Assert.Contains("default-src 'none'", html);
         Assert.Contains($"<script src=\"{CanvasExport.BoardFolder}/pizarra.js\"></script>", html);
-        Assert.Contains(".excalidraw.theme--dark{--color-primary:#D97757", html);
+        Assert.Contains("--cp-accent:rgba(217,119,87,1)", html);
+        Assert.Contains("--cp-line:rgba(255,255,255,0.071)", html);
         Assert.Contains("\"theme\":\"dark\"", html);
+        Assert.Contains("\"mode\":\"inline\"", html);
+        Assert.Contains("\"mode\":\"full\"", CanvasExport.LiveBoard("es", dark, "#1E1E1C", full: true));
         Assert.DoesNotContain("http:", html);
         Assert.DoesNotContain("https:", html);
 
-        // El color y el idioma vienen de la app, pero igual se limpian.
-        var odd = CanvasExport.LiveBoard("es\"><script>", dark: false, "red}</style><script>alert(1)</script>");
+        // Los colores y el idioma vienen de la app, pero igual se limpian.
+        var odd = CanvasExport.LiveBoard("es\"><script>", dark with { Accent = "red}</style><script>alert(1)</script>", Dark = false }, "x;}", full: false);
         // Solo los tres guiones de la página: la configuración, la ruta de las fuentes y Excalidraw.
         Assert.Equal(3, odd.Split("<script", StringSplitOptions.None).Length - 1);
-        Assert.Contains("--color-primary:#D97757", odd);
+        Assert.Contains("--cp-accent:#D97757", odd);
+        Assert.Contains("--cp-on-accent:#1E1E1C", odd);
         Assert.Contains("<html lang=\"esscript\">", odd);
         Assert.Contains("\"theme\":\"light\"", odd);
     }

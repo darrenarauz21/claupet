@@ -788,7 +788,8 @@ sealed partial class ConsoleWindow : Window
     Control FilesHeader() => ListHeader(L.T("Archivos"), _editor.New, L.T("Texto nuevo"));
 
     /// <summary>«Canvas» y el botón de uno nuevo.</summary>
-    Control CanvasHeader() => ListHeader("Canvas", _canvas.New, L.T("Canvas nuevo"));
+    /// <summary>El «+» de Canvas ofrece los tipos (documento, mesa de trabajo, pizarra); Ctrl+N sigue creando un documento.</summary>
+    Control CanvasHeader() => ListHeader("Canvas", _canvas.New, L.T("Nuevo"), menu: _canvas.NewMenu);
 
     /// <summary>«Proyectos», el botón de uno nuevo y, debajo, su buscador y sus filtros.</summary>
     Control ProjectsHeader() => new StackPanel { Children = { ListHeader(L.T("Proyectos"), _projects.New, L.T("Proyecto nuevo")), _projects.ListTools() } };
@@ -813,7 +814,8 @@ sealed partial class ConsoleWindow : Window
     }
 
     /// <summary>El título de la columna y su botón «+».</summary>
-    Control ListHeader(string title, Action add, string addName)
+    /// <param name="menu">Si va, el «+» abre ese menú (con el botón de ancla) en vez de agregar directo.</param>
+    Control ListHeader(string title, Action add, string addName, Action<Control>? menu = null)
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 2, 6, 10) };
         bar.Children.Add(new TextBlock
@@ -839,7 +841,8 @@ sealed partial class ConsoleWindow : Window
                 Height = 24,
             },
         };
-        var button = Ui.Press(plus, add, (b, on) => b.Opacity = on ? 0.88 : 1, addName);
+        Border? button = null;
+        button = Ui.Press(plus, menu is null ? add : () => menu(button!), (b, on) => b.Opacity = on ? 0.88 : 1, addName);
         button.Width = 34;
         button.Height = 34;
         button.CornerRadius = new CornerRadius(999);

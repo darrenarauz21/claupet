@@ -116,6 +116,8 @@ sealed partial class CanvasPane : Grid
         Children.Add(_scroll);
         InitDesk();
         Children.Add(_deskArea);
+        Grid.SetRow(_boardArea, 1);
+        Children.Add(_boardArea);
         foreach (var overlay in new[] { _timeline, _viewing, _toast })
         {
             Grid.SetRow(overlay, 1);
@@ -259,32 +261,21 @@ sealed partial class CanvasPane : Grid
         if (_doc?.Id == id) return;
         SaveEditing(); // lo que se estaba escribiendo se guarda: el clic en la lista no pasa por el documento
         LeavePast();
+        if (_mesa) LeaveMesa();
+        _expanded = null;
         _doc = _store.Load(id);
         _seen.Clear();
         _views.Clear();
         _scroll.Offset = default;
         Render();
+        // Una mesa de trabajo se abre en la mesa, a pantalla completa (una pizarra ya se ve entera en Render).
+        if (_doc is { } doc && CanvasTypes.Of(doc) == CanvasTypes.Desk) EnterMesa();
         ListChanged?.Invoke();
     }
 
     /// <summary>Un canvas nuevo, con una sección de texto lista para escribir.</summary>
     public void New()
-    {
-        _pending = false; // el nuevo se dibuja abajo: no hace falta dibujar antes el último
-        try
-        {
-            var doc = _store.Create(L.T("Canvas sin título"), CanvasJson.User, [new CanvasOp("insert", Kind: CanvasKinds.Markdown, Content: "")]);
-            Reload();
-            LeavePast();
-            _doc = doc;
-            _seen.Clear();
-            StartEditing(doc.Sections[0]);
-            _renamingTitle = true;
-            Render();
-            ListChanged?.Invoke();
-        }
-        catch (CanvasException ex) { Toast(ex.Message, CanvasIcons.Warn); }
-    }
+        => New(CanvasTypes.Document);
 
     /// <summary>Los atajos mientras se ve Canvas: Ctrl+K (comandos), Ctrl+N (nuevo), Ctrl+J (pedir a la IA).</summary>
     public void HandleKey(KeyEventArgs e)
@@ -354,6 +345,8 @@ sealed partial class CanvasPane : Grid
             _doc = _store.Load(_list[0].Id);
             Render();
         }
+        // Otro canvas: si se ve insertado en este, se pone al día.
+        if (_doc is { } current && current.Id != id) RefreshInserted(id);
         if (!before.SequenceEqual(_list)) ListChanged?.Invoke();
         else RenderList();
     }
@@ -549,18 +542,23 @@ sealed partial class CanvasPane : Grid
     {
         var offset = _scroll.Offset;
         var mesa = ShowingMesa();
+        // Una pizarra a pantalla completa: la de un canvas pizarra o la sección que se pidió ver entera.
+        var board = mesa ? null : FullBoard();
         _bar.Child = Bar();
         var shown = _past ?? _doc;
         _liveShown.Clear();
-        _scroll.IsVisible = !mesa;
+        _scroll.IsVisible = !mesa && board is null;
         _deskArea.IsVisible = mesa;
+        _boardArea.IsVisible = board is not null;
         if (shown?.Id != _blocksOf)
         {
             ForgetBlocks(); // otro canvas: nada de lo dibujado se reusa
             _blocksOf = shown?.Id;
         }
-        _scroll.Content = mesa ? null : shown is null ? Empty() : Document(shown);
+        _scroll.Content = mesa || board is not null ? null : shown is null ? Empty() : Document(shown);
         if (mesa) RenderDesk(_doc!);
+        if (board is { } full) RenderFullBoard(full.Doc, full.Section);
+        else _boardArea.Children.Clear();
         foreach (var id in _live.Keys.Where(id => !_liveShown.Contains(id)).ToList())
         {
             _live.Remove(id);
@@ -589,6 +587,9 @@ sealed partial class CanvasPane : Grid
         if (_doc is not { } doc) return bar;
 
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        // Una pizarra del documento vista entera: se vuelve al documento.
+        if (_expanded is not null)
+            left.Children.Add(IconButton(DeskIcons.Back, L.T("Volver al documento"), () => { _expanded = null; Render(); }));
         if (_renamingTitle && _past is null)
         {
             var box = new TextBox
@@ -707,7 +708,8 @@ sealed partial class CanvasPane : Grid
         panel.Children.Add(new TextBlock { Text = "Canvas", FontFamily = Ink.Display, FontSize = 22, FontWeight = FontWeight.SemiBold, Foreground = _ink.Text, HorizontalAlignment = HorizontalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = L.T("Usted y cualquier IA, en el mismo documento."), Foreground = _ink.Secondary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-        var create = IconButton(CanvasIcons.Plus, L.T("Canvas nuevo") + " · Ctrl+N", New, size: 44, glyph: 20);
+        Border? create = null;
+        create = IconButton(CanvasIcons.Plus, L.T("Nuevo"), () => NewMenu(create!), size: 44, glyph: 20);
         create.Background = _ink.Accent;
         create.Tag = "solid";
         ((Avalonia.Controls.Shapes.Path)((Viewbox)create.Child!).Child!).Stroke = Ink.On(_ink.Accent);
@@ -858,12 +860,21 @@ sealed partial class CanvasPane : Grid
             var folded = filter.Length == 0 && _folded.Contains(group.Key);
             if (headed) _listView.Children.Add(GroupHead(group.Key, group.Count(), folded));
             if (folded) continue;
-            foreach (var summary in group)
+            // Dentro del proyecto, por tipo (documentos, mesas de trabajo, pizarras), cada uno con su título si hay de
+            // varios; dentro de cada tipo, del más reciente al más viejo.
+            var mixed = group.Select(s => s.Type).Distinct().Count() > 1;
+            foreach (var type in CanvasTypes.All)
             {
-                var row = ListRow(summary);
-                if (!_listIds.Contains(summary.Id)) Enter(row, i++ * 30, distance: 6);
-                shown.Add(summary.Id);
-                _listView.Children.Add(row);
+                var ofType = group.Where(s => (CanvasTypes.IsValid(s.Type) ? s.Type : CanvasTypes.Document) == type).ToList();
+                if (ofType.Count == 0) continue;
+                if (mixed) _listView.Children.Add(TypeHead(type, ofType.Count));
+                foreach (var summary in ofType)
+                {
+                    var row = ListRow(summary);
+                    if (!_listIds.Contains(summary.Id)) Enter(row, i++ * 30, distance: 6);
+                    shown.Add(summary.Id);
+                    _listView.Children.Add(row);
+                }
             }
         }
         _listIds.Clear();
@@ -955,19 +966,15 @@ sealed partial class CanvasPane : Grid
     {
         var current = summary.Id == _doc?.Id;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-        // Una miniatura: líneas de un documento, la primera del color de quien lo cambió.
-        var thumb = new StackPanel { Spacing = 3, Width = 34, Height = 40, Margin = new Thickness(0, 0, 10, 0) };
-        var lines = new StackPanel { Spacing = 3 };
-        lines.Children.Add(new Border { Height = 3, Width = 15, CornerRadius = new CornerRadius(2), Background = AuthorColor(summary.LastAuthor), HorizontalAlignment = HorizontalAlignment.Left });
-        foreach (var w in new[] { 24.0, 20, 24, 14 }) lines.Children.Add(new Border { Height = 3, Width = w, CornerRadius = new CornerRadius(2), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Left });
-        var sheet = new Border
-        {
-            Width = 34, Height = 40, CornerRadius = new CornerRadius(7), Background = _ink.Raised, BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1), Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
-        };
-        grid.Children.Add(sheet);
+        // El ícono de su tipo: documento, mesa de trabajo o pizarra (quién lo cambió va en los puntos de abajo).
+        var tile = TypeTile(CanvasTypes.IsValid(summary.Type) ? summary.Type : CanvasTypes.Document);
+        tile.Margin = new Thickness(0, 0, 11, 0);
+        tile.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(tile);
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(Ui.Text(summary.Title, 14, _ink.Text, FontWeight.Medium));
+        var name = Ui.Text(summary.Title, 14, _ink.Text, current ? FontWeight.SemiBold : FontWeight.Medium);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.Children.Add(name);
         text.Children.Add(Authors(summary));
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
@@ -1067,7 +1074,7 @@ sealed partial class CanvasPane : Grid
             var dir = Path.Combine(_store.Root, "vista");
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, doc.Id + (section is null ? "" : "-" + section.Id) + ".html");
-            File.WriteAllText(file, CanvasExport.Html(doc, section?.Id), new UTF8Encoding(false));
+            File.WriteAllText(file, CanvasExport.Html(section is null ? _store.Expanded(doc) : doc, section?.Id), new UTF8Encoding(false));
             Shell.Open(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message, CanvasIcons.Warn); }
@@ -1096,7 +1103,7 @@ sealed partial class CanvasPane : Grid
         var copy = doc.Clone();
         try
         {
-            await Task.Run(() => CanvasExport.Save(format, copy, path));
+            await Task.Run(() => CanvasExport.Save(format, _store.Expanded(copy), path));
             Toast(L.T("Exportado"), CanvasIcons.Check);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { Toast(ex.Message, CanvasIcons.Warn); }

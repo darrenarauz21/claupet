@@ -1,0 +1,100 @@
+/* La pizarra con el aspecto de Claupet Console. Los colores los pone Canvas (CanvasExport.LiveBoard) con las variables
+   --cp-*, las del tema elegido; estos son los del tema oscuro de Claupet, para las páginas de prueba. */
+:root {
+  --cp-window: #262624;
+  --cp-raised: #2F2F2C;
+  --cp-pill: #3A3A37;
+  --cp-line: rgba(255, 255, 255, .07);
+  --cp-text: #F5F4EF;
+  --cp-sec: #BFBDB5;
+  --cp-ter: #9A988F;
+  --cp-accent: #D97757;
+  --cp-on-accent: #1E1E1C;
+  --cp-font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html, body, #root { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+#root { position: relative; box-sizing: border-box; }
+
+/* Dentro del documento: un marco fino; mientras se dibuja, del color del acento. */
+body.inline #root { border: 1px solid var(--cp-line); border-radius: 12px; overflow: hidden; }
+body.inline.editing #root::after {
+  content: ""; position: absolute; inset: 0; z-index: 30; pointer-events: none;
+  border: 2px solid var(--cp-accent); border-radius: 12px;
+}
+
+.excalidraw, .excalidraw.theme--dark {
+  --ui-font: var(--cp-font);
+  --color-primary: var(--cp-accent);
+  --color-primary-darker: color-mix(in srgb, var(--cp-accent) 86%, black);
+  --color-primary-darkest: color-mix(in srgb, var(--cp-accent) 74%, black);
+  --color-primary-hover: color-mix(in srgb, var(--cp-accent) 86%, white);
+  --color-brand-hover: var(--color-primary-hover);
+  --color-brand-active: var(--color-primary-darker);
+  --color-primary-light: color-mix(in srgb, var(--cp-accent) 22%, var(--cp-raised));
+  --color-primary-light-darker: color-mix(in srgb, var(--cp-accent) 30%, var(--cp-raised));
+  --color-surface-primary-container: color-mix(in srgb, var(--cp-accent) 20%, var(--cp-raised));
+  --color-on-primary-container: var(--cp-text);
+  --color-selection: var(--cp-accent);
+  --select-highlight-color: var(--cp-accent);
+  --focus-highlight-color: var(--cp-accent);
+  --link-color: var(--cp-accent);
+  --island-bg-color: var(--cp-raised);
+  --popup-bg-color: var(--cp-raised);
+  --color-surface-lowest: var(--cp-window);
+  --color-surface-low: var(--cp-raised);
+  --color-surface-mid: var(--cp-raised);
+  --color-surface-high: var(--cp-pill);
+  --color-on-surface: var(--cp-text);
+  --color-border-outline-variant: var(--cp-line);
+  --dialog-border-color: var(--cp-line);
+  --default-border-color: var(--cp-line);
+  --input-bg-color: var(--cp-window);
+  --input-border-color: var(--cp-line);
+  --input-hover-bg-color: var(--cp-raised);
+  --button-gray-1: var(--cp-pill);
+  --button-gray-2: var(--cp-raised);
+  --button-gray-3: var(--cp-window);
+  --popup-text-color: var(--cp-sec);
+  --text-primary-color: var(--cp-text);
+  --keybinding-color: var(--cp-ter);
+  --scrollbar-thumb: var(--cp-pill);
+  --color-slider-track: var(--cp-pill);
+  --shadow-island: 0 1px 2px rgba(0, 0, 0, .16), 0 10px 28px rgba(0, 0, 0, .16);
+}
+.excalidraw .Island { border: 1px solid var(--cp-line); }
+
+/* La biblioteca en línea no va (no sale a internet). */
+.default-sidebar-trigger { display: none !important; }
+
+/* Arriba a la derecha, al pasar el mouse: dibujar y verla entera. */
+.claupet-tools {
+  position: absolute; top: 10px; right: 10px; z-index: 20; display: flex; gap: 6px;
+  opacity: 0; transform: translateY(-4px); pointer-events: none;
+  transition: opacity .16s ease-out, transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+body:hover .claupet-tools, .claupet-tools:focus-within { opacity: 1; transform: none; pointer-events: auto; }
+.claupet-tool {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
+  border: 1px solid var(--cp-line); border-radius: 999px; background: var(--cp-raised); color: var(--cp-text);
+  font: 500 12.5px var(--cp-font); cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+}
+.claupet-tool:hover { background: var(--cp-pill); }
+.claupet-tool:focus-visible, .claupet-done:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+.claupet-tool.icon { width: 30px; padding: 0; justify-content: center; }
+.claupet-tool svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Vacía y sin dibujar: qué es y cómo se empieza. */
+.claupet-empty { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
+.claupet-empty div { text-align: center; color: var(--cp-ter); font: 13px var(--cp-font); }
+.claupet-empty strong { display: block; margin-bottom: 4px; color: var(--cp-sec); font-size: 14px; font-weight: 600; }
+
+.claupet-done {
+  height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--cp-accent); color: var(--cp-on-accent);
+  font: 600 13px var(--cp-font); cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .2);
+}
+.claupet-done:hover { filter: brightness(1.06); }
+
+@media (prefers-reduced-motion: reduce) {
+  .claupet-tools { transition: none; }
+}

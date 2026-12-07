@@ -174,7 +174,10 @@ sealed partial class CanvasPane
         _popup = null;
     }
 
-    /// <summary>Los tipos de sección en una cuadrícula de íconos («Gráfico» es una tabla CSV que se ve como barras).</summary>
+    /// <summary>
+    /// Los tipos de sección en una cuadrícula de íconos («Gráfico» es una tabla CSV que se ve como barras) y, debajo, otro
+    /// canvas para insertar: una pizarra o una mesa de trabajo nuevas, o uno que ya existe.
+    /// </summary>
     void KindsPopup(Control anchor, string? after)
     {
         var items = new (string Kind, string? View, string Icon, string Name)[]
@@ -188,9 +191,10 @@ sealed partial class CanvasPane
             (CanvasKinds.Data, "chart", CanvasIcons.Chart, L.T("Gráfico")),
             (CanvasKinds.Image, null, CanvasIcons.Image, L.T("Imagen")),
             (CanvasKinds.Plan, null, CanvasIcons.PlanTimeline, L.T("Plan")),
-            (CanvasKinds.Board, null, CanvasIcons.Board, L.T("Pizarra")),
         };
+        var stack = new StackPanel { Spacing = 4 };
         var grid = new UniformGrid { Columns = 4 };
+        stack.Children.Add(grid);
         foreach (var (kind, view, icon, name) in items)
         {
             var button = Ui.Press(Glyph(icon, _ink.Secondary, 19), () => { ClosePopover(); AddSection(kind, after, view); }, null, name);
@@ -203,7 +207,25 @@ sealed partial class CanvasPane
             ToolTip.SetTip(button, name);
             grid.Children.Add(button);
         }
-        Popover(anchor, grid, new Thickness(4));
+        stack.Children.Add(new Border { Height = 1, Background = _ink.Hairline, Margin = new Thickness(6, 2) });
+        stack.Children.Add(new TextBlock { Text = L.T("Insertar"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = _ink.Tertiary, Margin = new Thickness(8, 2, 8, 0) });
+        Control Row(string type, string label, Action<Control> action)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            row.Children.Add(TypeTile(type, 26));
+            var text = Ui.Text(label, 13, _ink.Text);
+            text.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(text);
+            Border? item = null;
+            item = Ui.Press(row, () => action(item!), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, label);
+            item.Padding = new Thickness(8, 5);
+            item.CornerRadius = new CornerRadius(9);
+            return item;
+        }
+        stack.Children.Add(Row(CanvasTypes.Board, L.T("Pizarra nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Board, after); }));
+        stack.Children.Add(Row(CanvasTypes.Desk, L.T("Mesa de trabajo nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Desk, after); }));
+        stack.Children.Add(Row(CanvasTypes.Document, L.T("Un canvas que ya existe…"), b => InsertExisting(b, after)));
+        Popover(anchor, stack, new Thickness(4));
     }
 
     /// <summary>Pedirle a la IA un cambio: un campo, sugerencias rápidas y el ✦ para enviar al agente de la Terminal.</summary>
@@ -453,6 +475,8 @@ sealed partial class CanvasPane
         var commands = new List<(string Icon, string Name, string? Keys, Action Run)>
         {
             (CanvasIcons.Plus, L.T("Canvas nuevo"), "Ctrl+N", New),
+            (DeskIcons.Desk, L.T("Mesa de trabajo nueva"), null, () => New(CanvasTypes.Desk)),
+            (CanvasIcons.Board, L.T("Pizarra nueva"), null, () => New(CanvasTypes.Board)),
         };
         if (_doc is { } doc)
         {
@@ -464,9 +488,11 @@ sealed partial class CanvasPane
                 (CanvasKinds.Html, null, CanvasIcons.Html, "HTML"), (CanvasKinds.Diagram, null, CanvasIcons.Diagram, L.T("Diagrama")),
                 (CanvasKinds.Data, "chart", CanvasIcons.Chart, L.T("Gráfico")), (CanvasKinds.Data, "table", CanvasIcons.Json, L.T("Datos")),
                 (CanvasKinds.Svg, null, CanvasIcons.Svg, "SVG"), (CanvasKinds.Image, null, CanvasIcons.Image, L.T("Imagen")),
-                (CanvasKinds.Plan, null, CanvasIcons.PlanTimeline, L.T("Plan")), (CanvasKinds.Board, null, CanvasIcons.Board, L.T("Pizarra")),
+                (CanvasKinds.Plan, null, CanvasIcons.PlanTimeline, L.T("Plan")),
             })
                 commands.Add((icon, "+ " + name, null, () => AddSection(kind, end, view)));
+            commands.Add((CanvasIcons.Board, "+ " + L.T("Pizarra nueva"), null, () => InsertNew(CanvasTypes.Board, end)));
+            commands.Add((DeskIcons.Desk, "+ " + L.T("Mesa de trabajo nueva"), null, () => InsertNew(CanvasTypes.Desk, end)));
             commands.Add((CanvasIcons.History, L.T("Versiones"), null, ToggleHistory));
             commands.Add((CanvasIcons.Play, L.T("Ver en el navegador"), null, () => Preview(doc, null)));
             commands.Add((CanvasIcons.Pdf, L.T("Exportar a PDF"), null, () => _ = SaveAsAsync(doc, "pdf")));

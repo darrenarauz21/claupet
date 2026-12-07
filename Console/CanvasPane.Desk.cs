@@ -107,19 +107,25 @@ sealed partial class CanvasPane
         if (_sessions is not null) _sessions.Changed += () => { if (_mesa) RenderChat(); };
     }
 
-    /// <summary>Abre la mesa con las pantallas del canvas que se ve.</summary>
+    /// <summary>Abre la mesa con las pantallas del canvas que se ve (una mesa de trabajo, aunque todavía no tenga ninguna).</summary>
     public void EnterMesa()
     {
         EnsureLoaded();
-        if (_doc is not { } doc || !CanvasDesk.HasScreens(doc) || !DeskAvailable || _liveOff) return;
+        if (_doc is not { } doc || !CanMesa(doc) || !DeskAvailable || _liveOff) return;
         SaveEditing();
         LeavePast();
         if (_history) ToggleHistory();
         _mesa = true;
-        _deskSel = CanvasDesk.Screens(doc).First().Id;
+        _deskSel = CanvasDesk.Screens(doc).FirstOrDefault()?.Id;
         MesaChanged?.Invoke(true);
         Render();
     }
+
+    /// <summary>Si la mesa tiene qué mostrar: pantallas, o es una mesa de trabajo (vacía, invita a agregar la primera).</summary>
+    static bool CanMesa(CanvasDoc doc) => CanvasDesk.HasScreens(doc) || CanvasTypes.Of(doc) == CanvasTypes.Desk;
+
+    /// <summary>La mesa de trabajo sin pantallas: qué es y cómo se empieza.</summary>
+    Control? _deskEmpty;
 
     public void LeaveMesa()
     {
@@ -145,7 +151,7 @@ sealed partial class CanvasPane
     bool ShowingMesa()
     {
         if (!_mesa) return false;
-        if (_doc is { } doc && _past is null && !_liveOff && DeskAvailable && CanvasDesk.HasScreens(doc)) return true;
+        if (_doc is { } doc && _past is null && !_liveOff && DeskAvailable && CanMesa(doc)) return true;
         _mesa = false;
         DropDesk();
         Watch(null);
@@ -155,6 +161,16 @@ sealed partial class CanvasPane
 
     void RenderDesk(CanvasDoc doc)
     {
+        if (_deskEmpty is not null) _deskArea.Children.Remove(_deskEmpty);
+        _deskEmpty = null;
+        if (!CanvasDesk.HasScreens(doc))
+        {
+            DropDesk();
+            _deskEmpty = DeskEmpty();
+            _deskArea.Children.Insert(0, _deskEmpty);
+            RenderChat();
+            return;
+        }
         if (_deskSel is null || doc.Section(_deskSel) is not { } s || !CanvasDesk.IsScreen(s)) _deskSel = CanvasDesk.Screens(doc).First().Id;
         if (_desk is null || _deskDoc != doc.Id)
         {
@@ -171,6 +187,38 @@ sealed partial class CanvasPane
             _desk.Post(CanvasDesk.Update(doc));
         }
         RenderChat();
+    }
+
+    /// <summary>Una mesa de trabajo sin pantallas: qué es, y agregar la primera o pedírsela a la IA.</summary>
+    Control DeskEmpty()
+    {
+        var panel = new StackPanel { Spacing = 12, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var tile = TypeTile(CanvasTypes.Desk, 64);
+        tile.HorizontalAlignment = HorizontalAlignment.Center;
+        panel.Children.Add(tile);
+        var title = Ui.Text(L.T("Mesa de trabajo vacía"), 20, _ink.Text, FontWeight.SemiBold, Ink.Display);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        panel.Children.Add(title);
+        var about = Ui.Text(L.T("Aquí se ven las pantallas HTML y SVG lado a lado, para diseñar y comparar. Agregue la primera o pídasela a la IA."), 13.5, _ink.Secondary);
+        about.TextWrapping = TextWrapping.Wrap;
+        about.TextAlignment = TextAlignment.Center;
+        panel.Children.Add(about);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+        var add = Ui.Press(Ui.Text(L.T("Agregar una pantalla"), 13, Ink.On(_ink.Accent), FontWeight.SemiBold),
+            () => AddSection(CanvasKinds.Html, _doc?.Sections.LastOrDefault()?.Id), (b, on) => b.Opacity = on ? 0.9 : 1, L.T("Agregar una pantalla"));
+        add.Background = _ink.Accent;
+        add.Padding = new Thickness(16, 8);
+        add.CornerRadius = new CornerRadius(999);
+        buttons.Children.Add(add);
+        Border? ask = null;
+        ask = Ui.Press(Ui.Text(L.T("Pedir a la IA"), 13, _ink.Text, FontWeight.Medium), () => AskPopup(ask!, null), (b, on) => b.Background = on ? _ink.Hairline : _ink.Pill, L.T("Pedir a la IA"));
+        ask.Background = _ink.Pill;
+        ask.Padding = new Thickness(16, 8);
+        ask.CornerRadius = new CornerRadius(999);
+        buttons.Children.Add(ask);
+        panel.Children.Add(buttons);
+        Enter(panel, 0);
+        return new Border { Background = _ink.Surface, Child = panel };
     }
 
     CanvasLivePage? CreateDesk(CanvasDoc doc)

@@ -30,7 +30,13 @@ static class CanvasKinds
     /// <summary>Una pizarra a mano alzada: la escena de Excalidraw en JSON (CanvasBoard), que dibujan la persona y los agentes.</summary>
     public const string Board = "board";
 
-    public static readonly string[] All = [Markdown, Code, Html, Diagram, Svg, Data, Image, Plan, Board];
+    /// <summary>
+    /// Otro canvas dentro de este (una mesa de trabajo, una pizarra u otro documento), por referencia: el contenido es su
+    /// id. Se ve como ese canvas y se abre entero desde aquí; lo que cambia allá se ve aquí.
+    /// </summary>
+    public const string Embed = "embed";
+
+    public static readonly string[] All = [Markdown, Code, Html, Diagram, Svg, Data, Image, Plan, Board, Embed];
 
     public static bool IsValid(string? kind) => kind is not null && All.Contains(kind);
 
@@ -46,7 +52,45 @@ static class CanvasKinds
         Image => L.T("Imagen"),
         Plan => L.T("Plan"),
         Board => L.T("Pizarra"),
+        Embed => L.T("Canvas insertado"),
         _ => kind,
+    };
+}
+
+/// <summary>
+/// Los tipos de canvas, que se eligen al crear uno (el «+» de la lista): cada uno se abre en su vista propia y se agrupa
+/// aparte en la lista. Lo que se sume más adelante es un tipo más aquí.
+/// </summary>
+static class CanvasTypes
+{
+    /// <summary>Un documento de secciones (el canvas de siempre).</summary>
+    public const string Document = "document";
+    /// <summary>Una mesa de trabajo: pantallas HTML y SVG sobre una mesa que se mueve y se acerca.</summary>
+    public const string Desk = "desk";
+    /// <summary>Una pizarra a pantalla completa (una sola sección board).</summary>
+    public const string Board = "board";
+
+    /// <summary>En el orden en que se ofrecen y se agrupan.</summary>
+    public static readonly string[] All = [Document, Desk, Board];
+
+    public static bool IsValid(string? type) => type is not null && All.Contains(type);
+
+    /// <summary>El tipo de un canvas: el de antes de que hubiera tipos es un documento.</summary>
+    public static string Of(CanvasDoc doc) => IsValid(doc.Type) ? doc.Type! : Document;
+
+    public static string Label(string type) => type switch
+    {
+        Desk => L.T("Mesa de trabajo"),
+        Board => L.T("Pizarra"),
+        _ => "Canvas",
+    };
+
+    /// <summary>El título de uno nuevo.</summary>
+    public static string Untitled(string type) => type switch
+    {
+        Desk => L.T("Mesa sin título"),
+        Board => L.T("Pizarra sin título"),
+        _ => L.T("Canvas sin título"),
     };
 }
 
@@ -108,6 +152,8 @@ sealed class CanvasDoc
     public int Format { get; set; } = 1;
     public string Id { get; set; } = "";
     public string Title { get; set; } = "";
+    /// <summary>Su tipo (CanvasTypes): mesa de trabajo o pizarra; null es un documento, como los de antes.</summary>
+    public string? Type { get; set; }
     /// <summary>La carpeta del proyecto con el que se hizo, si se hizo desde uno.</summary>
     public string? Folder { get; set; }
     /// <summary>El plan al que está ligado (la ruta de un *.plan.json), si lo está: Proyectos muestra sus detalles.</summary>
