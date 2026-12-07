@@ -129,12 +129,12 @@ sealed partial class UsageView
                 parts.Add(L.T("falló: {0}", s.ErrorText ?? L.T("error de la API")));
                 return (string.Join(" · ", parts), _t.Danger);
             case SessionState.Done:
-                parts.Add(L.T("terminó {0}", Format.Ago(s.TurnEndedAt ?? s.StatusAt)));
+                parts.Add(L.T("terminó {0}", Format.Ago(s.EndedAt)));
                 parts.Add(s.Steps == 1 ? L.T("1 paso") : L.T("{0} pasos", s.Steps));
                 if (s.LastTurn is { } d) parts.Add(Format.Duration(d));
                 return (string.Join(" · ", parts), _t.Tertiary);
             case SessionState.Idle:
-                parts.Add(L.T("última actividad {0}", Format.Ago(s.TurnEndedAt ?? s.StatusAt)));
+                parts.Add(L.T("última actividad {0}", Format.Ago(s.EndedAt)));
                 return (string.Join(" · ", parts), _t.Tertiary);
             default:
                 if (s.TodoTotal > 0) parts.Add(L.T("{0} de {1} tareas", s.TodoDone, s.TodoTotal));

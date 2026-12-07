@@ -161,7 +161,7 @@ sealed partial class TrayController
     void IslandSessions(IReadOnlyList<SessionInfo> sessions)
     {
         _island?.SetSessions(sessions);
-        if (_defaultModel is null && sessions.Where(s => s.Model is not null).OrderByDescending(s => s.TurnEndedAt ?? s.StatusAt).FirstOrDefault() is { } recent)
+        if (_defaultModel is null && sessions.Where(s => s.Model is not null).OrderByDescending(s => s.EndedAt).FirstOrDefault() is { } recent)
         {
             _defaultModel = Format.Model(recent.Model!);
             PushIslandModel();

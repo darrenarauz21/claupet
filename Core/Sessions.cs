@@ -49,6 +49,8 @@ sealed class SessionInfo
     public int TodoTotal { get; init; }
     public DateTimeOffset? TurnStartedAt { get; init; }
     public DateTimeOffset? TurnEndedAt { get; init; }
+    /// <summary>Hora de la última línea de la conversación (pedido, resultado o respuesta).</summary>
+    public DateTimeOffset? LastActivityAt { get; init; }
     public TimeSpan? LastTurn { get; init; }
     /// <summary>Último error de la API que Claude Code mostró en la sesión (ya sin reintentos).</summary>
     public DateTimeOffset? ErrorAt { get; init; }
@@ -69,6 +71,12 @@ sealed class SessionInfo
     public string? LastAnswer { get; init; }
 
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Name : Title;
+
+    /// <summary>
+    /// Cuándo terminó lo último que hizo, para «terminó hace…». Las sesiones que abre Claupet (entrypoint sdk-cli) no
+    /// escriben turn_duration: sin la última línea de la conversación se mostraría la hora en que se abrió el proceso.
+    /// </summary>
+    public DateTimeOffset? EndedAt => TurnEndedAt ?? LastActivityAt ?? StatusAt;
 }
 
 /// <summary>
@@ -145,7 +153,7 @@ sealed class SessionMonitor
 
         return result
             .OrderBy(s => s.State)
-            .ThenByDescending(s => s.TurnEndedAt ?? s.StatusAt ?? s.StartedAt)
+            .ThenByDescending(s => s.EndedAt ?? s.StartedAt)
             .ToList();
     }
 
@@ -167,7 +175,8 @@ sealed class SessionMonitor
         var status = Json.Str(r, "status") ?? "";
         var statusAt = Millis(r, "statusUpdatedAt") ?? Millis(r, "updatedAt");
         var awaiting = t.PendingTool == "AskUserQuestion";
-        var lastActivity = t.TurnEndedAt ?? statusAt;
+        // Sin conversación todavía (recién abierta o retomada sin pedidos) no terminó nada: queda inactiva.
+        var lastActivity = t.TurnEndedAt ?? t.LastActivityAt;
         // El turno terminó en error si el error es posterior al último pedido.
         var failed = t.ErrorAt is { } errorAt && (t.TurnStartedAt is null || errorAt >= t.TurnStartedAt)
             && DateTimeOffset.Now - errorAt < DoneWindow;
@@ -202,6 +211,7 @@ sealed class SessionMonitor
             TodoTotal = t.TodoTotal,
             TurnStartedAt = t.TurnStartedAt,
             TurnEndedAt = t.TurnEndedAt,
+            LastActivityAt = t.LastActivityAt,
             LastTurn = t.LastTurn,
             ErrorAt = t.ErrorAt,
             ErrorText = t.ErrorText,
@@ -302,7 +312,7 @@ sealed class SessionMonitor
 
         public string? Title, LastPrompt, Action, PendingTool;
         public int Turns, Steps, TodoDone, TodoTotal;
-        public DateTimeOffset? TurnStartedAt, TurnEndedAt, ErrorAt, RetryAt;
+        public DateTimeOffset? TurnStartedAt, TurnEndedAt, LastActivityAt, ErrorAt, RetryAt;
         public TimeSpan? LastTurn;
         public string? ErrorText;
         public int RetryAttempt, MaxRetries;
@@ -337,7 +347,7 @@ sealed class SessionMonitor
             _offset = 0;
             Title = LastPrompt = Action = PendingTool = null;
             Turns = Steps = TodoDone = TodoTotal = 0;
-            TurnStartedAt = TurnEndedAt = ErrorAt = RetryAt = null;
+            TurnStartedAt = TurnEndedAt = LastActivityAt = ErrorAt = RetryAt = null;
             LastTurn = null;
             ErrorText = null;
             RetryAttempt = MaxRetries = 0;
@@ -406,11 +416,17 @@ sealed class SessionMonitor
                     if (type == "tool_result") { hasResult = true; Finish(Json.Str(item, "tool_use_id"), r); }
                     if (type == "text") hasText = true;
                 }
-                if (hasResult) { PendingTool = null; return; } // llegó el resultado de una herramienta
+                if (hasResult) // llegó el resultado de una herramienta
+                {
+                    PendingTool = null;
+                    LastActivityAt = Json.Date(r, "timestamp") ?? LastActivityAt;
+                    return;
+                }
                 if (!hasText) return;
             }
             else return;
 
+            LastActivityAt = Json.Date(r, "timestamp") ?? LastActivityAt;
             // Un pedido nuevo de la persona: empieza un turno.
             Turns++;
             Steps = 0;
@@ -441,6 +457,7 @@ sealed class SessionMonitor
         {
             if (!r.TryGetProperty("message", out var m) || m.ValueKind != JsonValueKind.Object
                 || !m.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return;
+            LastActivityAt = Json.Date(r, "timestamp") ?? LastActivityAt;
 
             // Error que Claude Code mostró tras agotar los reintentos.
             if (r.TryGetProperty("isApiErrorMessage", out var apiError) && apiError.ValueKind == JsonValueKind.True)
