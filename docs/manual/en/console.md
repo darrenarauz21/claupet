@@ -111,7 +111,9 @@ Live documents you and any AI edit together, canvas style. A canvas is a list of
 
 **With agents.** Ask an agent in the [Terminal](terminal.md) to "do it in a canvas": Claude Code, Codex, Gemini CLI and
 Copilot get Claupet Canvas when they start (it's an MCP server), whatever model they use. The canvas shows up in the
-Console and updates while the agent edits it; what just changed is highlighted for a moment. The agent doesn't rewrite
+Canvas list and updates while the agent edits it; what just changed is highlighted for a moment. The Console doesn't
+switch views on its own: when the session ends its turn, a notice at the bottom right says which session finished which
+canvas, with **View canvas** and **Close**. The agent doesn't rewrite
 everything: it changes the piece it needs, so you can keep writing in another section. What you ask from the canvas
 (Ctrl+J or the design desk's chat) goes to a session of the canvas's project, never to another project's; if there is
 none, one opens in its folder.

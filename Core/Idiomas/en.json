@@ -2494,5 +2494,9 @@
   "Usa funciones que esta versión de Claupet ({0}) no tiene: {1}. Actualice Claupet para instalarla.": "It uses features this version of Claupet ({0}) doesn't have: {1}. Update Claupet to install it.",
   "Escriba aquí…": "Type here…",
   "«{0}» le pide un archivo": "«{0}» asks you for a file",
-  "«{0}» no está en su carpeta ni lo eligió la persona (files/pick).": "«{0}» isn't in its folder and the person didn't pick it (files/pick)."
+  "«{0}» no está en su carpeta ni lo eligió la persona (files/pick).": "«{0}» isn't in its folder and the person didn't pick it (files/pick).",
+  "«{0}» terminó de trabajar en este canvas.": "«{0}» finished working on this canvas.",
+  "{0} lo dejó listo.": "{0} got it ready.",
+  "Un agente": "An agent",
+  "Ver canvas": "View canvas"
 }
