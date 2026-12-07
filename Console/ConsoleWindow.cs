@@ -162,6 +162,8 @@ sealed partial class ConsoleWindow : Window
             if (!sent) SetMode(Mode.Terminal);
             return sent;
         }, sessions: sessions);
+        // Las capturas de pizarra que piden los agentes (board_screenshot).
+        _canvas.ServeShots();
         _projects = new ProjectsPane(_terminal.ProjectFolders, _terminal.WorkingIn,
             ask: (text, folder) => { if (!_terminal.AskInFolder(text, folder)) SetMode(Mode.Terminal); },
             work: (text, folder) => { _terminal.WorkOn(text, folder); SetMode(Mode.Terminal); });

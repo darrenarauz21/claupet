@@ -10,24 +10,32 @@ namespace Claupet;
 /// </summary>
 static class BoardTools
 {
-    public static readonly string[] Names = ["board_view", "board_draw", "board_edit"];
+    public static readonly string[] Names = ["board_view", "board_screenshot", "board_draw", "board_edit"];
 
     public const string Instructions =
         "\nWhiteboards: a board (a canvas of type board, or a board section) is drawn live in Claupet Console while the user " +
         "watches. Use board_view first (its image and every element with its id), then board_draw to add simple pieces " +
         "(rectangle, ellipse, diamond, text, arrow, line, frame; a shape's 'text' is its label; an arrow goes 'from' one " +
-        "element id 'to' another) and board_edit to move, resize, recolor, relabel or delete by id. Omit x/y and pieces are " +
-        "placed next to 'near' or to the right of the drawing. Several agents may draw on the same board at once: read it " +
-        "again before editing, change only what you were asked to, and prefer adding over rewriting.";
+        "element id 'to' another; pass the zone the user pointed at as 'area') and board_edit to move, resize, recolor, " +
+        "relabel or delete by id. Omit x/y and pieces are placed in 'area', next to 'near' or to the right of the drawing. " +
+        "Several agents may draw on the same board at once: read it again before editing, change only what you were asked " +
+        "to, and prefer adding over rewriting. board_screenshot takes a picture of the board as the user has it open: what " +
+        "they see now (view), all of it, their selection or an area; use it to check your drawing.";
 
     /// <summary>
     /// El pedido que va a una sesión desde la barra de la pizarra: en la primera línea, qué pizarra, lo seleccionado y quiénes
     /// más trabajan en ella a la vez (para que se repartan y no se pisen); después, lo que escribió la persona.
     /// </summary>
-    public static string Prompt(CanvasDoc doc, CanvasSection section, IReadOnlyList<string> selected, IReadOnlyList<string> others, string text)
+    public static string Prompt(CanvasDoc doc, CanvasSection section, IReadOnlyList<string> selected, IReadOnlyList<string> others, string text,
+        (double X, double Y, double W, double H)? place = null)
     {
         var head = $"[Claupet Canvas] Pizarra «{doc.Title}» (canvas {doc.Id}, sección {section.Id})";
         if (selected.Count > 0) head += $" · seleccionado: {string.Join(", ", selected.Take(20))}";
+        // Donde la persona quiere que se dibuje: una zona o un punto (en unidades de la pizarra).
+        if (place is { } p)
+            head += p.W > 0 || p.H > 0
+                ? FormattableString.Invariant($" · zona señalada: x={p.X:0} y={p.Y:0} ancho={p.W:0} alto={p.H:0} (dibuja ahí: board_draw con area)")
+                : FormattableString.Invariant($" · punto señalado: x={p.X:0} y={p.Y:0} (dibuja ahí: board_draw con area)");
         head += ". Mírala con board_view y dibuja con board_draw o cambia con board_edit (claupet-canvas): se ve en vivo.";
         if (others.Count > 0)
             head += $" Trabajan a la vez en esta pizarra: {string.Join(", ", others)}. Repártanse el espacio, no borren ni rehagan lo de otro.";
@@ -36,6 +44,22 @@ static class BoardTools
 
     static JsonObject Str(string description) => new() { ["type"] = "string", ["description"] = description };
     static JsonObject Num(string description) => new() { ["type"] = "number", ["description"] = description };
+
+    static JsonObject Area(string description) => new()
+    {
+        ["type"] = "object",
+        ["description"] = description,
+        ["properties"] = new JsonObject { ["x"] = Num("Left."), ["y"] = Num("Top."), ["width"] = Num("Width (0 for a point)."), ["height"] = Num("Height (0 for a point).") },
+        ["required"] = new JsonArray("x", "y"),
+    };
+
+    /// <summary>Una zona que viene en args (x, y, width, height), o null si no vino.</summary>
+    static (double X, double Y, double W, double H)? AreaOf(JsonElement args, string name)
+    {
+        if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty(name, out var a) || a.ValueKind != JsonValueKind.Object) return null;
+        if (Number(a, "x") is not { } x || Number(a, "y") is not { } y) throw new CanvasException($"{name} lleva x e y.");
+        return (x, y, Math.Max(0, Number(a, "width") ?? 0), Math.Max(0, Number(a, "height") ?? 0));
+    }
 
     static JsonObject Target() => new()
     {
@@ -46,8 +70,18 @@ static class BoardTools
     public static IEnumerable<JsonObject> Tools(Func<string, string, JsonObject, string[]?, JsonObject> tool)
     {
         yield return tool("board_view",
-            "See a whiteboard: its last image (when the user has it open) and one line per element (id, type, box, text, " +
+            "See a whiteboard: its image (live when the user has it open) and one line per element (id, type, box, text, " +
             "arrow ends, who made it). Read it before drawing or editing.", Target(), ["canvas"]);
+
+        var shot = Target();
+        shot["of"] = new JsonObject
+        {
+            ["type"] = "string", ["enum"] = new JsonArray("view", "all", "selection", "area"),
+            ["description"] = "view: what the user sees now (default); all: the whole board; selection: what the user selected; area: the area below.",
+        };
+        shot["area"] = Area("For of=area: the part of the board to capture.");
+        yield return tool("board_screenshot",
+            "Take a screenshot of a whiteboard the user has open in Claupet Console, to check what you drew or see what they mean.", shot, ["canvas"]);
 
         var piece = new JsonObject
         {
@@ -74,6 +108,7 @@ static class BoardTools
         var draw = Target();
         draw["elements"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["items"] = piece };
         draw["near"] = Str("Element id to place the new pieces next to (optional).");
+        draw["area"] = Area("Where to place pieces without x/y: the zone (or the point, width and height 0) the user pointed at.");
         yield return tool("board_draw",
             "Draw on a whiteboard with simple pieces; they appear live for the user. Returns the ids of what was drawn.", draw, ["canvas", "elements"]);
 
@@ -127,10 +162,24 @@ static class BoardTools
                 var board = (section is null ? doc.Sections.FirstOrDefault(s => s.Kind == CanvasKinds.Board) : doc.Section(section))
                     ?? throw new CanvasException(section is null ? $"El canvas {id} no tiene pizarra." : $"No hay una sección {section}.");
                 if (board.Kind != CanvasKinds.Board) throw new CanvasException($"La sección {board.Id} no es una pizarra.");
-                var image = CanvasBoard.IsPreview(board.Preview) ? board.Preview![CanvasBoard.PreviewPrefix.Length..] : null;
+                // La imagen en vivo, si la Console la tiene abierta; si no, la última que guardó.
+                var image = store.Capture(doc.Id, board.Id, "all", null, TimeSpan.FromSeconds(3))
+                    ?? (CanvasBoard.IsPreview(board.Preview) ? board.Preview![CanvasBoard.PreviewPrefix.Length..] : null);
                 var text = $"Board {doc.Id}/{board.Id} \"{doc.Title}\" v{doc.Version}, {CanvasBoard.Count(board.Content)} elements" +
                     (image is null ? " (no image yet: the user hasn't opened it since the last change)" : "") + ":\n" + CanvasBoardScene.Describe(board.Content);
                 return (text, image);
+            }
+            case "board_screenshot":
+            {
+                var of = Arg(args, "of") ?? "view";
+                if (of is not ("view" or "all" or "selection" or "area")) throw new CanvasException("of puede ser view, all, selection o area.");
+                var area = AreaOf(args, "area");
+                if (of == "area" && area is null) throw new CanvasException("of=area necesita area (x, y, width, height).");
+                if (store.Load(id) is null) throw new CanvasException($"No hay un canvas {id}. Use canvas_list.");
+                var image = store.Capture(id, section, of, area, TimeSpan.FromSeconds(8));
+                return image is null
+                    ? ("No screenshot: the user doesn't have that board open in Claupet Console right now (or nothing is there). Use board_view for its elements.", null)
+                    : ($"Screenshot of board {id} ({of}).", image);
             }
             case "board_draw":
             {
@@ -141,7 +190,7 @@ static class BoardTools
                 IReadOnlyList<string> ids = [];
                 var applied = store.UpdateBoard(id, section, current =>
                 {
-                    var (content, made) = CanvasBoardScene.Draw(current, pieces, who, Arg(args, "near"));
+                    var (content, made) = CanvasBoardScene.Draw(current, pieces, who, Arg(args, "near"), AreaOf(args, "area"));
                     ids = made;
                     return content;
                 }, author, model);

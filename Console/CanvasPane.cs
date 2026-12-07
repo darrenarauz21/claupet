@@ -285,7 +285,13 @@ sealed partial class CanvasPane : Grid
             // Ctrl+J: a la barra de pedir (la de la mesa o la de la pizarra).
             if (e.Key == Key.J && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
-                _askInput.Focus();
+                // En la pizarra con su página, la barra es de la página.
+                if (!_mesa && FullPage() is { } page)
+                {
+                    page.FocusPage();
+                    page.Post("""{"t":"ask-focus"}""");
+                }
+                else _askInput.Focus();
                 e.Handled = true;
             }
             else if (_mesa && e.Key == Key.Escape && _picking)
@@ -393,6 +399,7 @@ sealed partial class CanvasPane : Grid
         _bumpTimer.Stop();
         _askTimer.Stop();
         WatchAsk([]);
+        StopShots();
         ClosePopover();
     }
 

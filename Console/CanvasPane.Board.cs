@@ -108,9 +108,14 @@ sealed partial class CanvasPane
         var mark = (editable ? "e:" : "r:") + section.Content;
         if (_boardScene.TryGetValue(key, out var shown) && shown == mark) return;
         _boardScene[key] = mark;
+        // El título va en la cabecera de la pizarra dentro del documento: el del canvas de donde sale.
+        var shownDoc = _past ?? _doc;
+        var title = _boardTarget.TryGetValue(key, out var target)
+            ? shownDoc?.Id == target.Doc ? shownDoc.Title : _list.FirstOrDefault(s => s.Id == target.Doc)?.Title
+            : null;
         page.Post(JsonSerializer.Serialize(new
         {
-            t = "scene", scene = section.Content, editable, needsPreview = !CanvasBoard.IsPreview(section.Preview),
+            t = "scene", scene = section.Content, editable, needsPreview = !CanvasBoard.IsPreview(section.Preview), title = title ?? "",
             // El color de cada agente que dibujó (el de su avatar): su cursor y su trazo van de ese color.
             colors = CanvasBoardScene.Authors(section.Content).ToDictionary(a => a, a => Hex(AuthorColor(a))),
         }));
@@ -130,6 +135,17 @@ sealed partial class CanvasPane
                 _boardScene.Remove(key);
                 _boardDrawing.Remove(key);
                 if (BoardSectionOf(key) is { } shown) SendBoard(page, key, shown);
+                if (key == FullKey)
+                {
+                    _askPosted = null;
+                    RenderAsk();
+                }
+                break;
+            case "ask-send" or "ask-toggle" or "ask-new" or "ask-reveal" or "ask-stop" or "ask-dismiss" when key == FullKey:
+                OnAskMessage(Str("t")!, m);
+                break;
+            case "shot" when Str("id") is { } shot:
+                AnswerShot(shot, Str("png"));
                 break;
             case "editing":
                 if (m.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True) _boardDrawing.Add(key);

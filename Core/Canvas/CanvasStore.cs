@@ -151,6 +151,67 @@ sealed class CanvasStore(string root)
         return applied;
     });
 
+    /// <summary>Los pedidos de captura de una pizarra: un agente los deja, la Console que la tiene abierta responde con su PNG.</summary>
+    public string CapturesPath => Path.Combine(Root, "capturas");
+
+    /// <summary>Dónde la Console anota su proceso: sin una Console abierta, no hay a quién pedirle una captura.</summary>
+    public string ConsolePidPath => Path.Combine(CapturesPath, "console.pid");
+
+    /// <summary>Si hay una Console abierta (la que anotó su proceso sigue corriendo).</summary>
+    public bool ConsoleOpen()
+    {
+        try
+        {
+            if (!File.Exists(ConsolePidPath) || !int.TryParse(File.ReadAllText(ConsolePidPath).Trim(), out var pid)) return false;
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// Le pide a la Console una captura de una pizarra (of: all, view, selection o area) y espera su PNG en base64 hasta
+    /// timeout. Null si no hay una Console abierta, si no tiene esa pizarra a la vista (responde «.no»: no se espera de más)
+    /// o si no respondió a tiempo.
+    /// </summary>
+    public string? Capture(string id, string? section, string of, (double X, double Y, double W, double H)? area, TimeSpan timeout)
+    {
+        if (!IsId(id) || !ConsoleOpen()) return null;
+        Directory.CreateDirectory(CapturesPath);
+        var request = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        var ask = Path.Combine(CapturesPath, request + ".pedido");
+        var png = Path.Combine(CapturesPath, request + ".png");
+        var no = Path.Combine(CapturesPath, request + ".no");
+        try
+        {
+            File.WriteAllText(ask + ".tmp", JsonSerializer.Serialize(new
+            {
+                canvas = id, section, of,
+                area = area is { } a ? new { x = a.X, y = a.Y, width = a.W, height = a.H } : null,
+            }), new UTF8Encoding(false));
+            File.Move(ask + ".tmp", ask, overwrite: true);
+            var until = DateTime.UtcNow + timeout;
+            while (DateTime.UtcNow < until)
+            {
+                if (File.Exists(png))
+                {
+                    try { return Convert.ToBase64String(File.ReadAllBytes(png)); }
+                    catch (IOException) { } // todavía se está escribiendo
+                }
+                if (File.Exists(no)) return null;
+                Thread.Sleep(80);
+            }
+            return null;
+        }
+        finally
+        {
+            TryDelete(ask);
+            TryDelete(ask + ".tmp");
+            TryDelete(png);
+            TryDelete(no);
+        }
+    }
+
     /// <summary>
     /// Cambia la pizarra de un canvas (la sección sectionId, o la primera pizarra) a partir de lo que tiene guardado ahora,
     /// con el candado tomado: la página y uno o varios agentes no se pisan, cada uno parte de lo último. change recibe el

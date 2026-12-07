@@ -129,22 +129,28 @@ test("los botones, la pizarra vacía y la pantalla completa", async (t) => {
       assert.ok(await until(`document.querySelector(".claupet-empty")?.textContent.includes("Pizarra vacía")`));
     });
 
-    await t.test("«Dibujar» empieza y «Pantalla completa» la pide entera", async () => {
-      await run(`[...document.querySelectorAll(".claupet-tool")].find((b) => b.textContent.includes("Dibujar")).click()`);
+    await t.test("la cabecera dice qué es; doble clic dibuja con el riel, «Listo» termina y «Abrir» la pide entera", async () => {
+      await host({ t: "scene", scene: empty, editable: true, needsPreview: false, title: "Flujo de pago" });
+      assert.ok(await until(`document.querySelector(".cp-head")?.textContent.includes("Flujo de pago")`));
+      assert.equal(await run(`!!document.querySelector(".cp-rail")`), false, "sin dibujar no va el riel");
+      await run(`document.querySelector(".cp-board").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
       assert.ok(await until(`${sent("editing")}.at(-1)?.on === true`));
-      assert.ok(await until(`document.body.classList.contains("editing") && !document.querySelector(".claupet-empty")`));
-      await run(`document.querySelector(".claupet-done").click()`);
+      assert.ok(await until(`document.body.classList.contains("editing") && !document.querySelector(".claupet-empty") && !!document.querySelector(".cp-rail")`));
+      // La barra de arriba de Excalidraw no se ve: el riel la reemplaza.
+      assert.equal(await run(`getComputedStyle(document.querySelector(".excalidraw .shapes-section")).display`), "none");
+      await run(`[...document.querySelectorAll(".cp-head button")].find((b) => b.textContent === "Listo").click()`);
       assert.ok(await until(`${sent("editing")}.at(-1)?.on === false`));
-      await run(`document.querySelector(".claupet-tool.icon").click()`);
+      await run(`[...document.querySelectorAll(".cp-head button")].find((b) => b.textContent.includes("Abrir")).click()`);
       assert.ok(await until(`${sent("expand")}.length === 1`));
     });
 
-    await t.test("a pantalla completa se dibuja siempre, sin «Listo» y sin pasar la rueda", async () => {
+    await t.test("a pantalla completa se dibuja siempre, sin cabecera y sin pasar la rueda", async () => {
       assert.equal((await edge.open("index-full.html")).ready, true);
       await host({ t: "scene", scene: scene(rect("grande", 40)), editable: true, needsPreview: false });
       assert.ok(await until(`board.state().editing === true`));
       assert.equal(await run(`board.state().full`), true);
-      assert.equal(await run(`!!document.querySelector(".claupet-done") || !!document.querySelector(".claupet-tools")`), false);
+      assert.equal(await run(`!!document.querySelector(".cp-head")`), false);
+      assert.ok(await until(`!!document.querySelector(".cp-rail")`));
       await run(`document.querySelector(".excalidraw canvas.interactive").dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }))`);
       await new Promise((r) => setTimeout(r, 300));
       assert.equal(await run(`${sent("wheel")}.length`), 0);
@@ -198,6 +204,130 @@ test("varios a la vez: lo de un agente llega dibujándose y lo de la persona no 
     await t.test("lo seleccionado se avisa", async () => {
       await run(`board.api.updateScene({ appState: { selectedElementIds: { caja: true } } })`);
       assert.ok(await until(`${sent("selection")}.at(-1)?.ids?.[0] === "caja"`));
+    });
+
+    await t.test("nunca sale a internet ni falla", () => {
+      assert.deepEqual(log.internet, []);
+      assert.deepEqual(log.exceptions, []);
+    });
+  } finally {
+    await edge.close();
+  }
+});
+
+test("la barra para pedir, señalar, lo seleccionado y las capturas", async (t) => {
+  const edge = await openEdge({ folder, http: true, initScript });
+  const { run, log } = edge;
+  const until = (expr, ms = 5000) => run(`new Promise((res) => { const t0 = Date.now(); (function w() {
+    const v = (${expr}); if (v) res(v); else if (Date.now() - t0 > ${ms}) res(null); else setTimeout(w, 50); })(); })`, ms + 3000);
+  const sent = (type) => `window.__sent.filter((m) => m.t === ${JSON.stringify(type)})`;
+  const host = (message) => run(`window.__host(${JSON.stringify(message)})`);
+  const claude = { id: "a1", name: "Claude Code", initial: "C", color: "#D97757", folder: "pagos" };
+  const pointer = (type, x, y) => run(`document.querySelector(".cp-pointing").dispatchEvent(new PointerEvent(${JSON.stringify(type)}, { bubbles: true, clientX: ${x}, clientY: ${y}, pointerId: 1 }))`);
+  const tool = (label) => `document.querySelector('.cp-rail-tool[aria-label^="${label}"]')`;
+
+  try {
+    await t.test("la barra la arma la Console: a quién se le pide y qué hace cada sesión", async () => {
+      assert.equal((await edge.open("index-full.html")).ready, true);
+      await host({ t: "scene", scene: scene(rect("caja", 40), rect("otra", 260)), editable: true, needsPreview: false });
+      assert.ok(await until(`board.state().editing === true`));
+      await host({ t: "ask", visible: true, placeholder: "Pídale algo a la IA sobre la pizarra…", chosen: [claude],
+        all: [{ ...claude, on: true, sub: "pagos · Flujo" }],
+        sessions: [{ ...claude, status: "busy", step: "Dibuja en la pizarra" }] });
+      assert.ok(await until(`document.querySelector(".cp-who")?.textContent.includes("Claude Code · pagos")`));
+      assert.ok(await until(`document.querySelector(".cp-status")?.textContent.includes("Dibuja en la pizarra")`));
+      // Detener le pide a la Console que pare esa sesión.
+      await run(`[...document.querySelectorAll(".cp-status button")].find((b) => b.textContent === "Detener").click()`);
+      assert.ok(await until(`${sent("ask-stop")}.at(-1)?.id === "a1"`));
+      // El menú: elegir otra sesión o abrir una nueva.
+      await run(`document.querySelector(".cp-who").click()`);
+      assert.ok(await until(`!!document.querySelector(".cp-menu")`));
+      await run(`document.querySelector(".cp-menu-item").click()`);
+      assert.ok(await until(`${sent("ask-toggle")}.at(-1)?.id === "a1"`));
+    });
+
+    await t.test("la barra queda entre el zoom y la ayuda de Excalidraw, sin taparlos", async () => {
+      const overlap = await run(`(() => {
+        const bar = document.querySelector(".cp-composer").getBoundingClientRect();
+        const hits = [".zoom-actions", ".help-icon"].map((s) => document.querySelector(s)?.getBoundingClientRect()).filter(Boolean);
+        return hits.length === 2 && !hits.some((r) => r.left < bar.right && r.right > bar.left && r.top < bar.bottom && r.bottom > bar.top);
+      })()`);
+      assert.equal(overlap, true);
+    });
+
+    await t.test("señalar una zona: queda marcada y va con el pedido, en unidades de la pizarra", async () => {
+      await run(`board.api.updateScene({ appState: { scrollX: 0, scrollY: 0, zoom: { value: 1 } } })`);
+      await run(`[...document.querySelectorAll(".cp-composer .cp-icon")].at(-1).click()`);
+      assert.ok(await until(`!!document.querySelector(".cp-pointing")`));
+      await run(`document.querySelector(".cp-pointing").setPointerCapture = () => {}`);
+      await pointer("pointerdown", 300, 200);
+      await pointer("pointermove", 500, 320);
+      await pointer("pointerup", 500, 320);
+      const place = await until(`${sent("place")}.at(-1)`);
+      const offset = await run(`(() => { const s = board.api.getAppState(); return [s.offsetLeft, s.offsetTop]; })()`);
+      assert.deepEqual([place.x, place.y, place.width, place.height], [300 - offset[0], 200 - offset[1], 200, 120]);
+      assert.ok(await until(`!!document.querySelector(".cp-place") && !document.querySelector(".cp-pointing")`));
+      assert.ok(await until(`[...document.querySelectorAll(".cp-tag")].some((t) => t.textContent.includes("Zona"))`));
+      // La marca se queda en su lugar de la pizarra al mover la vista.
+      const before = await run(`document.querySelector(".cp-place").getBoundingClientRect().left`);
+      await run(`board.api.updateScene({ appState: { scrollX: 100 } })`);
+      assert.ok(await until(`Math.round(document.querySelector(".cp-place").getBoundingClientRect().left) === ${Math.round(before) + 100}`));
+    });
+
+    await t.test("Enter manda el pedido con la zona; Shift+Enter es otra línea", async () => {
+      await run(`(() => {
+        const box = document.querySelector(".cp-composer textarea");
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "Dibuja aquí la pantalla de error");
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+      })()`);
+      await run(`document.querySelector(".cp-composer textarea").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true }))`);
+      await new Promise((r) => setTimeout(r, 200));
+      assert.equal(await run(`${sent("ask-send")}.length`), 0);
+      await run(`document.querySelector(".cp-composer textarea").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+      const ask = await until(`${sent("ask-send")}.at(-1)`);
+      assert.equal(ask.text, "Dibuja aquí la pantalla de error");
+      assert.equal(ask.place.width, 200);
+      assert.ok(await until(`document.querySelector(".cp-composer textarea").value === ""`));
+      // Quitar la zona.
+      await run(`document.querySelector(".cp-tag-x").click()`);
+      assert.ok(await until(`${sent("place")}.at(-1)?.clear === true && !document.querySelector(".cp-place")`));
+    });
+
+    await t.test("sobre lo seleccionado: Preguntar, Explicar y Mejorar", async () => {
+      await run(`board.api.updateScene({ appState: { scrollX: 0, scrollY: 0, selectedElementIds: { caja: true } } })`);
+      assert.ok(await until(`!!document.querySelector(".cp-selbar")`));
+      assert.ok(await until(`[...document.querySelectorAll(".cp-tag")].some((t) => t.textContent.includes("1 elemento"))`));
+      await run(`[...document.querySelectorAll(".cp-selbar button")].find((b) => b.textContent === "Explicar").click()`);
+      assert.ok(await until(`${sent("ask-send")}.at(-1)?.text.startsWith("Explícame")`));
+      await run(`board.api.updateScene({ appState: { selectedElementIds: {} } })`);
+      assert.ok(await until(`!document.querySelector(".cp-selbar")`));
+    });
+
+    await t.test("el riel cambia la herramienta", async () => {
+      await run(`${tool("Rectángulo")}.click()`);
+      assert.ok(await until(`board.api.getAppState().activeTool.type === "rectangle" && ${tool("Rectángulo")}.classList.contains("on")`));
+      await run(`${tool("Seleccionar")}.click()`);
+      assert.ok(await until(`board.api.getAppState().activeTool.type === "selection"`));
+      // Las propiedades de Excalidraw (color, trazo) se ven solo con «Estilo»: si no, tapan el dibujo.
+      await run(`board.api.updateScene({ appState: { selectedElementIds: { caja: true } } })`);
+      const panel = `document.querySelector(".excalidraw .App-menu__left")`;
+      assert.ok(await until(`!!${panel}`));
+      assert.equal(await run(`getComputedStyle(${panel}).display`), "none");
+      await run(`${tool("Estilo")}.click()`);
+      assert.ok(await until(`getComputedStyle(${panel}).display !== "none"`));
+      await run(`${tool("Estilo")}.click()`);
+      await run(`board.api.updateScene({ appState: { selectedElementIds: {} } })`);
+    });
+
+    await t.test("capturas: lo que se ve, todo, una zona y una zona vacía (sin imagen)", async () => {
+      const asks = [["v", "view"], ["t", "all"], ["z", "area", { x: 30, y: 30, width: 100, height: 100 }], ["n", "area", { x: 5000, y: 5000, width: 10, height: 10 }]];
+      for (const [id, of, area] of asks) {
+        await host({ t: "shot", id, of, area });
+        const answer = await until(`window.__sent.find((m) => m.t === "shot" && m.id === ${JSON.stringify(id)})`, 8000);
+        assert.ok(answer, `no respondió ${of}`);
+        if (id === "n") assert.equal(answer.png, null);
+        else assert.match(answer.png, /^data:image\/png;base64,/, of);
+      }
     });
 
     await t.test("nunca sale a internet ni falla", () => {

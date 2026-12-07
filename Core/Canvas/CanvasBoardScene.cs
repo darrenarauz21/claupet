@@ -187,9 +187,11 @@ static class CanvasBoardScene
 
     /// <summary>
     /// Suma las piezas de un agente a la pizarra y devuelve la escena nueva y los ids de lo que hizo. Lo que no dice dónde,
-    /// va junto a near (a la derecha) o a la derecha de todo lo que hay, en fila.
+    /// va en area (la zona o el punto que señaló la persona: en filas dentro de ella), junto a near (a la derecha) o a la
+    /// derecha de todo lo que hay, en fila.
     /// </summary>
-    public static (string Content, IReadOnlyList<string> Ids) Draw(string content, IReadOnlyList<Piece> pieces, string author, string? near = null)
+    public static (string Content, IReadOnlyList<string> Ids) Draw(string content, IReadOnlyList<Piece> pieces, string author, string? near = null,
+        (double X, double Y, double W, double H)? area = null)
     {
         if (pieces.Count == 0) throw new CanvasException("elements está vacío.");
         if (pieces.Count > 200) throw new CanvasException("Hasta 200 elementos por vez.");
@@ -202,7 +204,10 @@ static class CanvasBoardScene
 
         // Dónde empieza lo que no trae lugar.
         double cursorX, cursorY;
-        if (near is not null)
+        // En una zona, con aire adentro; en un punto, desde ahí.
+        var pad = area is { W: > 0 } ? 16.0 : 0;
+        if (area is { } zone && near is null) (cursorX, cursorY) = (zone.X + pad, zone.Y + pad);
+        else if (near is not null)
         {
             if (!byId.TryGetValue(near, out var anchor)) throw new CanvasException($"No hay un elemento {near} en la pizarra.");
             var b = Box(anchor);
@@ -215,6 +220,7 @@ static class CanvasBoardScene
         }
         else (cursorX, cursorY) = (100, 100);
 
+        var row = 0.0; // lo más alto de la fila que se está armando
         var created = new List<string>();
         var arrows = new List<(Piece Piece, JsonObject Arrow)>();
         foreach (var piece in pieces)
@@ -246,6 +252,13 @@ static class CanvasBoardScene
             w = piece.Width ?? w;
             h = piece.Height ?? h;
             var placed = piece.X is null || piece.Y is null;
+            // En una zona: si no cabe en la fila, va a la siguiente.
+            if (placed && near is null && area is { W: > 0 } bounds && cursorX > bounds.X + pad && cursorX + w > bounds.X + bounds.W - pad)
+            {
+                cursorX = bounds.X + pad;
+                cursorY += row + 40;
+                row = 0;
+            }
             var x = piece.X ?? cursorX;
             var y = piece.Y ?? cursorY;
             JsonObject element;
@@ -284,6 +297,7 @@ static class CanvasBoardScene
             {
                 var b = type == "text" ? Box(element) : (x, y, w, h);
                 cursorX = b.Item1 + b.Item3 + 60;
+                row = Math.Max(row, b.Item4);
             }
         }
 

@@ -144,4 +144,74 @@ public sealed class CanvasBoardSceneTests : IDisposable
         Assert.Contains("Trabajan a la vez en esta pizarra: Codex", prompt);
         Assert.EndsWith("\ndibuja el error", prompt);
     }
+
+    [Fact]
+    public void ElPedidoLlevaElLugarSenalado()
+    {
+        var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
+        var zone = BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí", (120.4, -30, 300, 200));
+        Assert.Contains("zona señalada: x=120 y=-30 ancho=300 alto=200 (dibuja ahí: board_draw con area)", zone);
+        var point = BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí", (50, 60, 0, 0));
+        Assert.Contains("punto señalado: x=50 y=60", point);
+        Assert.DoesNotContain("señalad", BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí"));
+    }
+
+    [Fact]
+    public void EnLaZonaSenaladaLasPiezasVanEnFilasDentroDeElla()
+    {
+        var (content, ids) = CanvasBoardScene.Draw(CanvasBoard.Empty,
+            [new("rectangle", Id: "uno"), new("rectangle", Id: "dos"), new("rectangle", Id: "tres", X: 0, Y: 0)], "Codex", area: (1000, 500, 450, 400));
+        var uno = Element(content, "uno");
+        var dos = Element(content, "dos");
+        // La primera, con aire adentro de la zona.
+        Assert.Equal((1016.0, 516.0), (uno["x"]!.GetValue<double>(), uno["y"]!.GetValue<double>()));
+        // La segunda no cabe al lado (1256 + 180 pasa del borde): a la fila siguiente, al comienzo.
+        Assert.Equal((1016.0, 636.0), (dos["x"]!.GetValue<double>(), dos["y"]!.GetValue<double>()));
+        // Lo que trae su lugar, ahí.
+        Assert.Equal(0, Element(content, "tres")["x"]!.GetValue<double>());
+        Assert.Equal(3, ids.Count);
+    }
+
+    [Fact]
+    public void SinConsoleAbiertaLaCapturaNoEspera()
+    {
+        var doc = _store.Create("Pizarra", CanvasJson.User, type: CanvasTypes.Board);
+        using var args = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","of":"all"}""");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var (text, png) = BoardTools.Run("board_screenshot", args.RootElement, _store, "Codex", null);
+        Assert.Null(png);
+        Assert.StartsWith("No screenshot", text);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"esperó {watch.Elapsed}");
+        // Lo que no es: zona sin area, u otro tipo.
+        using var bad = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","of":"area"}""");
+        Assert.Throws<CanvasException>(() => BoardTools.Run("board_screenshot", bad.RootElement, _store, "Codex", null));
+    }
+
+    [Fact]
+    public void LaConsoleSinEsaPizarraALaVistaRespondeEnseguida() => Headless.Run(() =>
+    {
+        var doc = _store.Create("Pizarra", CanvasJson.User, type: CanvasTypes.Board);
+        var terminal = new TerminalPane();
+        var pane = new CanvasPane((text, folder) => terminal.MarkdownPage(text, folder), _store);
+        pane.ServeShots();
+        try
+        {
+            Assert.True(_store.ConsoleOpen());
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var capture = Task.Run(() => _store.Capture(doc.Id, null, "view", null, TimeSpan.FromSeconds(8)));
+            // La Console atiende el pedido en su hilo: se le deja correr mientras el agente espera.
+            while (!capture.IsCompleted && watch.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(20);
+            }
+            Assert.True(capture.IsCompleted);
+            Assert.Null(capture.Result);
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"esperó {watch.Elapsed}: la Console no respondió «no»");
+            Assert.Empty(Directory.GetFiles(_store.CapturesPath, "*.pedido"));
+        }
+        finally { pane.Close(); }
+        // Al cerrar, la anotación del proceso se va: ya no hay a quién pedirle.
+        Assert.False(_store.ConsoleOpen());
+    });
 }

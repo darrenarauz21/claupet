@@ -1,5 +1,7 @@
 namespace Claupet;
 
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -12,6 +14,8 @@ using Avalonia.Threading;
 /// La barra para pedir de la pizarra a pantalla completa: abajo, sin columna fija. Se le pide a una o varias sesiones de
 /// la Terminal a la vez (cada una con su modelo y su color); lo seleccionado viaja como contexto. Arriba de la barra, una
 /// tarjeta por sesión dice qué está haciendo y, al terminar, qué respondió; lo que dibujan aparece en la pizarra en vivo.
+/// En la pizarra con su página, la barra la dibuja la página (ask.js) con lo que le manda AskState; aquí se atiende lo que
+/// pide. En la mesa (y donde no hay página) es de Avalonia.
 /// </summary>
 sealed partial class CanvasPane
 {
@@ -91,9 +95,81 @@ sealed partial class CanvasPane
     void HideAsk()
     {
         WatchAsk([]);
+        RemoveAskBox();
+    }
+
+    void RemoveAskBox()
+    {
         _askBox.Child = null;
         _overlaysOn.Remove(_askBox);
         if (_askBox.Parent is Panel panel) panel.Children.Remove(_askBox);
+    }
+
+    /// <summary>
+    /// La página de la pizarra que se ve entera, si está: ahí la barra la dibuja la página (una ventana nativa no deja ver
+    /// lo de Avalonia encima sin abrirle un hueco).
+    /// </summary>
+    CanvasLivePage? FullPage() => _live.TryGetValue(FullKey, out var page) && page.Parent == _boardArea ? page : null;
+
+    /// <summary>Lo último que se le mandó a la página sobre la barra: no se le repite.</summary>
+    string? _askPosted;
+
+    /// <summary>Un id corto y fijo por sesión, para la página.</summary>
+    readonly Dictionary<TerminalAgent, string> _agentIds = [];
+
+    string AgentId(TerminalAgent agent)
+    {
+        if (!_agentIds.TryGetValue(agent, out var id)) _agentIds[agent] = id = "s" + (_agentIds.Count + 1);
+        return id;
+    }
+
+    /// <summary>La sesión abierta con ese id (de la página), o null.</summary>
+    CanvasSession? SessionOf(string? id) =>
+        id is null || _sessions is null ? null : _sessions.List().FirstOrDefault(s => _agentIds.TryGetValue(s.Agent, out var known) && known == id);
+
+    /// <summary>
+    /// Lo que la barra de la página tiene que mostrar: a quién se le pide (y a quién más se le puede pedir) y qué hace cada
+    /// sesión elegida.
+    /// </summary>
+    string AskState(List<CanvasSession> sessions)
+    {
+        var chosen = sessions.Select(s => s.Agent).ToHashSet();
+        JsonObject Face(CanvasSession s) => new()
+        {
+            ["id"] = AgentId(s.Agent), ["name"] = s.Name, ["initial"] = Initial(s.Name), ["color"] = Hex(AuthorColor(s.Name)),
+            ["folder"] = System.IO.Path.GetFileName(s.Folder.TrimEnd('\\', '/')),
+        };
+        var all = new JsonArray();
+        foreach (var s in _sessions?.List() ?? [])
+        {
+            var face = Face(s);
+            face["on"] = chosen.Contains(s.Agent);
+            face["sub"] = face["folder"]!.GetValue<string>() + " · " + s.Title.ReplaceLineEndings(" ");
+            all.Add(face);
+        }
+        var cards = new JsonArray();
+        foreach (var s in sessions)
+        {
+            if (AskStatus(s) is not { } status) continue;
+            var card = Face(s);
+            card["status"] = status.Waiting ? "waiting" : status.Busy ? "busy" : "done";
+            card["step"] = status.Step;
+            card["reply"] = status.Reply;
+            cards.Add(card);
+        }
+        return new JsonObject
+        {
+            ["t"] = "ask", ["visible"] = true,
+            ["placeholder"] = sessions.Count switch
+            {
+                0 => L.T("Pídale algo a la IA sobre la pizarra…"),
+                1 => L.T("Pídale algo a {0}…", sessions[0].Name),
+                var n => L.T("Pídales algo a los {0}…", n),
+            },
+            ["chosen"] = new JsonArray([.. sessions.Select(s => (JsonNode)Face(s))]),
+            ["all"] = all,
+            ["sessions"] = cards,
+        }.ToJsonString();
     }
 
     /// <summary>Dónde va la barra: la mesa que se ve, o la pizarra que se ve entera (con su sección); null si ninguna.</summary>
@@ -113,10 +189,19 @@ sealed partial class CanvasPane
             HideAsk();
             return;
         }
-        if (!_askInit) InitAsk();
         var doc = target.Doc;
         var sessions = AskSessions(doc);
         WatchAsk(sessions.Select(s => s.Agent));
+        if (target.Board is not null && FullPage() is { } page)
+        {
+            RemoveAskBox();
+            var state = AskState(sessions);
+            if (state == _askPosted) return;
+            _askPosted = state;
+            page.Post(state);
+            return;
+        }
+        if (!_askInit) InitAsk();
         var typing = _askInput.IsFocused;
         var caret = _askInput.CaretIndex;
 
@@ -143,7 +228,11 @@ sealed partial class CanvasPane
     /// Qué hace una sesión: trabajando (con su paso), esperando permiso o, al terminar, lo que respondió a lo último que se
     /// le pidió. Null si no tiene nada que contar (o ya se cerró su respuesta).
     /// </summary>
-    Control? SessionCard(CanvasSession session)
+    /// <summary>
+    /// Qué cuenta una sesión sobre lo último que se le pidió: trabajando (con su paso), esperando permiso o lo que respondió.
+    /// Null si no tiene nada que contar (o ya se cerró su respuesta).
+    /// </summary>
+    (bool Busy, bool Waiting, string? Step, string? Reply, AgentBlock Last)? AskStatus(CanvasSession session)
     {
         var blocks = session.Agent.Transcript.Blocks;
         var ask = -1;
@@ -156,6 +245,14 @@ sealed partial class CanvasPane
         var said = after.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Text.Trim().Length > 0);
         var last = blocks[^1];
         if (!busy && waiting is null && (said is null || _askDismissed.TryGetValue(session.Agent, out var closed) && closed == last)) return null;
+        return (busy, waiting is not null, step is null ? null : StepName(step), busy ? null : said?.Text.Trim(), last);
+    }
+
+    Control? SessionCard(CanvasSession session)
+    {
+        if (AskStatus(session) is not { } status) return null;
+        var (busy, last) = (status.Busy, status.Last);
+        var waiting = status.Waiting;
 
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
         var avatar = Avatar(session.Name, 20);
@@ -167,7 +264,7 @@ sealed partial class CanvasPane
         Grid.SetColumn(name, 1);
         head.Children.Add(name);
         var state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        if (waiting is not null)
+        if (waiting)
         {
             state.Children.Add(Glyph(CanvasIcons.Warn, _ink.Accent, 12));
             state.Children.Add(Ui.Text(L.T("Necesita su permiso"), 12, _ink.Accent));
@@ -175,12 +272,12 @@ sealed partial class CanvasPane
         else if (busy)
         {
             state.Children.Add(Spinner());
-            state.Children.Add(Ui.Text(step is null ? L.T("Pensando…") : StepName(step), 12, _ink.Tertiary));
+            state.Children.Add(Ui.Text(status.Step ?? L.T("Pensando…"), 12, _ink.Tertiary));
         }
         else state.Children.Add(Ui.Text(L.T("Listo"), 12, _ink.Tertiary));
         Grid.SetColumn(state, 2);
         head.Children.Add(state);
-        Control action = waiting is not null
+        Control action = waiting
             ? IconButton(CanvasIcons.Folder, L.T("Responder en la Terminal"), () => _sessions?.Reveal(session.Agent), size: 24, glyph: 12)
             : busy
                 ? IconButton(CanvasIcons.Folder, L.T("Ver en la Terminal"), () => _sessions?.Reveal(session.Agent), size: 24, glyph: 12)
@@ -190,9 +287,9 @@ sealed partial class CanvasPane
 
         var stack = new StackPanel { Spacing = 6 };
         stack.Children.Add(head);
-        if (said is not null && !busy)
+        if (status.Reply is { } reply)
         {
-            var text = new SelectableTextBlock { Text = said.Text.Trim(), FontSize = 13, Foreground = _ink.Secondary, TextWrapping = TextWrapping.Wrap, MaxHeight = 96, LineHeight = 19 };
+            var text = new SelectableTextBlock { Text = reply, FontSize = 13, Foreground = _ink.Secondary, TextWrapping = TextWrapping.Wrap, MaxHeight = 96, LineHeight = 19 };
             stack.Children.Add(text);
         }
         var card = new Border
@@ -382,10 +479,22 @@ sealed partial class CanvasPane
         Popover(anchor, list, new Thickness(5), PlacementMode.Top);
     }
 
-    /// <summary>El pedido, a cada sesión elegida (sin ninguna, se abre una): con la pizarra, lo seleccionado y quiénes más trabajan.</summary>
+    /// <summary>Lo escrito en la barra de Avalonia (la de la mesa), a las sesiones.</summary>
     void SendAsk()
     {
-        if (AskTarget() is not { } target || _askInput.Text?.Trim() is not { Length: > 0 } text) return;
+        if (_askInput.Text?.Trim() is not { Length: > 0 } text || !SendAsk(text, null)) return;
+        _askInput.Text = "";
+        RenderAsk();
+    }
+
+    /// <summary>
+    /// El pedido, a cada sesión elegida (sin ninguna, se abre una): con la pizarra, lo seleccionado, el lugar señalado (en
+    /// unidades de la pizarra) y quiénes más trabajan. false si no se pudo mandar.
+    /// </summary>
+    bool SendAsk(string text, (double X, double Y, double W, double H)? place)
+    {
+        text = text.Trim();
+        if (AskTarget() is not { } target || text.Length == 0) return false;
         var doc = target.Doc;
         var sessions = AskSessions(doc);
         if (sessions.Count == 0)
@@ -393,7 +502,7 @@ sealed partial class CanvasPane
             if (_sessions?.Open(doc.Folder) is not { } opened)
             {
                 Toast(L.T("No se pudo abrir la sesión"), CanvasIcons.Warn);
-                return;
+                return false;
             }
             _boardAgents[doc.Id].Add(opened.Agent);
             sessions = [opened];
@@ -405,7 +514,7 @@ sealed partial class CanvasPane
         {
             var others = sessions.Where(s => s != session).Select(s => s.Name).ToList();
             session.Agent.Send(target.Board is { } board
-                ? BoardTools.Prompt(doc, board, selected, others, text)
+                ? BoardTools.Prompt(doc, board, selected, others, text, place)
                 : CanvasDesk.Prompt(doc, screen, _picked?.Element, _picked?.Path,
                     (others.Count > 0 ? L.T("(Trabajan a la vez en esta mesa: {0}. Repártanse las pantallas y no rehagan lo de otro.)", string.Join(", ", others)) + "\n" : "") + text));
             _askDismissed.Remove(session.Agent);
@@ -416,7 +525,56 @@ sealed partial class CanvasPane
             PostDesk(new { t = "busy", id = screen.Id, on = true });
         }
         _picked = null;
-        _askInput.Text = "";
         RenderAsk();
+        return true;
+    }
+
+    /// <summary>El lugar señalado que viene en un mensaje de la página (place: x, y, width, height), o null.</summary>
+    static (double X, double Y, double W, double H)? PlaceOf(JsonElement m)
+    {
+        if (!m.TryGetProperty("place", out var p) || p.ValueKind != JsonValueKind.Object) return null;
+        double? Num(string name) => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d)
+            ? Math.Clamp(d, -1e7, 1e7) : null;
+        if (Num("x") is not { } x || Num("y") is not { } y) return null;
+        return (x, y, Math.Max(0, Num("width") ?? 0), Math.Max(0, Num("height") ?? 0));
+    }
+
+    /// <summary>Lo que la barra de la página pide: enviar, elegir o abrir sesiones, verlas, detenerlas o cerrar su respuesta.</summary>
+    void OnAskMessage(string type, JsonElement m)
+    {
+        string? Str(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        if (AskTarget() is not { Board: not null } target) return;
+        var session = SessionOf(Str("id"));
+        switch (type)
+        {
+            case "ask-send" when Str("text") is { } text:
+                SendAsk(text, PlaceOf(m));
+                break;
+            case "ask-toggle" when session is not null:
+                AskSessions(target.Doc);
+                var agents = _boardAgents[target.Doc.Id];
+                if (!agents.Remove(session.Agent)) agents.Add(session.Agent);
+                RenderAsk();
+                break;
+            case "ask-new":
+                AskSessions(target.Doc);
+                if (_sessions?.Open(target.Doc.Folder) is { } opened)
+                {
+                    _boardAgents[target.Doc.Id].Add(opened.Agent);
+                    RenderAsk();
+                }
+                else Toast(L.T("No se pudo abrir la sesión"), CanvasIcons.Warn);
+                break;
+            case "ask-reveal" when session is not null:
+                _sessions?.Reveal(session.Agent);
+                break;
+            case "ask-stop" when session is not null:
+                session.Agent.Interrupt();
+                break;
+            case "ask-dismiss" when session is not null && session.Agent.Transcript.Blocks.Count > 0:
+                _askDismissed[session.Agent] = session.Agent.Transcript.Blocks[^1];
+                RenderAsk();
+                break;
+        }
     }
 }

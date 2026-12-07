@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "spike": "node prueba/spike.mjs",
+    "foto": "node prueba/foto.mjs",
     "test": "node --test prueba/puente.mjs"
   },
   "dependencies": {

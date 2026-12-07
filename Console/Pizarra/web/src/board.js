@@ -1,13 +1,14 @@
 // La página de la pizarra de Claupet Canvas: Excalidraw y el puente con la Console.
 //
-// La Console (CanvasPane) manda {t:"scene", scene, editable, needsPreview} con el contenido de la pizarra, {t:"done"} y
-// {t:"flush"}; la página responde {t:"ready"}, {t:"save", scene, png} cuando la persona dibujó, {t:"preview", scene,
-// png} si la pizarra no tenía imagen, {t:"editing", on}, {t:"expand"} (verla entera) y {t:"wheel", dy} (la rueda que la
-// pizarra no usó, para que el documento se desplace).
+// La Console (CanvasPane) manda {t:"scene", scene, editable, needsPreview, title} con el contenido de la pizarra,
+// {t:"done"}, {t:"flush"} y {t:"shot", id, of, area} (una captura para un agente); la página responde {t:"ready"},
+// {t:"save", scene, png} cuando la persona dibujó, {t:"preview", scene, png} si la pizarra no tenía imagen, {t:"editing",
+// on}, {t:"expand"} (verla entera), {t:"wheel", dy} (la rueda que la pizarra no usó, para que el documento se desplace)
+// y {t:"shot", id, png}. La barra para pedir y «Señalar» tienen sus mensajes en ask.js.
 //
-// Dos modos (cfg.mode): "inline", dentro de un documento, que se ve y con doble clic (o «Dibujar») se dibuja; y "full",
-// la pizarra a pantalla completa, siempre para dibujar. La página nunca sale a internet: las fuentes van al lado
-// (build.mjs) y la vista bloquea todo lo demás.
+// Dos modos (cfg.mode): "inline", dentro de un documento, una tarjeta con su cabecera que con doble clic se dibuja; y
+// "full", la pizarra a pantalla completa, siempre para dibujar, con la barra para pedir. La página nunca sale a
+// internet: las fuentes van al lado (build.mjs) y la vista bloquea todo lo demás.
 import React from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -23,6 +24,8 @@ import {
 import { parseMermaidToExcalidraw } from "@excalidraw/mermaid-to-excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import "./claupet.css";
+import { AskLayer, askAbout, askMessage, askNow, onScroll } from "./ask.js";
+import { Rail, SelectionBar, selectionBox } from "./rail.js";
 
 const cfg = (() => {
   try { return JSON.parse(document.getElementById("cfg")?.textContent ?? "{}"); } catch { return {}; }
@@ -32,8 +35,44 @@ const full = cfg.mode === "full";
 // El fondo de una pizarra nueva: el papel claro de Claupet. En oscuro, Excalidraw lo invierte y queda casi como la Console.
 const paper = /^#[0-9a-f]{6}$/i.test(cfg.paper ?? "") ? cfg.paper : "#F8F6F1";
 const text = spanish
-  ? { draw: "Dibujar", expand: "Pantalla completa", done: "Listo", empty: "Pizarra vacía", start: "Doble clic o «Dibujar» para empezar" }
-  : { draw: "Draw", expand: "Full screen", done: "Done", empty: "Empty whiteboard", start: "Double-click or «Draw» to start" };
+  ? {
+    board: "Pizarra", open: "Abrir", openTip: "Verla a pantalla completa", done: "Listo", empty: "Pizarra vacía", start: "Doble clic para empezar",
+    hint: "Doble clic para dibujar",
+    tools: {
+      selection: "Seleccionar", hand: "Mover la vista", rectangle: "Rectángulo", ellipse: "Elipse", diamond: "Rombo", arrow: "Flecha", line: "Línea",
+      freedraw: "Lápiz", text: "Texto", image: "Imagen", frame: "Marco", eraser: "Borrador", laser: "Puntero láser",
+      style: "Estilo: color, trazo y texto",
+    },
+    ask: "Preguntar", explain: "Explicar", improve: "Mejorar",
+    explainPrompt: "Explícame lo seleccionado: qué es, cómo se relaciona con lo demás y qué le falta.",
+    improvePrompt: "Mejora lo seleccionado: ordénalo, alinéalo y hazlo más claro, sin cambiar lo que dice.",
+    who: "Trabajan en esta pizarra", whoTip: "A quién se le pide", chooseAgents: "Elegir agentes", agents: (n) => `${n} agentes`,
+    newSession: "Nueva sesión para esta pizarra", permission: "necesita su permiso", answer: "Responder", thinking: "pensando…",
+    stop: "Detener", close: "Cerrar", selectionTip: "Va con el pedido: lo que tiene seleccionado",
+    elements: (n) => (n === 1 ? "1 elemento" : `${n} elementos`), here: "Aquí", zone: "Zona", point: "Punto",
+    placeTip: "Va con el pedido: dónde quiere que dibuje", remove: "Quitar",
+    pointTip: "Señalar dónde (clic: un punto; arrastrar: una zona)", pointHint: "Haga clic en un punto o arrastre una zona · Esc para cancelar",
+    send: "Enviar · Enter",
+  }
+  : {
+    board: "Whiteboard", open: "Open", openTip: "Full screen", done: "Done", empty: "Empty whiteboard", start: "Double-click to start",
+    hint: "Double-click to draw",
+    tools: {
+      selection: "Select", hand: "Move the view", rectangle: "Rectangle", ellipse: "Ellipse", diamond: "Diamond", arrow: "Arrow", line: "Line",
+      freedraw: "Pencil", text: "Text", image: "Image", frame: "Frame", eraser: "Eraser", laser: "Laser pointer",
+      style: "Style: color, stroke and text",
+    },
+    ask: "Ask", explain: "Explain", improve: "Improve",
+    explainPrompt: "Explain the selection to me: what it is, how it relates to the rest and what it is missing.",
+    improvePrompt: "Improve the selection: tidy it, align it and make it clearer, without changing what it says.",
+    who: "Working on this whiteboard", whoTip: "Who you ask", chooseAgents: "Choose agents", agents: (n) => `${n} agents`,
+    newSession: "New session for this whiteboard", permission: "needs your permission", answer: "Answer", thinking: "thinking…",
+    stop: "Stop", close: "Close", selectionTip: "Goes with the request: your selection",
+    elements: (n) => (n === 1 ? "1 element" : `${n} elements`), here: "Here", zone: "Zone", point: "Point",
+    placeTip: "Goes with the request: where you want it drawn", remove: "Remove",
+    pointTip: "Point where (click: a point; drag: a zone)", pointHint: "Click a point or drag a zone · Esc to cancel",
+    send: "Send · Enter",
+  };
 document.body.classList.add(full ? "full" : "inline");
 
 const webview = window.chrome?.webview;
@@ -62,8 +101,10 @@ board.state = () => ({ editing, editable, full });
 const sceneOf = (api) => serializeAsJSON(api.getSceneElementsIncludingDeleted(), api.getAppState(), api.getFiles(), "local");
 
 /** La imagen de la pizarra (PNG en un data URI, en claro como el papel), o null si está vacía. */
-async function png(api) {
-  const elements = api.getSceneElements();
+const png = (api) => pngOf(api, api.getSceneElements());
+
+/** La imagen de esos elementos (PNG en un data URI), o null si no hay ninguno. */
+async function pngOf(api, elements) {
   if (elements.length === 0) return null;
   const blob = await exportToBlob({
     elements,
@@ -123,6 +164,7 @@ async function load(message) {
   if (!editable) setEditingState(false);
   else if (full) setEditingState(true);
   if (message.colors && typeof message.colors === "object") Object.assign(colors, message.colors);
+  if (typeof message.title === "string") setTitleState(message.title);
   if (message.scene === received) return;
   received = message.scene;
   let data;
@@ -343,14 +385,94 @@ function selection(ids) {
   selectionTimer = setTimeout(() => post({ t: "selection", ids: selected ? selected.split(",") : [] }), 200);
 }
 
-const icon = (d) => React.createElement("svg", { viewBox: "0 0 24 24", "aria-hidden": true }, React.createElement("path", { d }));
-const pencil = "M4,20 H8 L19,9 L15,5 L4,16 Z M13,7 L17,11";
+const h = React.createElement;
+const icon = (d) => h("svg", { viewBox: "0 0 24 24", "aria-hidden": true }, h("path", { d }));
 const expand = "M9,4 H4 V9 M15,4 H20 V9 M9,20 H4 V15 M15,20 H20 V15";
+
+// ── Capturas para los agentes (board_screenshot) ─────────────────────────────────────────
+
+/** Lo que se ve ahora (el lienzo, sin lo de la interfaz), hasta 1600 px de lado: PNG en un data URI. */
+function viewPng() {
+  const canvas = document.querySelector("canvas.excalidraw__canvas.static");
+  if (!canvas || canvas.width === 0 || canvas.height === 0) return null;
+  const scale = Math.min(1, 1600 / Math.max(canvas.width, canvas.height));
+  if (scale === 1) return canvas.toDataURL("image/png");
+  const small = document.createElement("canvas");
+  small.width = Math.round(canvas.width * scale);
+  small.height = Math.round(canvas.height * scale);
+  small.getContext("2d").drawImage(canvas, 0, 0, small.width, small.height);
+  return small.toDataURL("image/png");
+}
+
+/** Si el elemento toca esa zona (un punto cuenta como una zona de 400 × 300 a su alrededor). */
+function touches(e, a) {
+  const [x, y, w, hh] = a.width > 0 || a.height > 0 ? [a.x, a.y, a.width, a.height] : [a.x - 200, a.y - 150, 400, 300];
+  const xs = e.points ? e.points.map((p) => e.x + p[0]) : [e.x, e.x + e.width];
+  const ys = e.points ? e.points.map((p) => e.y + p[1]) : [e.y, e.y + e.height];
+  return Math.max(...xs) >= x && Math.min(...xs) <= x + w && Math.max(...ys) >= y && Math.min(...ys) <= y + hh;
+}
+
+/** Responde a la Console con la captura pedida (o png null si no hay nada que mostrar). */
+async function shot(message) {
+  const api = board.api;
+  let image = null;
+  try {
+    if (api && message.of === "view") image = viewPng();
+    else if (api) {
+      let elements = api.getSceneElements();
+      const sel = api.getAppState().selectedElementIds ?? {};
+      if (message.of === "selection") elements = elements.filter((e) => sel[e.id] || (e.containerId && sel[e.containerId]));
+      else if (message.of === "area" && message.area && Number.isFinite(message.area.x) && Number.isFinite(message.area.y)) {
+        const inside = new Set(elements.filter((e) => touches(e, message.area)).map((e) => e.id));
+        elements = elements.filter((e) => inside.has(e.id) || (e.containerId && inside.has(e.containerId)));
+      }
+      image = await pngOf(api, elements);
+    }
+  } catch { image = null; }
+  post({ t: "shot", id: message.id, png: image });
+}
+
+// ── Lo que va encima del lienzo: el riel, la barra sobre lo seleccionado y la barra para pedir ──────
+
+let chromeOf = () => {};
+/** Lo que cambió en Excalidraw y le importa a lo de encima: se rehace solo si cambió algo de eso. */
+let chromeKey = "";
+function updateChrome(appState) {
+  const box = full ? selectionBox(board.api, appState) : null;
+  const count = Object.keys(appState.selectedElementIds ?? {}).length;
+  const tool = appState.activeTool?.type ?? "selection";
+  const key = `${tool}|${count}|${box ? `${Math.round(box.left)},${Math.round(box.top)},${Math.round(box.right)},${Math.round(box.bottom)}` : ""}`;
+  if (key === chromeKey) return;
+  chromeKey = key;
+  chromeOf({ tool, count, box });
+}
+
+const viewState = () => board.api?.getAppState();
+
+function Chrome({ railed }) {
+  const [state, setState] = React.useState({ tool: "selection", count: 0, box: null });
+  // Las propiedades de Excalidraw (color, trazo, fuente) se ven solo si se piden: si no, tapan el dibujo.
+  const [styles, setStyles] = React.useState(false);
+  chromeOf = setState;
+  React.useLayoutEffect(() => { document.body.classList.toggle("styles", styles); }, [styles]);
+  const toggle = () => setStyles((on) => !on);
+  return h(React.Fragment, null,
+    railed ? h(Rail, { api: board.api, active: state.tool, full, names: text.tools, styles, onStyles: toggle }) : null,
+    full ? h(SelectionBar, {
+      box: state.box, text, styles,
+      onAsk: askAbout, onExplain: () => askNow(text.explainPrompt), onImprove: () => askNow(text.improvePrompt), onStyles: toggle,
+    }) : null,
+    full ? h(AskLayer, { text, post, view: viewState, selection: state.count }) : null);
+}
+
+let setTitleState = () => {};
 
 function App() {
   const [isEditing, setEditing] = React.useState(false);
   const [isEmpty, setEmpty] = React.useState(false);
+  const [title, setTitle] = React.useState("");
   setEmptyState = setEmpty;
+  setTitleState = setTitle;
   setEditingState = (on) => {
     on = on && editable;
     if (on === editing) return;
@@ -364,61 +486,65 @@ function App() {
     if (!on) save();
   };
   const viewing = !isEditing;
-  return React.createElement(
-    "div",
+  const railed = !viewing;
+  React.useLayoutEffect(() => { document.body.classList.toggle("railed", railed); }, [railed]);
+
+  // Las propiedades de Excalidraw no cambian entre vueltas: así no se vuelve a dibujar con cada cambio de lo de encima.
+  const excalidraw = React.useMemo(() => h(
+    Excalidraw,
     {
-      style: { height: "100%" },
-      onDoubleClick: () => { if (!editing) setEditingState(true); },
-    },
-    React.createElement(
-      Excalidraw,
-      {
-        excalidrawAPI: (api) => {
-          if (api && !board.api) {
-            board.api = api;
-            markReady();
-            post({ t: "ready" });
-          }
-        },
-        theme: cfg.theme === "light" ? "light" : "dark",
-        langCode: spanish ? "es-ES" : "en",
-        viewModeEnabled: viewing,
-        zenModeEnabled: viewing,
-        validateEmbeddable: () => false,
-        UIOptions: {
-          canvasActions: { export: false, loadScene: false, saveAsImage: false, saveToActiveFile: false, toggleTheme: null },
-        },
-        onChange: (_elements, appState) => {
-          selection(appState.selectedElementIds);
-          if (!editing) return;
-          clearTimeout(saveTimer);
-          saveTimer = setTimeout(save, 900);
-        },
-        renderTopRightUI: () => (isEditing && !full
-          ? React.createElement("button", { className: "claupet-done", title: "Esc", onClick: () => setEditingState(false) }, text.done)
-          : null),
+      excalidrawAPI: (api) => {
+        if (api && !board.api) {
+          board.api = api;
+          markReady();
+          post({ t: "ready" });
+        }
       },
-      React.createElement(
-        MainMenu,
-        null,
-        React.createElement(MainMenu.DefaultItems.ClearCanvas),
-        React.createElement(MainMenu.DefaultItems.ChangeCanvasBackground),
-        React.createElement(MainMenu.DefaultItems.Help),
-      ),
+      theme: cfg.theme === "light" ? "light" : "dark",
+      langCode: spanish ? "es-ES" : "en",
+      viewModeEnabled: viewing,
+      zenModeEnabled: viewing,
+      validateEmbeddable: () => false,
+      UIOptions: {
+        canvasActions: { export: false, loadScene: false, saveAsImage: false, saveToActiveFile: false, toggleTheme: null },
+      },
+      onChange: (_elements, appState) => {
+        selection(appState.selectedElementIds);
+        updateChrome(appState);
+        if (!editing) return;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(save, 900);
+      },
+      onScrollChange: onScroll,
+    },
+    h(
+      MainMenu,
+      null,
+      h(MainMenu.DefaultItems.ClearCanvas),
+      h(MainMenu.DefaultItems.ChangeCanvasBackground),
+      h(MainMenu.DefaultItems.Help),
     ),
-    viewing && !full && editable
-      ? React.createElement(
-        "div",
-        { className: "claupet-tools" },
-        React.createElement("button", { className: "claupet-tool", onClick: () => setEditingState(true) }, icon(pencil), text.draw),
-        React.createElement("button", { className: "claupet-tool icon", title: text.expand, "aria-label": text.expand, onClick: () => post({ t: "expand" }) }, icon(expand)),
-      )
-      : null,
+  ), [viewing]);
+
+  const area = h(
+    "div",
+    { className: "cp-board", onDoubleClick: () => { if (!editing) setEditingState(true); } },
+    excalidraw,
+    h(Chrome, { railed }),
     viewing && isEmpty
-      ? React.createElement("div", { className: "claupet-empty" },
-        React.createElement("div", null, React.createElement("strong", null, text.empty), editable ? text.start : null))
+      ? h("div", { className: "claupet-empty" }, h("div", null, h("strong", null, text.empty), editable ? text.start : null))
       : null,
+    viewing && !isEmpty && editable && !full ? h("div", { className: "cp-hint" }, text.hint) : null,
   );
+  if (full) return area;
+  // Dentro del documento: la cabecera (Pizarra · título; Listo mientras se dibuja, Abrir) y la pizarra abajo.
+  return h(React.Fragment, null,
+    h("div", { className: "cp-head" },
+      h("b", null, text.board),
+      h("span", { className: "cp-head-title" }, title),
+      isEditing ? h("button", { className: "accent", title: "Esc", onClick: () => setEditingState(false) }, text.done) : null,
+      h("button", { title: text.openTip, onClick: () => post({ t: "expand" }) }, icon(expand), text.open)),
+    area);
 }
 
 // La rueda, sin dibujar, es del documento: se le pasa a la Console (Ctrl + rueda sigue acercando la pizarra).
@@ -442,7 +568,9 @@ window.addEventListener("keydown", (e) => {
 webview?.addEventListener("message", (e) => {
   const message = e.data;
   if (!message || typeof message !== "object") return;
+  if (askMessage(message)) return;
   if (message.t === "scene") board.ready.then(() => load(message));
+  else if (message.t === "shot" && typeof message.id === "string") board.ready.then(() => shot(message));
   // Un clic en el resto de Canvas: se guarda y se vuelve a ver (a pantalla completa, solo se guarda).
   else if (message.t === "done") { if (full) save(); else setEditingState(false); }
   else if (message.t === "flush") save();
