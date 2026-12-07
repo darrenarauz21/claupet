@@ -143,7 +143,7 @@ sealed partial class IslandWindow
         if (working > 0) parts.Add(working == 1 ? L.T("1 trabajando") : L.T("{0} trabajando", working));
         if (waiting > 0) parts.Add(waiting == 1 ? L.T("1 le espera") : L.T("{0} le esperan", waiting));
         if (parts.Count > 0) return string.Join(" · ", parts);
-        var done = _sessions.Where(s => s.State == SessionState.Done).OrderByDescending(s => s.TurnEndedAt).FirstOrDefault();
+        var done = _sessions.Where(s => s.State == SessionState.Done).OrderByDescending(s => s.EndedAt).FirstOrDefault();
         return done is not null ? L.T("«{0}» terminó", Short(done.DisplayTitle, 28)) : L.T("Todo tranquilo");
     }
 
@@ -347,7 +347,7 @@ sealed partial class IslandWindow
                 Gfx.Write(dc, L.T("Falló · {0}", s.ErrorText ?? L.T("error de la API")), Small, Bad, new Rect(x, y, width, lineH), center: true);
                 return y + lineH;
             default:
-                var done = L.T("Terminó {0}", Format.Ago(s.TurnEndedAt ?? s.StatusAt)) + (s.LastTurn is { } d2 ? $" · {Format.Duration(d2)}" : "");
+                var done = L.T("Terminó {0}", Format.Ago(s.EndedAt)) + (s.LastTurn is { } d2 ? $" · {Format.Duration(d2)}" : "");
                 Gfx.Write(dc, done, Small, Good, new Rect(x, y, width, lineH), center: true);
                 if (s.LastAnswer is not { Length: > 0 } answer) return y + lineH;
                 Gfx.Write(dc, answer.ReplaceLineEndings(" "), Small, Dim, new Rect(x, y + lineH + 2, width, lineH), center: true);

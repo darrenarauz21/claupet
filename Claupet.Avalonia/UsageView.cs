@@ -466,9 +466,9 @@ sealed partial class UsageView : Control
         SessionState.Working => (s.Action ?? L.T("Pensando…"), _t.Secondary),
         SessionState.Waiting => (s.AwaitingAnswer ? L.T("Esperando su respuesta") : L.T("Necesita su atención"), _t.Warn),
         SessionState.Failed => (L.T("Falló · {0}", s.ErrorText ?? L.T("error de la API")), _t.Danger),
-        SessionState.Done => (L.T("Terminó {0}", Format.Ago(s.TurnEndedAt ?? s.StatusAt))
+        SessionState.Done => (L.T("Terminó {0}", Format.Ago(s.EndedAt))
             + (s.LastTurn is { } d ? $" · {Format.Duration(d)}" : ""), _t.Success),
-        _ => (L.T("Inactiva · {0}", Format.Ago(s.TurnEndedAt ?? s.StatusAt)), _t.Tertiary),
+        _ => (L.T("Inactiva · {0}", Format.Ago(s.EndedAt)), _t.Tertiary),
     };
 
     static IEnumerable<(string Label, string Value, int Lines)> Details(SessionInfo s)

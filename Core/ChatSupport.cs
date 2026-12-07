@@ -118,7 +118,7 @@ static class MascotContext
                 SessionState.Working => "trabajando" + (s.Action is { } a ? $" ({a})" : "") + (s.TodoTotal > 0 ? $", {s.TodoDone} de {s.TodoTotal} tareas" : ""),
                 SessionState.Waiting => s.AwaitingAnswer ? "esperando su respuesta" : "esperando su permiso",
                 SessionState.Failed => "falló: " + (s.ErrorText ?? "error de la API"),
-                _ => "terminó " + Format.Ago(s.TurnEndedAt ?? s.StatusAt),
+                _ => "terminó " + Format.Ago(s.EndedAt),
             };
             text.AppendLine($"Sesión «{s.DisplayTitle}» ({s.Account.Label}, carpeta {Path.GetFileName(s.Cwd.TrimEnd('\\', '/'))}): {state}.");
         }

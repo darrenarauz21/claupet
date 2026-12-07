@@ -44,7 +44,7 @@ sealed partial class TrayController
         _hotkeys.Add("T", L.T("Traer la terminal de la sesión"), () =>
         {
             var session = (_lastSessions ?? []).Where(s => s.State is SessionState.Waiting or SessionState.Working).FirstOrDefault()
-                ?? (_lastSessions ?? []).OrderByDescending(s => s.TurnEndedAt ?? s.StatusAt).FirstOrDefault();
+                ?? (_lastSessions ?? []).OrderByDescending(s => s.EndedAt).FirstOrDefault();
             if (session is not null) Terminals.Focus(session.Pid);
         });
         _hotkeys.Add("N", L.T("Abrir o plegar la isla"), () => _island?.ToggleOpen());

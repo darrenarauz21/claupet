@@ -335,6 +335,7 @@ sealed partial class TrayController
             hash.Add(s.StatusAt);
             hash.Add(s.TurnStartedAt);
             hash.Add(s.TurnEndedAt);
+            hash.Add(s.LastActivityAt);
             hash.Add(s.TodoDone);
             hash.Add(s.TodoTotal);
             hash.Add(s.ErrorAt);
