@@ -27,9 +27,16 @@ static class ConsoleApp
 
     /// <summary>
     /// Por aquí una Console que se abre con otra ya abierta le pide venir al frente (y le pasa sus archivos, uno por
-    /// línea). Una tubería con nombre, porque los eventos con nombre solo existen en Windows.
+    /// línea). Una tubería con nombre, porque los eventos con nombre solo existen en Windows. La copia de prueba tiene
+    /// la suya (PreviewSuffix).
     /// </summary>
-    static string WakePipe => "Claupet.ConsoleWake." + Environment.UserName;
+    static string WakePipe => "Claupet.ConsoleWake." + Environment.UserName + (_preview ? PreviewSuffix : "");
+
+    /// <summary>
+    /// Una copia de prueba (--preview) es una sola ventana aparte: con su propio candado y su propia tubería se abre al
+    /// lado de la Console de siempre, en vez de traerla al frente y cerrarse.
+    /// </summary>
+    const string PreviewSuffix = ".prueba";
 
     /// <summary>
     /// El ejecutable de esta Console, tomado al abrir: al actualizarse, el archivo se reemplaza, y en Linux la ruta del
@@ -59,7 +66,7 @@ static class ConsoleApp
 
         // Una sola ventana: si ya hay una abierta, se le pide que venga al frente (con los archivos) y esta se cierra. La
         // que se reinicia, en cambio, espera a que la anterior termine de cerrarse.
-        using var mutex = new Mutex(true, ConsoleLink.ConsoleMutex, out var created);
+        using var mutex = new Mutex(true, ConsoleLink.ConsoleMutex + (_preview ? PreviewSuffix : ""), out var created);
         if (!created && Restarted) created = WaitFor(mutex);
         if (!created)
         {
