@@ -27,7 +27,10 @@ static class CanvasKinds
     /// <summary>Un plan de proyecto (JSON con etapas, tareas e hitos, el formato de Core/Plan.cs): se ve como resumen, tablero y cronograma.</summary>
     public const string Plan = "plan";
 
-    public static readonly string[] All = [Markdown, Code, Html, Diagram, Svg, Data, Image, Plan];
+    /// <summary>Una pizarra a mano alzada: la escena de Excalidraw en JSON (CanvasBoard), que dibujan la persona y los agentes.</summary>
+    public const string Board = "board";
+
+    public static readonly string[] All = [Markdown, Code, Html, Diagram, Svg, Data, Image, Plan, Board];
 
     public static bool IsValid(string? kind) => kind is not null && All.Contains(kind);
 
@@ -42,6 +45,7 @@ static class CanvasKinds
         Data => L.T("Datos"),
         Image => L.T("Imagen"),
         Plan => L.T("Plan"),
+        Board => L.T("Pizarra"),
         _ => kind,
     };
 }
@@ -55,6 +59,12 @@ sealed class CanvasSection
     public string? Language { get; set; }
     public string? Title { get; set; }
     public string Content { get; set; } = "";
+    /// <summary>
+    /// Solo en una pizarra: cómo se ve, como imagen PNG («data:image/png;base64,…»), para exportarla (HTML, PDF, Markdown,
+    /// Word) y mostrarla donde no hay vista web, sin dibujarla otra vez. La hace la Console (la página de la pizarra); un
+    /// cambio en Content sin vista nueva la borra, y la Console la rehace al mostrarla.
+    /// </summary>
+    public string? Preview { get; set; }
     /// <summary>Quién la cambió por última vez («user» es la persona; si no, el agente: «Claude Code», «Codex»…).</summary>
     public string? Author { get; set; }
     /// <summary>El modelo con que la cambió el agente («claude-opus-5-5»), si se sabe; null si fue la persona.</summary>

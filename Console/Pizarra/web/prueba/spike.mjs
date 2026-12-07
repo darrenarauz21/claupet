@@ -1,105 +1,25 @@
 // Prueba de concepto de la pizarra (etapa 0): abre la página en Edge sin ventana, SIN RED, y mide lo que importa.
-// Uso: npm run build && npm run spike. Deja los resultados en salida-prueba/.
-import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, rm, writeFile, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+// Uso: npm run build && npm run spike (como file://) o node prueba/spike.mjs --http (desde un origen propio, como el host
+// virtual de WebView2). Deja los resultados en salida-prueba/.
+import { mkdir, writeFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { openEdge } from "./edge.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const web = path.join(here, "..");
 const out = path.join(web, "salida");
 const report = path.join(web, "salida-prueba");
-const edge = process.env.EDGE ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-const port = 9300 + Math.floor(Math.random() * 500);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Con --http la página se sirve desde un origen propio (como el host virtual de WebView2) en vez de file://.
 const viaHttp = process.argv.includes("--http");
-let server, base;
-if (viaHttp) {
-  const { createServer } = await import("node:http");
-  const { readFile } = await import("node:fs/promises");
-  const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
-  server = createServer(async (req, res) => {
-    try {
-      const file = path.join(out, decodeURIComponent(new URL(req.url, "http://x").pathname));
-      if (!file.startsWith(out)) throw new Error("fuera");
-      const data = await readFile(file);
-      res.writeHead(200, { "Content-Type": types[path.extname(file)] ?? "application/octet-stream" });
-      res.end(data);
-    } catch { res.writeHead(404); res.end(); }
-  });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}/`;
-}
 
 await mkdir(report, { recursive: true });
-const profile = await mkdtemp(path.join(tmpdir(), "pizarra-edge-"));
-const browser = spawn(edge, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run",
-  "--no-default-browser-check", "--disable-extensions", "--window-size=1400,900", "about:blank"], { stdio: "ignore" });
-
+const edge = await openEdge({ folder: out, http: viaHttp });
+const { open, run, send, log } = edge;
+const resetLog = () => { for (const k of Object.keys(log)) log[k] = []; };
+const snapshotLog = () => JSON.parse(JSON.stringify(log));
 const results = { when: new Date().toISOString() };
-let ws;
 try {
-  let targets;
-  for (let i = 0; i < 50 && !targets; i++) {
-    try { targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); } catch { await sleep(200); }
-  }
-  const page = targets.find((t) => t.type === "page");
-  ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-
-  let seq = 0;
-  const pending = new Map();
-  const log = { internet: [], failed: [], console: [], exceptions: [], csp: [] };
-  ws.onmessage = ({ data }) => {
-    const m = JSON.parse(data);
-    if (m.id && pending.has(m.id)) {
-      const { resolve, reject } = pending.get(m.id);
-      pending.delete(m.id);
-      m.error ? reject(new Error(m.error.message)) : resolve(m.result);
-      return;
-    }
-    const p = m.params;
-    if (m.method === "Network.requestWillBeSent" && /^https?:/.test(p.request.url) && !(base && p.request.url.startsWith(base))) log.internet.push(p.request.url + " <- " + (p.initiator?.type ?? "") + " " + (p.initiator?.stack?.callFrames?.[0] ? p.initiator.stack.callFrames[0].functionName + ":" + p.initiator.stack.callFrames[0].columnNumber : "") + " " + (p.type ?? ""));
-    if (m.method === "Network.loadingFailed") log.failed.push(p.errorText + (p.blockedReason ? ` (${p.blockedReason})` : ""));
-    if (m.method === "Runtime.consoleAPICalled" && (p.type === "error" || p.type === "warning"))
-      log.console.push(`${p.type}: ${p.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 300)}`);
-    if (m.method === "Runtime.exceptionThrown") log.exceptions.push((p.exceptionDetails.exception?.description ?? p.exceptionDetails.text).slice(0, 300));
-    if (m.method === "Log.entryAdded") {
-      const t = p.entry.text.slice(0, 300);
-      (/Content Security Policy/i.test(t) ? log.csp : log.console).push(`${p.entry.level}: ${t}`);
-    }
-  };
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = ++seq;
-    pending.set(id, { resolve, reject });
-    ws.send(JSON.stringify({ id, method, params }));
-  });
-  const run = async (expression, timeout = 30000) => {
-    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, timeout });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const resetLog = () => { for (const k of Object.keys(log)) log[k] = []; };
-  const snapshotLog = () => JSON.parse(JSON.stringify(log));
-
-  for (const domain of ["Network", "Runtime", "Log", "Page", "Performance"]) await send(`${domain}.enable`);
-  // Sin internet: cualquier pedido http(s) falla y queda anotado. Con --http, todo menos el origen propio.
-  if (viaHttp) await send("Network.setBlockedURLs", { urls: ["https://*", "*esm.sh*"] });
-  else await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
-
-  const open = async (file) => {
-    resetLog();
-    const started = Date.now();
-    await send("Page.navigate", { url: viaHttp ? base + file : pathToFileURL(path.join(out, file)).href });
-    const ok = await run(`new Promise((res) => { const t0 = Date.now(); (function wait() {
-      if (window.board) board.ready.then(() => res(true)); else if (Date.now() - t0 > 20000) res(false); else setTimeout(wait, 50); })(); })`, 25000);
-    return { ready: ok, ms: Date.now() - started };
-  };
-
   // 1. Carga sin internet, con las fuentes de la carpeta.
   const load = await open("index.html");
   await run(`(async () => {
@@ -206,9 +126,5 @@ try {
   await writeFile(path.join(report, viaHttp ? "resultados-http.json" : "resultados.json"), JSON.stringify(results, null, 2));
   console.log(JSON.stringify(results, null, 2));
 } finally {
-  try { ws?.close(); } catch {}
-  server?.close();
-  browser.kill();
-  await sleep(500);
-  await rm(profile, { recursive: true, force: true }).catch(() => {});
+  await edge.close();
 }

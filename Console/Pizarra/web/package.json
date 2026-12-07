@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "spike": "node prueba/spike.mjs"
+    "spike": "node prueba/spike.mjs",
+    "test": "node --test prueba/puente.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",

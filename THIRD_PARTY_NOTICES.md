@@ -18,6 +18,10 @@ incluyen las bibliotecas de esta lista, cada una con su propia licencia.
 | Markdig (los .md de la vista de archivos de Claupet Terminal) | 1.4.1 | BSD-2-Clause, © Alexandre Mutel | https://github.com/xoofx/markdig |
 | Microsoft.Web.WebView2 (las secciones HTML y SVG vivas de Claupet Canvas, en Windows; solo su núcleo) | 1.0.4314.35 | BSD-3-Clause, © Microsoft Corporation | https://aka.ms/webview |
 | Mermaid (los diagramas de Claupet Canvas que no son de flujo; su licencia va en `Console/Mermaid/LICENSE`) | 12.4.0 | MIT, © Knut Sveidqvist | https://github.com/mermaid-js/mermaid |
+| Excalidraw (la pizarra de Claupet Canvas, armada en `Console/Pizarra/pagina`; los avisos de sus partes van en `LICENCIAS.txt`) | 0.18.1 | MIT, © Excalidraw | https://github.com/excalidraw/excalidraw |
+| mermaid-to-excalidraw (de Mermaid a elementos de la pizarra) | 3.6.0 | MIT, © Excalidraw | https://github.com/excalidraw/mermaid-to-excalidraw |
+| pele (lee Mermaid para el conversor) | 1.13.0 | MIT, © kepano | https://github.com/obsidianmd/pele |
+| React y React DOM (dentro de la pizarra) | 19.3.1 | MIT, © Meta Platforms, Inc. and affiliates | https://github.com/facebook/react |
 | SkiaSharp (con Skia) | 2.88.9 | MIT, © Microsoft Corporation (Skia: BSD-3-Clause) | https://github.com/mono/SkiaSharp |
 | HarfBuzzSharp (con HarfBuzz) | 8.3.1.1 | MIT, © Microsoft Corporation (HarfBuzz: Old MIT) | https://github.com/mono/SkiaSharp |
 | ANGLE (Avalonia.Angle.Windows.Natives) | 2.1.25547.20250602 | BSD-3-Clause, © The ANGLE Project Authors | https://chromium.googlesource.com/angle/angle |

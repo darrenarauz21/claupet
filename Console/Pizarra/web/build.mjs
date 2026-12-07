@@ -64,4 +64,14 @@ const body = `<body><div id="root"></div><script src="pizarra.js"></script></bod
 await writeFile(path.join(out, "index.html"), head(null) + body);
 const csp = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:";
 await writeFile(path.join(out, "index-csp.html"), head(csp) + body);
-console.log("Listo:", out);
+
+// Lo que va dentro de Claupet (recursos canvas/pizarra/…): la página armada, sin las páginas de prueba. Se guarda en el
+// repositorio, como Mermaid, para que compilar la app no necesite Node.
+const app = path.join(here, "..", "pagina");
+await rm(app, { recursive: true, force: true });
+await mkdir(app, { recursive: true });
+for (const name of await readdir(out)) {
+  if (name === "meta.json" || name.endsWith(".html")) continue;
+  await cp(path.join(out, name), path.join(app, name === "pizarra.js.LEGAL.txt" ? "LICENCIAS.txt" : name), { recursive: true });
+}
+console.log("Listo:", out, "y", app);

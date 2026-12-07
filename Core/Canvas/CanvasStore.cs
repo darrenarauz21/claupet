@@ -144,6 +144,20 @@ sealed class CanvasStore(string root)
         return applied;
     });
 
+    /// <summary>
+    /// Guarda cómo se ve una pizarra (su PNG) sin crear una versión: no es un cambio de nadie, solo lo que la Console dibujó
+    /// del contenido que ya estaba. Si la pizarra cambió mientras tanto (content ya no es el suyo), no se guarda: false.
+    /// </summary>
+    public bool SetPreview(string id, string sectionId, string content, string png) => WithLock(() =>
+    {
+        if (!CanvasBoard.IsPreview(png) || png.Length > CanvasEngine.MaxContent) return false;
+        if (Load(id) is not { } doc || doc.Section(sectionId) is not { Kind: CanvasKinds.Board } section || section.Content != content) return false;
+        if (section.Preview == png) return true;
+        section.Preview = png;
+        Write(doc);
+        return true;
+    });
+
     /// <summary>Vuelve a una versión anterior, como un cambio más (la de ahora queda en el historial).</summary>
     public CanvasDoc Restore(string id, int version, string? author) => WithLock(() =>
     {

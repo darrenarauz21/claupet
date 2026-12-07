@@ -126,10 +126,12 @@ sealed partial class CanvasPane : Grid
             PaintBarLine();
             FillNear(); // las secciones que esperaban, si ya se acercan
         };
-        // Un clic fuera de la sección que se edita la guarda.
+        // Un clic fuera de la sección que se edita la guarda; uno fuera de una pizarra en la que se dibuja la deja de dibujar
+        // (los clics dentro de la pizarra son de su página y no llegan aquí).
         _scroll.AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (_editing is { } id && e.Source is Visual v && !IsInside(v, id)) SaveEditing();
+            StopDrawing();
         }, RoutingStrategies.Tunnel);
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); ShowOverlay(_toast, false); };
         _glowTimer.Tick += (_, _) => Calm();
@@ -520,6 +522,7 @@ sealed partial class CanvasPane : Grid
             CanvasKinds.Data when view == "chart" => "Día,Valor\nLun,42\nMar,58\nMié,51\nJue,77\nVie,93\n",
             CanvasKinds.Data => "{\n  \n}\n",
             CanvasKinds.Plan => PlanTemplate(),
+            CanvasKinds.Board => CanvasBoard.Empty,
             _ => "",
         };
         if (!Apply(new CanvasOp("insert", Kind: kind, Language: language, Content: content, After: after))) return;

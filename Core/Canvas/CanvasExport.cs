@@ -88,6 +88,7 @@ static class CanvasExport
             {
                 CanvasKinds.Markdown => s.Content.TrimEnd(),
                 CanvasKinds.Image => $"![{s.Title ?? ""}]({s.Content.Trim()})",
+                CanvasKinds.Board when CanvasBoard.IsPreview(s.Preview) => $"![{s.Title ?? CanvasKinds.Label(s.Kind)}]({s.Preview})",
                 _ => Fence(FenceLanguage(s), s.Content),
             }).Append("\n\n");
         }
@@ -100,7 +101,7 @@ static class CanvasExport
         CanvasKinds.Html => "html",
         CanvasKinds.Svg => "svg",
         CanvasKinds.Data => s.Language ?? "json",
-        CanvasKinds.Plan => "json",
+        CanvasKinds.Plan or CanvasKinds.Board => "json",
         _ => s.Language ?? "",
     };
 
@@ -160,6 +161,12 @@ static class CanvasExport
                 case CanvasKinds.Data when (s.Language ?? "").Equals("csv", StringComparison.OrdinalIgnoreCase):
                     body.Append(CsvTable(s.Content));
                     break;
+                // La pizarra, como la imagen que dejó la Console; sin ella, un aviso (su JSON no le sirve a quien lee).
+                case CanvasKinds.Board:
+                    body.Append(CanvasBoard.IsPreview(s.Preview)
+                        ? $"<img src=\"{s.Preview}\" alt=\"{E(s.Title ?? CanvasKinds.Label(s.Kind))}\">"
+                        : $"<p class=\"missing\">{E(BoardWithoutPreview)}</p>");
+                    break;
                 default:
                     body.Append($"<pre><code class=\"language-{E(FenceLanguage(s))}\">{E(s.Content)}</code></pre>");
                     break;
@@ -188,6 +195,9 @@ static class CanvasExport
             </html>
             """;
     }
+
+    /// <summary>Lo que se muestra de una pizarra que todavía no tiene imagen (la hace la Console al mostrarla).</summary>
+    internal static string BoardWithoutPreview => L.T("Pizarra sin imagen todavía: ábrala en Claupet Canvas y vuelva a exportar.");
 
     /// <summary>Lo que puede el iframe de una sección: correr sus guiones, formularios, avisos y ventanas; nada de la página ni de los archivos.</summary>
     internal const string Sandbox = "allow-scripts allow-forms allow-modals allow-popups";
@@ -228,6 +238,47 @@ static class CanvasExport
 
     /// <summary>El archivo de Mermaid que va al lado de la página de un diagrama vivo (la app lo trae adentro).</summary>
     public const string MermaidFile = "mermaid.min.js";
+
+    /// <summary>La carpeta de la pizarra (Excalidraw armado) al lado de las páginas vivas: la app la trae adentro (canvas/pizarra/…).</summary>
+    public const string BoardFolder = "pizarra";
+
+    /// <summary>
+    /// La página de una pizarra viva dentro de Claupet Canvas (CanvasPane.Board): Excalidraw, que está en BoardFolder, servida
+    /// desde un host virtual (no file://, para que sus fuentes y su exportación sean del mismo origen) y con una CSP que no
+    /// la deja salir a internet. No lleva la escena: Canvas se la manda por mensajes, así la página no cambia al dibujar.
+    /// </summary>
+    public static string LiveBoard(string language, bool dark, string accent)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(accent, "^#[0-9A-Fa-f]{6}$")) accent = "#D97757";
+        var lang = new string(language.Where(char.IsAsciiLetter).Take(8).ToArray()) is { Length: > 0 } l ? l : "es";
+        var cfg = JsonSerializer.Serialize(new { lang, theme = dark ? "dark" : "light" });
+        var theme = dark ? ".excalidraw.theme--dark" : ".excalidraw";
+        return $$"""
+            <!doctype html>
+            <html lang="{{lang}}">
+            <head>
+            <meta charset="utf-8">
+            <meta name="generator" content="Claupet Canvas">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:">
+            <link rel="stylesheet" href="{{BoardFolder}}/pizarra.css">
+            <style>
+            html,body,#root{margin:0;height:100%;overflow:hidden;background:transparent}
+            #root{box-sizing:border-box;border:1px solid rgba(127,127,127,.22);border-radius:12px;overflow:hidden}
+            {{theme}}{--color-primary:{{accent}};--color-primary-darker:{{accent}};--color-primary-darkest:{{accent}}}
+            .default-sidebar-trigger{display:none}
+            .claupet-hint{position:absolute;right:12px;bottom:10px;padding:4px 10px;border-radius:999px;font:12px "Segoe UI",system-ui,sans-serif;color:rgba(127,127,127,.95);background:rgba(127,127,127,.14);pointer-events:none}
+            .claupet-done{height:32px;padding:0 14px;border:0;border-radius:999px;background:{{accent}};color:#1E1E1C;font:600 13px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+            </style>
+            <script type="application/json" id="cfg">{{cfg}}</script>
+            <script>window.EXCALIDRAW_ASSET_PATH = new URL("{{BoardFolder}}/", location.href).href; window.EXCALIDRAW_EXPORT_SOURCE = "claupet";</script>
+            </head>
+            <body>
+            <div id="root"></div>
+            <script src="{{BoardFolder}}/pizarra.js"></script>
+            </body>
+            </html>
+            """;
+    }
 
     /// <summary>
     /// Un diagrama de Mermaid que el dibujo propio de Canvas no hace (secuencias, Gantt, clases, estados…), vivo dentro de

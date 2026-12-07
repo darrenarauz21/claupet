@@ -188,6 +188,7 @@ sealed partial class CanvasPane
             (CanvasKinds.Data, "chart", CanvasIcons.Chart, L.T("Gráfico")),
             (CanvasKinds.Image, null, CanvasIcons.Image, L.T("Imagen")),
             (CanvasKinds.Plan, null, CanvasIcons.PlanTimeline, L.T("Plan")),
+            (CanvasKinds.Board, null, CanvasIcons.Board, L.T("Pizarra")),
         };
         var grid = new UniformGrid { Columns = 4 };
         foreach (var (kind, view, icon, name) in items)
@@ -463,7 +464,7 @@ sealed partial class CanvasPane
                 (CanvasKinds.Html, null, CanvasIcons.Html, "HTML"), (CanvasKinds.Diagram, null, CanvasIcons.Diagram, L.T("Diagrama")),
                 (CanvasKinds.Data, "chart", CanvasIcons.Chart, L.T("Gráfico")), (CanvasKinds.Data, "table", CanvasIcons.Json, L.T("Datos")),
                 (CanvasKinds.Svg, null, CanvasIcons.Svg, "SVG"), (CanvasKinds.Image, null, CanvasIcons.Image, L.T("Imagen")),
-                (CanvasKinds.Plan, null, CanvasIcons.PlanTimeline, L.T("Plan")),
+                (CanvasKinds.Plan, null, CanvasIcons.PlanTimeline, L.T("Plan")), (CanvasKinds.Board, null, CanvasIcons.Board, L.T("Pizarra")),
             })
                 commands.Add((icon, "+ " + name, null, () => AddSection(kind, end, view)));
             commands.Add((CanvasIcons.History, L.T("Versiones"), null, ToggleHistory));

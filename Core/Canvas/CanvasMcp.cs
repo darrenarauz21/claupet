@@ -27,7 +27,7 @@ static class CanvasMcp
     const string Instructions =
         "Claupet Canvas is a shared, live document the user sees in Claupet Console while you edit it. Use it when the user " +
         "asks for a canvas, document, artifact, report, page, app, diagram or anything worth keeping and iterating on. " +
-        "A canvas is a list of typed sections (markdown, code, html, diagram, svg, data, image), each with a short id (s1, s2…). " +
+        "A canvas is a list of typed sections (markdown, code, html, diagram, svg, data, image, plan, board), each with a short id (s1, s2…). " +
         "Workflow: canvas_create (or canvas_list + canvas_read), then canvas_edit with small operations instead of rewriting " +
         "everything: 'edit' (find/replace exact text) for changes, 'insert' for new sections, 'replace' only for full rewrites. " +
         "Read the canvas again before editing if the user may have changed it. Answer the user's comments with op 'comment' " +
@@ -145,7 +145,8 @@ static class CanvasMcp
                 "replace {id, content?, title?, language?, kind?} · append {id, content} · delete {id} · move {id, after} · " +
                 "title {title} · comment {section, text, quote?, parent?} · resolve {id: comment id} · " +
                 "plan {content: path of the *.plan.json this canvas is about, shown in Claupet's Projects; empty to unlink}. " +
-                "Kinds: markdown, code (language), html (full page/app, runs sandboxed), diagram (language: mermaid), svg, data (language: json|csv), image (https URL, file path or data URI), plan (a plan JSON: same format as plan_create; drawn as summary, board and timeline).",
+                "Kinds: markdown, code (language), html (full page/app, runs sandboxed), diagram (language: mermaid), svg, data (language: json|csv), image (https URL, file path or data URI), plan (a plan JSON: same format as plan_create; drawn as summary, board and timeline), " +
+                "board (a whiteboard the user draws on: an Excalidraw scene JSON {type: 'excalidraw', elements: [...], appState: {}, files: {}}; empty content makes an empty board).",
                 new JsonObject
                 {
                     ["id"] = Str("Canvas id."),

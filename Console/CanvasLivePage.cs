@@ -55,12 +55,24 @@ sealed class CanvasLivePage : NativeControlHost
 
     readonly List<string> _pending = [];
     bool _ready;
+    /// <summary>
+    /// El host virtual, si la página se sirve desde uno (https://host/…, con los archivos de su carpeta) en vez de file://:
+    /// así sus fuentes y su exportación son del mismo origen. Con él, todo pedido que no sea de ese origen se bloquea.
+    /// </summary>
+    readonly string? _host, _hostFolder;
 
     /// <param name="file">La página ya escrita (CanvasExport.Live), que se carga desde el disco.</param>
     /// <param name="above">Lo que flota encima en ese momento: esa parte no se tapa.</param>
-    public CanvasLivePage(string file, string html, double height, Color background, Func<IEnumerable<Control>> above, bool fill = false)
+    /// <param name="host">Si va: el host virtual que sirve la carpeta de file; la página se abre como https://host/archivo.</param>
+    public CanvasLivePage(string file, string html, double height, Color background, Func<IEnumerable<Control>> above, bool fill = false, string? host = null)
     {
-        _page = new Uri(file);
+        if (host is not null)
+        {
+            _host = host;
+            _hostFolder = System.IO.Path.GetDirectoryName(file);
+            _page = new Uri($"https://{host}/{Uri.EscapeDataString(System.IO.Path.GetFileName(file))}");
+        }
+        else _page = new Uri(file);
         Html = html;
         Fill = fill;
         if (!fill) Height = Math.Clamp(height, Shortest, Tallest);
@@ -194,6 +206,18 @@ sealed class CanvasLivePage : NativeControlHost
             web.DownloadStarting += (_, e) => e.Cancel = true;
             web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             web.WebMessageReceived += OnMessage;
+            if (_host is { } host && _hostFolder is { } folder)
+            {
+                web.SetVirtualHostNameToFolderMapping(host, folder, CoreWebView2HostResourceAccessKind.Deny);
+                // Nada sale a internet: lo que no es del host virtual (ni data: ni blob:) se responde 403 sin pedirlo.
+                web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+                web.WebResourceRequested += (_, e) =>
+                {
+                    if (Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri)
+                        && (uri.Scheme is "data" or "blob" || (uri.Scheme == Uri.UriSchemeHttps && uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase)))) return;
+                    e.Response = engine.CreateWebResourceResponse(null, 403, "Forbidden", "");
+                };
+            }
             Fit();
             web.Navigate(_page.AbsoluteUri);
         }
