@@ -22,7 +22,7 @@ static class CanvasMcp
     /// <summary>
     /// Las que se usan sin preguntar (no salen del canvas ni de los planes del proyecto). canvas_export escribe archivos: esa se pregunta.
     /// </summary>
-    public static readonly string[] SafeTools = ["canvas_list", "canvas_read", "canvas_create", "canvas_edit", "canvas_open", .. PlanTools.Names, .. SpecialistTools.Names, .. SessionTools.Names];
+    public static readonly string[] SafeTools = ["canvas_list", "canvas_read", "canvas_create", "canvas_edit", "canvas_open", .. BoardTools.Names, .. PlanTools.Names, .. SpecialistTools.Names, .. SessionTools.Names];
 
     const string Instructions =
         "Claupet Canvas is a shared, live document the user sees in Claupet Console while you edit it. Use it when the user " +
@@ -33,7 +33,7 @@ static class CanvasMcp
         "Workflow: canvas_create (or canvas_list + canvas_read), then canvas_edit with small operations instead of rewriting " +
         "everything: 'edit' (find/replace exact text) for changes, 'insert' for new sections, 'replace' only for full rewrites. " +
         "Read the canvas again before editing if the user may have changed it. Answer the user's comments with op 'comment' " +
-        "(parent = comment id) and mark them 'resolve' when done. " + PlanTools.Instructions + SpecialistTools.Instructions + SessionTools.Instructions +
+        "(parent = comment id) and mark them 'resolve' when done. " + BoardTools.Instructions + PlanTools.Instructions + SpecialistTools.Instructions + SessionTools.Instructions +
         // Las reglas de la coordinación (Workspace): así las tiene cualquier agente con este servidor, también fuera de Claupet.
         "\nShared folders: " + Workspace.Rules;
 
@@ -171,6 +171,8 @@ static class CanvasMcp
                     ["path"] = Str("Absolute file path to write (optional)."),
                 }, ["id", "format"]),
             Tool("canvas_open", "Show a canvas to the user in Claupet Console.", new JsonObject { ["id"] = Str("Canvas id.") }, ["id"]),
+            // La pizarra: ver, dibujar y cambiar elementos (Core/Canvas/BoardTools.cs).
+            .. BoardTools.Tools(Tool),
             .. PlanTools.Tools(),
             // Los especialistas (Core/SpecialistTools.cs) y las otras sesiones con la pizarra del proyecto (Core/SessionTools.cs).
             .. SpecialistTools.Tools().Concat(SessionTools.Tools()).Select(t => (JsonNode)Tool(t.Name, t.Description,
@@ -229,7 +231,18 @@ static class CanvasMcp
         {
             var name = p.TryGetProperty("name", out var n) ? n.GetString() : null;
             var args = p.TryGetProperty("arguments", out var a) && a.ValueKind == JsonValueKind.Object ? a : default;
-            try { return Text(Run(name ?? "", args), error: false); }
+            try
+            {
+                // La pizarra, que en board_view también devuelve su imagen.
+                if (BoardTools.Names.Contains(name))
+                {
+                    var (text, png) = BoardTools.Run(name!, args, store, _author, Model);
+                    var result = Text(text, error: false);
+                    if (png is not null) ((JsonArray)result["content"]!).Add(new JsonObject { ["type"] = "image", ["data"] = png, ["mimeType"] = "image/png" });
+                    return result;
+                }
+                return Text(Run(name ?? "", args), error: false);
+            }
             // Lo que el modelo hizo mal vuelve como resultado con error (para que lo corrija), no como error del protocolo.
             catch (CanvasException ex) { return Text(ex.Message, error: true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return Text(ex.Message, error: true); }

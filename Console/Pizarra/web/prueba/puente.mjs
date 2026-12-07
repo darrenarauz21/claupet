@@ -162,3 +162,49 @@ test("los botones, la pizarra vacía y la pantalla completa", async (t) => {
     await edge.close();
   }
 });
+
+test("varios a la vez: lo de un agente llega dibujándose y lo de la persona no se pierde", async (t) => {
+  const edge = await openEdge({ folder, http: true, initScript });
+  const { run, log } = edge;
+  const until = (expr, ms = 5000) => run(`new Promise((res) => { const t0 = Date.now(); (function w() {
+    const v = (${expr}); if (v) res(v); else if (Date.now() - t0 > ${ms}) res(null); else setTimeout(w, 50); })(); })`, ms + 3000);
+  const sent = (type) => `window.__sent.filter((m) => m.t === ${JSON.stringify(type)})`;
+  const host = (message) => run(`window.__host(${JSON.stringify(message)})`);
+  const agent = (id, x, who) => ({ ...rect(id, x), customData: { claupetAuthor: who } });
+
+  try {
+    await t.test("lo de un agente se dibuja con su cursor y queda", async () => {
+      assert.equal((await edge.open("index-full.html")).ready, true);
+      await host({ t: "scene", scene: scene(rect("caja", 40)), editable: true, needsPreview: false });
+      assert.ok(await until(`board.state().editing === true`));
+      // La persona dibuja algo que todavía no se guardó…
+      await run(`board.api.updateScene({ elements: [...board.api.getSceneElements(), ...board.convertToExcalidrawElements([{ type: "ellipse", id: "mio", x: 40, y: 220, width: 90, height: 60 }], { regenerateIds: false })], captureUpdate: "IMMEDIATELY" })`);
+      // …y llegan, a la vez, lo de dos agentes.
+      await host({ t: "scene", scene: scene(rect("caja", 40), agent("deClaude", 260, "Claude Code"), agent("deCodex", 480, "Codex")),
+        editable: true, needsPreview: false, colors: { "Claude Code": "#D97757", Codex: "#5BA3E0" } });
+      assert.ok(await until(`document.querySelector(".claupet-drawing") !== null`, 3000), "no se vio el trazo");
+      assert.ok(await until(`[...board.api.getAppState().collaborators.values()].some((c) => c.username === "Claude Code" || c.username === "Codex")`, 3000), "no se vio el cursor");
+      assert.ok(await until(`!document.querySelector(".claupet-drawing") && board.api.getSceneElements().filter((e) => ["deClaude", "deCodex", "mio", "caja"].includes(e.id) && e.opacity === 100).length === 4`, 6000));
+    });
+
+    await t.test("al guardar van las dos cosas: lo de la persona y lo de los agentes", async () => {
+      const save = await until(`${sent("save")}.at(-1)`, 6000);
+      assert.ok(save, "no guardó");
+      const ids = JSON.parse(save.scene).elements.map((e) => e.id);
+      for (const id of ["caja", "mio", "deClaude", "deCodex"]) assert.ok(ids.includes(id), `falta ${id}`);
+      assert.ok(!save.scene.includes("claupetOpacity"), "se guardó la marca de la animación");
+    });
+
+    await t.test("lo seleccionado se avisa", async () => {
+      await run(`board.api.updateScene({ appState: { selectedElementIds: { caja: true } } })`);
+      assert.ok(await until(`${sent("selection")}.at(-1)?.ids?.[0] === "caja"`));
+    });
+
+    await t.test("nunca sale a internet ni falla", () => {
+      assert.deepEqual(log.internet, []);
+      assert.deepEqual(log.exceptions, []);
+    });
+  } finally {
+    await edge.close();
+  }
+});

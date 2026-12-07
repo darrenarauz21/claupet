@@ -1,0 +1,147 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Claupet.Tests;
+
+/// <summary>
+/// La pizarra con varios a la vez: la persona y uno o más agentes la cambian al mismo tiempo y nadie pisa a nadie (se une
+/// elemento por elemento, por versión); los agentes dibujan con piezas simples y la leen sin el JSON entero.
+/// </summary>
+public sealed class CanvasBoardSceneTests : IDisposable
+{
+    readonly string _root = Path.Combine(Path.GetTempPath(), "claupet-escena-" + Guid.NewGuid().ToString("N"));
+    readonly CanvasStore _store;
+
+    public CanvasBoardSceneTests() => _store = new CanvasStore(_root);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
+    }
+
+    static string Scene(params (string Id, int Version, double X)[] elements) => new JsonObject
+    {
+        ["type"] = "excalidraw", ["version"] = 2, ["source"] = "claupet",
+        ["elements"] = new JsonArray([.. elements.Select(e => (JsonNode)new JsonObject { ["id"] = e.Id, ["type"] = "rectangle", ["x"] = e.X, ["y"] = 0, ["width"] = 10, ["height"] = 10, ["version"] = e.Version, ["versionNonce"] = 1 })]),
+        ["appState"] = new JsonObject(), ["files"] = new JsonObject(),
+    }.ToJsonString();
+
+    static JsonArray Elements(string scene) => (JsonArray)JsonNode.Parse(scene)!["elements"]!;
+    static JsonObject Element(string scene, string id) => Elements(scene).OfType<JsonObject>().Single(e => e["id"]!.GetValue<string>() == id);
+
+    [Fact]
+    public void AlUnirQuedaLoMasNuevoDeCadaUnoYNadaSePierde()
+    {
+        var stored = Scene(("a", 1, 0), ("b", 3, 50), ("agente", 1, 200));
+        var page = Scene(("a", 2, 30), ("b", 2, 40), ("mio", 1, 100));
+        var merged = CanvasBoardScene.Merge(stored, page);
+        Assert.Equal(30, Element(merged, "a")["x"]!.GetValue<double>());   // la persona lo movió después
+        Assert.Equal(50, Element(merged, "b")["x"]!.GetValue<double>());   // el agente lo cambió después
+        Assert.Contains(Elements(merged), e => e!["id"]!.GetValue<string>() == "agente"); // lo que la página no tenía
+        Assert.Contains(Elements(merged), e => e!["id"]!.GetValue<string>() == "mio");    // lo nuevo de la persona
+        Assert.True(CanvasBoardScene.SameElements(merged, CanvasBoardScene.Merge(page, stored)));
+    }
+
+    [Fact]
+    public void LasPiezasSimplesSeArmanYLaFlechaQuedaUnida()
+    {
+        var (content, ids) = CanvasBoardScene.Draw(CanvasBoard.Empty,
+        [
+            new("rectangle", Id: "pago", Text: "Pago"),
+            new("diamond", Id: "cobro", Text: "¿Cobró?", Fill: "yellow"),
+            new("arrow", From: "pago", To: "cobro", Text: "sí", Color: "green"),
+        ], "Codex");
+        Assert.Equal(3, ids.Count);
+        var pago = Element(content, "pago");
+        var cobro = Element(content, "cobro");
+        Assert.True(cobro["x"]!.GetValue<double>() > pago["x"]!.GetValue<double>()); // acomodados en fila
+        Assert.Equal("#ffec99", cobro["backgroundColor"]!.GetValue<string>());
+        Assert.Equal("Codex", pago["customData"]![CanvasBoardScene.AuthorKey]!.GetValue<string>());
+        var arrow = Element(content, ids[2]);
+        Assert.Equal("pago", arrow["startBinding"]!["elementId"]!.GetValue<string>());
+        Assert.Equal("cobro", arrow["endBinding"]!["elementId"]!.GetValue<string>());
+        Assert.Contains(pago["boundElements"]!.AsArray(), b => b!["id"]!.GetValue<string>() == ids[2]);
+        // La etiqueta de la caja va dentro de ella.
+        var label = Elements(content).OfType<JsonObject>().Single(e => e["text"]?.GetValue<string>() == "Pago");
+        Assert.Equal("pago", label["containerId"]!.GetValue<string>());
+
+        var described = CanvasBoardScene.Describe(content);
+        Assert.Contains("pago  rectangle", described);
+        Assert.Contains("text=\"¿Cobró?\"", described);
+        Assert.Contains("from=pago", described);
+        Assert.Contains("by=Codex", described);
+
+        Assert.Throws<CanvasException>(() => CanvasBoardScene.Draw(content, [new("rectangle", Id: "pago")], "Codex")); // ya existe
+        Assert.Throws<CanvasException>(() => CanvasBoardScene.Draw(content, [new("arrow", From: "nada", To: "pago")], "Codex"));
+        Assert.Throws<CanvasException>(() => CanvasBoardScene.Draw(content, [new("estrella")], "Codex"));
+        Assert.Throws<CanvasException>(() => CanvasBoardScene.Draw(content, [new("text", Text: "x", Color: "url(javascript:1)")], "Codex"));
+    }
+
+    [Fact]
+    public void LosCambiosSubenLaVersionYMuevenLaEtiqueta()
+    {
+        var (content, _) = CanvasBoardScene.Draw(CanvasBoard.Empty, [new("rectangle", Id: "caja", X: 0, Y: 0, Text: "Hola")], "Claude Code");
+        var (moved, touched) = CanvasBoardScene.Edit(content, [new("caja", X: 100, Text: "Chao")], "Codex");
+        Assert.Contains("caja", touched);
+        var caja = Element(moved, "caja");
+        Assert.Equal(100, caja["x"]!.GetValue<double>());
+        Assert.Equal(2, caja["version"]!.GetValue<long>());
+        Assert.Equal("Codex", caja["customData"]![CanvasBoardScene.AuthorKey]!.GetValue<string>());
+        var label = Elements(moved).OfType<JsonObject>().Single(e => e["containerId"]?.GetValue<string>() == "caja");
+        Assert.Equal("Chao", label["text"]!.GetValue<string>());
+        Assert.Equal(100, label["x"]!.GetValue<double>());
+
+        var (gone, _) = CanvasBoardScene.Edit(moved, [new("caja", Delete: true)], "Codex");
+        Assert.True(Element(gone, "caja")["isDeleted"]!.GetValue<bool>());
+        Assert.Equal("(empty board)", CanvasBoardScene.Describe(gone));
+        Assert.Throws<CanvasException>(() => CanvasBoardScene.Edit(gone, [new("caja", X: 1)], "Codex"));
+    }
+
+    [Fact]
+    public void DosAgentesYLaPersonaALaVezSinPisarse()
+    {
+        var doc = _store.Create("Pizarra", CanvasJson.User, type: CanvasTypes.Board);
+        // Lo que la página tenía antes de que dibujaran los agentes.
+        var before = doc.Sections[0].Content;
+        var tools = new[] { ("Claude Code", "deClaude"), ("Codex", "deCodex") };
+        Parallel.ForEach(tools, t =>
+        {
+            using var args = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","elements":[{"type":"rectangle","id":"{{t.Item2}}","text":"{{t.Item1}}"}]}""");
+            BoardTools.Run("board_draw", args.RootElement, _store, t.Item1, null);
+        });
+        // La persona guarda lo suyo partiendo de la escena vieja: se une con lo de los dos agentes.
+        var (mine, _) = CanvasBoardScene.Draw(before, [new("ellipse", Id: "mio")], CanvasJson.User);
+        _store.UpdateBoard(doc.Id, null, current => CanvasBoardScene.Merge(current, mine), CanvasJson.User);
+        var saved = _store.Load(doc.Id)!.Sections[0].Content;
+        foreach (var id in new[] { "deClaude", "deCodex", "mio" }) Assert.Contains(Elements(saved), e => e!["id"]!.GetValue<string>() == id);
+    }
+
+    [Fact]
+    public void BoardViewDevuelveLaImagenYLosElementos()
+    {
+        const string png = CanvasBoard.PreviewPrefix + "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+        var doc = _store.Create("Pizarra", CanvasJson.User, type: CanvasTypes.Board);
+        using (var draw = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","elements":[{"type":"text","text":"Hola"}]}"""))
+            BoardTools.Run("board_draw", draw.RootElement, _store, "Codex", null);
+        using var view = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}"}""");
+        var (text, image) = BoardTools.Run("board_view", view.RootElement, _store, "Codex", null);
+        Assert.Contains("text=\"Hola\"", text);
+        Assert.Contains("no image yet", text);
+        Assert.Null(image);
+
+        // Con la imagen que rehizo la Console, va también la imagen.
+        var content = _store.Load(doc.Id)!.Sections[0].Content;
+        Assert.True(_store.SetPreview(doc.Id, "s1", content, png));
+        Assert.Equal(png[CanvasBoard.PreviewPrefix.Length..], BoardTools.Run("board_view", view.RootElement, _store, "Codex", null).Png);
+    }
+
+    [Fact]
+    public void ElPedidoDiceQuienesMasTrabajan()
+    {
+        var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
+        var prompt = BoardTools.Prompt(doc, doc.Sections[0], ["caja"], ["Codex"], "  dibuja el error  ");
+        Assert.StartsWith($"[Claupet Canvas] Pizarra «Flujo» (canvas {doc.Id}, sección s1) · seleccionado: caja.", prompt);
+        Assert.Contains("Trabajan a la vez en esta pizarra: Codex", prompt);
+        Assert.EndsWith("\ndibuja el error", prompt);
+    }
+}

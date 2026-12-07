@@ -108,8 +108,16 @@ sealed partial class CanvasPane
         var mark = (editable ? "e:" : "r:") + section.Content;
         if (_boardScene.TryGetValue(key, out var shown) && shown == mark) return;
         _boardScene[key] = mark;
-        page.Post(JsonSerializer.Serialize(new { t = "scene", scene = section.Content, editable, needsPreview = !CanvasBoard.IsPreview(section.Preview) }));
+        page.Post(JsonSerializer.Serialize(new
+        {
+            t = "scene", scene = section.Content, editable, needsPreview = !CanvasBoard.IsPreview(section.Preview),
+            // El color de cada agente que dibujó (el de su avatar): su cursor y su trazo van de ese color.
+            colors = CanvasBoardScene.Authors(section.Content).ToDictionary(a => a, a => Hex(AuthorColor(a))),
+        }));
     }
+
+    /// <summary>Lo que la persona tiene seleccionado en cada pizarra (ids de elementos), para el pedido a la IA.</summary>
+    readonly Dictionary<string, IReadOnlyList<string>> _boardSelection = [];
 
     void OnBoardMessage(string key, JsonElement m)
     {
@@ -126,6 +134,10 @@ sealed partial class CanvasPane
             case "editing":
                 if (m.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True) _boardDrawing.Add(key);
                 else _boardDrawing.Remove(key);
+                break;
+            case "selection" when m.TryGetProperty("ids", out var ids) && ids.ValueKind == JsonValueKind.Array:
+                _boardSelection[key] = [.. ids.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!).Take(50)];
+                if (key == FullKey) RenderAsk();
                 break;
             case "save" when _past is null && Str("scene") is { } scene:
                 SaveBoard(key, target, scene, Str("png") ?? "");
@@ -152,31 +164,33 @@ sealed partial class CanvasPane
         }
     }
 
-    /// <summary>Lo dibujado, como un cambio de la persona en el canvas de esa pizarra (con la imagen nueva).</summary>
+    /// <summary>
+    /// Lo dibujado, como un cambio de la persona en el canvas de esa pizarra, unido elemento por elemento con lo último
+    /// guardado (lo que un agente dibujó mientras tanto no se pierde). La imagen vale si la unión no trajo nada nuevo; si
+    /// trajo, la página recibe lo unido y rehace la imagen.
+    /// </summary>
     void SaveBoard(string key, (string Doc, string Section) target, string scene, string png)
     {
-        var op = new CanvasOp("replace", Id: target.Section, Content: scene, Preview: png);
-        if (_doc?.Id == target.Doc)
-        {
-            if (_doc.Section(target.Section) is not { Kind: CanvasKinds.Board } current || current.Content == scene) return;
-            _boardScene[key] = "e:" + scene;
-            // Si no se pudo (un error sale en un aviso), la página lo vuelve a mandar en el próximo trazo.
-            if (!Apply(op)) _boardScene.Remove(key);
-            else _bar.Child = Bar();
-            return;
-        }
         try
         {
-            _boardScene[key] = "e:" + scene;
-            _store.Apply(target.Doc, [op], CanvasJson.User);
+            var applied = _store.UpdateBoard(target.Doc, target.Section, current => CanvasBoardScene.Merge(current, scene), CanvasJson.User,
+                preview: merged => CanvasBoardScene.SameElements(merged, scene) ? png : null);
+            if (applied is null) return;
+            if (_doc?.Id == target.Doc)
+            {
+                _doc = applied.Doc;
+                _bar.Child = Bar();
+            }
             Reload();
             ListChanged?.Invoke();
+            if (applied.Doc.Section(target.Section) is { } saved && _live.TryGetValue(key, out var page))
+            {
+                // La página ya tiene lo suyo; solo si la unión sumó algo de otro se le manda.
+                if (CanvasBoardScene.SameElements(saved.Content, scene)) _boardScene[key] = "e:" + saved.Content;
+                else SendBoard(page, key, saved);
+            }
         }
-        catch (CanvasException ex)
-        {
-            _boardScene.Remove(key);
-            Toast(ex.Message, CanvasIcons.Warn);
-        }
+        catch (CanvasException ex) { Toast(ex.Message, CanvasIcons.Warn); }
     }
 
     /// <summary>Un clic en otra parte de Canvas: las pizarras en las que se dibujaba guardan y vuelven a verse.</summary>

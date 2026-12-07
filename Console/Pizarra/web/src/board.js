@@ -89,13 +89,31 @@ async function save() {
   saveTimer = 0;
   const api = board.api;
   if (!api || !editable) return;
+  // Con un agente dibujando (elementos a medio mostrar), se guarda al terminar.
+  if (drawing()) {
+    saveTimer = setTimeout(save, 600);
+    return;
+  }
   const scene = sceneOf(api);
   if (scene === known) return;
   known = scene;
+  unsaved = false;
   setEmptyState(api.getSceneElements().length === 0);
   post({ t: "save", scene, png: await png(api).catch(() => null) });
 }
 
+// Lo último que llegó de la Console, tal cual: no se vuelve a cargar lo mismo.
+let received = null;
+// Lo que la persona dibujó y todavía no se guardó quedó en la página al unir: lo guardado no lo trae.
+let unsaved = false;
+const author = (e) => e.customData?.claupetAuthor ?? null;
+const newer = (a, b) => a.version > b.version || (a.version === b.version && a.versionNonce < b.versionNonce);
+
+/**
+ * Lo que llega de la Console (la pizarra guardada, con lo que dibujaron los agentes) se une a lo que hay en la página,
+ * elemento por elemento: de cada uno queda la versión más nueva, y lo que la persona dibujó y todavía no se guardó se
+ * conserva. Lo nuevo de un agente se dibuja trazo a trazo, con su cursor.
+ */
 async function load(message) {
   const api = board.api;
   if (!api) return;
@@ -104,19 +122,44 @@ async function load(message) {
   // agente) no saca a la persona de lo que está dibujando.
   if (!editable) setEditingState(false);
   else if (full) setEditingState(true);
-  if (message.scene === known) return;
+  if (message.colors && typeof message.colors === "object") Object.assign(colors, message.colors);
+  if (message.scene === received) return;
+  received = message.scene;
   let data;
   try { data = JSON.parse(message.scene); } catch { return; }
   const files = data.files && typeof data.files === "object" ? Object.values(data.files) : [];
   if (files.length > 0) api.addFiles(files);
   const appState = data.appState ?? {};
+  // Con las fuentes ya cargadas, los textos que armó un agente se miden bien (si no, quedan cortados).
+  await Promise.all(["20px Excalifont", "20px Nunito"].map((f) => document.fonts.load(f).catch(() => null)));
+  const incoming = restoreElements(Array.isArray(data.elements) ? data.elements : [], null, { repairBindings: true, refreshDimensions: true });
+  const first = known === null;
+  const local = new Map(api.getSceneElementsIncludingDeleted().map((e) => [e.id, e]));
+  const merged = [];
+  const arrived = [];
+  for (const e of incoming) {
+    const mine = local.get(e.id);
+    if (mine && !newer(e, mine)) {
+      merged.push(mine);
+      if (newer(mine, e)) unsaved = true;
+    } else {
+      merged.push(e);
+      if (!first && !e.isDeleted && author(e)) arrived.push(e);
+    }
+    local.delete(e.id);
+  }
+  // Lo de la persona que todavía no se guardó.
+  for (const mine of local.values()) {
+    merged.push(mine);
+    unsaved = true;
+  }
+  const shown = animate(arrived, merged);
   api.updateScene({
-    elements: restoreElements(Array.isArray(data.elements) ? data.elements : [], null, { repairBindings: true }),
+    elements: shown,
     appState: { viewBackgroundColor: appState.viewBackgroundColor ?? paper, gridSize: appState.gridSize ?? null },
     captureUpdate: CaptureUpdateAction.NEVER,
   });
-  const first = known === null;
-  known = sceneOf(api);
+  settle(api);
   const count = api.getSceneElements().length;
   setEmptyState(count === 0);
   if (first && count > 0) api.scrollToContent(undefined, { fitToContent: true, animate: false });
@@ -125,6 +168,179 @@ async function load(message) {
     const image = await png(api).catch(() => null);
     if (image) post({ t: "preview", scene: message.scene, png: image });
   }
+}
+
+/**
+ * Lo que hay pasa a ser lo guardado, salvo que quede algo de la persona sin guardar: eso se guarda ahora (con lo que
+ * trajo la Console, unido).
+ */
+function settle(api) {
+  if (drawing()) return;
+  if (!unsaved) known = sceneOf(api);
+  else if (editing) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 300);
+  }
+}
+
+// ── Lo que dibuja un agente: trazo a trazo, con su cursor ───────────────────────────────
+
+/** El color de cada agente (lo manda la Console: el mismo de sus avatares). */
+const colors = {};
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// La última vez que la persona tocó la pizarra: mientras tanto, la vista no se mueve sola.
+let touched = 0;
+for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(type, () => (touched = Date.now()), { capture: true });
+
+const queue = [];
+let running = false;
+// Mientras se anima lo que dibujó un agente no se guarda: hay elementos a medio mostrar.
+const drawing = () => running || queue.length > 0;
+
+/**
+ * Esconde lo nuevo de los agentes (y lo que va dentro, como sus etiquetas) para mostrarlo dibujándose; devuelve los
+ * elementos como deben quedar ahora. Sin movimiento (prefers-reduced-motion), aparece de una vez.
+ */
+function animate(arrived, merged) {
+  const units = arrived.filter((e) => !e.containerId);
+  if (reduced || units.length === 0) {
+    for (const e of units) point(author(e), e);
+    return merged;
+  }
+  const hidden = new Set();
+  for (const e of units) {
+    hidden.add(e.id);
+    for (const b of e.boundElements ?? []) if (b.type === "text") hidden.add(b.id);
+  }
+  const byId = new Map(merged.map((e) => [e.id, e]));
+  for (const e of units) queue.push({ id: e.id, author: author(e), parts: [e.id, ...(e.boundElements ?? []).filter((b) => b.type === "text").map((b) => b.id)] });
+  // Empieza cuando ya están en la escena (load los pone justo después).
+  if (!running) {
+    running = true;
+    setTimeout(run, 0);
+  }
+  return merged.map((e) => (hidden.has(e.id) && byId.get(e.id) === e ? { ...e, opacity: 0, claupetOpacity: e.opacity } : e));
+}
+
+/** El cursor del agente, con su nombre y su color, sobre ese elemento (los cursores de colaboración de Excalidraw). */
+const pointers = new Map();
+let pointerTimer = 0;
+function point(name, element) {
+  if (!name || !board.api) return;
+  const color = colors[name] ?? "#D97757";
+  const [x, y] = [element.x + Math.max(element.width, 0) / 2, element.y + Math.max(element.height, 0) / 2];
+  pointers.set(name, { username: name, color: { background: color, stroke: color }, pointer: { x, y, tool: "pointer" }, isCurrentUser: false });
+  board.api.updateScene({ collaborators: new Map(pointers), captureUpdate: CaptureUpdateAction.NEVER });
+  clearTimeout(pointerTimer);
+  // Un rato después de su último trazo, el cursor se va.
+  pointerTimer = setTimeout(() => {
+    pointers.clear();
+    board.api?.updateScene({ collaborators: new Map(), captureUpdate: CaptureUpdateAction.NEVER });
+  }, 2600);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function run() {
+  while (queue.length > 0) {
+    const item = queue.shift();
+    const api = board.api;
+    const elements = api.getSceneElementsIncludingDeleted();
+    const parts = item.parts.map((id) => elements.find((e) => e.id === id)).filter(Boolean);
+    const main = parts[0];
+    if (!main) continue;
+    point(item.author, main);
+    // Si no se ve y la persona no está tocando la pizarra, la vista va hacia él.
+    if (Date.now() - touched > 4000 && !visible(api, main)) api.scrollToContent(main, { animate: true, duration: 450 });
+    // Con muchos en cola, más rápido.
+    const ms = queue.length > 8 ? 140 : 420;
+    await draw(api, parts, ms).catch(() => null);
+    reveal(api, item.parts);
+  }
+  running = false;
+  if (board.api) settle(board.api);
+}
+
+function visible(api, e) {
+  const s = api.getAppState();
+  const z = s.zoom.value;
+  const left = -s.scrollX, top = -s.scrollY, right = left + s.width / z, bottom = top + s.height / z;
+  return e.x + e.width > left && e.x < right && e.y + e.height > top && e.y < bottom;
+}
+
+/** Muestra esos elementos como estaban (vuelve su opacidad), sin cambiar su versión. */
+function reveal(api, ids) {
+  const set = new Set(ids);
+  api.updateScene({
+    elements: api.getSceneElementsIncludingDeleted().map((e) => {
+      if (!set.has(e.id) || e.claupetOpacity === undefined) return e;
+      const { claupetOpacity, ...rest } = e;
+      return { ...rest, opacity: claupetOpacity };
+    }),
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+}
+
+/** Dibuja el elemento sobre la pizarra, trazo a trazo, en una capa SVG encima del lienzo; luego la capa se va. */
+async function draw(api, parts, ms) {
+  const s = api.getAppState();
+  const shown = parts.map((e) => ({ ...e, opacity: e.claupetOpacity ?? 100 }));
+  const svg = await exportToSvg({
+    elements: shown,
+    appState: { ...s, exportBackground: false, exportWithDarkMode: s.theme === "dark", exportEmbedScene: false },
+    files: api.getFiles(),
+    exportPadding: 0,
+    skipInliningFonts: true,
+  });
+  // Dónde va: la esquina de arriba a la izquierda de lo que ocupa, en la vista.
+  let minX = Infinity, minY = Infinity;
+  for (const e of shown) {
+    const xs = e.points ? e.points.map((p) => e.x + p[0]) : [e.x, e.x + e.width];
+    const ys = e.points ? e.points.map((p) => e.y + p[1]) : [e.y, e.y + e.height];
+    minX = Math.min(minX, ...xs);
+    minY = Math.min(minY, ...ys);
+  }
+  const z = s.zoom.value;
+  const layer = document.createElement("div");
+  layer.className = "claupet-drawing";
+  layer.style.left = `${(minX + s.scrollX) * z + s.offsetLeft - (document.getElementById("root").getBoundingClientRect().left)}px`;
+  layer.style.top = `${(minY + s.scrollY) * z + s.offsetTop - (document.getElementById("root").getBoundingClientRect().top)}px`;
+  layer.style.transform = `scale(${z})`;
+  layer.appendChild(svg);
+  document.getElementById("root").appendChild(layer);
+  const paths = [...svg.querySelectorAll("path, line, polyline, polygon, ellipse, rect, circle")];
+  for (const p of paths) {
+    const length = typeof p.getTotalLength === "function" ? p.getTotalLength() : 0;
+    if (length > 0) {
+      p.style.strokeDasharray = `${length}`;
+      p.style.strokeDashoffset = `${length}`;
+    }
+    p.style.fillOpacity = "0";
+  }
+  for (const t of svg.querySelectorAll("text")) t.style.opacity = "0";
+  layer.getBoundingClientRect(); // que el navegador tome el comienzo antes de animar
+  for (const p of paths) {
+    p.style.transition = `stroke-dashoffset ${ms}ms cubic-bezier(.4,0,.2,1), fill-opacity ${ms / 2}ms ease-out ${ms / 2}ms`;
+    p.style.strokeDashoffset = "0";
+    p.style.fillOpacity = "";
+  }
+  for (const t of svg.querySelectorAll("text")) {
+    t.style.transition = `opacity ${Math.round(ms * 0.6)}ms ease-out ${Math.round(ms * 0.5)}ms`;
+    t.style.opacity = "1";
+  }
+  await sleep(ms + 80);
+  layer.remove();
+}
+
+// Lo que la persona tiene seleccionado, para que el pedido a la IA lo lleve: se avisa cuando cambia.
+let selected = "";
+let selectionTimer = 0;
+function selection(ids) {
+  const now = Object.keys(ids ?? {}).filter((id) => ids[id]).sort().join(",");
+  if (now === selected) return;
+  selected = now;
+  clearTimeout(selectionTimer);
+  selectionTimer = setTimeout(() => post({ t: "selection", ids: selected ? selected.split(",") : [] }), 200);
 }
 
 const icon = (d) => React.createElement("svg", { viewBox: "0 0 24 24", "aria-hidden": true }, React.createElement("path", { d }));
@@ -172,7 +388,8 @@ function App() {
         UIOptions: {
           canvasActions: { export: false, loadScene: false, saveAsImage: false, saveToActiveFile: false, toggleTheme: null },
         },
-        onChange: () => {
+        onChange: (_elements, appState) => {
+          selection(appState.selectedElementIds);
           if (!editing) return;
           clearTimeout(saveTimer);
           saveTimer = setTimeout(save, 900);

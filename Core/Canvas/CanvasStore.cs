@@ -152,6 +152,28 @@ sealed class CanvasStore(string root)
     });
 
     /// <summary>
+    /// Cambia la pizarra de un canvas (la sección sectionId, o la primera pizarra) a partir de lo que tiene guardado ahora,
+    /// con el candado tomado: la página y uno o varios agentes no se pisan, cada uno parte de lo último. change recibe el
+    /// contenido de ahora y devuelve el nuevo; si no cambió, no se guarda nada (null). preview, si va, da la imagen que vale
+    /// para el contenido nuevo (o null si ya no vale: entonces la pizarra queda sin imagen hasta que la Console la rehaga).
+    /// </summary>
+    public CanvasApplied? UpdateBoard(string id, string? sectionId, Func<string, string> change, string? author, string? model = null,
+        Func<string, string?>? preview = null) => WithLock(() =>
+    {
+        var current = Load(id) ?? throw new CanvasException(L.T("No hay un canvas {0}.", id));
+        var section = (sectionId is null ? current.Sections.FirstOrDefault(s => s.Kind == CanvasKinds.Board) : current.Section(sectionId))
+            ?? throw new CanvasException(sectionId is null ? L.T("El canvas {0} no tiene pizarra.", id) : L.T("No hay una sección {0}.", sectionId));
+        if (section.Kind != CanvasKinds.Board) throw new CanvasException(L.T("La sección {0} no es una pizarra.", section.Id));
+        var next = change(section.Content);
+        if (next == section.Content) return null;
+        var now = DateTimeOffset.Now;
+        var applied = CanvasEngine.Apply(current, [new CanvasOp("replace", Id: section.Id, Content: next, Preview: preview?.Invoke(next) ?? "")], author, now);
+        StampModel(applied.Doc, applied.Sections, model);
+        Save(current, applied.Doc, author, now, applied.Summary, applied.Sections, model);
+        return applied;
+    });
+
+    /// <summary>
     /// Para exportar: el canvas con cada canvas insertado reemplazado por lo que se ve de él (la pizarra, las pantallas de
     /// una mesa o las secciones de un documento), un solo nivel. Uno que ya no está queda igual: la exportación lo avisa.
     /// </summary>

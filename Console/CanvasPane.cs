@@ -280,22 +280,22 @@ sealed partial class CanvasPane : Grid
     /// <summary>Los atajos mientras se ve Canvas: Ctrl+K (comandos), Ctrl+N (nuevo), Ctrl+J (pedir a la IA).</summary>
     public void HandleKey(KeyEventArgs e)
     {
-        if (_mesa)
+        if (_mesa || FullBoard() is not null)
         {
+            // Ctrl+J: a la barra de pedir (la de la mesa o la de la pizarra).
             if (e.Key == Key.J && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
-                if (!_chatOpen) ToggleChat();
-                _chatInput.Focus();
+                _askInput.Focus();
                 e.Handled = true;
             }
-            else if (e.Key == Key.Escape && _picking)
+            else if (_mesa && e.Key == Key.Escape && _picking)
             {
                 _picking = false;
                 PostDesk(new { t = "pick", on = false });
-                RenderChat();
+                RenderAsk();
                 e.Handled = true;
             }
-            return;
+            if (_mesa || e.Handled) return;
         }
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
         switch (e.Key)
@@ -391,8 +391,8 @@ sealed partial class CanvasPane : Grid
         _toastTimer.Stop();
         _agoTimer.Stop();
         _bumpTimer.Stop();
-        _chatTimer.Stop();
-        Watch(null);
+        _askTimer.Stop();
+        WatchAsk([]);
         ClosePopover();
     }
 
@@ -557,8 +557,17 @@ sealed partial class CanvasPane : Grid
         }
         _scroll.Content = mesa || board is not null ? null : shown is null ? Empty() : Document(shown);
         if (mesa) RenderDesk(_doc!);
-        if (board is { } full) RenderFullBoard(full.Doc, full.Section);
-        else _boardArea.Children.Clear();
+        if (board is { } full)
+        {
+            RenderFullBoard(full.Doc, full.Section);
+            RenderAsk();
+        }
+        else
+        {
+            // En la mesa la barra ya la puso RenderDesk.
+            if (!mesa) HideAsk();
+            _boardArea.Children.Clear();
+        }
         foreach (var id in _live.Keys.Where(id => !_liveShown.Contains(id)).ToList())
         {
             _live.Remove(id);
