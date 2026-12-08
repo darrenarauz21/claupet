@@ -146,7 +146,7 @@ sealed class ExtensionLog
 
 /// <summary>
 /// Una extensión que corre como un proceso y habla JSON-RPC por stdin/stdout: un programa del paquete,
-/// uno del sistema (python main.py) o el anfitrión de una DLL (esta misma app con --anfitrion-extension).
+/// uno del sistema (python main.py) o el anfitrión de una DLL (esta misma app con --extension-host).
 /// Corre en la carpeta de sus datos, sin heredar las variables de Claude Code ni la clave de la API de
 /// Anthropic, y en un Job que la cierra si Claupet termina.
 /// </summary>

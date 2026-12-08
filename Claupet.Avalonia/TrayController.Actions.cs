@@ -131,8 +131,8 @@ sealed partial class TrayController
         }
     }
 
-    /// <summary>El recordatorio cuya tarea programada abrió la app (--recordatorio &lt;id&gt;, ReminderTasks).</summary>
-    static string? LaunchedReminder => ArgAfter("--recordatorio");
+    /// <summary>El recordatorio cuya tarea programada abrió la app (--reminder &lt;id&gt;, ReminderTasks; también el nombre de antes).</summary>
+    static string? LaunchedReminder => ArgAfter(Reminder.Flag) ?? ArgAfter(Reminder.LegacyFlag);
 
     /// <summary>
     /// Los recordatorios que llegaron (también los que pasaron con la app cerrada): un aviso, la mascota lo dice y, con
@@ -149,7 +149,7 @@ sealed partial class TrayController
             ShowNotice(new Notice(NoticeKind.Reminder, late ? L.T("Recordatorio (se le pasó)") : L.T("Recordatorio"), reminder.Text,
                 late ? L.T("Era para el {0:dddd d, HH:mm}.", reminder.At) : reminder.At.ToString("t")));
             ReadAloudIfOn(L.T("Te recuerdo: {0}", reminder.Text));
-            // La tarea de Windows que abrió esta app (--recordatorio) está corriendo: se borra sola.
+            // La tarea de Windows que abrió esta app (--reminder) está corriendo: se borra sola.
             var id = reminder.Id;
             if (id == LaunchedReminder) continue;
             _ = Task.Run(() =>

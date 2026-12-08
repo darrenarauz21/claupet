@@ -150,7 +150,7 @@ sealed class ExtensionManager : IAsyncDisposable
     List<InstalledExtension> _installed = new();
     List<(string Id, string Problem)> _broken = new();
 
-    /// <summary>Cómo se arranca el anfitrión de las DLL: esta app con --anfitrion-extension (las pruebas ponen otro).</summary>
+    /// <summary>Cómo se arranca el anfitrión de las DLL: esta app con --extension-host (las pruebas ponen otro).</summary>
     public Func<string, bool, (string File, IReadOnlyList<string> Args)> NativeHostCommand { get; init; } = (dll, single) =>
         (Environment.ProcessPath ?? throw new InvalidOperationException("ProcessPath"),
          single ? [NativeExtensionHost.Flag, dll, NativeExtensionHost.SingleFlag] : [NativeExtensionHost.Flag, dll]);

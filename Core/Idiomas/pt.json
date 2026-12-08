@@ -784,7 +784,7 @@
   "Clave privada: {0} (guárdela fuera de cualquier repositorio)": "Chave privada: {0} (guarde-a fora de qualquer repositório)",
   "Clave pública: {0}": "Chave pública: {0}",
   "Aviso: la clave privada quedó sin contraseña (CLAUPET_KEY_PASSWORD).": "Aviso: a chave privada ficou sem senha (CLAUPET_KEY_PASSWORD).",
-  "Falta --firmante <nombre>.": "Falta --firmante <nome>.",
+  "Falta --signer <nombre>.": "Falta --signer <nome>.",
   "Paquete: {0}": "Pacote: {0}",
   "Sin firma.": "Sem assinatura.",
   "Firmado por {0} (clave {1}).": "Assinado por {0} (chave {1}).",

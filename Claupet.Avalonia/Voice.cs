@@ -387,7 +387,7 @@ sealed class VoiceInput : IDisposable
     }
 
     /// <summary>
-    /// Para las pruebas (--hablar archivo.wav, de 16 kHz, mono y 16 bits): como si se mantuviera la tecla mientras suena
+    /// Para las pruebas (--talk archivo.wav, de 16 kHz, mono y 16 bits): como si se mantuviera la tecla mientras suena
     /// ese audio, que reemplaza al micrófono esa vez.
     /// </summary>
     public async Task DemoAsync(string wav)

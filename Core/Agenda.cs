@@ -182,6 +182,12 @@ static class CalendarFile
 /// <summary>Un recordatorio: qué y cuándo (hora de este equipo). Done: ya se avisó o se canceló.</summary>
 sealed class Reminder
 {
+    /// <summary>Claupet --reminder &lt;id&gt;: lo que el sistema programa para abrir la app cuando llega, si está cerrada.</summary>
+    public const string Flag = "--reminder";
+
+    /// <summary>El nombre de antes: las tareas y temporizadores que ya estaban programados abren la app con él.</summary>
+    public const string LegacyFlag = "--recordatorio";
+
     public string Id { get; set; } = "";
     public string Text { get; set; } = "";
     public DateTime At { get; set; }

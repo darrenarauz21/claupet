@@ -47,7 +47,7 @@ sealed record ReleaseInfo(SemVersion Version, string Page, IReadOnlyList<Release
 /// La firma de un archivo de una Release (va junto a él, con «.firma» al final): ES256 como la de los paquetes de
 /// extensiones (ExtensionSigner, ExtensionKeys), sobre su nombre, la versión, su tamaño y su SHA-256. No sirve para otro
 /// archivo ni para otra versión: una firma vieja no puede hacer pasar una versión vieja por nueva. La crea
-/// «Claupet --release-sign» (empaquetar.py --clave); la app solo tiene la clave pública (Updates.ReleaseKey).
+/// «Claupet --release-sign» (empaquetar.py --key); la app solo tiene la clave pública (Updates.ReleaseKey).
 /// </summary>
 sealed record ReleaseSignature(string File, SemVersion Version, long Size, string Sha256, string KeyId, string Signature)
 {
@@ -155,7 +155,7 @@ sealed class Updates : IDisposable
     /// <summary>
     /// La clave pública con que se firman las Releases: SubjectPublicKeyInfo en base64, la del «.pub.pem» que crea
     /// «Claupet --extension-keygen», sin las líneas BEGIN y END. La privada nunca va en el repositorio: la usa
-    /// empaquetar.py (--clave). Vacía: todavía no hay clave, y la app solo avisa y abre la página de la Release.
+    /// empaquetar.py (--key). Vacía: todavía no hay clave, y la app solo avisa y abre la página de la Release.
     /// </summary>
     public const string ReleaseKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2oZ9yQnv2+jIp6/Ho8QK6SE9v6HSIVe2HOb+jlo7BC7CXYjRVR8iQfPQJpiTx4FWWzws9tI2M/fQ82s7gmnGIg==";
 

@@ -219,7 +219,7 @@ stderr.
 ```
 
 Claupet **no** carga la biblioteca en su proceso: arranca otra vez su propio ejecutable con
-`--anfitrion-extension <dll>`, que la carga y la traduce a JSON-RPC. Si la DLL se cuelga o revienta, cae ese
+`--extension-host <dll>`, que la carga y la traduce a JSON-RPC. Si la DLL se cuelga o revienta, cae ese
 proceso y Claupet sigue. Por eso la DLL debe ser **de la misma arquitectura que Claupet** (x64 o arm64):
 una DLL x86 se rechaza con un mensaje que lo dice.
 
@@ -661,8 +661,8 @@ Las herramientas vienen en la misma app. Es de ventanas, así que su salida se v
 $env:CLAUPET_KEY_PASSWORD = "…"
 Claupet.exe --extension-keygen C:\claves\mi-clave.pem | more
 
-# Empaquetar (sin --clave, queda sin firma)
-Claupet.exe --extension-pack .\mi-extension .\mi-extension.claupet --clave C:\claves\mi-clave.pem --firmante "Su nombre" | more
+# Empaquetar (sin --key, queda sin firma)
+Claupet.exe --extension-pack .\mi-extension .\mi-extension.claupet --key C:\claves\mi-clave.pem --signer "Su nombre" | more
 
 # Qué es, si sirve y quién lo firmó
 Claupet.exe --extension-verify .\mi-extension.claupet | more
@@ -692,8 +692,11 @@ volver a una lista más vieja. La app la verifica y la aplica; su descarga autom
 se publique la dirección de la lista oficial.
 
 ```powershell
-Claupet.exe --extension-revocations C:\claves\oficial.pem 2 revocaciones.json --clave-revocada <keyId> --version-revocada autor.nombre=1.2.0 | more
+Claupet.exe --extension-revocations C:\claves\oficial.pem 2 revocaciones.json --revoked-key <keyId> --revoked-version autor.nombre=1.2.0 | more
 ```
+
+Los nombres de antes de estas opciones (`--clave`, `--firmante`, `--clave-revocada` y `--version-revocada`) siguen
+valiendo, para que los scripts que ya los usan no se rompan.
 
 ---
 

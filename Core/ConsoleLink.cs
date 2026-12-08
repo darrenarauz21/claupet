@@ -75,11 +75,22 @@ static class ConsoleLink
     /// <summary>La conversación de la isla y la nubecita, que la Console muestra arriba de las guardadas.</summary>
     public const string QuickChat = "rapida";
 
-    /// <summary>Ajustes › Consumo, para Show y --seccion: es de la Console (no una sección de la bandeja).</summary>
+    /// <summary>Ajustes › Consumo, para Show y --section: es de la Console (no una sección de la bandeja).</summary>
     public const string Usage = "consumo";
 
     /// <summary>Claupet.exe --console: Claupet Console, en su propio proceso.</summary>
     public const string Flag = "--console";
+
+    /// <summary>
+    /// --section=&lt;id&gt;: con qué sección de Ajustes se abre la Console. La de antes (--seccion=) también vale: una Console
+    /// de una versión anterior se reabre con ella al actualizarse, y la que arranca ya es la nueva.
+    /// </summary>
+    public const string SectionFlag = "--section=", LegacySectionFlag = "--seccion=";
+
+    /// <summary>La sección que piden los argumentos (con el nombre de ahora o el de antes); null si no piden ninguna.</summary>
+    public static string? SectionIn(IEnumerable<string> args) =>
+        args.FirstOrDefault(a => a.StartsWith(SectionFlag, StringComparison.Ordinal))?[SectionFlag.Length..]
+        ?? args.FirstOrDefault(a => a.StartsWith(LegacySectionFlag, StringComparison.Ordinal))?[LegacySectionFlag.Length..];
 
     /// <summary>El que toma la bandeja: tomado, Claupet ya está abierto (también la de WinForms de antes de la 2.4).</summary>
     public static readonly string TrayMutex = MutexName("Claupet");
@@ -96,10 +107,10 @@ static class ConsoleLink
         (OperatingSystem.IsWindows() ? @"Local\" + name : @"Global\" + name + "." + Environment.UserName) + Instance;
 
     /// <summary>
-    /// --prueba: una Console aparte para probar una compilación con Claupet abierto. Sus nombres de instancia llevan
+    /// --trial: una Console aparte para probar una compilación con Claupet abierto. Sus nombres de instancia llevan
     /// «.prueba» (no despierta a la de siempre ni se conecta con su bandeja) y sus datos van a una carpeta temporal.
     /// </summary>
-    public const string TrialFlag = "--prueba";
+    public const string TrialFlag = "--trial";
 
     // Se calcula al pedirlo: los nombres de arriba se inicializan antes que cualquier campo que vaya después.
     public static bool Trial => Environment.GetCommandLineArgs().Contains(TrialFlag);
