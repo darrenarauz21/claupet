@@ -35,22 +35,6 @@ interface ISecretStore
     void Remove(string extensionId);
 }
 
-/// <summary>Para las pruebas y donde no hay dónde cifrar: en memoria, se pierden al cerrar.</summary>
-sealed class MemorySecretStore : ISecretStore
-{
-    readonly ConcurrentDictionary<(string, string), string> _values = new();
-    public string? Get(string extensionId, string key) => _values.TryGetValue((extensionId, key), out var v) ? v : null;
-    public void Set(string extensionId, string key, string? value)
-    {
-        if (value is null) _values.TryRemove((extensionId, key), out _);
-        else _values[(extensionId, key)] = value;
-    }
-    public void Remove(string extensionId)
-    {
-        foreach (var k in _values.Keys.Where(k => k.Item1 == extensionId)) _values.TryRemove(k, out _);
-    }
-}
-
 /// <summary>
 /// Lo que Claupet le deja hacer a una extensión (la API del anfitrión). Lo implementa cada app (la de
 /// Windows con la mascota, la isla, la voz…). El administrador ya comprobó el permiso antes de llamar.

@@ -143,6 +143,7 @@ static class Program
 
 sealed class App : Application
 {
+    /// <summary>La bandeja. Nadie la lee: se guarda para que viva mientras corre la app (no se puede quitar).</summary>
     TrayController? _controller;
 
     public override void Initialize()
