@@ -636,12 +636,15 @@ static class Assistant
     }
 
     /// <summary>La hora de ahora, dicha como la mascota.</summary>
-    internal static string TimeText()
+    internal static string TimeText() => TimeText(DateTime.Now);
+
+    /// <summary>En español, «Es la» o «Son las» según la hora; en los otros idiomas, la frase de su archivo.</summary>
+    internal static string TimeText(DateTime now)
     {
-        var now = DateTime.Now; // en la cultura del idioma elegido (L.Use)
+        // En la cultura del idioma elegido (L.Use).
         return L.IsSpanish
             ? $"{(now.Hour % 12 == 1 ? "Es la" : "Son las")} {now:h:mm tt} (^_^)" // «p. m.» ya cierra con punto
-            : $"It's {now:h:mm tt}. (^_^)";
+            : L.T("Son las {0:h:mm tt}. (^_^)", now);
     }
 
     internal static string DateText() => L.T("Hoy es {0:dddd d 'de' MMMM 'de' yyyy}. (^_^)", DateTime.Now);

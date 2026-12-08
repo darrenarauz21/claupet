@@ -1198,6 +1198,9 @@ sealed class TerminalAgent : IDisposable
         Changed?.Invoke([notice]);
     }
 
+    /// <summary>Un aviso de Claupet en la sesión (se ve aunque el agente todavía no haya abierto, como al preparar su worktree).</summary>
+    public void Announce(string text) => Notice(text);
+
     void Write(IEnumerable<string> lines)
     {
         if (_process is not { } process) return;
