@@ -770,7 +770,12 @@ sealed partial class TerminalPane
     /// <summary>La pestaña nueva pasa a ser la elegida.</summary>
     internal void Add(Tab tab)
     {
-        if (_current is { } previous && !_creating) previous.Draft = _input.Text ?? "";
+        if (_current is { } previous && !_creating)
+        {
+            previous.Draft = _input.Text ?? "";
+            previous.QuietSince = Clock(); // desde ahora no se ve (TerminalPane.Idle.cs)
+        }
+        tab.QuietSince = Clock();
         _tabs.Add(tab);
         _current = tab;
         _creating = false;

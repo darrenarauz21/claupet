@@ -92,6 +92,7 @@ sealed partial class TerminalPane
             var fresh = new TerminalLook();
             (l.Font, l.Size, l.LineSpacing, l.Text, l.Background, l.Animate, l.IconsOnly, l.Palette, l.Cursor, l.Ligatures, l.DefaultShell, l.Transparency) =
                 (fresh.Font, fresh.Size, fresh.LineSpacing, fresh.Text, fresh.Background, fresh.Animate, fresh.IconsOnly, fresh.Palette, fresh.Cursor, fresh.Ligatures, fresh.DefaultShell, fresh.Transparency);
+            (l.HibernateIdle, l.HibernateMinutes, l.ContinueAfterLimit) = (fresh.HibernateIdle, fresh.HibernateMinutes, fresh.ContinueAfterLimit);
         }));
         Grid.SetColumn(reset, 1);
         head.Children.Add(reset);
@@ -113,6 +114,24 @@ sealed partial class TerminalPane
                         if (picked is not null) ChangeLook(l => l.DefaultShell = picked);
                     }))));
         panel.Children.Add(Section(L.T("Pestañas"), Card(tabs)));
+
+        // Sesiones: pausar las quietas (libera memoria) y seguir cuando se reinicia el límite de uso (TerminalPane.Idle.cs).
+        var sessions = new List<Control>
+        {
+            SettingRow(L.T("Pausar las sesiones quietas"), L.T("Cierra el agente de una pestaña sin uso y la retoma al volver"),
+                Switch(_look.HibernateIdle, on => ChangeLook(l => l.HibernateIdle = on))),
+            SettingRow(L.T("Pausar después de"), L.T("Sin trabajar, sin verse y sin que nadie le escriba"),
+                ValuePick(IdleLabel(_look.HibernateMinutes), anchor => DropList.Show(anchor, _ink,
+                    SessionHibernation.Choices.Select(m => new DropList.Entry(m.ToString(System.Globalization.CultureInfo.InvariantCulture), IdleLabel(m), m == _look.HibernateMinutes)).ToList(),
+                    picked =>
+                    {
+                        if (int.TryParse(picked, System.Globalization.CultureInfo.InvariantCulture, out var minutes))
+                            ChangeLook(l => l.HibernateMinutes = SessionHibernation.Clamp(minutes));
+                    }))),
+            SettingRow(L.T("Seguir al reiniciarse el límite"), L.T("Si un turno se cortó por el límite de uso, le pide que siga a esa hora"),
+                Switch(_look.ContinueAfterLimit, on => ChangeLook(l => l.ContinueAfterLimit = on))),
+        };
+        panel.Children.Add(Section(L.T("Sesiones"), Card(sessions)));
 
         // Apariencia
         var fonts = TerminalLook.InstalledFonts();

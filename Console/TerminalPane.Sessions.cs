@@ -63,6 +63,8 @@ sealed partial class TerminalPane
             if (tab == _current) DrawContext();
             return;
         }
+        // Se pausó sola por estar quieta: el mensaje la retoma (TerminalPane.Idle.cs).
+        Wake(tab);
         if (!tab.Agent.Running || tab.Agent.Transcript.Busy) return;
         var message = tab.Waiting.Dequeue();
         tab.AutoMessages++;
