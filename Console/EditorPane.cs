@@ -1042,35 +1042,19 @@ sealed partial class EditorPane : Grid
     void Toast(string text, Action? undo = null)
     {
         foreach (var old in _stage.Children.OfType<Border>().Where(b => b.Tag as string == "toast").ToList()) _stage.Children.Remove(old);
-        Control content = Ui.Text(text, 13, _ink.Text);
         Border? toast = null;
-        if (undo is not null)
+        toast = Ui.ToastBody(_ink, text, action: undo is null ? null : (L.T("Deshacer"), () =>
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            ((TextBlock)content).VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(content);
-            var button = Ui.Pill(L.T("Deshacer"), _ink.Pill, _ink.Text, () =>
-            {
-                _stage.Children.Remove(toast!);
-                try { undo(); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message); }
-            });
-            button.Height = 26;
-            button.Padding = new Thickness(12, 0);
-            row.Children.Add(button);
-            content = row;
-        }
-        toast = new Card(_ink, 999)
-        {
-            Tag = "toast",
-            Child = content,
-            Padding = undo is null ? new Thickness(14, 7) : new Thickness(14, 4, 4, 4),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, 14),
-            IsHitTestVisible = undo is not null,
-            ZIndex = 30,
-        };
+            _stage.Children.Remove(toast!);
+            try { undo(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message); }
+        }));
+        toast.Tag = "toast";
+        toast.HorizontalAlignment = HorizontalAlignment.Center;
+        toast.VerticalAlignment = VerticalAlignment.Bottom;
+        toast.Margin = new Thickness(0, 0, 0, 14);
+        toast.IsHitTestVisible = undo is not null;
+        toast.ZIndex = 30;
         if (_body.Child != _stage)
         {
             _editor.IsVisible = _current is { Image: false }; // sin archivos abiertos, el aviso también se ve (sobre el fondo vacío)
