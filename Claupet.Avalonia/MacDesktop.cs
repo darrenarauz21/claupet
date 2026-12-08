@@ -268,7 +268,7 @@ sealed class MacDesktop(Func<IClipboard?>? clipboard, Func<Func<Task>, Task> hid
     static string Domain => $"gui/{getuid()}";
 
     /// <summary>
-    /// Un LaunchAgent que abre Claupet a esa hora con «--recordatorio &lt;id&gt;» (si ya está abierta, la nueva se
+    /// Un LaunchAgent que abre Claupet a esa hora con «--reminder &lt;id&gt;» (si ya está abierta, la nueva se
     /// cierra enseguida y avisa la que estaba). StartCalendarInterval se repetiría al año siguiente: la app lo quita al
     /// avisar o al cancelar el recordatorio.
     /// </summary>
@@ -280,7 +280,7 @@ sealed class MacDesktop(Func<IClipboard?>? clipboard, Func<Func<Task>, Task> hid
             + "<plist version=\"1.0\">\n<dict>\n"
             + $"  <key>Label</key><string>{Label(reminder.Id)}</string>\n"
             + $"  <key>ProgramArguments</key><array><string>{SecurityElement.Escape(Environment.ProcessPath ?? "")}</string>"
-            + $"<string>--recordatorio</string><string>{SecurityElement.Escape(reminder.Id)}</string></array>\n"
+            + $"<string>{Reminder.Flag}</string><string>{SecurityElement.Escape(reminder.Id)}</string></array>\n"
             + $"  <key>StartCalendarInterval</key><dict><key>Month</key><integer>{at.Month}</integer><key>Day</key><integer>{at.Day}</integer>"
             + $"<key>Hour</key><integer>{at.Hour}</integer><key>Minute</key><integer>{at.Minute}</integer></dict>\n"
             + "</dict>\n</plist>\n";

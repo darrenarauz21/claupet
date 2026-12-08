@@ -17,10 +17,25 @@ static class HookInstaller
     static readonly JsonDocumentOptions ReadOptions = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
     static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public static string Command(string exePath) => $"\"{exePath}\" --hook";
+    /// <summary>Claupet.exe --hook: corre como hook de Claude Code (el aviso de permisos; con --permission, la isla).</summary>
+    public const string HookFlag = "--hook", PermissionFlag = "--permission";
+
+    /// <summary>
+    /// El nombre de antes de --permission. Queda en el settings.json de quien instaló el hook con una versión anterior: la
+    /// app lo sigue aceptando y lo da por instalado (no pide configurarlo otra vez).
+    /// </summary>
+    public const string LegacyPermissionFlag = "--permiso";
+
+    public static string Command(string exePath) => $"\"{exePath}\" {HookFlag}";
 
     /// <summary>El hook de los permisos y las preguntas en la isla.</summary>
-    public static string ApprovalsCommand(string exePath) => $"\"{exePath}\" --hook --permiso";
+    public static string ApprovalsCommand(string exePath) => $"\"{exePath}\" {HookFlag} {PermissionFlag}";
+
+    /// <summary>El mismo hook, como lo instalaban las versiones anteriores.</summary>
+    static string LegacyApprovalsCommand(string exePath) => $"\"{exePath}\" {HookFlag} {LegacyPermissionFlag}";
+
+    /// <summary>Los argumentos piden el hook de los permisos en la isla (con el nombre de ahora o el de antes).</summary>
+    public static bool IsApprovals(string[] args) => args.Contains(PermissionFlag) || args.Contains(LegacyPermissionFlag);
 
     /// <summary>
     /// El evento que Claude Code le pasa al hook, que siempre llega en UTF-8. Console.In no sirve: en Windows, la app
@@ -43,7 +58,8 @@ static class HookInstaller
         {
             var commands = OurCommands(Parse(File.ReadAllText(path)), ApprovalsEvent).ToList();
             if (commands.Count == 0) return State.Missing;
-            return commands.Any(c => string.Equals(c, ApprovalsCommand(exePath), StringComparison.OrdinalIgnoreCase))
+            return commands.Any(c => string.Equals(c, ApprovalsCommand(exePath), StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(c, LegacyApprovalsCommand(exePath), StringComparison.OrdinalIgnoreCase))
                 ? State.Installed : State.Outdated;
         }
         catch (Exception) { return State.Unreadable; }

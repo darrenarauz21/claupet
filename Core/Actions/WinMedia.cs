@@ -35,30 +35,13 @@ static class WinMedia
     /// <summary>La acción («inicio», «repetir» o «sin-repetir») en el reproductor actual.</summary>
     public static async Task<Outcome> RunAsync(string action)
     {
-        var start = new ProcessStartInfo("powershell.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
         var command = Convert.ToBase64String(Encoding.Unicode.GetBytes($"$accion = '{action}'\n{Script}"));
-        foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", command }) start.ArgumentList.Add(arg);
         try
         {
-            using var process = Process.Start(start);
-            if (process is null) return Outcome.Failed;
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            using var kill = timeout.Token.Register(() =>
-            {
-                try { process.Kill(); } catch (InvalidOperationException) { }
-            });
-            // Se lee también el error: si se llena sin leerlo, el proceso se queda esperando.
-            var errors = process.StandardError.ReadToEndAsync(timeout.Token);
-            var output = await process.StandardOutput.ReadToEndAsync(timeout.Token);
-            await errors;
-            await process.WaitForExitAsync(timeout.Token);
-            return output.Trim() switch
+            var result = await ProcessRun.RunAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", command],
+                TimeSpan.FromSeconds(10));
+            if (result is not { TimedOut: false } done) return Outcome.Failed;
+            return done.Output.Trim() switch
             {
                 "hecho" => Outcome.Done,
                 "nada" => Outcome.Nothing,

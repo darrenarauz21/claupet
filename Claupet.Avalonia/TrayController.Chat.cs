@@ -101,14 +101,27 @@ sealed partial class TrayController
         };
         _quick.Add(new ChatTurn(true, text));
         QuickUpdated();
-        // Con la voz encendida, la nubecita sigue pensando hasta que la voz empieza: el texto sale con ella.
-        var speaking = _settings.ReadAloud;
-        void Stream(string piece) => Dispatcher.UIThread.Post(() =>
+        // Con la voz encendida, la nubecita sigue pensando hasta que la voz empieza: el texto sale con ella. Con la voz de
+        // Claupet empieza a hablar antes de que termine la respuesta (LiveAnswer) y desde ahí el texto va saliendo.
+        var voiced = _settings.ReadAloud;
+        var speaking = voiced;
+        var hidden = new System.Text.StringBuilder(); // lo que llegó mientras la voz todavía no sonaba
+        Action? whenVoice = null; // el final, si la respuesta terminó antes de que sonara la voz
+        void Stream(string piece)
         {
-            if (cancel.IsCancellationRequested || speaking) return;
-            bubble.Append(piece);
-            _director.SetMood(ChibiMove.Talk);
-        });
+            VoiceTimings.Mark(VoiceTimings.FirstWord);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (cancel.IsCancellationRequested) return;
+                if (speaking)
+                {
+                    hidden.Append(piece);
+                    return;
+                }
+                bubble.Append(piece);
+                _director.SetMood(ChibiMove.Talk);
+            });
+        }
         // «/comando …»: lo atiende la habilidad de una extensión, no el asistente.
         if (SkillCommand(text) is { } command)
         {
@@ -125,6 +138,17 @@ sealed partial class TrayController
             });
             return;
         }
+        var live = StartLiveAnswer(() =>
+        {
+            if (cancel.IsCancellationRequested || !speaking) return;
+            speaking = false;
+            if (hidden.Length > 0) bubble.Append(hidden.ToString());
+            hidden.Clear();
+            _director.SetMood(ChibiMove.Talk);
+            whenVoice?.Invoke();
+            whenVoice = null;
+        });
+        if (live is not null) request = request with { OnSpoken = live.Push };
         AssistantResult result;
         try { result = await Answers.AskAsync(request, _settings, Stream, cancel: cancel.Token); }
         catch (Exception ex)
@@ -132,10 +156,17 @@ sealed partial class TrayController
             ErrorLog.Write(ex);
             result = new AssistantResult("", null, null, null, ex.Message);
         }
-        if (cancel.IsCancellationRequested) return;
+        if (cancel.IsCancellationRequested)
+        {
+            live?.Finish();
+            return;
+        }
+        VoiceTimings.Mark(VoiceTimings.Answer);
 
         if (result.Failed)
         {
+            if (live?.Finish() == true) _readAloud?.Stop(); // lo que alcanzó a decir de una respuesta que falló, no sigue
+            VoiceTimings.Cancel();
             bubble.Finish($"{result.Error} (._.)", island: false, error: true);
             _director.SetMood(null);
             _director.Gesture(ChibiMove.Dizzy, 1500);
@@ -143,6 +174,8 @@ sealed partial class TrayController
         }
         if (result.Task is { } task)
         {
+            live?.Finish(); // una tarea trae su marca: no se leyó nada mientras llegaba
+            VoiceTimings.End();
             _quick.Add(new ChatTurn(false, L.T("(Propuse abrir una sesión de Claude Code con: {0})", task.Prompt)));
             QuickUpdated();
             _pendingTask = task;
@@ -156,15 +189,27 @@ sealed partial class TrayController
             bubble.Think(mascot.ScreenBounds);
             _director.SetMood(ChibiMove.Think);
         }, cancel.Token);
-        if (cancel.IsCancellationRequested) return;
+        if (cancel.IsCancellationRequested)
+        {
+            live?.Finish();
+            return;
+        }
         _quick.Add(new ChatTurn(false, answer, WhoAnswered(result)));
         QuickUpdated();
-        ReadAloudIfOn(result, answer, () =>
+        void Show()
         {
             if (cancel.IsCancellationRequested) return;
-            if (speaking) _director.SetMood(ChibiMove.Talk);
+            if (voiced) _director.SetMood(ChibiMove.Talk);
             bubble.Finish(answer, island: _island is not null, who: WhoAnswered(result));
-        });
+        }
+        // Ya se está leyendo mientras llegaba: el final sale ahora (o cuando suene la primera frase).
+        if (live?.Finish() == true)
+        {
+            if (speaking) whenVoice = Show;
+            else Show();
+            return;
+        }
+        ReadAloudIfOn(result, answer, Show);
     }
 
     /// <summary>La conversación rápida cambió desde la nubecita: la isla y Claupet Console, si están, la vuelven a mostrar.</summary>

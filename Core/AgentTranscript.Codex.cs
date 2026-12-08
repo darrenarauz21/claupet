@@ -107,6 +107,7 @@ sealed partial class AgentTranscript
                 _codexTurnStart = _codexTotal;
                 _codexRetry = null;
                 _codexError = null;
+                _limitRejected = false;
                 break;
             case "item/started" when p.TryGetProperty("item", out var item):
                 CodexItem(item, false, changed);
@@ -527,8 +528,18 @@ sealed partial class AgentTranscript
             var minutes = window.TryGetProperty("windowDurationMins", out var m) && m.ValueKind == JsonValueKind.Number ? m.GetDouble() : fallback;
             if (minutes <= 300) FiveHour = used.GetDouble();
             else SevenDay = used.GetDouble();
+            // Cuándo se reinicia la ventana agotada: la hora de seguir si un turno se corta por el límite.
+            if (used.GetDouble() >= 100 && LimitResume.FromEpoch(Json.Num(window, "resetsAt")) is { } at) _exhausted[name] = at;
+            else _exhausted.Remove(name);
         }
     }
+
+    /// <summary>El error es el del límite de uso de la cuenta (codexErrorInfo «usageLimitExceeded», o su aviso en el texto).</summary>
+    static bool CodexLimitError(JsonElement error) =>
+        error.TryGetProperty("codexErrorInfo", out var info)
+            && (info.ValueKind == JsonValueKind.String ? info.GetString() == "usageLimitExceeded"
+                : info.ValueKind == JsonValueKind.Object && info.TryGetProperty("usageLimitExceeded", out _))
+        || LimitResume.IsLimitText(Json.Str(error, "message"));
 
     void CodexErrorNotice(JsonElement error, bool willRetry, List<AgentBlock> changed)
     {
@@ -545,6 +556,7 @@ sealed partial class AgentTranscript
             return;
         }
         _codexError = message;
+        if (CodexLimitError(error)) _limitRejected = true;
         // En un turno, el error va en su cierre; fuera de uno, como aviso.
         if (!Busy) Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text }, changed);
     }
@@ -563,6 +575,10 @@ sealed partial class AgentTranscript
             Touch(step, changed);
         }
         var error = turn.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.Object ? Json.Str(e, "message") : null;
+        // Se cortó por el límite de uso: se sigue cuando se reinicie la ventana agotada (la que más tarda).
+        LimitHit = failed && (_limitRejected || (e.ValueKind == JsonValueKind.Object && CodexLimitError(e)));
+        LimitResetsAt = LimitHit && _exhausted.Count > 0 ? _exhausted.Values.Max() : null;
+        _limitRejected = false;
         Add(new AgentBlock
         {
             Kind = AgentBlockKind.Done,

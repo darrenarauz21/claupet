@@ -75,7 +75,7 @@ public sealed class InstallationTests : IDisposable
         Assert.Equal("Claupet", key.GetValue("DisplayName"));
         Assert.Equal("2.4.0", key.GetValue("DisplayVersion"));
         Assert.Equal(folder, key.GetValue("InstallLocation"));
-        Assert.Equal($"\"{exe}\" --desinstalar", key.GetValue("UninstallString"));
+        Assert.Equal($"\"{exe}\" --uninstall", key.GetValue("UninstallString"));
         Assert.Equal(Path.Combine(folder, "claupet.ico"), key.GetValue("DisplayIcon"));
         Assert.True(File.Exists(Path.Combine(folder, "claupet.ico")));
         Assert.Equal(1, key.GetValue("NoModify"));

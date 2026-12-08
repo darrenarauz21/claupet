@@ -7,7 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// Las sesiones de la Terminal comparten contexto y conversan. Un mensaje de otra sesión (escribir_a_sesion) llega al buzón
+/// Las sesiones de la Terminal comparten contexto y conversan. Un mensaje de otra sesión (session_send) llega al buzón
 /// de esta: si su agente está quieto, se le manda como un turno marcado con su origen; si trabaja, espera a que termine. Para
 /// que dos agentes no reboten sin fin, después de MaxAutoMessages seguidos sin que la persona escriba, los siguientes no se
 /// mandan solos: quedan arriba de la caja, con lo que se trae con «Enviar a…», y van con el próximo pedido de la persona.
@@ -63,6 +63,8 @@ sealed partial class TerminalPane
             if (tab == _current) DrawContext();
             return;
         }
+        // Se pausó sola por estar quieta: el mensaje la retoma (TerminalPane.Idle.cs).
+        Wake(tab);
         if (!tab.Agent.Running || tab.Agent.Transcript.Busy) return;
         var message = tab.Waiting.Dequeue();
         tab.AutoMessages++;

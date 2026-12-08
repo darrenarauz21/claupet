@@ -299,7 +299,9 @@ sealed partial class TerminalPane
         _arrangeComposer = Arrange;
         var resumable = agent.Transcript.SessionId is not null || agent.Options.Resume is not null;
         _ended = EndedBar(agent.Paused
-                ? L.T("En pausa desde que se cerró Claupet Console: lo que escriba no llega hasta retomarla.")
+                ? tab.Hibernated
+                    ? L.T("En pausa por estar quieta: se retoma al abrirla.")
+                    : L.T("En pausa desde que se cerró Claupet Console: lo que escriba no llega hasta retomarla.")
                 : L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla."),
             claude && resumable ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab));
         _ended.IsVisible = agent.Ended;
@@ -307,15 +309,16 @@ sealed partial class TerminalPane
         Arrange();
         var holder = new StackPanel();
         holder.Children.Add(_ended);
-        // Arriba de la caja: las corridas de los especialistas que llamó esta pestaña, lo traído de otras sesiones para su
-        // próximo pedido y la lista de @ o # mientras se escribe.
-        foreach (var bar in new Control[] { _runsBar, _contextBar, _mentionBar })
+        // Arriba de la caja: cuándo se le pedirá que siga después del límite de uso, las corridas de los especialistas que
+        // llamó esta pestaña, lo traído de otras sesiones para su próximo pedido y la lista de @ o # mientras se escribe.
+        foreach (var bar in new Control[] { _limitBar, _runsBar, _contextBar, _mentionBar })
         {
             if (bar.Parent is Panel old) old.Children.Remove(bar);
             holder.Children.Add(bar);
         }
         WatchRuns();
         WatchInbox();
+        DrawLimit();
         DrawRuns();
         DrawContext();
         HideMentions();
