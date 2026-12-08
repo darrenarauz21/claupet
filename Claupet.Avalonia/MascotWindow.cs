@@ -138,8 +138,11 @@ sealed class MascotWindow : Window
     {
         if (!IsVisible) Show();
         if (!_dragging) Position = Fit(_saved ?? Position);
-        Topmost = false;
-        Topmost = true;
+        if (!WinStyles.RaiseTopmost(this)) // en Windows, sin quitarle el «encima» (WinStyles.RaiseTopmost)
+        {
+            Topmost = false;
+            Topmost = true;
+        }
         _view.InvalidateVisual();
     }
 

@@ -50,6 +50,24 @@ static class WinStyles
         catch (Exception) { } // Windows 10: sin esquinas redondeadas.
     }
 
+    /// <summary>
+    /// La sube arriba de todo sin pasar antes por «no encima»: las ventanas que no salen en la barra de tareas comparten un
+    /// dueño oculto (lo pone Avalonia) y Windows le quita el «encima» a todo el grupo cuando se lo quita a una. Así, al
+    /// recuperar la mascota de otro agente, la principal quedaba debajo de las demás ventanas. False fuera de Windows o sin ventana.
+    /// </summary>
+    public static bool RaiseTopmost(Window window)
+    {
+        if (!OperatingSystem.IsWindows() || Handle(window) is not { } hwnd) return false;
+        return SetWindowPos(hwnd, TopmostZ, 0, 0, 0, 0, NoSize | NoMove | NoActivateFlag);
+    }
+
+    static readonly IntPtr TopmostZ = new(-1);
+    const uint NoSize = 0x1, NoMove = 0x2, NoActivateFlag = 0x10;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+
     static IntPtr? Handle(Window window) => window.TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != IntPtr.Zero ? hwnd : null;
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
