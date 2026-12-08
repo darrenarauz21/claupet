@@ -2576,5 +2576,6 @@
   "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "“{0}” não é um arquivo de texto: o editor não pode mostrá-lo.",
   "Mostrar los abiertos": "Mostrar os abertos",
   "Ocultar los abiertos": "Ocultar os abertos",
-  "No se pudo mostrar «{0}».": "Não foi possível mostrar “{0}”."
+  "No se pudo mostrar «{0}».": "Não foi possível mostrar “{0}”.",
+  "Se cortó la respuesta antes de terminar este paso: no se ejecutó.": "A resposta foi cortada antes de terminar esta etapa: ela não foi executada."
 }

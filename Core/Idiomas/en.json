@@ -2578,5 +2578,6 @@
   "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "“{0}” isn't a text file: the editor can't show it.",
   "Mostrar los abiertos": "Show open files",
   "Ocultar los abiertos": "Hide open files",
-  "No se pudo mostrar «{0}».": "Couldn't show “{0}”."
+  "No se pudo mostrar «{0}».": "Couldn't show “{0}”.",
+  "Se cortó la respuesta antes de terminar este paso: no se ejecutó.": "The response was cut off before this step finished: it didn't run."
 }

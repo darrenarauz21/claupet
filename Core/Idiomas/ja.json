@@ -2576,5 +2576,6 @@
   "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "「{0}」はテキスト ファイルではないため、エディターで表示できません。",
   "Mostrar los abiertos": "開いているファイルを表示",
   "Ocultar los abiertos": "開いているファイルを隠す",
-  "No se pudo mostrar «{0}».": "「{0}」を表示できませんでした。"
+  "No se pudo mostrar «{0}».": "「{0}」を表示できませんでした。",
+  "Se cortó la respuesta antes de terminar este paso: no se ejecutó.": "この手順が終わる前に応答が途切れたため、実行されていません。"
 }

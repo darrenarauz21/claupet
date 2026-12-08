@@ -2576,5 +2576,6 @@
   "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "“{0}”不是文本文件：编辑器无法显示。",
   "Mostrar los abiertos": "显示已打开的文件",
   "Ocultar los abiertos": "隐藏已打开的文件",
-  "No se pudo mostrar «{0}».": "无法显示“{0}”。"
+  "No se pudo mostrar «{0}».": "无法显示“{0}”。",
+  "Se cortó la respuesta antes de terminar este paso: no se ejecutó.": "此步骤完成前响应已中断：未执行。"
 }

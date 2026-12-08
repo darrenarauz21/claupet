@@ -381,4 +381,84 @@ public sealed class AgentTranscriptTests
         Assert.Equal("0123456", GitBranch.Of(dir["otro"]));
         Assert.Null(GitBranch.Of(dir["nada"]));
     }
+
+    static string InputPiece(int index, string json) =>
+        Partial($$$"""{"type":"content_block_delta","index":{{{index}}},"delta":{"type":"input_json_delta","partial_json":{{{JsonValue.Create(json).ToJsonString()}}}}}""");
+
+    [Fact]
+    public void ElPasoDiceSobreQueTrabajaMientrasLlegaSuEntrada()
+    {
+        var t = Started();
+        t.Ask("Crea el archivo");
+        t.Apply(Partial("""{"type":"message_start","message":{"id":"m1"}}"""));
+        t.Apply(Partial("""{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"tu1","name":"Write","input":{}}}"""));
+        t.Apply(InputPiece(0, """{"file_path": "C:\\proyecto\\Core\\Ico"""));
+        var step = t.Blocks.Last();
+        // La ruta todavía no termina: no se adivina.
+        Assert.Equal("", step.Text);
+
+        var changed = t.Apply(InputPiece(0, """ns.cs", "content": "static class Icons\n{"""));
+        Assert.Contains(step, changed);
+        Assert.Equal("Core/Icons.cs", step.Text);
+        Assert.Equal(StepState.Running, step.State);
+
+        // Mientras se escribe el contenido, el nombre no cambia; el mensaje completo lo confirma.
+        t.Apply(InputPiece(0, """\n}\n"}"""));
+        t.Apply("""{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"tu1","name":"Write","input":{"file_path":"C:\\proyecto\\Core\\Icons.cs","content":"static class Icons\n{\n}\n"}}]}}""");
+        Assert.Equal("Core/Icons.cs", step.Text);
+    }
+
+    [Fact]
+    public void ElComandoSaleCuandoTerminaDeLlegarAunqueVengaConComillas()
+    {
+        var t = Started();
+        t.Ask("Lista");
+        t.Apply(Partial("""{"type":"message_start","message":{"id":"m1"}}"""));
+        t.Apply(Partial("""{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"tu1","name":"Bash","input":{}}}"""));
+        t.Apply(InputPiece(0, """{"command": "grep -n \"class Icons\" Core"""));
+        Assert.Equal("", t.Blocks.Last().Text);
+        t.Apply(InputPiece(0, """/*.cs", "description": "Busca"}"""));
+        Assert.Equal("grep -n \"class Icons\" Core/*.cs", t.Blocks.Last().Text);
+    }
+
+    [Fact]
+    public void UnPasoQueSeCortoConLaRespuestaNoQuedaGirando()
+    {
+        var t = Started();
+        t.Ask("Arregla los íconos");
+        // La respuesta se corta (la conexión se cayó) a mitad de un paso: su mensaje completo nunca llega.
+        t.Apply(Partial("""{"type":"message_start","message":{"id":"m1"}}"""));
+        t.Apply(Partial("""{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"tu1","name":"Write","input":{}}}"""));
+        t.Apply(InputPiece(0, """{"file_path": "C:\\proyecto\\a.cs", "content": "cla"""));
+        var cut = t.Blocks.Last();
+        Assert.Equal(StepState.Running, cut.State);
+
+        // Claude Code pide la respuesta de nuevo: empieza otro mensaje, con otro paso.
+        var changed = t.Apply(Partial("""{"type":"message_start","message":{"id":"m2"}}"""));
+        Assert.Contains(cut, changed);
+        Assert.Equal(StepState.Failed, cut.State);
+        Assert.False(string.IsNullOrEmpty(cut.Output));
+        Assert.Equal("a.cs", cut.Text);
+
+        t.Apply(Partial("""{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"tu2","name":"Bash","input":{}}}"""));
+        t.Apply("""{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","id":"tu2","name":"Bash","input":{"command":"ls"}}]}}""");
+        var ok = t.Blocks.Last();
+        // El que sí llegó completo sigue corriendo hasta su resultado, aunque empiece otro mensaje.
+        t.Apply(Partial("""{"type":"message_start","message":{"id":"m3"}}"""));
+        Assert.Equal(StepState.Running, ok.State);
+        t.Apply("""{"type":"user","message":{"role":"user","content":[{"tool_use_id":"tu2","type":"tool_result","content":"a.cs","is_error":false}]}}""");
+        Assert.Equal(StepState.Done, ok.State);
+    }
+
+    [Fact]
+    public void AlTerminarElTurnoNoQuedanPasosCortadosGirando()
+    {
+        var t = Started();
+        t.Ask("Crea");
+        t.Apply(Partial("""{"type":"message_start","message":{"id":"m1"}}"""));
+        t.Apply(Partial("""{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"tu1","name":"Write","input":{}}}"""));
+        t.Apply("""{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":10,"num_turns":1,"total_cost_usd":0}""");
+        var step = t.Blocks.First(b => b.Kind == AgentBlockKind.Step);
+        Assert.Equal(StepState.Failed, step.State);
+    }
 }
