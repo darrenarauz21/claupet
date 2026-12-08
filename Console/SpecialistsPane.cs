@@ -27,16 +27,11 @@ sealed class SpecialistsPane : Panel
         + "M17.6,10.2 L18.4,12.2 L20.4,13 L18.4,13.8 L17.6,15.8 L16.8,13.8 L14.8,13 L16.8,12.2 Z";
     const string PlayIcon = "M8.5,6 V18 L18,12 Z";
     const string PlusIcon = "M12,5.5 V18.5 M5.5,12 H18.5";
-    const string CopyIcon = "M9,9 H18 A1,1 0 0 1 19,10 V19 A1,1 0 0 1 18,20 H9 A1,1 0 0 1 8,19 V10 A1,1 0 0 1 9,9 Z M5,15 V5 A1,1 0 0 1 6,4 H15";
-    const string MoreIcon = "M3.4,12 A1.6,1.6 0 1 0 6.6,12 A1.6,1.6 0 1 0 3.4,12 Z M10.4,12 A1.6,1.6 0 1 0 13.6,12 A1.6,1.6 0 1 0 10.4,12 Z "
-        + "M17.4,12 A1.6,1.6 0 1 0 20.6,12 A1.6,1.6 0 1 0 17.4,12 Z";
     const string CheckIcon = "M5,12.5 L10,17 L19,7.5";
     const string LockIcon = "M7,11 H17 A1,1 0 0 1 18,12 V19 A1,1 0 0 1 17,20 H7 A1,1 0 0 1 6,19 V12 A1,1 0 0 1 7,11 Z M8.5,11 V8 A3.5,3.5 0 0 1 15.5,8 V11";
     const string ShieldIcon = "M12,3.5 L19,6.5 V11.5 C19,15.8 16,19 12,20.5 C8,19 5,15.8 5,11.5 V6.5 Z";
     const string ShieldCheckIcon = ShieldIcon + " M9.2,12 L11.2,14 L15,10";
-    const string PackageIcon = "M12,3.5 L19.5,7.5 V16.5 L12,20.5 L4.5,16.5 V7.5 Z M4.5,7.5 L12,11.5 L19.5,7.5 M12,11.5 V20.5";
     const string GlobeIcon = "M12,3.5 A8.5,8.5 0 1 0 12,20.5 A8.5,8.5 0 1 0 12,3.5 Z M3.5,12 H20.5 M12,3.5 C9.5,6 9.5,18 12,20.5 C14.5,18 14.5,6 12,3.5";
-    const string CanvasIcon = "M4,4 H20 A1,1 0 0 1 21,5 V19 A1,1 0 0 1 20,20 H4 A1,1 0 0 1 3,19 V5 A1,1 0 0 1 4,4 Z M3,9 H21 M10,9 V20 M13,13 H18 M13,16.5 H16.5";
     const string FolderIcon = "M4,6.5 H10 L12,8.5 H20 V18.5 H4 Z";
     const string SearchIcon = "M10.5,4 A6.5,6.5 0 1 0 10.5,17 A6.5,6.5 0 1 0 10.5,4 Z M15.5,15.5 L20,20";
     const string BotIcon = "M7,8 H17 A2,2 0 0 1 19,10 V17 A2,2 0 0 1 17,19 H7 A2,2 0 0 1 5,17 V10 A2,2 0 0 1 7,8 Z M12,8 V4.5 M10,13 V13.01 M14,13 V13.01 M2.5,12.5 V14.5 M21.5,12.5 V14.5";
@@ -44,7 +39,6 @@ sealed class SpecialistsPane : Panel
     const string GaugeIcon = "M4,16 A8,8 0 1 1 20,16 M12,16 L15.5,10.5";
     const string ShieldAskIcon = ShieldIcon + " M10,10 A2,2 0 1 1 12.6,11.9 C12,12.2 12,12.6 12,13.3 M12,16.2 V16.21";
     const string PlugIcon = "M9,3.5 V8 M15,3.5 V8 M6.5,8 H17.5 V11 A5.5,5.5 0 0 1 6.5,11 Z M12,16.5 V20.5";
-    const string DownloadIcon = "M12,4 V15 M7,10 L12,15 L17,10 M5,20 H19";
     const string FlaskIcon = "M9.5,3.5 H14.5 M10.5,3.5 V9.5 L5.5,18 A1.5,1.5 0 0 0 6.8,20.5 H17.2 A1.5,1.5 0 0 0 18.5,18 L13.5,9.5 V3.5 M7.8,14.5 H16.2";
 
     /// <summary>Los íconos que se pueden elegir (los de Specialist.Glyphs).</summary>
@@ -240,7 +234,7 @@ sealed class SpecialistsPane : Panel
         if (_all.Any(s => s.ReadOnly && Shown(s)))
         {
             var caption = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(10, 14, 10, 4) };
-            caption.Children.Add(Ui.Icon(PackageIcon, _ink.Tertiary, 12, 1.8));
+            caption.Children.Add(Ui.Icon(Icons.Cube, _ink.Tertiary, 12, 1.8));
             caption.Children.Add(Ui.Text(L.T("De extensiones"), 12, _ink.Tertiary, FontWeight.SemiBold));
             _list.Children.Add(caption);
             foreach (var s in _all.Where(s => s.ReadOnly && Shown(s))) _list.Children.Add(Appear(ListItem(s), animate ? index++ * 25 : -1));
@@ -331,11 +325,11 @@ sealed class SpecialistsPane : Panel
         _saved = saved;
         Grid.SetColumn(saved, 1);
         bar.Children.Add(saved);
-        var copy = Round(CopyIcon, L.T("Duplicar"), () => Duplicate(s));
+        var copy = Round(Icons.CopyText, L.T("Duplicar"), () => Duplicate(s));
         Grid.SetColumn(copy, 2);
         bar.Children.Add(copy);
         Border? more = null;
-        more = Round(MoreIcon, L.T("Más"), () => ShowMore(more!, s), fill: true);
+        more = Round(Icons.More, L.T("Más"), () => ShowMore(more!, s), fill: true);
         Grid.SetColumn(more, 3);
         bar.Children.Add(more);
 
@@ -422,7 +416,7 @@ sealed class SpecialistsPane : Panel
             note.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(note, 1);
             from.Children.Add(note);
-            var dup = Round(CopyIcon, L.T("Duplicar para cambiarlo"), () => Duplicate(s), size: 28);
+            var dup = Round(Icons.CopyText, L.T("Duplicar para cambiarlo"), () => Duplicate(s), size: 28);
             Grid.SetColumn(dup, 2);
             from.Children.Add(dup);
             doc.Children.Add(new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 6, 8, 6), Child = from });
@@ -498,7 +492,7 @@ sealed class SpecialistsPane : Panel
         _tools.Children.Clear();
         var index = 0;
         void Add(Control row) => _tools.Children.Add(Appear(Line(row, _tools.Children.Count == 0), index++ * 30));
-        Add(ToolRow(s, Specialist.CanvasTool, "Canvas", L.T("Integrado"), CanvasIcon));
+        Add(ToolRow(s, Specialist.CanvasTool, "Canvas", L.T("Integrado"), Icons.CanvasDoc));
         foreach (var server in _servers)
         {
             var http = server.Type == McpServerSpec.Http;
@@ -509,7 +503,7 @@ sealed class SpecialistsPane : Panel
         }
         // Las que eligió y ya no están instaladas: se ven apagadas, con un botón para ir a instalarlas.
         foreach (var missing in s.Tools.Where(t => t.Value.On && t.Key != Specialist.CanvasTool && _servers.All(x => x.Name != t.Key)).Select(t => t.Key))
-            Add(ToolRow(s, missing, missing, L.T("No instalada"), PackageIcon, missing: true));
+            Add(ToolRow(s, missing, missing, L.T("No instalada"), Icons.Cube, missing: true));
     }
 
     /// <summary>Una herramienta: ícono, nombre y de dónde viene; el escudo (permiso) y el interruptor.</summary>
@@ -530,7 +524,7 @@ sealed class SpecialistsPane : Panel
         row.Children.Add(words);
         if (missing)
         {
-            var install = Round(DownloadIcon, L.T("Instalar"), () => ExtensionsRequested?.Invoke(), size: 28);
+            var install = Round(Icons.Download, L.T("Instalar"), () => ExtensionsRequested?.Invoke(), size: 28);
             Grid.SetColumn(install, 3);
             row.Children.Add(install);
             return row;

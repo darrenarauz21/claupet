@@ -108,12 +108,7 @@ sealed partial class EditorPane : Grid
     public event Action? DocsChanged;
 
     const string NewFileIcon = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M14,3 V8 H19 M12.5,11.5 V17.5 M9.5,14.5 H15.5";
-    const string OpenFolderIcon = "M3.5,7 A2,2 0 0 1 5.5,5 H9.5 L11.5,7 H18.5 A2,2 0 0 1 20.5,9 V17 A2,2 0 0 1 18.5,19 H5.5 A2,2 0 0 1 3.5,17 Z";
-    const string PanelIcon = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M9,4.5 V19.5";
-    const string MoreIcon = "M3.4,12 A1.6,1.6 0 1 0 6.6,12 A1.6,1.6 0 1 0 3.4,12 Z M10.4,12 A1.6,1.6 0 1 0 13.6,12 A1.6,1.6 0 1 0 10.4,12 Z "
-        + "M17.4,12 A1.6,1.6 0 1 0 20.6,12 A1.6,1.6 0 1 0 17.4,12 Z";
     const string SearchIcon = "M10.5,4.5 A6,6 0 1 1 10.5,16.5 A6,6 0 1 1 10.5,4.5 Z M15,15 L20,20";
-    const string CloseIcon = "M7,7 L17,17 M17,7 L7,17";
     const double DocumentSize = 16.5, CodeSize = 13.5, Column = 640;
 
     readonly List<EditorDoc> _docs = [];
@@ -688,7 +683,7 @@ sealed partial class EditorPane : Grid
     Control Header()
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(14, 0) };
-        var files = Round(PanelIcon, L.T("Archivos del proyecto · Ctrl+B"), () => FilesToggled?.Invoke());
+        var files = Round(Icons.Side, L.T("Archivos del proyecto · Ctrl+B"), () => FilesToggled?.Invoke());
         bar.Children.Add(files);
         _tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(4, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         var tabs = new ScrollViewer
@@ -703,7 +698,7 @@ sealed partial class EditorPane : Grid
         _tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         _tools.Children.Add(Round(SearchIcon, L.T("Buscar · Ctrl+F"), () => ShowFind(replace: false)));
         Border? more = null;
-        more = Round(MoreIcon, L.T("Más opciones"), () => ShowMore(more!), fill: true);
+        more = Round(Icons.More, L.T("Más opciones"), () => ShowMore(more!), fill: true);
         _tools.Children.Add(more);
         Grid.SetColumn(_tools, 2);
         bar.Children.Add(_tools);
@@ -933,7 +928,7 @@ sealed partial class EditorPane : Grid
         });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 10) };
         buttons.Children.Add(StartButton(NewFileIcon, L.T("Texto nuevo"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), New));
-        buttons.Children.Add(StartButton(OpenFolderIcon, L.T("Abrir…"), _ink.Pill, _ink.Text, () => _ = OpenAsync()));
+        buttons.Children.Add(StartButton(Icons.FileFolder, L.T("Abrir…"), _ink.Pill, _ink.Text, () => _ = OpenAsync()));
         panel.Children.Add(buttons);
         var recents = _recents.Where(File.Exists).Take(6).ToList();
         if (recents.Count > 0)

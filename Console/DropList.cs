@@ -20,7 +20,6 @@ static class DropList
     /// <summary>Una fila. Action: hace algo en vez de elegir (va separada, abajo); Danger: en rojo.</summary>
     public sealed record Entry(string Id, string Label, bool Selected = false, bool Action = false, bool Danger = false);
 
-    const string CheckIcon = "M5,12.5 L10,17.5 L19,7";
 
     /// <summary>Muestra la lista bajo anchor. reply: el id elegido, o null si se cerró sin elegir.</summary>
     public static void Show(Control anchor, Ink ink, IReadOnlyList<Entry> entries, Action<string?> reply)
@@ -62,7 +61,7 @@ static class DropList
             row.Children.Add(text);
             if (entry.Selected)
             {
-                var check = Ui.Icon(CheckIcon, ink.Accent, 15, 2.2);
+                var check = Ui.Icon(Icons.Check, ink.Accent, 15, 2.2);
                 check.Margin = new Thickness(14, 0, 0, 0);
                 Grid.SetColumn(check, 1);
                 row.Children.Add(check);

@@ -17,7 +17,6 @@ sealed partial class EditorFiles
 {
     /// <summary>Cuántas líneas de resultado se dibujan (se encuentran hasta FileSearch.MaxHits).</summary>
     const int MaxShown = 600;
-    const string CollapseResultsIcon = "M7,9 L12,4 L17,9 M7,15 L12,20 L17,15";
 
     readonly TextBox _query = SearchBox(L.T("Buscar en los archivos"));
     readonly TextBox _include = SearchBox(L.T("Solo en, p. ej. Console/*.cs"));
@@ -226,7 +225,7 @@ sealed partial class EditorFiles
         var count = results.Truncated ? L.T("Más de {0} resultados en {1} archivos", results.Hits.Count, groups.Count)
             : L.T("{0} resultados en {1} archivos", results.Hits.Count, groups.Count);
         summary.Children.Add(Ui.Text(_busy ? L.T("Buscando…") : count, 12, _ink.Tertiary));
-        var fold = Tool(CollapseResultsIcon, L.T("Plegar o desplegar los resultados"), () =>
+        var fold = Tool(Icons.UpDown, L.T("Plegar o desplegar los resultados"), () =>
         {
             if (_folded.Count > 0) _folded.Clear();
             else foreach (var g in groups) _folded.Add(g.Key);

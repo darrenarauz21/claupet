@@ -23,15 +23,8 @@ using Avalonia.Threading;
 sealed partial class TerminalPane : Grid
 {
     // Los íconos, en un cuadro de 24.
-    const string PlusIcon = "M12,5 V19 M5,12 H19";
-    const string SendIcon = "M12,19 V5 M6,11 L12,5 L18,11";
-    const string StopIcon = "M8.5,7 H15.5 A1.5,1.5 0 0 1 17,8.5 V15.5 A1.5,1.5 0 0 1 15.5,17 H8.5 A1.5,1.5 0 0 1 7,15.5 V8.5 A1.5,1.5 0 0 1 8.5,7 Z";
-    const string CloseIcon = "M7,7 L17,17 M17,7 L7,17";
     const string BranchIcon = "M7,4 V20 M7,14 A6,6 0 0 0 13,8 H15 M17,8 A2,2 0 1 1 13,8 A2,2 0 1 1 17,8 Z M9,20 A2,2 0 1 1 5,20 A2,2 0 1 1 9,20 Z";
-    const string CheckIcon = "M5,12.5 L10,17.5 L19,7";
-    const string CrossIcon = "M7,7 L17,17 M17,7 L7,17";
     const string PauseIcon = "M9,6 V18 M15,6 V18";
-    const string BlockedIcon = "M12,3 A9,9 0 1 0 12.01,3 Z M5.6,5.6 L18.4,18.4";
 
     /// <summary>Las animaciones (aparecer, pensando, el giro de un paso). Se apagan en Ajustes › Terminal.</summary>
     public static bool Animate { get; set; } = true;
@@ -259,7 +252,7 @@ sealed partial class TerminalPane : Grid
             Foreground = _ink.Text,
             VerticalAlignment = VerticalAlignment.Center,
         });
-        var add = Round(PlusIcon, L.T("Nueva pestaña (Ctrl+T)"), ShowNew);
+        var add = Round(Icons.Plus, L.T("Nueva pestaña (Ctrl+T)"), ShowNew);
         add.Width = 28;
         add.Height = 28;
         add.CornerRadius = new CornerRadius(8);

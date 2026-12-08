@@ -63,7 +63,7 @@ sealed class ExtensionMarket : StackPanel
         _tabsBox.Child = _tabs;
 
         var searchRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-        searchRow.Children.Add(Ui.Icon(Icons.Search, null, 15, 1.8));
+        searchRow.Children.Add(Ui.Icon(Icons.SearchWide, null, 15, 1.8));
         Grid.SetColumn(_search, 1);
         searchRow.Children.Add(_search);
         _searchBox.Child = searchRow;
@@ -123,7 +123,7 @@ sealed class ExtensionMarket : StackPanel
         _tabs.Children.Clear();
         _tabs.Children.Add(TabButton(Tab.Explore, L.T("Explorar"), Icons.Grid, 0, ink));
         _tabs.Children.Add(TabButton(Tab.Installed, L.T("Instaladas"), Icons.Box, 0, ink));
-        _tabs.Children.Add(TabButton(Tab.Updates, L.T("Actualizaciones"), Icons.Up, updates, ink));
+        _tabs.Children.Add(TabButton(Tab.Updates, L.T("Actualizaciones"), Icons.Update, updates, ink));
 
         // Solo los tipos que hay en la pestaña.
         var inTab = cards.Where(InTab).ToList();
@@ -268,7 +268,7 @@ sealed class ExtensionMarket : StackPanel
         };
         var meta = new WrapPanel();
         foreach (var kind in card.Provides.Take(2)) meta.Children.Add(Meta(KindIcon(kind), ExtensionSlots.Label(kind), ink));
-        if (card.Downloads is { } downloads) meta.Children.Add(Meta(Icons.Down, Count(downloads), ink));
+        if (card.Downloads is { } downloads) meta.Children.Add(Meta(Icons.Download, Count(downloads), ink));
         if (card.Installed is { } installed)
             meta.Children.Add(Tag(!card.Enabled ? L.T("Apagada") : card.Update ? $"{installed} → {card.Latest}" : L.T("Instalada"),
                 card.Enabled ? ink.Accent : ink.Tertiary));
@@ -308,9 +308,9 @@ sealed class ExtensionMarket : StackPanel
             ToolTip.SetTip(tag, L.T("Necesita Claupet {0} o más nueva", needs));
             return Top(tag);
         }
-        if (card.Update) return Top(RoundIcon(Icons.Up, L.T("Actualizar a {0}", card.Latest!), ink, accent: true, () => _act("ext-get:" + card.Id, null)));
+        if (card.Update) return Top(RoundIcon(Icons.Update, L.T("Actualizar a {0}", card.Latest!), ink, accent: true, () => _act("ext-get:" + card.Id, null)));
         if (card.Installed is not null) return Top(RoundIcon(Icons.Gear, L.T("Ajustes de la extensión"), ink, accent: false, () => _navigate(card.Page)));
-        return Top(RoundIcon(Icons.Down, L.T("Instalar"), ink, accent: true, () => _act("ext-get:" + card.Id, null)));
+        return Top(RoundIcon(Icons.Download, L.T("Instalar"), ink, accent: true, () => _act("ext-get:" + card.Id, null)));
     }
 
     static Control Top(Control control)
@@ -395,7 +395,7 @@ sealed class ExtensionMarket : StackPanel
             RowIconKind.Refresh => Icons.Refresh,
             RowIconKind.Package => Icons.Package,
             RowIconKind.Sliders => Icons.Sliders,
-            RowIconKind.Add => Icons.Add,
+            RowIconKind.Add => Icons.Plus,
             _ => Icons.Box,
         };
         var key = icon.Key;
@@ -436,31 +436,4 @@ sealed class ExtensionMarket : StackPanel
         _ => Icons.Bolt,
     };
 
-    /// <summary>Los íconos de la vista, en un cuadro de 24 y de trazo (como los del resto de la Console).</summary>
-    static class Icons
-    {
-        static string Circle(double x, double y, double r) =>
-            FormattableString.Invariant($"M{x - r},{y} A{r},{r} 0 1 0 {x + r},{y} A{r},{r} 0 1 0 {x - r},{y} Z ");
-
-        public const string Grid = "M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z";
-        public const string Box = "M21,8 L12,3 L3,8 L12,13 Z M3,8 V16 L12,21 L21,16 V8 M12,13 V21";
-        public const string Up = "M12,20 V9 M7,14 L12,9 L17,14 M5,4 H19";
-        public const string Down = "M12,4 V15 M7,10 L12,15 L17,10 M5,20 H19";
-        public const string Shield = "M12,3 L4.5,6 V12 C4.5,16.5 7.8,19.6 12,21 C16.2,19.6 19.5,16.5 19.5,12 V6 Z M9,12 L11,14 L15,10";
-        public static readonly string Search = Circle(11, 11, 7) + "M20,20 L16.5,16.5";
-        public static readonly string Gear = Circle(12, 12, 3)
-            + "M12,3 V5.5 M12,18.5 V21 M3,12 H5.5 M18.5,12 H21 M5.6,5.6 L7.4,7.4 M16.6,16.6 L18.4,18.4 M5.6,18.4 L7.4,16.6 M16.6,7.4 L18.4,5.6";
-        public const string Mic = "M9,6 A3,3 0 0 1 15,6 V11 A3,3 0 0 1 9,11 Z M5,11 A7,7 0 0 0 19,11 M12,18 V21";
-        public const string Speaker = "M11,5 L6,9 H3 V15 H6 L11,19 Z M15.5,8.5 A5,5 0 0 1 15.5,15.5 M18.5,5.5 A9,9 0 0 1 18.5,18.5";
-        public const string Bot = "M7,8 H17 A3,3 0 0 1 20,11 V17 A3,3 0 0 1 17,20 H7 A3,3 0 0 1 4,17 V11 A3,3 0 0 1 7,8 Z M12,4 V8 M9,14 V14.5 M15,14 V14.5";
-        public const string Bolt = "M13,2 L4,14 H11 L10,22 L19,10 H12 Z";
-        public static readonly string Paw = Circle(7, 10, 2) + Circle(17, 10, 2) + Circle(10, 5.5, 1.8) + Circle(14, 5.5, 1.8)
-            + "M8,17 C8,14 10,12 12,12 C14,12 16,14 16,17 C16,20 14,20 12,20 C10,20 8,20 8,17 Z";
-        public static readonly string Music = "M9,18 V5 L21,3 V16 " + Circle(6, 18, 3) + Circle(18, 16, 3);
-        public const string Wave = "M3,12 H5 M7,8 V16 M11,5 V19 M15,8 V16 M19,11 V13";
-        public const string Refresh = "M19.5,12 A7.5,7.5 0 1 1 17.3,6.7 M17.5,3 V7 H13.5";
-        public const string Add = "M12,5 V19 M5,12 H19";
-        public const string Package = "M14,3 H6 A2,2 0 0 0 4,5 V19 A2,2 0 0 0 6,21 H18 A2,2 0 0 0 20,19 V9 Z M14,3 V9 H20 M12,18 V12 M9,15 L12,18 L15,15";
-        public const string Sliders = "M4,6 H13 M17,6 H20 M4,12 H7 M11,12 H20 M4,18 H15 M19,18 H20 M15,4 V8 M9,10 V14 M17,16 V20";
-    }
 }

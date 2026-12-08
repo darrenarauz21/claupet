@@ -21,20 +21,13 @@ using Path = System.IO.Path;
 /// </summary>
 sealed class ProjectsPane : Panel
 {
-    const string SearchIcon = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20";
     const string FilterIcon = "M4,6 H20 M7.5,12 H16.5 M10.5,18 H13.5";
-    const string SideIcon = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M9,4.5 V19.5";
     const string PdfIcon = "M14,3 H7 A1,1 0 0 0 6,4 V20 A1,1 0 0 0 7,21 H17 A1,1 0 0 0 18,20 V7 L14,3 Z M14,3 V7 H18 M12,10.5 V17 M9.5,14.5 L12,17 L14.5,14.5";
-    const string CloseIcon = "M6,6 L18,18 M18,6 L6,18";
-    const string SparkIcon = "M12,3 L13.8,9.2 L20,11 L13.8,12.8 L12,19 L10.2,12.8 L4,11 L10.2,9.2 Z M19,3 V6 M17.5,4.5 H20.5";
-    const string SendIcon = "M12,19 V5 M6,11 L12,5 L18,11";
     const string AllIcon = "M5,5 H10 V10 H5 Z M14,5 H19 V10 H14 Z M5,14 H10 V19 H5 Z M14,14 H19 V19 H14 Z";
     const string MinusIcon = "M5,12 H19";
-    const string PlusIcon = "M12,5 V19 M5,12 H19";
     const string FitIcon = "M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15";
     const string ProjectIcon = "M4,6 H10 L12,8 H20 V19 H4 Z";
     const string BackIcon = "M19,12 H5 M11,6 L5,12 L11,18";
-    const string NextIcon = "M5,12 H19 M13,6 L19,12 L13,18";
     const double SegWidth = 36, SegHeight = 28, DrawerWidth = 352;
 
     readonly Func<IReadOnlyList<string>> _folders;
@@ -398,12 +391,12 @@ sealed class ProjectsPane : Panel
             _query = _search.Text?.Trim() ?? "";
             RenderList();
         };
-        stack.Children.Add(Pill(SearchIcon, _search, "Ctrl K"));
+        stack.Children.Add(Pill(Icons.Search, _search, "Ctrl K"));
         var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
         foreach (var (id, icon, name) in new[]
         {
             ("all", AllIcon, L.T("Todos")), ("live", PlanPanel.PlanClockIcon, L.T("Con una IA trabajando")),
-            ("risk", PlanPanel.PlanAlertIcon, L.T("Con atrasos o bloqueos")), ("nearly", PlanPanel.CheckIcon, L.T("Casi listos")),
+            ("risk", PlanPanel.PlanAlertIcon, L.T("Con atrasos o bloqueos")), ("nearly", Icons.Check, L.T("Casi listos")),
         })
         {
             var on = _chip == id;
@@ -480,7 +473,7 @@ sealed class ProjectsPane : Panel
     {
         var name = ProjectName(folder);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 26 };
-        var chevron = Ui.Icon(folded ? CanvasIcons.Folded : CanvasIcons.Unfolded, _ink.Tertiary, 10, 2);
+        var chevron = Ui.Icon(folded ? Icons.Folded : Icons.Unfolded, _ink.Tertiary, 10, 2);
         chevron.Margin = new Thickness(0, 0, 7, 0);
         row.Children.Add(chevron);
         var label = Ui.Text(name, 12, _ink.Secondary, FontWeight.SemiBold);
@@ -540,14 +533,14 @@ sealed class ProjectsPane : Panel
     internal void HideProject(string folder)
     {
         _index.Hide(folder);
-        Toast(L.T("«{0}» ya no se ve en Proyectos ni en Canvas", ProjectName(folder)), PlanPanel.CheckIcon);
+        Toast(L.T("«{0}» ya no se ve en Proyectos ni en Canvas", ProjectName(folder)), Icons.Check);
     }
 
     /// <summary>Desvincula un plan: sale de la lista. El archivo no se toca.</summary>
     internal void HidePlan(PlanEntry entry)
     {
         _index.HidePlan(entry.Path);
-        Toast(L.T("«{0}» ya no se ve en la lista", entry.Name), PlanPanel.CheckIcon);
+        Toast(L.T("«{0}» ya no se ve en la lista", entry.Name), Icons.Check);
     }
 
     /// <summary>
@@ -572,7 +565,7 @@ sealed class ProjectsPane : Panel
         }
         _index.Forget(entry.Path);
         Drop(e => !string.Equals(e.Path, entry.Path, StringComparison.OrdinalIgnoreCase));
-        Toast(L.T("«{0}» va a la papelera", entry.Name), CanvasIcons.Trash);
+        Toast(L.T("«{0}» va a la papelera", entry.Name), Icons.Trash);
     }
 
     /// <summary>Saca de la lista lo que ya no va, enseguida, sin esperar a recorrer las carpetas.</summary>
@@ -774,7 +767,7 @@ sealed class ProjectsPane : Panel
         _barTitle = null;
         _barBranch = null;
         _barFaces = null;
-        bar.Children.Add(RoundButton(SideIcon, L.T("Ocultar o mostrar la lista"), () => ListToggled?.Invoke()));
+        bar.Children.Add(RoundButton(Icons.Side, L.T("Ocultar o mostrar la lista"), () => ListToggled?.Invoke()));
         if (entry is not null)
         {
             var title = Ui.Text(entry.Name, 16, _ink.Text, FontWeight.SemiBold, Ink.Display);
@@ -808,7 +801,7 @@ sealed class ProjectsPane : Panel
                 _find.Text = _taskQuery;
                 var findOpen = _taskQuery.Length > 0 || _findOpen;
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-                row.Children.Add(RoundButton(SearchIcon, L.T("Buscar en este plan"), () =>
+                row.Children.Add(RoundButton(Icons.Search, L.T("Buscar en este plan"), () =>
                 {
                     if (FindOpen) CloseFind();
                     else
@@ -836,7 +829,7 @@ sealed class ProjectsPane : Panel
                 Grid.SetColumn(_filterButton, 6);
                 bar.Children.Add(_filterButton);
                 var linked = LinkedCanvases.Count;
-                _canvasButton = RoundButton(CanvasIcons.Canvas, linked == 0 ? L.T("Canvas de este plan") : L.T("Canvas de este plan: {0}", linked), ShowCanvases, on: linked > 0);
+                _canvasButton = RoundButton(Icons.Canvas, linked == 0 ? L.T("Canvas de este plan") : L.T("Canvas de este plan: {0}", linked), ShowCanvases, on: linked > 0);
                 Grid.SetColumn(_canvasButton, 7);
                 bar.Children.Add(_canvasButton);
 
@@ -976,7 +969,7 @@ sealed class ProjectsPane : Panel
         try
         {
             await PlanPdf.SaveAsync(path, entry, _events, views);
-            Toast(L.T("Exportado"), PlanPanel.CheckIcon);
+            Toast(L.T("Exportado"), Icons.Check);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { Toast(ex.Message, PlanPanel.PlanAlertIcon); }
     }
@@ -1049,7 +1042,7 @@ sealed class ProjectsPane : Panel
 
     Control Empty()
     {
-        var mark = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(999), Background = PlanPanel.Translucent(_ink.Accent, 0.13), Child = Ui.Icon(SparkIcon, _ink.Accent, 24, 1.7) };
+        var mark = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(999), Background = PlanPanel.Translucent(_ink.Accent, 0.13), Child = Ui.Icon(Icons.Spark, _ink.Accent, 24, 1.7) };
         return new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 90), Children = { mark, Ui.Text(L.T("Pedirle un plan a la IA"), 14, _ink.Tertiary) } };
     }
 
@@ -1066,7 +1059,7 @@ sealed class ProjectsPane : Panel
             {
                 RoundButton(MinusIcon, L.T("Alejar"), () => _panel?.ZoomBy(-0.15), size: 28),
                 RoundButton(FitIcon, L.T("Ajustar"), () => _panel?.ZoomFit(), size: 28),
-                RoundButton(PlusIcon, L.T("Acercar"), () => _panel?.ZoomBy(0.15), size: 28),
+                RoundButton(Icons.Plus, L.T("Acercar"), () => _panel?.ZoomBy(0.15), size: 28),
             },
         };
     }
@@ -1082,13 +1075,13 @@ sealed class ProjectsPane : Panel
             e.Handled = true;
             SendAsk();
         };
-        var send = Ui.Press(Ui.Icon(SendIcon, Ink.On(_ink.Accent), 15, 2), SendAsk, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Enviar"));
+        var send = Ui.Press(Ui.Icon(Icons.Send, Ink.On(_ink.Accent), 15, 2), SendAsk, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Enviar"));
         send.Width = 32;
         send.Height = 32;
         send.CornerRadius = new CornerRadius(999);
         send.Background = _ink.Accent;
         ToolTip.SetTip(send, L.T("Enviar"));
-        var spark = Ui.Icon(SparkIcon, _ink.Accent, 15, 1.8);
+        var spark = Ui.Icon(Icons.Spark, _ink.Accent, 15, 1.8);
         spark.Margin = new Thickness(0, 0, 9, 0);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { spark } };
         Grid.SetColumn(_askBox, 1);
@@ -1179,7 +1172,7 @@ sealed class ProjectsPane : Panel
         var look = new (PlanState State, string Icon, IBrush Tint)[]
         {
             (PlanState.Pending, PlanPanel.WaitIcon, _ink.Secondary), (PlanState.Doing, PlanPanel.PlanClockIcon, _ink.Accent), (PlanState.Review, PlanPanel.ReviewIcon, _ink.Secondary),
-            (PlanState.Done, PlanPanel.CheckIcon, panel.Added), (PlanState.Blocked, PlanPanel.BlockedIcon, _ink.Warn),
+            (PlanState.Done, Icons.Check, panel.Added), (PlanState.Blocked, Icons.Blocked, _ink.Warn),
         };
         for (var i = 0; i < look.Length; i++)
         {
@@ -1207,7 +1200,7 @@ sealed class ProjectsPane : Panel
             facts.Children.Add(fact);
         }
         Fact(0, 0, PlanPanel.PlanCalendarIcon, PlanPanel.Day(task.Start), L.T("Empieza"));
-        Fact(0, 2, PlanPanel.TimelineIcon, task.Days == 1 ? L.T("1 día") : L.T("{0} días", task.Days), L.T("Dura"));
+        Fact(0, 2, Icons.PlanTimeline, task.Days == 1 ? L.T("1 día") : L.T("{0} días", task.Days), L.T("Dura"));
         if (task.Hours is not null || task.HoursSpent is not null)
             Fact(2, 0, PlanPanel.PlanClockIcon, $"{task.HoursSpent ?? 0:0.#}/{task.Hours ?? 0:0.#} h", L.T("Horas reales y estimadas"));
         if (task.Owner is { } owner) Fact(2, 2, ProjectIcon, owner, L.T("Responsable: {0}", owner));
@@ -1245,9 +1238,9 @@ sealed class ProjectsPane : Panel
             return group;
         }
         if (needs.Count > 0) stack.Children.Add(Links(BackIcon, L.T("Necesita"), needs));
-        if (waits.Count > 0) stack.Children.Add(Links(NextIcon, L.T("La esperan"), waits));
+        if (waits.Count > 0) stack.Children.Add(Links(Icons.ArrowRight, L.T("La esperan"), waits));
 
-        var close = RoundButton(CloseIcon, L.T("Cerrar"), () => { _taskId = null; RenderDrawer(); }, size: 30);
+        var close = RoundButton(Icons.Close, L.T("Cerrar"), () => { _taskId = null; RenderDrawer(); }, size: 30);
         var stageName = plan.Stages.FirstOrDefault(s => s.Id == task.Stage)?.Name ?? "";
         var label2 = Ui.Text(stageName, 12, _ink.Tertiary);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(18, 10, 10, 4), Children = { label2 } };
@@ -1358,7 +1351,7 @@ sealed class ProjectsPane : Panel
             e.Handled = true;
         };
         Draw();
-        var lens = Ui.Icon(SearchIcon, _ink.Tertiary, 17, 1.9);
+        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17, 1.9);
         lens.Margin = new Thickness(0, 0, 10, 0);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 13), Children = { lens } };
         Grid.SetColumn(query, 1);
@@ -1390,7 +1383,6 @@ sealed class ProjectsPane : Panel
     /// <summary>Para las pruebas: lo que ve la paleta.</summary>
     internal TextBox? PaletteQuery => _paletteQuery;
 
-    const string ReturnIcon = "M9,14 L4,9 L9,4 M4,9 H14 A6,6 0 0 1 14,21 H11";
 
     /// <summary>
     /// La carpeta del proyecto quedó en otra rama: cuál, si ya está en la principal (se averigua aparte) y un botón para
@@ -1407,12 +1399,12 @@ sealed class ProjectsPane : Panel
         var merged = Ui.Text("", 12, _ink.Warn);
         merged.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(merged);
-        var back = Ui.Press(Ui.Icon(ReturnIcon, _ink.Warn, 13, 1.9), async () =>
+        var back = Ui.Press(Ui.Icon(Icons.Undo, _ink.Warn, 13, 1.9), async () =>
         {
             var error = await SessionWorktrees.SwitchToDefaultAsync(folder, [global::Claupet.Account.DefaultDir]);
             Dispatcher.UIThread.Post(() =>
             {
-                Toast(error ?? L.T("La carpeta volvió a {0} y está al día.", main), ReturnIcon);
+                Toast(error ?? L.T("La carpeta volvió a {0} y está al día.", main), Icons.Undo);
                 if (error is null) RenderBar();
             });
         }, (b, on) => b.Background = on ? PlanPanel.Translucent(_ink.Warn, 0.18) : Brushes.Transparent, L.T("Volver a {0}", main));

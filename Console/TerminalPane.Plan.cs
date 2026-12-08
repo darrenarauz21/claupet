@@ -23,9 +23,6 @@ sealed partial class TerminalPane
     readonly Dictionary<string, string> _planViews = new(StringComparer.OrdinalIgnoreCase);
 
     // Íconos de 24×24 (trazo), como los del resto de la Terminal.
-    const string PlanSummaryIcon = "M5,20 V12 M12,20 V5 M19,20 V15";
-    const string PlanBoardIcon = "M4,5 H8 V19 H4 Z M10,5 H14 V14 H10 Z M16,5 H20 V10 H16 Z";
-    const string PlanTimelineIcon = "M4,7 H11 M8,12 H16 M13,17 H20";
     const string PlanJsonIcon = "M9,4 C7,4 7,6 7,8 C7,10 6,12 4,12 C6,12 7,14 7,16 C7,18 7,20 9,20 M15,4 C17,4 17,6 17,8 C17,10 18,12 20,12 C18,12 17,14 17,16 C17,18 17,20 15,20";
     const double SegWidth = 34, SegHeight = 26;
 
@@ -102,7 +99,7 @@ sealed partial class TerminalPane
         if (changed is not null) panel.Fresh.UnionWith(changed);
         var views = new (string Id, string Icon, string Name)[]
         {
-            ("resumen", PlanSummaryIcon, L.T("Resumen")), ("tablero", PlanBoardIcon, L.T("Tablero")), ("cronograma", PlanTimelineIcon, L.T("Cronograma")),
+            ("resumen", Icons.PlanSummary, L.T("Resumen")), ("tablero", Icons.PlanBoard, L.T("Tablero")), ("cronograma", Icons.PlanTimeline, L.T("Cronograma")),
             ("diagrama", PlanPanel.GraphIcon, L.T("Diagrama")),
         };
         var selected = _planViews.TryGetValue(path, out var saved) ? saved : "resumen";

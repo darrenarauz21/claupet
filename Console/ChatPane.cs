@@ -29,15 +29,9 @@ sealed class ChatPane : Grid
 
     // Los íconos, en un cuadro de 24 (los del diseño).
     const string CloudIcon = "M7,18 H17 A4,4 0 0 0 17.6,10.04 A6,6 0 0 0 6.1,9.2 A4.5,4.5 0 0 0 7,18 Z";
-    const string ChevronIcon = "M6,9 L12,15 L18,9";
     const string SpeakerIcon = "M4,9 V15 H8 L13,19 V5 L8,9 H4 Z M16.5,8.5 A5,5 0 0 1 16.5,15.5";
     const string AttachIcon = "M20,11.5 L12.5,19 A5,5 0 0 1 5.5,12 L13,4.5 A3.5,3.5 0 0 1 18,9.5 L10.5,17 A2,2 0 0 1 7.5,14 L14.5,7";
-    const string MicIcon = "M9,6 A3,3 0 0 1 15,6 V11 A3,3 0 0 1 9,11 Z M5,11 A7,7 0 0 0 19,11 M12,18 V21";
-    const string SendIcon = "M12,19 V5 M6,11 L12,5 L18,11";
-    const string CopyIcon = "M9,9 H18 A1,1 0 0 1 19,10 V19 A1,1 0 0 1 18,20 H9 A1,1 0 0 1 8,19 V10 A1,1 0 0 1 9,9 Z M5,15 V5 A1,1 0 0 1 6,4 H15";
-    const string CheckIcon = "M5,12.5 L10,17.5 L19,7";
     public const string TrashIcon = "M4.5,7 H19.5 M9.5,7 V5 A1,1 0 0 1 10.5,4 H13.5 A1,1 0 0 1 14.5,5 V7 M6.5,7 L7.5,19 A1,1 0 0 0 8.5,20 H15.5 A1,1 0 0 0 16.5,19 L17.5,7 M10.5,11 V16 M13.5,11 V16";
-    const string StopIcon = "M8.5,7 H15.5 A1.5,1.5 0 0 1 17,8.5 V15.5 A1.5,1.5 0 0 1 15.5,17 H8.5 A1.5,1.5 0 0 1 7,15.5 V8.5 A1.5,1.5 0 0 1 8.5,7 Z";
 
     readonly List<(ChatTurn Turn, Control View)> _turns = [];
     readonly StackPanel _messages = new() { Spacing = 22, MaxWidth = Column };
@@ -236,7 +230,7 @@ sealed class ChatPane : Grid
         var pill = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         pill.Children.Add(Ui.Icon(CloudIcon, _ink.Secondary, 14, 1.8));
         pill.Children.Add(_model);
-        pill.Children.Add(Ui.Icon(ChevronIcon, _ink.Secondary, 12, 2));
+        pill.Children.Add(Ui.Icon(Icons.Unfolded, _ink.Secondary, 12, 2));
         _modelPill = Ui.Press(pill, () => Act("imodel"), (b, on) => b.Background = on ? _ink.Track : _ink.Pill, L.T("Cambiar de modelo"));
         _modelPill.Background = _ink.Pill;
         _modelPill.Height = 32;
@@ -397,14 +391,14 @@ sealed class ChatPane : Grid
         header.Children.Add(Ui.Text(LanguageName(segment.Language), 12.5, _ink.Tertiary));
         // Copiar con su ícono; al tocarlo, un visto un momento (y «Copiado» en la descripción).
         Border? copy = null;
-        copy = Ui.Press(Ui.Icon(CopyIcon, _ink.Secondary, 15, 1.8), () =>
+        copy = Ui.Press(Ui.Icon(Icons.CopyText, _ink.Secondary, 15, 1.8), () =>
         {
             _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(segment.Text);
-            copy!.Child = Ui.Icon(CheckIcon, _ink.Accent, 15, 2.2);
+            copy!.Child = Ui.Icon(Icons.Check, _ink.Accent, 15, 2.2);
             ToolTip.SetTip(copy, L.T("Copiado"));
             DispatcherTimer.RunOnce(() =>
             {
-                copy.Child = Ui.Icon(CopyIcon, _ink.Secondary, 15, 1.8);
+                copy.Child = Ui.Icon(Icons.CopyText, _ink.Secondary, 15, 1.8);
                 ToolTip.SetTip(copy, L.T("Copiar"));
             }, TimeSpan.FromMilliseconds(1500));
         }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Copiar"));
@@ -574,7 +568,7 @@ sealed class ChatPane : Grid
         // Adjuntar (el asistente lee los archivos) y hablar (la voz de la bandeja: lo oído queda en la caja).
         var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
         tools.Children.Add(Round(AttachIcon, L.T("Adjuntar archivos"), () => _ = PickFilesAsync()));
-        _mic = Round(MicIcon, L.T("Hablar"), () => Ask(ConsoleLink.ChatMic));
+        _mic = Round(Icons.Mic, L.T("Hablar"), () => Ask(ConsoleLink.ChatMic));
         Grid.SetColumn(_mic, 1);
         tools.Children.Add(_mic);
         _hint = Ui.Text(SendHint, 12, _ink.Tertiary);
@@ -582,7 +576,7 @@ sealed class ChatPane : Grid
         _hint.Margin = new Thickness(10, 0, 10, 0);
         Grid.SetColumn(_hint, 2);
         tools.Children.Add(_hint);
-        _send = Ui.Press(Ui.Icon(SendIcon, Brushes.Black, 16, 2.2), Submit, null, L.T("Enviar"));
+        _send = Ui.Press(Ui.Icon(Icons.Send, Brushes.Black, 16, 2.2), Submit, null, L.T("Enviar"));
         _send.Width = 36;
         _send.Height = 36;
         _send.CornerRadius = new CornerRadius(999);
@@ -613,7 +607,7 @@ sealed class ChatPane : Grid
     /// <summary>Mientras responde, el botón de enviar pasa a detener.</summary>
     void PaintSend(bool asking)
     {
-        _send.Child = asking ? Ui.Icon(StopIcon, Brushes.Black, 16, 0, fill: true) : Ui.Icon(SendIcon, Brushes.Black, 16, 2.2);
+        _send.Child = asking ? Ui.Icon(Icons.Stop, Brushes.Black, 16, 0, fill: true) : Ui.Icon(Icons.Send, Brushes.Black, 16, 2.2);
         ToolTip.SetTip(_send, asking ? L.T("Detener") : L.T("Enviar"));
         Ui.AutomationName(_send, asking ? L.T("Detener") : L.T("Enviar"));
     }
@@ -765,7 +759,7 @@ sealed class ChatPane : Grid
         _listening = on;
         _mic.Tag = on;
         _mic.Background = on ? _ink.Pill : Brushes.Transparent;
-        _mic.Child = Ui.Icon(MicIcon, on ? _ink.Accent : _ink.Secondary, 17, 1.7);
+        _mic.Child = Ui.Icon(Icons.Mic, on ? _ink.Accent : _ink.Secondary, 17, 1.7);
         ToolTip.SetTip(_mic, on ? L.T("Terminar") : L.T("Hablar"));
         _hint.Text = note ?? SendHint;
         _hint.Foreground = on ? _ink.Accent : note is null ? _ink.Tertiary : _ink.Secondary;

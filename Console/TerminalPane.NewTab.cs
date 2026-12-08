@@ -119,7 +119,7 @@ sealed partial class TerminalPane
         }
         PaintPlace();
         var placeRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var placeIcon = Ui.Icon(FolderIcon, _ink.Accent, 16, 1.8);
+        var placeIcon = Ui.Icon(Icons.FileFolder, _ink.Accent, 16, 1.8);
         placeIcon.Margin = new Thickness(0, 0, 10, 0);
         placeRow.Children.Add(placeIcon);
         var placeText = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
@@ -408,8 +408,8 @@ sealed partial class TerminalPane
             }
             foreach (var folder in folders) page.Children.Add(ProjectRow(folder, string.Equals(folder, where, StringComparison.OrdinalIgnoreCase), () => Chosen(folder)));
             page.Children.Add(MenuRule());
-            page.Children.Add(BrowseRow(FolderIcon, L.T("Buscar una carpeta…"), () => Browse(file: false)));
-            page.Children.Add(BrowseRow(FileIcon, L.T("Buscar un archivo del proyecto…"), () => Browse(file: true)));
+            page.Children.Add(BrowseRow(Icons.FileFolder, L.T("Buscar una carpeta…"), () => Browse(file: false)));
+            page.Children.Add(BrowseRow(Icons.File, L.T("Buscar un archivo del proyecto…"), () => Browse(file: true)));
             scroller.Content = page;
             back.Focus();
         }
@@ -528,7 +528,7 @@ sealed partial class TerminalPane
         row.Children.Add(text);
         if (selected)
         {
-            var check = Ui.Icon(CheckIcon, _ink.Accent, 14, 2.2);
+            var check = Ui.Icon(Icons.Check, _ink.Accent, 14, 2.2);
             check.Margin = new Thickness(10, 0, 0, 0);
             Grid.SetColumn(check, 1);
             row.Children.Add(check);
@@ -634,7 +634,7 @@ sealed partial class TerminalPane
         about.TextAlignment = TextAlignment.Center;
         panel.Children.Add(about);
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-        content.Children.Add(Ui.Icon(PlusIcon, Ink.On(_ink.Accent), 13, 2.2));
+        content.Children.Add(Ui.Icon(Icons.Plus, Ink.On(_ink.Accent), 13, 2.2));
         content.Children.Add(Ui.Text(L.T("Nueva pestaña"), 13, Ink.On(_ink.Accent), FontWeight.SemiBold));
         Border? button = null;
         button = Ui.Press(content, () => ShowNew(null, button), (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Nueva pestaña"));

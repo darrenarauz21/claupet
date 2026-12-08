@@ -157,10 +157,10 @@ sealed partial class PlanPanel
         var ready = PlanGraph.Ready(plan, task);
         var (icon, tint, tip) = task.State switch
         {
-            PlanState.Done => (CheckIcon, Added, L.T("Hecho")),
+            PlanState.Done => (Icons.Check, Added, L.T("Hecho")),
             PlanState.Doing => (PlanPlayIcon, _ink.Accent, L.T("En curso")),
             PlanState.Review => (ReviewIcon, _ink.Accent, L.T("Revisión")),
-            PlanState.Blocked => (BlockedIcon, _ink.Warn, L.T("Bloqueado")),
+            PlanState.Blocked => (Icons.Blocked, _ink.Warn, L.T("Bloqueado")),
             _ when ready => (PlanPlayIcon, _ink.Secondary, L.T("Se puede empezar")),
             _ => (WaitIcon, _ink.Tertiary, L.T("Esperando lo anterior")),
         };

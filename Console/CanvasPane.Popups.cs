@@ -51,7 +51,7 @@ sealed partial class CanvasPane
         }
         else
         {
-            row.Children.Add(Ui.Icon(CanvasIcons.Warn, _ink.Warn, 15));
+            row.Children.Add(Ui.Icon(Icons.Warn, _ink.Warn, 15));
             _chipName = Ui.Text(System.IO.Path.GetFileName(path), 12.5, _ink.Tertiary);
             row.Children.Add(_chipName);
             Border? self = null;
@@ -179,15 +179,15 @@ sealed partial class CanvasPane
     {
         var items = new (string Kind, string? View, string Icon, string Name)[]
         {
-            (CanvasKinds.Markdown, null, CanvasIcons.Text, L.T("Texto")),
-            (CanvasKinds.Code, null, CanvasIcons.Code, L.T("Código")),
-            (CanvasKinds.Html, null, CanvasIcons.Html, "HTML"),
-            (CanvasKinds.Diagram, null, CanvasIcons.Diagram, L.T("Diagrama")),
-            (CanvasKinds.Svg, null, CanvasIcons.Svg, "SVG"),
-            (CanvasKinds.Data, "table", CanvasIcons.Json, L.T("Datos")),
-            (CanvasKinds.Data, "chart", CanvasIcons.Chart, L.T("Gráfico")),
-            (CanvasKinds.Image, null, CanvasIcons.Image, L.T("Imagen")),
-            (CanvasKinds.Plan, null, CanvasIcons.PlanTimeline, L.T("Plan")),
+            (CanvasKinds.Markdown, null, Icons.Text, L.T("Texto")),
+            (CanvasKinds.Code, null, Icons.Code, L.T("Código")),
+            (CanvasKinds.Html, null, Icons.Html, "HTML"),
+            (CanvasKinds.Diagram, null, Icons.Diagram, L.T("Diagrama")),
+            (CanvasKinds.Svg, null, Icons.Svg, "SVG"),
+            (CanvasKinds.Data, "table", Icons.Json, L.T("Datos")),
+            (CanvasKinds.Data, "chart", Icons.Chart, L.T("Gráfico")),
+            (CanvasKinds.Image, null, Icons.Image, L.T("Imagen")),
+            (CanvasKinds.Plan, null, Icons.PlanTimeline, L.T("Plan")),
         };
         var grid = new UniformGrid { Columns = 4 };
         foreach (var (kind, view, icon, name) in items)
@@ -215,7 +215,7 @@ sealed partial class CanvasPane
             BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 13.5, VerticalContentAlignment = VerticalAlignment.Center,
         };
         Plain(box);
-        var go = IconButton(CanvasIcons.Spark, L.T("Pedir"), () => { ClosePopover(); Ask(section, box.Text ?? ""); }, size: 30, glyph: 15);
+        var go = IconButton(Icons.Spark, L.T("Pedir"), () => { ClosePopover(); Ask(section, box.Text ?? ""); }, size: 30, glyph: 15);
         go.Background = _ink.Accent;
         go.Tag = "solid";
         ((Avalonia.Controls.Shapes.Path)((Viewbox)go.Child!).Child!).Stroke = Ink.On(_ink.Accent);
@@ -294,7 +294,7 @@ sealed partial class CanvasPane
             Draw();
             Render(keepScroll: true);
         }
-        var send = IconButton(CanvasIcons.Send, L.T("Enviar"), Send, size: 30, glyph: 15);
+        var send = IconButton(Icons.Send, L.T("Enviar"), Send, size: 30, glyph: 15);
         send.Background = _ink.Accent;
         send.Tag = "solid";
         ((Avalonia.Controls.Shapes.Path)((Viewbox)send.Child!).Child!).Stroke = Ink.On(_ink.Accent);
@@ -303,10 +303,10 @@ sealed partial class CanvasPane
         actions.Children.Add(Field(box, send));
         if (_doc?.Comments.Any(c => c.SectionId == section.Id && !c.Resolved) == true)
         {
-            var resolve = IconButton(CanvasIcons.Check, L.T("Resolver"), () =>
+            var resolve = IconButton(Icons.Check, L.T("Resolver"), () =>
             {
                 var ops = _doc!.Comments.Where(c => c.SectionId == section.Id && !c.Resolved && c.ParentId is null).Select(c => new CanvasOp("resolve", Id: c.Id)).ToArray();
-                if (ops.Length > 0 && Apply(ops)) { ClosePopover(); Render(keepScroll: true); Toast(L.T("Resuelto"), CanvasIcons.Check); }
+                if (ops.Length > 0 && Apply(ops)) { ClosePopover(); Render(keepScroll: true); Toast(L.T("Resuelto"), Icons.Check); }
             }, size: 36, glyph: 16);
             resolve.Background = new SolidColorBrush(Color.Parse("#3F8F5A"));
             resolve.Tag = "solid";
@@ -346,12 +346,12 @@ sealed partial class CanvasPane
     {
         var index = doc.Sections.IndexOf(section);
         var items = new List<(string, string, Action, bool)>();
-        if (index > 0) items.Add((CanvasIcons.Up, L.T("Subir"), () => { if (Apply(new CanvasOp("move", Id: section.Id, After: index >= 2 ? doc.Sections[index - 2].Id : "start"))) Render(keepScroll: true); }, false));
-        if (index < doc.Sections.Count - 1) items.Add((CanvasIcons.Down, L.T("Bajar"), () => { if (Apply(new CanvasOp("move", Id: section.Id, After: doc.Sections[index + 1].Id))) Render(keepScroll: true); }, false));
-        items.Add((CanvasIcons.Copy, L.T("Copiar"), () => { _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(section.Content); Toast(L.T("Copiado"), CanvasIcons.Copy); }, false));
+        if (index > 0) items.Add((Icons.Up, L.T("Subir"), () => { if (Apply(new CanvasOp("move", Id: section.Id, After: index >= 2 ? doc.Sections[index - 2].Id : "start"))) Render(keepScroll: true); }, false));
+        if (index < doc.Sections.Count - 1) items.Add((Icons.Down, L.T("Bajar"), () => { if (Apply(new CanvasOp("move", Id: section.Id, After: doc.Sections[index + 1].Id))) Render(keepScroll: true); }, false));
+        items.Add((Icons.Copy, L.T("Copiar"), () => { _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(section.Content); Toast(L.T("Copiado"), Icons.Copy); }, false));
         if (section.Kind is CanvasKinds.Html or CanvasKinds.Svg or CanvasKinds.Diagram)
-            items.Add((CanvasIcons.Play, L.T("Ver en el navegador"), () => Preview(doc, section), false));
-        items.Add((CanvasIcons.Trash, L.T("Borrar"), () =>
+            items.Add((Icons.Play, L.T("Ver en el navegador"), () => Preview(doc, section), false));
+        items.Add((Icons.Trash, L.T("Borrar"), () =>
         {
             if (_editing == section.Id) CancelEditing();
             if (FindBlock(section.Id) is { } block)
@@ -361,7 +361,7 @@ sealed partial class CanvasPane
             }
             DispatcherTimer.RunOnce(() =>
             {
-                if (Apply(new CanvasOp("delete", Id: section.Id))) { Render(keepScroll: true); Toast(L.T("Borrada"), CanvasIcons.Undo); }
+                if (Apply(new CanvasOp("delete", Id: section.Id))) { Render(keepScroll: true); Toast(L.T("Borrada"), Icons.Undo); }
             }, TimeSpan.FromMilliseconds(220));
         }, true));
         Menu(anchor, items);
@@ -373,12 +373,12 @@ sealed partial class CanvasPane
         // Con su nombre: seis íconos de documento parecidos no se distinguen sin pasar el mouse por cada uno.
         Menu(anchor,
         [
-            (CanvasIcons.Pdf, "PDF", () => _ = SaveAsAsync(doc, "pdf"), false),
-            (CanvasIcons.Docx, "Word", () => _ = SaveAsAsync(doc, "docx"), false),
-            (CanvasIcons.Text, "Markdown", () => _ = SaveAsAsync(doc, "markdown"), false),
-            (CanvasIcons.Html, L.T("Página HTML"), () => _ = SaveAsAsync(doc, "html"), false),
-            (CanvasIcons.Json, "JSON", () => _ = SaveAsAsync(doc, "json"), false),
-            (CanvasIcons.Copy, L.T("Copiar como Markdown"), () => CopyMarkdown(doc), false),
+            (Icons.Pdf, "PDF", () => _ = SaveAsAsync(doc, "pdf"), false),
+            (Icons.Docx, "Word", () => _ = SaveAsAsync(doc, "docx"), false),
+            (Icons.Text, "Markdown", () => _ = SaveAsAsync(doc, "markdown"), false),
+            (Icons.Html, L.T("Página HTML"), () => _ = SaveAsAsync(doc, "html"), false),
+            (Icons.Json, "JSON", () => _ = SaveAsAsync(doc, "json"), false),
+            (Icons.Copy, L.T("Copiar como Markdown"), () => CopyMarkdown(doc), false),
         ]);
     }
 
@@ -386,7 +386,7 @@ sealed partial class CanvasPane
     {
         SaveEditing();
         _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(CanvasExport.Markdown(_doc ?? doc));
-        Toast(L.T("Copiado"), CanvasIcons.Copy);
+        Toast(L.T("Copiado"), Icons.Copy);
     }
 
     void MoreMenu(Control anchor)
@@ -394,22 +394,22 @@ sealed partial class CanvasPane
         if (_doc is not { } doc) return;
         Menu(anchor,
         [
-            (CanvasIcons.Plus, L.T("Canvas nuevo"), New, false),
-            (CanvasIcons.Link, L.T("Usar desde otras apps"), CopyConfig, false),
-            (CanvasIcons.Folder, L.T("Abrir la carpeta"), () => Shell.Open(_store.Root), false),
-            (CanvasIcons.Trash, L.T("Borrar el canvas"), () => ConfirmDelete(anchor, doc), true),
+            (Icons.Plus, L.T("Canvas nuevo"), New, false),
+            (Icons.Link, L.T("Usar desde otras apps"), CopyConfig, false),
+            (Icons.Folder, L.T("Abrir la carpeta"), () => Shell.Open(_store.Root), false),
+            (Icons.Trash, L.T("Borrar el canvas"), () => ConfirmDelete(anchor, doc), true),
         ]);
     }
 
     void ConfirmDelete(Control anchor, CanvasDoc doc) => Menu(anchor,
     [
-        (CanvasIcons.Trash, L.T("Sí, borrar «{0}»", doc.Title), () =>
+        (Icons.Trash, L.T("Sí, borrar «{0}»", doc.Title), () =>
         {
             // Si otro (un agente) lo tiene ocupado o el archivo no se deja mover, se avisa y no se pierde nada.
             try { _store.Delete(doc.Id); }
             catch (Exception ex) when (ex is CanvasException or IOException or UnauthorizedAccessException)
             {
-                Toast(ex is CanvasException ? ex.Message : L.T("No se pudo borrar: {0}", ex.Message), CanvasIcons.Warn);
+                Toast(ex is CanvasException ? ex.Message : L.T("No se pudo borrar: {0}", ex.Message), Icons.Warn);
                 return;
             }
             CancelEditing();
@@ -420,7 +420,7 @@ sealed partial class CanvasPane
             Render();
             ListChanged?.Invoke();
             var id = doc.Id;
-            Toast(L.T("«{0}» va a la papelera", doc.Title), CanvasIcons.Trash, (L.T("Deshacer"), () => Undelete(id)));
+            Toast(L.T("«{0}» va a la papelera", doc.Title), Icons.Trash, (L.T("Deshacer"), () => Undelete(id)));
         }, true),
     ]);
 
@@ -431,17 +431,17 @@ sealed partial class CanvasPane
         {
             if (!_store.Undelete(id))
             {
-                Toast(L.T("Ya no se puede deshacer"), CanvasIcons.Warn);
+                Toast(L.T("Ya no se puede deshacer"), Icons.Warn);
                 return;
             }
         }
         catch (Exception ex) when (ex is CanvasException or IOException or UnauthorizedAccessException)
         {
-            Toast(ex is CanvasException ? ex.Message : L.T("No se pudo deshacer: {0}", ex.Message), CanvasIcons.Warn);
+            Toast(ex is CanvasException ? ex.Message : L.T("No se pudo deshacer: {0}", ex.Message), Icons.Warn);
             return;
         }
         Show(id);
-        Toast(L.T("Canvas recuperado"), CanvasIcons.Undo);
+        Toast(L.T("Canvas recuperado"), Icons.Undo);
     }
 
     // ── Ctrl+K ──────────────────────────────────────────────────────────────────────────
@@ -451,38 +451,38 @@ sealed partial class CanvasPane
     {
         var commands = new List<(string Icon, string Name, string? Keys, Action Run)>
         {
-            (CanvasIcons.Plus, L.T("Canvas nuevo"), "Ctrl+N", New),
+            (Icons.Plus, L.T("Canvas nuevo"), "Ctrl+N", New),
         };
         if (_doc is { } doc)
         {
             var end = doc.Sections.Count == 0 ? "start" : doc.Sections[^1].Id;
-            commands.Add((CanvasIcons.Spark, L.T("Pedir a la IA"), "Ctrl+J", () => AskPopup(_bar, null)));
+            commands.Add((Icons.Spark, L.T("Pedir a la IA"), "Ctrl+J", () => AskPopup(_bar, null)));
             foreach (var (kind, view, icon, name) in new (string, string?, string, string)[]
             {
-                (CanvasKinds.Markdown, null, CanvasIcons.Text, L.T("Texto")), (CanvasKinds.Code, null, CanvasIcons.Code, L.T("Código")),
-                (CanvasKinds.Html, null, CanvasIcons.Html, "HTML"), (CanvasKinds.Diagram, null, CanvasIcons.Diagram, L.T("Diagrama")),
-                (CanvasKinds.Data, "chart", CanvasIcons.Chart, L.T("Gráfico")), (CanvasKinds.Data, "table", CanvasIcons.Json, L.T("Datos")),
-                (CanvasKinds.Svg, null, CanvasIcons.Svg, "SVG"), (CanvasKinds.Image, null, CanvasIcons.Image, L.T("Imagen")),
-                (CanvasKinds.Plan, null, CanvasIcons.PlanTimeline, L.T("Plan")),
+                (CanvasKinds.Markdown, null, Icons.Text, L.T("Texto")), (CanvasKinds.Code, null, Icons.Code, L.T("Código")),
+                (CanvasKinds.Html, null, Icons.Html, "HTML"), (CanvasKinds.Diagram, null, Icons.Diagram, L.T("Diagrama")),
+                (CanvasKinds.Data, "chart", Icons.Chart, L.T("Gráfico")), (CanvasKinds.Data, "table", Icons.Json, L.T("Datos")),
+                (CanvasKinds.Svg, null, Icons.Svg, "SVG"), (CanvasKinds.Image, null, Icons.Image, L.T("Imagen")),
+                (CanvasKinds.Plan, null, Icons.PlanTimeline, L.T("Plan")),
             })
                 commands.Add((icon, "+ " + name, null, () => AddSection(kind, end, view)));
-            commands.Add((CanvasIcons.History, L.T("Versiones"), null, ToggleHistory));
-            commands.Add((CanvasIcons.Play, L.T("Ver en el navegador"), null, () => Preview(doc, null)));
-            commands.Add((CanvasIcons.Pdf, L.T("Exportar a PDF"), null, () => _ = SaveAsAsync(doc, "pdf")));
-            commands.Add((CanvasIcons.Docx, L.T("Exportar a Word"), null, () => _ = SaveAsAsync(doc, "docx")));
-            commands.Add((CanvasIcons.Copy, L.T("Copiar como Markdown"), null, () => CopyMarkdown(doc)));
+            commands.Add((Icons.History, L.T("Versiones"), null, ToggleHistory));
+            commands.Add((Icons.Play, L.T("Ver en el navegador"), null, () => Preview(doc, null)));
+            commands.Add((Icons.Pdf, L.T("Exportar a PDF"), null, () => _ = SaveAsAsync(doc, "pdf")));
+            commands.Add((Icons.Docx, L.T("Exportar a Word"), null, () => _ = SaveAsAsync(doc, "docx")));
+            commands.Add((Icons.Copy, L.T("Copiar como Markdown"), null, () => CopyMarkdown(doc)));
         }
         foreach (var summary in _list.Take(8))
         {
             var id = summary.Id;
-            commands.Add((CanvasIcons.Canvas, summary.Title, null, () => Select(id)));
+            commands.Add((Icons.Canvas, summary.Title, null, () => Select(id)));
         }
 
         var stack = new StackPanel { Width = 480 };
         var query = new TextBox { Watermark = L.T("Buscar o insertar…"), BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 15, VerticalContentAlignment = VerticalAlignment.Center };
         Plain(query);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(10, 6, 10, 8) };
-        var lens = Ui.Icon(CanvasIcons.Search, _ink.Tertiary, 17);
+        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17);
         lens.Margin = new Thickness(0, 0, 8, 0);
         head.Children.Add(lens);
         Grid.SetColumn(query, 1);

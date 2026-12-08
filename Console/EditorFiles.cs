@@ -56,15 +56,9 @@ sealed partial class EditorFiles
 {
     public const double Width = 264;
 
-    internal const string FolderIcon = "M3.5,7 A2,2 0 0 1 5.5,5 H9.5 L11.5,7 H18.5 A2,2 0 0 1 20.5,9 V17 A2,2 0 0 1 18.5,19 H5.5 A2,2 0 0 1 3.5,17 Z";
-    internal const string FileIcon = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M14,3 V8 H19";
     const string NewFileIcon = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M12.5,11 V17 M9.5,14 H15.5";
-    const string NewFolderIcon = FolderIcon + " M12,10 V16 M9,13 H15";
-    const string CollapseIcon = "M7,9 L12,4 L17,9 M7,15 L12,20 L17,15";
+    const string NewFolderIcon = Icons.FileFolder + " M12,10 V16 M9,13 H15";
     const string EyeIcon = "M2.5,12 C5,7 8.5,5 12,5 S19,7 21.5,12 C19,17 15.5,19 12,19 S5,17 2.5,12 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z";
-    const string SearchIcon = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20";
-    const string BranchIcon = "M6,3.8 A2.2,2.2 0 1 0 6.01,3.8 Z M6,15.8 A2.2,2.2 0 1 0 6.01,15.8 Z M18,5.8 A2.2,2.2 0 1 0 18.01,5.8 Z M6,8.2 V15.8 M18,10.2 C18,14.2 12,13.2 7,16.2";
-    const string ChevronIcon = "M9,6 L15,12 L9,18";
 
     /// <summary>Se eligió un archivo: abrirlo (y, si viene, ir a esa línea).</summary>
     public event Action<string, int?>? OpenRequested;
@@ -321,8 +315,8 @@ sealed partial class EditorFiles
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         var seg = new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(999), Padding = new Thickness(2) };
         var segs = new StackPanel { Orientation = Orientation.Horizontal };
-        segs.Children.Add(Segment(FolderIcon, L.T("Archivos · Ctrl+Mayús+E"), !_searchMode, () => ShowFiles()));
-        segs.Children.Add(Segment(SearchIcon, L.T("Buscar en los archivos · Ctrl+Mayús+F"), _searchMode, () => ShowSearch()));
+        segs.Children.Add(Segment(Icons.FileFolder, L.T("Archivos · Ctrl+Mayús+E"), !_searchMode, () => ShowFiles()));
+        segs.Children.Add(Segment(Icons.Search, L.T("Buscar en los archivos · Ctrl+Mayús+F"), _searchMode, () => ShowSearch()));
         seg.Child = segs;
         top.Children.Add(seg);
         if (!_searchMode && _root is not null)
@@ -330,7 +324,7 @@ sealed partial class EditorFiles
             var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
             tools.Children.Add(Tool(NewFileIcon, L.T("Archivo nuevo"), () => StartNew(folder: false)));
             tools.Children.Add(Tool(NewFolderIcon, L.T("Carpeta nueva"), () => StartNew(folder: true)));
-            tools.Children.Add(Tool(CollapseIcon, L.T("Plegar todo"), CollapseAll));
+            tools.Children.Add(Tool(Icons.UpDown, L.T("Plegar todo"), CollapseAll));
             tools.Children.Add(Tool(EyeIcon, _state.ShowIgnored ? L.T("Ocultar lo ignorado por .gitignore") : L.T("Mostrar lo ignorado por .gitignore"), ToggleIgnored, on: _state.ShowIgnored));
             Grid.SetColumn(tools, 2);
             top.Children.Add(tools);
@@ -344,7 +338,7 @@ sealed partial class EditorFiles
     Control ProjectRow()
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        row.Children.Add(Ui.Icon(FolderIcon, _ink.Secondary, 15));
+        row.Children.Add(Ui.Icon(Icons.FileFolder, _ink.Secondary, 15));
         var name = Ui.Text(_root is null ? L.T("Elegir una carpeta…") : Path.GetFileName(_root), 13.5, _root is null ? _ink.Secondary : _ink.Text,
             _root is null ? FontWeight.Normal : FontWeight.SemiBold);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -354,7 +348,7 @@ sealed partial class EditorFiles
         if (_branch is { } branch)
         {
             var b = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            b.Children.Add(Ui.Icon(BranchIcon, _ink.Tertiary, 12));
+            b.Children.Add(Ui.Icon(Icons.Branch, _ink.Tertiary, 12));
             var text = Ui.Text(branch, 11.5, _ink.Tertiary);
             text.MaxWidth = 120;
             text.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -420,7 +414,7 @@ sealed partial class EditorFiles
             foreach (var project in (Projects?.Invoke() ?? []).Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).Take(10))
             {
                 var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                line.Children.Add(Ui.Icon(FolderIcon, _ink.Tertiary, 15));
+                line.Children.Add(Ui.Icon(Icons.FileFolder, _ink.Tertiary, 15));
                 line.Children.Add(Ui.Text(Path.GetFileName(Path.TrimEndingDirectorySeparator(project)), 13, _ink.Secondary));
                 var chosen = project;
                 var row = Ui.Press(line, () => SetRoot(chosen), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, project);
@@ -471,7 +465,7 @@ sealed partial class EditorFiles
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("14,Auto,*,Auto"), Height = 26 };
         if (entry.Folder)
         {
-            var chevron = Ui.Icon(ChevronIcon, _ink.Tertiary, 12);
+            var chevron = Ui.Icon(Icons.Folded, _ink.Tertiary, 12);
             if (_expanded.Contains(entry.Path)) chevron.RenderTransform = new RotateTransform(90);
             grid.Children.Add(chevron);
         }

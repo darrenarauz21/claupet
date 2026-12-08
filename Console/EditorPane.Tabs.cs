@@ -80,7 +80,7 @@ sealed partial class EditorPane
         // El punto de «sin guardar» y la × comparten lugar: al pasar el puntero, la ×.
         var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = _ink.Accent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(dot, L.T("Sin guardar"));
-        var close = Ui.Press(Ui.Icon(CloseIcon, _ink.Secondary, 12), () => Close(doc), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Cerrar · Ctrl+W"));
+        var close = Ui.Press(Ui.Icon(Icons.Cross, _ink.Secondary, 12), () => Close(doc), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Cerrar · Ctrl+W"));
         close.Width = 18;
         close.Height = 18;
         close.CornerRadius = new CornerRadius(999);
@@ -334,7 +334,7 @@ sealed partial class EditorPane
         icons.Children.Add(Small(RenameIcon, L.T("Cambiar el nombre"), () => FillGroup(group, rename: true), 14));
         icons.Children.Add(Small(PaletteIcon, L.T("Color"), () => colors.IsVisible = !colors.IsVisible, 14));
         icons.Children.Add(Small(UngroupIcon, L.T("Desagrupar"), () => Dissolve(group), 14));
-        icons.Children.Add(Small(CloseIcon, L.T("Cerrar el grupo"), () => CloseGroup(group), 14));
+        icons.Children.Add(Small(Icons.Cross, L.T("Cerrar el grupo"), () => CloseGroup(group), 14));
         Grid.SetColumn(icons, 2);
         head.Children.Add(icons);
         stack.Children.Add(head);
@@ -379,7 +379,7 @@ sealed partial class EditorPane
             grid.Children.Add(dot);
         }
         var out_ = Small(OutIcon, L.T("Sacar del grupo"), () => Ungroup(doc), 14);
-        var close = Small(CloseIcon, L.T("Cerrar · Ctrl+W"), () => Close(doc), 13);
+        var close = Small(Icons.Cross, L.T("Cerrar · Ctrl+W"), () => Close(doc), 13);
         out_.Opacity = close.Opacity = 0;
         Grid.SetColumn(out_, 2);
         Grid.SetColumn(close, 3);

@@ -11,8 +11,6 @@ using Avalonia.Media;
 /// </summary>
 static class FileKinds
 {
-    const string File = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M14,3 V8 H19";
-    const string Folder = "M3.5,7 A2,2 0 0 1 5.5,5 H9.5 L11.5,7 H18.5 A2,2 0 0 1 20.5,9 V17 A2,2 0 0 1 18.5,19 H5.5 A2,2 0 0 1 3.5,17 Z";
     const string FolderOpen = "M3.5,17 V7 A2,2 0 0 1 5.5,5 H9.5 L11.5,7 H17 A2,2 0 0 1 19,9 V10 M3.5,17 L6,11.4 A1.5,1.5 0 0 1 7.4,10.5 H20.2 A1,1 0 0 1 21.1,11.9 L18.9,17.8 A1.8,1.8 0 0 1 17.2,19 H5.5 A2,2 0 0 1 3.5,17 Z";
     const string Code = "M8.5,7.5 L4,12 L8.5,16.5 M15.5,7.5 L20,12 L15.5,16.5 M13.5,5.5 L10.5,18.5";
     const string Braces = "M9,4.5 C6.5,4.5 7,7.5 7,9.5 C7,11 6,12 4.5,12 C6,12 7,13 7,14.5 C7,16.5 6.5,19.5 9,19.5 "
@@ -21,14 +19,13 @@ static class FileKinds
         + "M6.5,14.5 V9.5 L9,12 L11.5,9.5 V14.5 M16,9.5 V14.5 M14,12.5 L16,14.5 L18,12.5";
     const string Picture = "M5.5,4.5 H18.5 A2,2 0 0 1 20.5,6.5 V17.5 A2,2 0 0 1 18.5,19.5 H5.5 A2,2 0 0 1 3.5,17.5 V6.5 A2,2 0 0 1 5.5,4.5 Z "
         + "M3.5,16.5 L8.5,11.5 L13,16 L15.5,13.5 L20.5,18.5 M14.5,9 A1.5,1.5 0 1 0 17.5,9 A1.5,1.5 0 1 0 14.5,9 Z";
-    const string Lines = File + " M9,12.5 H16 M9,16 H14";
+    const string Lines = Icons.File + " M9,12.5 H16 M9,16 H14";
     const string Crate = "M4.5,8.5 H19.5 V18.5 A1.5,1.5 0 0 1 18,20 H6 A1.5,1.5 0 0 1 4.5,18.5 Z M3.5,4.5 H20.5 V8.5 H3.5 Z M10,12 H14";
     const string Git = "M12,3 L21,12 L12,21 L3,12 Z M9.5,9.5 L12,12 V16 M12,12 L14.5,14.5";
     const string Database = "M5,6.5 C5,4.2 19,4.2 19,6.5 C19,8.8 5,8.8 5,6.5 Z M5,6.5 V17.5 C5,19.8 19,19.8 19,17.5 V6.5 M5,12 C5,14.3 19,14.3 19,12";
     const string Music = "M9,17.5 A2.5,2 0 1 1 4,17.5 A2.5,2 0 1 1 9,17.5 Z M9,17.5 V5.5 L19.5,3.5 V15.5 M19.5,15.5 A2.5,2 0 1 1 14.5,15.5 A2.5,2 0 1 1 19.5,15.5 Z M9,9 L19.5,7";
     const string Film = "M5.5,5.5 H18.5 A2,2 0 0 1 20.5,7.5 V16.5 A2,2 0 0 1 18.5,18.5 H5.5 A2,2 0 0 1 3.5,16.5 V7.5 A2,2 0 0 1 5.5,5.5 Z M10,9 L15,12 L10,15 Z";
     const string Prompt = "M5.5,4.5 H18.5 A2,2 0 0 1 20.5,6.5 V17.5 A2,2 0 0 1 18.5,19.5 H5.5 A2,2 0 0 1 3.5,17.5 V6.5 A2,2 0 0 1 5.5,4.5 Z M7.5,9.5 L10.5,12 L7.5,14.5 M12.5,14.5 H16.5";
-    const string Cube = "M12,3.5 L19.5,7.5 V16.5 L12,20.5 L4.5,16.5 V7.5 Z M4.5,7.5 L12,11.5 L19.5,7.5 M12,11.5 V20.5";
     const string Lock = "M7,11 H17 A1.5,1.5 0 0 1 18.5,12.5 V18.5 A1.5,1.5 0 0 1 17,20 H7 A1.5,1.5 0 0 1 5.5,18.5 V12.5 A1.5,1.5 0 0 1 7,11 Z M8.5,11 V8 A3.5,3.5 0 0 1 15.5,8 V11";
     const string Key = "M11,12 A4,4 0 1 1 3,12 A4,4 0 1 1 11,12 Z M11,12 H20.5 M17.5,12 V15 M20.5,12 V14.5";
     const string Font = "M5,19 L12,5 L19,19 M8,13.5 H16";
@@ -69,7 +66,7 @@ static class FileKinds
             ".yml" or ".yaml" or ".toml" or ".ini" or ".cfg" or ".conf" or ".editorconfig" => (Braces, "#B0485F", "#E58197"),
             ".xml" or ".csproj" or ".fsproj" or ".vbproj" or ".props" or ".targets" or ".resx" or ".config" or ".plist" => (Braces, "#C26A1F", "#E89B5A"),
             ".svg" => (Picture, "#C26A1F", "#E89B5A"),
-            ".sln" or ".slnx" => (Cube, "#8253C9", "#B892F0"),
+            ".sln" or ".slnx" => (Icons.Cube, "#8253C9", "#B892F0"),
             ".md" or ".markdown" or ".mdx" => (Markdown, "#2F6FB8", "#6FA6E8"),
             ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp" or ".ico" or ".tif" or ".tiff" or ".avif" or ".heic" or ".psd" => (Picture, "#2E8A5E", "#6CC79A"),
             ".mp4" or ".mov" or ".mkv" or ".webm" or ".avi" => (Film, "#C2417A", "#EB84B0"),
@@ -82,9 +79,9 @@ static class FileKinds
             ".lock" => (Lock, "#7D7A72", "#A9A69D"),
             ".pem" or ".key" or ".pfx" or ".crt" or ".cer" => (Key, "#B0851A", "#E2BE5A"),
             ".ttf" or ".otf" or ".woff" or ".woff2" => (Font, "#7D7A72", "#A9A69D"),
-            ".exe" or ".dll" or ".so" or ".dylib" or ".bin" or ".msi" or ".wasm" => (Cube, "#7D7A72", "#A9A69D"),
+            ".exe" or ".dll" or ".so" or ".dylib" or ".bin" or ".msi" or ".wasm" => (Icons.Cube, "#7D7A72", "#A9A69D"),
             ".txt" or ".log" or ".text" => (Lines, "", ""),
-            _ => (File, "", ""),
+            _ => (Icons.File, "", ""),
         };
     }
 
@@ -94,7 +91,7 @@ static class FileKinds
         if (folder)
         {
             var color = Color.Parse(ink.Dark ? "#8FA9C8" : "#5B7896");
-            var path = Shape(open ? FolderOpen : Folder, new SolidColorBrush(color));
+            var path = Shape(open ? FolderOpen : Icons.FileFolder, new SolidColorBrush(color));
             path.Fill = new SolidColorBrush(color, ink.Dark ? 0.22 : 0.16);
             return Box(path, size);
         }
