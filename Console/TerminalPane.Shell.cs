@@ -570,15 +570,7 @@ sealed partial class TerminalPane
 
 
     /// <summary>Un botón chico con ícono, para las acciones de un bloque (se resalta sobre el fondo del bloque).</summary>
-    Border Tool(string path, string name, Action onClick)
-    {
-        var button = Ui.Press(Ui.Icon(path, _ink.Secondary, 13, 1.8), onClick, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, name);
-        button.Width = 26;
-        button.Height = 26;
-        button.CornerRadius = new CornerRadius(999);
-        ToolTip.SetTip(button, name);
-        return button;
-    }
+    Border Tool(string path, string name, Action onClick) => Ui.IconButton(_ink, path, name, onClick, 26, 13, 1.8, hover: _ink.Track);
 
     /// <summary>Copia la salida; si no tuvo, el comando.</summary>
     void Copy(ShellBlock block)

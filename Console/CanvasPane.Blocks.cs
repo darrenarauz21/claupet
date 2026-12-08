@@ -1039,27 +1039,14 @@ sealed partial class CanvasPane
     /// <summary>Un botón redondo de solo ícono, con su nombre al pasar el mouse.</summary>
     Border IconButton(string path, string name, Action onClick, bool fill = false, double size = 34, double glyph = 17, bool on = false, bool accent = false)
     {
-        var brush = on || accent ? _ink.Accent : _ink.Secondary;
-        var icon = Ui.Icon(path, brush, glyph);
-        var shape = (Path)icon.Child!;
-        if (fill) { shape.Fill = brush; shape.Stroke = null; }
-        var idle = on ? WithAlpha(_ink.Accent, 0x22) : (IBrush)Brushes.Transparent;
-        // Con Tag «solid» (un fondo de color puesto después: el ▶, el ✦, el +) el fondo no cambia al pasar el mouse.
-        var button = Ui.Press(icon, onClick, (b, hover) =>
-        {
-            if (b.Tag is "solid") return;
-            b.Background = hover ? _ink.Pill : idle;
-        }, name);
-        button.Width = size;
-        button.Height = size;
-        button.CornerRadius = new CornerRadius(size / 2);
-        button.Background = idle;
+        // Con Tag «solid» (un fondo de color puesto después: el ▶, el ✦, el +) el fondo no cambia al pasar el mouse (Ui.IconButton).
+        var button = Ui.IconButton(_ink, path, name, onClick, size, glyph, fill: fill, color: on || accent ? _ink.Accent : _ink.Secondary,
+            background: on ? WithAlpha(_ink.Accent, 0x22) : null);
         button.RenderTransformOrigin = RelativePoint.Center;
         button.Transitions = [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(120) }];
         button.AddHandler(PointerPressedEvent, (_, _) => button.RenderTransform = TransformOperations.Parse("scale(0.9)"), Avalonia.Interactivity.RoutingStrategies.Tunnel);
         button.AddHandler(PointerReleasedEvent, (_, _) => button.RenderTransform = TransformOperations.Parse("scale(1)"), Avalonia.Interactivity.RoutingStrategies.Tunnel);
         button.PointerExited += (_, _) => button.RenderTransform = TransformOperations.Parse("scale(1)");
-        ToolTip.SetTip(button, name);
         return button;
     }
 }

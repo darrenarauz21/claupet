@@ -48,6 +48,35 @@ static class Ui
         },
     };
 
+    /// <summary>
+    /// Un botón de solo ícono con su nombre al pasar el mouse: el único de la Console; cada vista le pasa su medida y sus
+    /// colores. color: el del ícono (Secondary); background: el fondo quieto (transparente); hover: el fondo al pasar el
+    /// mouse (Pill); fade: al pasar el mouse baja la opacidad en vez de cambiar el fondo; still: no cambia al pasar el
+    /// mouse (un botón ya marcado). Con Tag «solid» (un fondo de color puesto después) el fondo no cambia, y con Tag true
+    /// queda con el de hover.
+    /// </summary>
+    public static Border IconButton(Ink ink, string path, string name, Action onClick, double size = 34, double glyph = 17,
+        double thickness = 1.7, bool fill = false, IBrush? color = null, IBrush? background = null, IBrush? hover = null,
+        double radius = 999, double? height = null, bool fade = false, bool still = false)
+    {
+        var idle = background ?? Brushes.Transparent;
+        var over = hover ?? ink.Pill;
+        Action<Border, bool>? onHover = still ? null
+            : fade ? (b, on) => b.Opacity = on ? 0.85 : 1
+            : (b, on) =>
+            {
+                if (b.Tag is "solid") return;
+                b.Background = on || b.Tag is true ? over : idle;
+            };
+        var button = Press(Icon(path, color ?? ink.Secondary, glyph, thickness, fill), onClick, onHover, name);
+        button.Width = size;
+        button.Height = height ?? size;
+        button.CornerRadius = new CornerRadius(radius);
+        button.Background = idle;
+        ToolTip.SetTip(button, name);
+        return button;
+    }
+
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal, FontFamily? family = null) => new()
     {
         Text = text,

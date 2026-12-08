@@ -973,15 +973,7 @@ sealed partial class EditorPane : Grid
 
     // ── Piezas ──────────────────────────────────────────────────────────────────────────────
 
-    Border Round(string path, string name, Action onClick, bool fill = false)
-    {
-        var button = Ui.Press(Ui.Icon(path, _ink.Secondary, 17, fill: fill), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
-        button.Width = 34;
-        button.Height = 34;
-        button.CornerRadius = new CornerRadius(999);
-        ToolTip.SetTip(button, name);
-        return button;
-    }
+    Border Round(string path, string name, Action onClick, bool fill = false) => Ui.IconButton(_ink, path, name, onClick, fill: fill);
 
     /// <summary>Un botón chico de ícono (buscar, los grupos): 28 de lado, con su descripción al pasar el puntero.</summary>
     Border Small(string path, string name, Action onClick, double size = 15)

@@ -777,14 +777,10 @@ sealed class ChatPane : Grid
     /// <summary>Un botón redondo de 34 con un ícono; apagado, dice «próximamente».</summary>
     Border Round(string path, string name, Action onClick, bool fill = false, bool enabled = true)
     {
-        var button = Ui.Press(Ui.Icon(path, _ink.Secondary, 17, fill ? 0 : 1.7, fill), enabled ? onClick : () => { },
-            enabled ? (b, on) => b.Background = on || b.Tag is true ? _ink.Pill : Brushes.Transparent : null, name);
-        button.Width = 34;
-        button.Height = 34;
-        button.CornerRadius = new CornerRadius(999);
-        ToolTip.SetTip(button, enabled ? name : L.T("{0}: próximamente", name));
+        var button = Ui.IconButton(_ink, path, name, enabled ? onClick : () => { }, fill: fill, thickness: fill ? 0 : 1.7, still: !enabled);
         if (!enabled)
         {
+            ToolTip.SetTip(button, L.T("{0}: próximamente", name));
             button.Opacity = 0.45;
             button.Cursor = Cursor.Default;
             button.Focusable = false;

@@ -717,16 +717,9 @@ sealed class ProjectsPane : Panel
 
     // ── Barra ───────────────────────────────────────────────────────────────────────────────
 
-    Border RoundButton(string icon, string name, Action click, bool on = false, double size = 34)
-    {
-        var button = Ui.Press(Ui.Icon(icon, on ? _ink.Accent : _ink.Secondary, 15, 1.8), click, (b, hover) => { if (!on) b.Background = hover ? _ink.Pill : Brushes.Transparent; }, name);
-        button.Width = size;
-        button.Height = size;
-        button.CornerRadius = new CornerRadius(999);
-        button.Background = on ? PlanPanel.Translucent(_ink.Accent, 0.13) : Brushes.Transparent;
-        ToolTip.SetTip(button, name);
-        return button;
-    }
+    Border RoundButton(string icon, string name, Action click, bool on = false, double size = 34) =>
+        Ui.IconButton(_ink, icon, name, click, size, 15, 1.8, color: on ? _ink.Accent : _ink.Secondary,
+            background: on ? PlanPanel.Translucent(_ink.Accent, 0.13) : null, still: on);
 
     TextBox Input(string hint, double size)
     {

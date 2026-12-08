@@ -1030,11 +1030,8 @@ sealed class SpecialistsPane : Panel
 
     Border Round(string path, string name, Action onClick, bool fill = false, double size = 34)
     {
-        var button = Ui.Press(Ui.Icon(path, _ink.Secondary, fill ? 17 : 15, fill ? 0 : 1.8, fill), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
-        button.Width = button.Height = size;
-        button.CornerRadius = new CornerRadius(999);
+        var button = Ui.IconButton(_ink, path, name, onClick, size, fill ? 17 : 15, fill ? 0 : 1.8, fill);
         button.VerticalAlignment = VerticalAlignment.Center;
-        ToolTip.SetTip(button, name);
         return button;
     }
 

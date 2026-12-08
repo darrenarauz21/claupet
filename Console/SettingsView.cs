@@ -419,34 +419,12 @@ sealed class RowView
     /// <summary>Un botón redondo de solo ícono, con su descripción al pasar el mouse; con File, pide antes el archivo.</summary>
     Border IconButton(RowIcon icon, Ink ink)
     {
-        var brush = icon.Tone == RowTone.Normal ? ink.Secondary : ink.For(icon.Tone);
-        var glyph = new Viewbox
-        {
-            Width = 17,
-            Height = 17,
-            Child = new Path
-            {
-                Data = Geometry.Parse(IconPath(icon.Icon)),
-                Stroke = brush,
-                StrokeThickness = 1.7,
-                StrokeLineCap = PenLineCap.Round,
-                StrokeJoin = PenLineJoin.Round,
-                Width = 24,
-                Height = 24,
-            },
-        };
         var key = icon.Key;
-        var button = Ui.Press(glyph, () =>
+        return Ui.IconButton(ink, IconPath(icon.Icon), icon.Name, () =>
         {
             if (icon.File is { } pattern) _ = PickFileAsync(pattern, key, icon.Name);
             else _actions.Act(key, null);
-        }, (b, on) => b.Background = on ? ink.Pill : Brushes.Transparent, icon.Name);
-        button.Width = 34;
-        button.Height = 34;
-        button.CornerRadius = new CornerRadius(17);
-        button.Background = Brushes.Transparent;
-        ToolTip.SetTip(button, icon.Name);
-        return button;
+        }, color: icon.Tone == RowTone.Normal ? ink.Secondary : ink.For(icon.Tone));
     }
 
     static TextBlock Small(string text, IBrush brush) => new()

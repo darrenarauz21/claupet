@@ -923,25 +923,10 @@ sealed partial class EditorFiles
         return hint;
     }
 
-    Border Tool(string icon, string name, Action onClick, bool on = false)
-    {
-        var button = Ui.Press(Ui.Icon(icon, on ? _ink.Accent : _ink.Tertiary, 15), onClick, (b, hover) => b.Background = hover || on ? _ink.Pill : Brushes.Transparent, name);
-        button.Width = 28;
-        button.Height = 28;
-        button.CornerRadius = new CornerRadius(8);
-        if (on) button.Background = _ink.Pill;
-        ToolTip.SetTip(button, name);
-        return button;
-    }
+    Border Tool(string icon, string name, Action onClick, bool on = false) =>
+        Ui.IconButton(_ink, icon, name, onClick, 28, 15, color: on ? _ink.Accent : _ink.Tertiary, background: on ? _ink.Pill : null, radius: 8);
 
-    Border Segment(string icon, string name, bool on, Action onClick)
-    {
-        var button = Ui.Press(Ui.Icon(icon, on ? _ink.Text : _ink.Tertiary, 15), onClick, on ? null : (b, hover) => b.Background = hover ? _ink.Track : Brushes.Transparent, name);
-        button.Width = 34;
-        button.Height = 26;
-        button.CornerRadius = new CornerRadius(999);
-        if (on) button.Background = _ink.Raised;
-        ToolTip.SetTip(button, name);
-        return button;
-    }
+    Border Segment(string icon, string name, bool on, Action onClick) =>
+        Ui.IconButton(_ink, icon, name, onClick, 34, 15, color: on ? _ink.Text : _ink.Tertiary, background: on ? _ink.Raised : null,
+            hover: _ink.Track, height: 26, still: on);
 }

@@ -364,17 +364,9 @@ sealed class ExtensionMarket : StackPanel
         ? new SolidColorBrush(solid.Color, alpha)
         : brush;
 
-    Border RoundIcon(string icon, string name, Ink ink, bool accent, Action onClick)
-    {
-        var button = Ui.Press(Ui.Icon(icon, accent ? Ink.On(ink.Accent) : ink.Secondary, 17, 1.8), onClick,
-            (b, hover) => b.Opacity = hover ? 0.85 : 1, name);
-        button.Width = 34;
-        button.Height = 34;
-        button.CornerRadius = new CornerRadius(10);
-        button.Background = accent ? ink.Accent : ink.Pill;
-        ToolTip.SetTip(button, name);
-        return button;
-    }
+    Border RoundIcon(string icon, string name, Ink ink, bool accent, Action onClick) =>
+        Ui.IconButton(ink, icon, name, onClick, thickness: 1.8, color: accent ? Ink.On(ink.Accent) : ink.Secondary,
+            background: accent ? ink.Accent : ink.Pill, radius: 10, fade: true);
 
     static Border Pill(string text, Ink ink, bool accent, Action onClick)
     {
