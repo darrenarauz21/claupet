@@ -34,8 +34,8 @@ sealed partial class IslandWindow : Window
         Line = Hex(0x33322F), Edge = Hex(0x3D3D3A), Ink = Hex(0xF5F4EF), Soft = Hex(0xD6D4CC), Dim = Hex(0xA8A69E),
         Faint = Hex(0x8C8A83), Good = Hex(0x8FA46C), Warn = Hex(0xE0A84B), Bad = Hex(0xE0695C);
 
-    // Los mismos tamaños que en Windows (9,75, 8,75, 7,75 y 8,5 puntos).
-    static readonly UiFont Body = Gfx.Body, BodyStrong = Gfx.BodyStrong, Small = Gfx.Small, Tiny = Gfx.Tiny;
+    // Los mismos tamaños que en Windows (9,75, 8,75 y 8,5 puntos).
+    static readonly UiFont Body = Gfx.Body, BodyStrong = Gfx.BodyStrong, Small = Gfx.Small;
     static readonly UiFont SmallStrong = new(Gfx.BodyStrong.Typeface, Gfx.Small.Size);
     static readonly UiFont Mono = new(new Typeface("Cascadia Mono, Consolas, Menlo, SF Mono, DejaVu Sans Mono, Liberation Mono, monospace"), 11.3);
     static readonly UiFont Spinner = new(Gfx.Spinner.Typeface, 14);
