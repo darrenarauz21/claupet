@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Avalonia.Threading;
 
@@ -181,7 +182,10 @@ sealed class VoiceInput : IDisposable
     const int PartialStep = 16000 * 7 / 10; // otro trozo cuando hay 0,7 s nuevos
     // Sin mantener la tecla, también se envía al callar (PauseMs después de hablar) o si no se dice nada en WaitMs.
     const float SpeechLevel = 350f / 6000;  // el umbral de Transcriber, en la escala de Microphone.Level
-    const int PauseMs = 1800, WaitMs = 8000;
+    const int WaitMs = 8000;
+
+    /// <summary>El silencio que espera para dar por terminada la frase (Ajustes › Espera al callar: VoicePauses). Lo pone la app.</summary>
+    public int PauseMs { get; set; } = VoicePauses.Ms(VoicePauses.Normal);
     const int DeafChunks = 15; // 1,5 s de ceros justos al abrir: la entrada no oye
     int _deaf;
     readonly PushToTalk _key = new();
@@ -357,6 +361,7 @@ sealed class VoiceInput : IDisposable
             _idle.Start();
             return;
         }
+        VoiceTimings.Begin(PauseMs); // desde aquí se cuenta cuánto tarda cada etapa
         Converting?.Invoke();
         try
         {
@@ -371,11 +376,14 @@ sealed class VoiceInput : IDisposable
                 if (_partial is { } partial) await partial;
                 text = await Transcriber.TranscribeAsync(pcm);
             }
+            if (text.Length > 0) VoiceTimings.Mark(VoiceTimings.Text);
+            else VoiceTimings.Cancel();
             if (take == _take) Heard?.Invoke(text);
         }
-        catch (OperationCanceledException) when (take != _take) { }
+        catch (OperationCanceledException) when (take != _take) { VoiceTimings.Cancel(); }
         catch (Exception ex)
         {
+            VoiceTimings.Cancel();
             ErrorLog.Write(ex);
             if (take == _take)
                 Failed?.Invoke(ex is ExtensionUnavailableException
@@ -535,11 +543,117 @@ sealed class ReadAloud : IDisposable
         return done.Task;
     }
 
+    /// <summary>Una respuesta que se lee mientras llega (SayLive): se le suman frases y al final se cierra.</summary>
+    public sealed class Live
+    {
+        readonly BlockingCollection<string> _sentences = new();
+
+        public void Add(string sentence)
+        {
+            try { _sentences.Add(sentence); }
+            catch (InvalidOperationException) { } // ya se cerró
+        }
+
+        /// <summary>No llega nada más: termina de decir lo que tiene.</summary>
+        public void End()
+        {
+            try { _sentences.CompleteAdding(); }
+            catch (ObjectDisposedException) { }
+        }
+
+        /// <summary>Las frases a medida que llegan; se acaban al cerrarse o al cortarla.</summary>
+        internal IEnumerable<string> Sentences(CancellationToken cancel)
+        {
+            while (Next(cancel) is { } sentence) yield return sentence;
+        }
+
+        string? Next(CancellationToken cancel)
+        {
+            try { return _sentences.TryTake(out var sentence, Timeout.Infinite, cancel) ? sentence : null; }
+            catch (OperationCanceledException) { return null; }
+        }
+    }
+
+    /// <summary>
+    /// Se puede leer mientras llega: con la voz de Claupet (o la de un paquete), descargada, en un idioma que habla y sin
+    /// una extensión de texto a voz. Con otra voz se lee al terminar, como siempre.
+    /// </summary>
+    public bool CanSpeakLive(string voice) =>
+        External?.Invoke() is null && ClaupetVoiceModel.Ready && HostVoice.Languages.Contains(L.Language)
+        && (ClaupetVoices.IsClaupet(voice) || voice.StartsWith(ExtensionManager.PackPrefix, StringComparison.Ordinal) && PackVoice is not null);
+
+    /// <summary>
+    /// Empieza a leer una respuesta que todavía llega: cada frase que se le suma (Live.Add) suena detrás de la anterior.
+    /// started corre una vez, cuando suena la primera; finished, al terminar (o al cortarla con Stop).
+    /// </summary>
+    public Live SayLive(string voice, Action? started = null, Action? finished = null)
+    {
+        Stop();
+        var live = new Live();
+        var cancel = _speaking = new CancellationTokenSource();
+        var once = 0;
+        void Started()
+        {
+            if (Interlocked.Exchange(ref once, 1) == 0) started?.Invoke();
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                string? file = null;
+                if (voice.StartsWith(ExtensionManager.PackPrefix, StringComparison.Ordinal) && PackVoice is { } find)
+                {
+                    try { file = await find(voice, cancel.Token); }
+                    catch (OperationCanceledException) { return; }
+                    catch (Exception ex) { ErrorLog.Write(ex); }
+                }
+                var style = file is not null || ClaupetVoices.IsClaupet(voice) ? voice : ClaupetVoices.Female;
+                var chunks = live.Sentences(cancel.Token).Select(Clean).Where(s => s.Length > 0).SelectMany(Supertonic.Chunks);
+                SpeakClaupet(chunks, style, Started, cancel.Token, file);
+            }
+            finally { finished?.Invoke(); }
+        });
+        return live;
+    }
+
+    /// <summary>
+    /// Carga la voz de Claupet antes de que haga falta (mientras la persona habla) y la ensaya una vez: la primera frase de
+    /// la respuesta no espera a que se cargue el modelo. Queda cargada KeepLoaded, como después de hablar.
+    /// </summary>
+    public void Warm(string voice)
+    {
+        if (!ClaupetVoiceModel.Ready || !ClaupetVoices.IsClaupet(voice) || External?.Invoke() is not null
+            || !HostVoice.Languages.Contains(L.Language)) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                lock (_engineLock)
+                {
+                    var fresh = _engine is null;
+                    var engine = _engine ??= new Supertonic(ClaupetVoiceModel.Folder);
+                    if (!_voices.TryGetValue(voice, out var style))
+                        _voices[voice] = style = Supertonic.LoadVoice(ClaupetVoiceModel.VoiceFile(voice));
+                    if (fresh) engine.Speak("Hola.", style, L.Language); // la primera vez tarda más: que sea ahora
+                }
+                _idle.Change(KeepLoaded, Timeout.InfiniteTimeSpan);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { ErrorLog.Write(ex); }
+        });
+    }
+
     /// <summary>Sin las caritas de texto, que se leerían letra por letra.</summary>
     static string Clean(string text) => Regex.Replace(text, @"\([^\p{L}\d\s]{1,8}\)|[\\/]\(.{1,6}\)[\\/]|[♪♫]", " ").Trim();
 
     /// <summary>styleFile: el estilo de una voz de un paquete; sin él, el de la voz de Claupet (voice).</summary>
-    void SpeakClaupet(string text, string voice, Action started, CancellationToken cancel, string? styleFile = null, string? language = null)
+    void SpeakClaupet(string text, string voice, Action started, CancellationToken cancel, string? styleFile = null, string? language = null) =>
+        SpeakClaupet(Supertonic.Chunks(text), voice, started, cancel, styleFile, language);
+
+    /// <summary>
+    /// Dice los trozos a medida que llegan (pueden irse sumando mientras habla: SayLive), con la misma salida de audio
+    /// de punta a punta.
+    /// </summary>
+    void SpeakClaupet(IEnumerable<string> chunks, string voice, Action started, CancellationToken cancel, string? styleFile = null, string? language = null)
     {
         try
         {
@@ -547,7 +661,7 @@ sealed class ReadAloud : IDisposable
             AudioOut? output = null;
             try
             {
-                foreach (var chunk in Supertonic.Chunks(text))
+                foreach (var chunk in chunks)
                 {
                     float[] samples;
                     int rate;

@@ -39,6 +39,12 @@ static class Diagnostics
         }
 
         sb.AppendLine(L.T("Eventos del hook: {0}", File.Exists(NoticeDetector.EventsPath) ? L.T("hay archivo de eventos") : L.T("ninguno recibido")));
+        // Cuánto tardaron las últimas preguntas por voz (VoiceTimings), si hubo.
+        if (VoiceTimings.Last(10) is { Count: > 0 } timings)
+        {
+            sb.AppendLine(L.T("Tiempos de la voz (desde que dejó de grabar):"));
+            foreach (var line in timings) sb.AppendLine("  " + line);
+        }
         return sb.ToString();
     }
 
