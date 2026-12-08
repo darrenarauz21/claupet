@@ -408,6 +408,8 @@ sealed partial class CanvasPane
         var t when t.Contains("board_draw", StringComparison.OrdinalIgnoreCase) => L.T("Dibujando"),
         var t when t.Contains("board_edit", StringComparison.OrdinalIgnoreCase) => L.T("Cambiando la pizarra"),
         var t when t.Contains("board_view", StringComparison.OrdinalIgnoreCase) => L.T("Mirando la pizarra"),
+        var t when t.Contains("board_screenshot", StringComparison.OrdinalIgnoreCase) => L.T("Mirando la pizarra"),
+        var t when t.Contains("board_present", StringComparison.OrdinalIgnoreCase) => L.T("Preparando la explicación"),
         var t => t.StartsWith("mcp__", StringComparison.Ordinal) ? t.Split("__").Last() : t,
     };
 

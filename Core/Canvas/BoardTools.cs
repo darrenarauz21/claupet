@@ -10,7 +10,7 @@ namespace Claupet;
 /// </summary>
 static class BoardTools
 {
-    public static readonly string[] Names = ["board_view", "board_screenshot", "board_draw", "board_edit"];
+    public static readonly string[] Names = ["board_view", "board_screenshot", "board_draw", "board_edit", "board_present"];
 
     public const string Instructions =
         "\nWhiteboards: a board (a canvas of type board, or a board section) is drawn live in Claupet Console while the user " +
@@ -20,7 +20,9 @@ static class BoardTools
         "relabel or delete by id. Omit x/y and pieces are placed in 'area', next to 'near' or to the right of the drawing. " +
         "Several agents may draw on the same board at once: read it again before editing, change only what you were asked " +
         "to, and prefer adding over rewriting. board_screenshot takes a picture of the board as the user has it open: what " +
-        "they see now (view), all of it, their selection or an area; use it to check your drawing.";
+        "they see now (view), all of it, their selection or an area; use it to check your drawing. When asked to explain a " +
+        "board (or something you drew), use board_present: a few steps, each lighting up the elements it talks about with " +
+        "one or two short sentences, in the order a person would follow them.";
 
     /// <summary>
     /// El pedido que va a una sesión desde la barra de la pizarra: en la primera línea, qué pizarra, lo seleccionado y quiénes
@@ -128,6 +130,24 @@ static class BoardTools
         var edit = Target();
         edit["changes"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["items"] = change };
         yield return tool("board_edit", "Change elements of a whiteboard by id: move, resize, recolor, relabel or delete.", edit, ["canvas", "changes"]);
+
+        var step = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["text"] = Str("What this step says: one or two short sentences (shown as a subtitle, and read aloud if the user turns sound on)."),
+                ["title"] = Str("A short title for the player, like «If it fails: error screen» (optional)."),
+                ["ids"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Element ids to light up (from board_view); the view moves to them." },
+            },
+            ["required"] = new JsonArray("text"),
+        };
+        var present = Target();
+        present["steps"] = new JsonObject { ["type"] = "array", ["maxItems"] = 40, ["items"] = step, ["description"] = "The steps in order (an empty list removes the explanation)." };
+        yield return tool("board_present",
+            "Explain a whiteboard step by step, like a short presentation: each step lights up some elements, moves the view to " +
+            "them and shows a caption. The user plays it with «Explicar»; if they have the board open, it starts on its own. " +
+            "Replaces the board's previous explanation.", present, ["canvas", "steps"]);
     }
 
     static string? Arg(JsonElement args, string name) =>
@@ -210,6 +230,20 @@ static class BoardTools
                     return content;
                 }, author, model);
                 return ($"Changed {ids.Count} element(s): {string.Join(", ", ids)}. Canvas {id} is now version {applied?.Doc.Version}.", null);
+            }
+            case "board_present":
+            {
+                var steps = List(args, "steps").Select(e => e.ValueKind != JsonValueKind.Object
+                    ? throw new CanvasException("Cada paso es un objeto con text (y title e ids si van).")
+                    : new CanvasBoardScene.Step(
+                        Text(e, "text") ?? throw new CanvasException("Cada paso lleva text (lo que se dice)."), Text(e, "title"),
+                        e.TryGetProperty("ids", out var ids) && ids.ValueKind == JsonValueKind.Array
+                            ? [.. ids.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!)]
+                            : null)).ToList();
+                var applied = store.UpdateBoard(id, section, current => CanvasBoardScene.Present(current, steps, who), author, model);
+                return (steps.Count == 0
+                    ? $"Removed the explanation. Canvas {id} is now version {applied?.Doc.Version}."
+                    : $"Saved an explanation with {steps.Count} step(s). The user plays it with «Explicar» (it starts on its own if they have the board open). Canvas {id} is now version {applied?.Doc.Version}.", null);
             }
             default:
                 throw new CanvasException($"Unknown tool: {tool}");

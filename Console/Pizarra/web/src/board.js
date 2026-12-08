@@ -26,6 +26,7 @@ import "@excalidraw/excalidraw/index.css";
 import "./claupet.css";
 import { AskLayer, askAbout, askMessage, askNow, onScroll } from "./ask.js";
 import { Rail, SelectionBar, selectionBox } from "./rail.js";
+import { Player, presentScroll, readSteps } from "./present.js";
 
 const cfg = (() => {
   try { return JSON.parse(document.getElementById("cfg")?.textContent ?? "{}"); } catch { return {}; }
@@ -44,7 +45,10 @@ const text = spanish
       style: "Estilo: color, trazo y texto",
     },
     ask: "Preguntar", explain: "Explicar", improve: "Mejorar",
-    explainPrompt: "Explícame lo seleccionado: qué es, cómo se relaciona con lo demás y qué le falta.",
+    explainPrompt: "Explícame lo seleccionado paso a paso en la pizarra (board_present): qué es, cómo se relaciona con lo demás y qué le falta.",
+    explainTip: (by, n) => `${by || "La IA"} la explica en ${n === 1 ? "1 paso" : `${n} pasos`}`,
+    of: (i, n) => `${i} de ${n}`, prev: "Anterior · ←", next: "Siguiente · →", pause: "Pausa · Espacio", play: "Seguir · Espacio",
+    replay: "Desde el comienzo", mute: "Sin voz", unmute: "Con voz", exit: "Salir",
     improvePrompt: "Mejora lo seleccionado: ordénalo, alinéalo y hazlo más claro, sin cambiar lo que dice.",
     who: "Trabajan en esta pizarra", whoTip: "A quién se le pide", chooseAgents: "Elegir agentes", agents: (n) => `${n} agentes`,
     newSession: "Nueva sesión para esta pizarra", permission: "necesita su permiso", answer: "Responder", thinking: "pensando…",
@@ -63,7 +67,10 @@ const text = spanish
       style: "Style: color, stroke and text",
     },
     ask: "Ask", explain: "Explain", improve: "Improve",
-    explainPrompt: "Explain the selection to me: what it is, how it relates to the rest and what it is missing.",
+    explainPrompt: "Explain the selection to me step by step on the whiteboard (board_present): what it is, how it relates to the rest and what it is missing.",
+    explainTip: (by, n) => `${by || "The AI"} explains it in ${n === 1 ? "1 step" : `${n} steps`}`,
+    of: (i, n) => `${i} of ${n}`, prev: "Previous · ←", next: "Next · →", pause: "Pause · Space", play: "Continue · Space",
+    replay: "From the start", mute: "Mute", unmute: "Voice on", exit: "Exit",
     improvePrompt: "Improve the selection: tidy it, align it and make it clearer, without changing what it says.",
     who: "Working on this whiteboard", whoTip: "Who you ask", chooseAgents: "Choose agents", agents: (n) => `${n} agents`,
     newSession: "New session for this whiteboard", permission: "needs your permission", answer: "Answer", thinking: "thinking…",
@@ -95,8 +102,20 @@ let saveTimer = 0;
 let editing = false;
 let setEditingState = () => {};
 let setEmptyState = () => {};
-// Para las pruebas (prueba/puente.mjs): si se está dibujando y si se puede.
-board.state = () => ({ editing, editable, full });
+// La explicación por pasos que tiene la pizarra (board_present), y desde qué paso se reproduce (null: no se reproduce).
+let steps = null;
+let presenting = null;
+let setStepsInfo = () => {};
+let setPresentingState = () => {};
+/** Reproduce la explicación desde ese paso. */
+function startPresent(from = 0) {
+  if (!steps || !board.api) return;
+  setStepsInfo({ ...steps, fresh: false });
+  setPresentingState(from);
+}
+// Para las pruebas (prueba/puente.mjs): si se está dibujando y si se puede, y si se explica.
+board.state = () => ({ editing, editable, full, presenting });
+board.present = startPresent;
 
 const sceneOf = (api) => serializeAsJSON(api.getSceneElementsIncludingDeleted(), api.getAppState(), api.getFiles(), "local");
 
@@ -145,6 +164,8 @@ async function save() {
 
 // Lo último que llegó de la Console, tal cual: no se vuelve a cargar lo mismo.
 let received = null;
+// Si ya se cargó algo: la primera carga no se anima, se ajusta la vista y lo que trae no es nuevo.
+let loaded = false;
 // Lo que la persona dibujó y todavía no se guardó quedó en la página al unir: lo guardado no lo trae.
 let unsaved = false;
 const author = (e) => e.customData?.claupetAuthor ?? null;
@@ -169,13 +190,27 @@ async function load(message) {
   received = message.scene;
   let data;
   try { data = JSON.parse(message.scene); } catch { return; }
+  // Antes de esperar las fuentes: si llegan dos seguidas, la primera es la que llegó primero. No se mira known: a
+  // pantalla completa, empezar a dibujar (arriba) ya lo llenó.
+  const first = !loaded;
+  loaded = true;
   const files = data.files && typeof data.files === "object" ? Object.values(data.files) : [];
   if (files.length > 0) api.addFiles(files);
   const appState = data.appState ?? {};
   // Con las fuentes ya cargadas, los textos que armó un agente se miden bien (si no, quedan cortados).
   await Promise.all(["20px Excalifont", "20px Nunito"].map((f) => document.fonts.load(f).catch(() => null)));
   const incoming = restoreElements(Array.isArray(data.elements) ? data.elements : [], null, { repairBindings: true, refreshDimensions: true });
-  const first = known === null;
+  // La explicación: si llegó una nueva (de un agente), a pantalla completa empieza sola cuando termina de dibujarse lo
+  // que llegó, salvo que la persona esté usando la pizarra; si no, el botón «Explicar» la anuncia.
+  const next = readSteps(data);
+  const fresh = !!next && !first && (steps?.at ?? -1) !== next.at;
+  steps = next;
+  setStepsInfo(next ? { ...next, fresh } : null);
+  if (!next && presenting !== null) setPresentingState(null);
+  if (fresh && full && Date.now() - touched > 4000) {
+    const when = () => { if (drawing()) setTimeout(when, 200); else if (steps === next) startPresent(0); };
+    setTimeout(when, 0);
+  }
   const local = new Map(api.getSceneElementsIncludingDeleted().map((e) => [e.id, e]));
   const merged = [];
   const arrived = [];
@@ -467,12 +502,21 @@ function Chrome({ railed }) {
 
 let setTitleState = () => {};
 
+const play = "M7,4.5 L19,12 L7,19.5 Z";
+
 function App() {
   const [isEditing, setEditing] = React.useState(false);
   const [isEmpty, setEmpty] = React.useState(false);
   const [title, setTitle] = React.useState("");
+  const [info, setInfo] = React.useState(null);
+  const [from, setFrom] = React.useState(null);
   setEmptyState = setEmpty;
   setTitleState = setTitle;
+  setStepsInfo = setInfo;
+  setPresentingState = (value) => {
+    presenting = value;
+    setFrom(value);
+  };
   setEditingState = (on) => {
     on = on && editable;
     if (on === editing) return;
@@ -485,7 +529,8 @@ function App() {
     post({ t: "editing", on });
     if (!on) save();
   };
-  const viewing = !isEditing;
+  // Mientras se explica, la pizarra solo se mira.
+  const viewing = !isEditing || from !== null;
   const railed = !viewing;
   React.useLayoutEffect(() => { document.body.classList.toggle("railed", railed); }, [railed]);
 
@@ -515,7 +560,10 @@ function App() {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(save, 900);
       },
-      onScrollChange: onScroll,
+      onScrollChange: () => {
+        onScroll();
+        presentScroll();
+      },
     },
     h(
       MainMenu,
@@ -526,22 +574,33 @@ function App() {
     ),
   ), [viewing]);
 
+  // «Explicar»: la explicación que tiene la pizarra; si es nueva, se nota.
+  const explain = (className) => (info && from === null
+    ? h("button", { className: `${className}${info.fresh ? " new" : ""}`, title: text.explainTip(info.by, info.list.length), onClick: () => startPresent(0) },
+      icon(play), text.explain)
+    : null);
   const area = h(
     "div",
-    { className: "cp-board", onDoubleClick: () => { if (!editing) setEditingState(true); } },
+    { className: "cp-board", onDoubleClick: () => { if (!editing && presenting === null) setEditingState(true); } },
     excalidraw,
     h(Chrome, { railed }),
     viewing && isEmpty
       ? h("div", { className: "claupet-empty" }, h("div", null, h("strong", null, text.empty), editable ? text.start : null))
       : null,
-    viewing && !isEmpty && editable && !full ? h("div", { className: "cp-hint" }, text.hint) : null,
+    viewing && from === null && !isEmpty && editable && !full ? h("div", { className: "cp-hint" }, text.hint) : null,
+    full ? explain("cp-explain") : null,
+    from !== null && info && board.api
+      ? h(Player, { api: board.api, steps: info.list, start: from, lang: spanish ? "es" : "en", text, onExit: () => setPresentingState(null) })
+      : null,
   );
   if (full) return area;
-  // Dentro del documento: la cabecera (Pizarra · título; Listo mientras se dibuja, Abrir) y la pizarra abajo.
+  // Dentro del documento: la cabecera (Pizarra · título; Explicar si la explicaron, Listo mientras se dibuja, Abrir) y
+  // la pizarra abajo.
   return h(React.Fragment, null,
     h("div", { className: "cp-head" },
       h("b", null, text.board),
       h("span", { className: "cp-head-title" }, title),
+      isEditing ? null : explain("cp-head-explain"),
       isEditing ? h("button", { className: "accent", title: "Esc", onClick: () => setEditingState(false) }, text.done) : null,
       h("button", { title: text.openTip, onClick: () => post({ t: "expand" }) }, icon(expand), text.open)),
     area);

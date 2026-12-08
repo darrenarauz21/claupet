@@ -306,3 +306,81 @@ body.full .cp-board { margin: 0; border-radius: 0; height: 100%; }
   position: absolute; right: 12px; bottom: 10px; z-index: 5; color: var(--cp-ter); font: 12px var(--cp-font); pointer-events: none;
   opacity: .85;
 }
+
+/* ── Explicar: el botón (en la cabecera; a pantalla completa, arriba a la derecha) ── */
+.cp-explain {
+  position: absolute; top: 16px; right: 16px; z-index: 6; display: inline-flex; align-items: center; gap: 7px; height: 34px;
+  padding: 0 14px 0 12px; border: 1px solid var(--cp-line); border-radius: 999px; background: var(--cp-raised); color: var(--cp-text);
+  font: 600 12.5px var(--cp-font); cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 10px 26px rgba(0, 0, 0, .2);
+}
+.cp-explain:hover { background: var(--cp-pill); }
+.cp-explain svg, .cp-head-explain svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+.cp-explain:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+/* Una explicación nueva: el botón late hasta que se ve. */
+.cp-explain.new, .cp-head .cp-head-explain.new { background: var(--cp-accent); color: var(--cp-on-accent); border-color: transparent; animation: cp-call 1.8s ease-out infinite; }
+
+/* ── Explicar: lo que se ve mientras se reproduce ── */
+body.presenting .cp-ask, body.presenting .cp-selbar, body.presenting .cp-place, body.presenting .cp-point,
+body.presenting .cp-hint, body.presenting .cp-explain { display: none; }
+/* Los botones de Excalidraw se fuerzan a «visibles»: se esconden con la opacidad de su contenedor. */
+body.presenting .excalidraw .layer-ui__wrapper__footer-left, body.presenting .excalidraw .layer-ui__wrapper__footer-right,
+body.presenting .excalidraw .App-menu_top { opacity: 0; pointer-events: none !important; }
+.cp-present { position: absolute; inset: 0; z-index: 12; pointer-events: none; font-family: var(--cp-font); }
+.cp-dim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cp-dim > rect { fill: rgba(10, 10, 9, .42); }
+.cp-spot {
+  position: absolute; box-sizing: border-box; border-radius: 12px; border: 2px solid var(--cp-accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--cp-accent) 22%, transparent), 0 0 28px 6px color-mix(in srgb, var(--cp-accent) 30%, transparent);
+  animation: cp-spot-in .45s cubic-bezier(.2, .8, .2, 1);
+}
+.cp-caption {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100% - 48px));
+  padding: 11px 18px; border-radius: 12px; background: rgba(16, 16, 15, .9); color: #F5F4EF; text-align: center;
+  font-size: 13.5px; line-height: 20px; box-shadow: 0 12px 32px rgba(0, 0, 0, .3); animation: cp-caption-in .32s cubic-bezier(.2, .8, .2, 1);
+}
+.cp-player {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+  max-width: calc(100% - 32px); padding: 6px 8px; box-sizing: border-box; border-radius: 999px; pointer-events: auto;
+  background: var(--cp-raised); border: 1px solid var(--cp-line); color: var(--cp-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 14px 36px rgba(0, 0, 0, .28);
+}
+.cp-player svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.cp-pbtn, .cp-pplay, .cp-pexit { display: inline-grid; place-items: center; border: 0; cursor: pointer; font-family: inherit; }
+.cp-pbtn { width: 32px; height: 32px; border-radius: 999px; background: transparent; color: var(--cp-sec); }
+.cp-pbtn:hover:not(:disabled) { background: var(--cp-pill); color: var(--cp-text); }
+.cp-pbtn:disabled { opacity: .35; cursor: default; }
+.cp-pbtn.off { color: var(--cp-ter); }
+.cp-pplay { width: 34px; height: 34px; border-radius: 17px; background: var(--cp-accent); color: var(--cp-on-accent); }
+.cp-pplay svg { width: 14px; height: 14px; stroke-width: 2.2; }
+.cp-pplay:hover { filter: brightness(1.06); }
+.cp-player button:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+.cp-pinfo { display: flex; flex-direction: column; gap: 6px; min-width: 160px; max-width: 280px; padding: 0 6px; }
+.cp-pline { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.cp-pline small { color: var(--cp-ter); font-size: 11px; }
+.cp-pline b { overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; }
+.cp-segs { display: flex; gap: 4px; }
+.cp-seg { position: relative; flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--cp-text) 16%, transparent); }
+.cp-seg > span { position: absolute; inset: 0 auto 0 0; background: var(--cp-accent); border-radius: 2px; }
+.cp-pexit {
+  grid-auto-flow: column; gap: 6px; height: 32px; padding: 0 6px 0 10px; border-radius: 999px; background: transparent;
+  color: var(--cp-sec); font-size: 12.5px;
+}
+.cp-pexit:hover { background: var(--cp-pill); color: var(--cp-text); }
+.cp-pexit kbd {
+  padding: 1px 6px; border-radius: 5px; border: 1px solid var(--cp-line); background: var(--cp-window); color: var(--cp-ter);
+  font: 10.5px var(--cp-font);
+}
+/* Dentro del documento, más compacto. */
+body.inline .cp-caption { top: 12px; font-size: 13px; padding: 9px 14px; }
+body.inline .cp-player { bottom: 12px; }
+body.inline .cp-pinfo { min-width: 120px; }
+
+@keyframes cp-spot-in { from { opacity: 0; transform: scale(1.06); } }
+@keyframes cp-caption-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes cp-call {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cp-accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 12px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-spot, .cp-caption, .cp-explain.new, .cp-head .cp-head-explain.new { animation: none; }
+}

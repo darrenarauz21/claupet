@@ -215,6 +215,85 @@ test("varios a la vez: lo de un agente llega dibujándose y lo de la persona no 
   }
 });
 
+test("explicar por pasos", async (t) => {
+  const edge = await openEdge({ folder, http: true, initScript });
+  const { run, log } = edge;
+  const until = (expr, ms = 5000) => run(`new Promise((res) => { const t0 = Date.now(); (function w() {
+    const v = (${expr}); if (v) res(v); else if (Date.now() - t0 > ${ms}) res(null); else setTimeout(w, 50); })(); })`, ms + 3000);
+  const host = (message) => run(`window.__host(${JSON.stringify(message)})`);
+  const key = (k) => run(`window.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true }))`);
+  const explained = (at, ...steps) => JSON.stringify({ type: "excalidraw", version: 2, source: "claupet", elements: [rect("pago", 40), rect("error", 900)],
+    appState: {}, files: {}, claupetSteps: { by: "Claude Code", at, steps } });
+  const twoSteps = [{ title: "El pago", text: "La persona paga con su tarjeta.", ids: ["pago"] }, { title: "Si falla", text: "Ve por qué falló.", ids: ["error"] }];
+  const caption = `document.querySelector(".cp-caption")?.textContent`;
+
+  try {
+    await t.test("con una explicación, «Explicar» la reproduce: subtítulo, lo iluminado y la vista hacia ahí", async () => {
+      assert.equal((await edge.open("index-full.html")).ready, true);
+      await run(`localStorage.setItem("claupet.pizarra.voz", "0")`);
+      await host({ t: "scene", scene: explained(1, ...twoSteps), editable: true, needsPreview: false });
+      assert.ok(await until(`!!document.querySelector(".cp-explain")`), "no apareció «Explicar»");
+      assert.equal(await run(`board.state().presenting`), null, "la que ya estaba no empieza sola");
+      await run(`document.querySelector(".cp-explain").click()`);
+      assert.ok(await until(`${caption} === "La persona paga con su tarjeta."`));
+      assert.equal(await run(`document.querySelectorAll(".cp-spot").length`), 1);
+      assert.ok(await until(`document.querySelector(".cp-pline")?.textContent.includes("1 de 2")`));
+      assert.equal(await run(`board.api.getAppState().viewModeEnabled`), true, "mientras se explica, solo se mira");
+      // Ni el zoom ni la ayuda de Excalidraw: solo el reproductor.
+      assert.ok(await until(`getComputedStyle(document.querySelector(".excalidraw .layer-ui__wrapper__footer-left")).opacity === "0"`));
+      assert.ok(await until(`document.body.classList.contains("presenting") && getComputedStyle(document.querySelector(".cp-rail") ?? document.body).display !== "none"`));
+    });
+
+    await t.test("→ pasa al siguiente y la vista va hacia lo suyo; Esc sale y se vuelve a dibujar", async () => {
+      await key("ArrowRight");
+      assert.ok(await until(`${caption} === "Ve por qué falló."`));
+      // Al rato, «error» queda en el centro de la vista.
+      assert.ok(await until(`(() => {
+        const s = board.api.getAppState(); const z = s.zoom.value;
+        const cx = (900 + 60 + s.scrollX) * z, cy = (40 + 40 + s.scrollY) * z;
+        return Math.abs(cx - s.width / 2) < 4 && Math.abs(cy - s.height / 2) < 4;
+      })()`, 3000), "la vista no fue hacia el paso");
+      await key("Escape");
+      assert.ok(await until(`board.state().presenting === null && !document.querySelector(".cp-player")`));
+      assert.ok(await until(`board.api.getAppState().viewModeEnabled === false`));
+    });
+
+    await t.test("una explicación nueva empieza sola y avanza sola", async () => {
+      await new Promise((r) => setTimeout(r, 4300)); // sin tocar la pizarra
+      await host({ t: "scene", scene: explained(2, ...twoSteps), editable: true, needsPreview: false });
+      assert.ok(await until(`board.state().presenting === 0`, 3000), "no empezó sola");
+      assert.ok(await until(`${caption} === "Ve por qué falló."`, 6000), "no avanzó sola");
+      // Al terminar se detiene en el último paso, para verlo de nuevo.
+      assert.ok(await until(`document.querySelector(".cp-pplay")?.getAttribute("aria-label") === "Desde el comienzo"`, 6000));
+      await key("Escape");
+    });
+
+    await t.test("dentro del documento, «Explicar» va en la cabecera", async () => {
+      assert.equal((await edge.open("index.html")).ready, true);
+      await host({ t: "scene", scene: explained(3, ...twoSteps), editable: true, needsPreview: false, title: "Flujo de pago" });
+      assert.ok(await until(`[...document.querySelectorAll(".cp-head button")].some((b) => b.textContent === "Explicar")`));
+      await run(`[...document.querySelectorAll(".cp-head button")].find((b) => b.textContent === "Explicar").click()`);
+      assert.ok(await until(`${caption} === "La persona paga con su tarjeta."`));
+      // Mientras se explica, el doble clic no empieza a dibujar.
+      await run(`document.querySelector(".cp-board").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(await run(`board.state().editing`), false);
+      await run(`[...document.querySelectorAll(".cp-pexit")][0].click()`);
+      assert.ok(await until(`board.state().presenting === null`));
+      // Sin explicación (la quitaron), no hay botón.
+      await host({ t: "scene", scene: scene(rect("pago", 40)), editable: true, needsPreview: false });
+      assert.ok(await until(`![...document.querySelectorAll(".cp-head button")].some((b) => b.textContent === "Explicar")`));
+    });
+
+    await t.test("nunca sale a internet ni falla", () => {
+      assert.deepEqual(log.internet, []);
+      assert.deepEqual(log.exceptions, []);
+    });
+  } finally {
+    await edge.close();
+  }
+});
+
 test("la barra para pedir, señalar, lo seleccionado y las capturas", async (t) => {
   const edge = await openEdge({ folder, http: true, initScript });
   const { run, log } = edge;

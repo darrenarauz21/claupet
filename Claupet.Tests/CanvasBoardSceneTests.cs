@@ -173,6 +173,40 @@ public sealed class CanvasBoardSceneTests : IDisposable
     }
 
     [Fact]
+    public void LaExplicacionPorPasosSeGuardaYNoSePierdeAlGuardarLaPagina()
+    {
+        var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
+        using (var draw = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","elements":[{"type":"rectangle","id":"pago","text":"Pago"},{"type":"rectangle","id":"error","text":"Error"}]}"""))
+            BoardTools.Run("board_draw", draw.RootElement, _store, "Claude Code", null);
+        using var present = JsonDocument.Parse($$"""
+            {"canvas":"{{doc.Id}}","steps":[{"title":"El pago","text":" Paga con su tarjeta. ","ids":["pago"]},{"text":"Si falla, ve por qué.","ids":["error","error"]}]}
+            """);
+        var (said, _) = BoardTools.Run("board_present", present.RootElement, _store, "Claude Code", null);
+        Assert.Contains("2 step(s)", said);
+        var saved = _store.Load(doc.Id)!.Sections[0].Content;
+        var steps = (JsonArray)JsonNode.Parse(saved)![CanvasBoardScene.StepsKey]!["steps"]!;
+        Assert.Equal("Paga con su tarjeta.", steps[0]!["text"]!.GetValue<string>());
+        Assert.Equal("El pago", steps[0]!["title"]!.GetValue<string>());
+        Assert.Single((JsonArray)steps[1]!["ids"]!); // sin repetir
+        Assert.Contains("Explanation: 2 step(s) by Claude Code", CanvasBoardScene.Describe(saved));
+
+        // La página guarda sin la explicación (Excalidraw no la conoce): al unir, queda la guardada.
+        var page = JsonNode.Parse(saved)!.AsObject();
+        page.Remove(CanvasBoardScene.StepsKey);
+        var merged = CanvasBoardScene.Merge(saved, page.ToJsonString());
+        Assert.NotNull(JsonNode.Parse(merged)![CanvasBoardScene.StepsKey]);
+
+        // Un id que no está: el error lo nombra. Sin pasos, se quita.
+        using var wrong = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","steps":[{"text":"x","ids":["nada"]}]}""");
+        Assert.Contains("nada", Assert.Throws<CanvasException>(() => BoardTools.Run("board_present", wrong.RootElement, _store, "Codex", null)).Message);
+        using var none = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","steps":[]}""");
+        BoardTools.Run("board_present", none.RootElement, _store, "Codex", null);
+        Assert.Null(JsonNode.Parse(_store.Load(doc.Id)!.Sections[0].Content)![CanvasBoardScene.StepsKey]);
+        using var empty = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","steps":[{"text":"  "}]}""");
+        Assert.Throws<CanvasException>(() => BoardTools.Run("board_present", empty.RootElement, _store, "Codex", null));
+    }
+
+    [Fact]
     public void SinConsoleAbiertaLaCapturaNoEspera()
     {
         var doc = _store.Create("Pizarra", CanvasJson.User, type: CanvasTypes.Board);

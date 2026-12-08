@@ -59,6 +59,8 @@ static class CanvasBoardScene
             .Select(x => x.Element.DeepClone()).ToArray();
         var result = (JsonObject)b.DeepClone();
         result["elements"] = new JsonArray(sorted);
+        // La explicación por pasos no la conoce Excalidraw: la página no la devuelve, así que queda la guardada.
+        if (!result.ContainsKey(StepsKey) && a[StepsKey] is { } steps) result[StepsKey] = steps.DeepClone();
         var files = new JsonObject();
         foreach (var source in new[] { a, b })
             if (source["files"] is JsonObject f)
@@ -434,6 +436,48 @@ static class CanvasBoardScene
             line += $"  by={(e["customData"]?[AuthorKey] is JsonValue a && a.TryGetValue<string>(out var who) ? who : "user")}";
             lines.Add(line);
         }
-        return lines.Count == 0 ? "(empty board)" : string.Join('\n', lines);
+        var text2 = lines.Count == 0 ? "(empty board)" : string.Join('\n', lines);
+        if (scene[StepsKey]?["steps"] is JsonArray steps && steps.Count > 0)
+            text2 += $"\nExplanation: {steps.Count} step(s) by {scene[StepsKey]?["by"]} (board_present replaces it).";
+        return text2;
+    }
+
+    // ── Explicar por pasos ───────────────────────────────────────────────────────────────
+
+    /// <summary>Dónde va la explicación dentro de la escena: Excalidraw no la conoce y la página no la devuelve (Merge la conserva).</summary>
+    public const string StepsKey = "claupetSteps";
+
+    /// <summary>Un paso de la explicación: lo que se dice (el subtítulo), su título corto y los elementos que se iluminan.</summary>
+    public sealed record Step(string Text, string? Title = null, IReadOnlyList<string>? Ids = null);
+
+    /// <summary>
+    /// Guarda la explicación por pasos de la pizarra (reemplaza la que hubiera; sin pasos, la quita). Cada id tiene que ser
+    /// de un elemento que se ve: si no, el error dice cuál, para que el agente lo corrija.
+    /// </summary>
+    public static string Present(string content, IReadOnlyList<Step> steps, string author)
+    {
+        if (steps.Count > 40) throw new CanvasException("Hasta 40 pasos.");
+        var scene = Parse(content);
+        var live = Elements(scene).OfType<JsonObject>().Where(e => !Deleted(e)).Select(IdOf).OfType<string>().ToHashSet();
+        if (steps.Count == 0)
+        {
+            scene.Remove(StepsKey);
+            return scene.ToJsonString(Compact);
+        }
+        var list = new JsonArray();
+        foreach (var step in steps)
+        {
+            var text = step.Text.Trim();
+            if (text.Length == 0) throw new CanvasException("Cada paso lleva text (lo que se dice).");
+            if (text.Length > 600) throw new CanvasException("El text de un paso va hasta 600 caracteres: uno o dos renglones cortos.");
+            var ids = (step.Ids ?? []).Select(i => i.Trim()).Where(i => i.Length > 0).Distinct().ToList();
+            if (ids.Count > 30) throw new CanvasException("Hasta 30 elementos por paso.");
+            if (ids.FirstOrDefault(i => !live.Contains(i)) is { } missing) throw new CanvasException($"No hay un elemento {missing} en la pizarra (board_view los muestra).");
+            var item = new JsonObject { ["text"] = text, ["ids"] = new JsonArray([.. ids.Select(i => (JsonNode)i)]) };
+            if (step.Title?.Trim() is { Length: > 0 } title) item["title"] = title.Length > 80 ? title[..80] : title;
+            list.Add(item);
+        }
+        scene[StepsKey] = new JsonObject { ["by"] = author, ["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ["steps"] = list };
+        return scene.ToJsonString(Compact);
     }
 }

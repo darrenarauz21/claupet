@@ -59,11 +59,27 @@ try {
     await run(`document.querySelector(".cp-pointing").dispatchEvent(new PointerEvent("${type}", { bubbles: true, clientX: ${x}, clientY: ${y}, pointerId: 1 }))`);
   await photo("senalada.png");
 
+  // Explicando: el segundo paso, con su subtítulo y lo iluminado.
+  await run(`localStorage.setItem("claupet.pizarra.voz", "0")`);
+  const explained = JSON.stringify({ ...JSON.parse(scene), claupetSteps: { by: "Claude", at: 1, steps: [
+    { title: "El pago", text: "La persona revisa su pedido y paga con la tarjeta.", ids: ["pago"] },
+    { title: "Si falla: pantalla de error", text: "Si el cobro falla, la persona ve por qué y reintenta sin volver a escribir la tarjeta.", ids: ["error"] },
+    { title: "Reintentar", text: "Reintentar usa la tarjeta guardada.", ids: ["error", "flecha"] },
+  ] } });
+  await host({ t: "scene", scene: explained, editable: true, needsPreview: false, title: "Flujo de pago" });
+  await wait(400);
+  await photo("con-explicacion.png");
+  await run(`board.present(1)`);
+  await wait(1200);
+  await run(`document.querySelector(".cp-pplay").click()`); // en pausa, para la foto
+  await photo("explicando.png");
+  await run(`window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+
   // Del tamaño que tiene dentro de un documento desde que se abre (como en la Console).
   await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 520, deviceScaleFactor: 1, mobile: false });
   await edge.open("index.html");
   await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 520, deviceScaleFactor: 1, mobile: false });
-  await host({ t: "scene", scene, editable: true, needsPreview: false, title: "Flujo de pago" });
+  await host({ t: "scene", scene: explained, editable: true, needsPreview: false, title: "Flujo de pago" });
   await photo("documento.png", 900, 520);
   await run(`document.querySelector(".cp-board").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
   await run(`board.api.updateScene({ appState: { selectedElementIds: { error: true } } })`);
