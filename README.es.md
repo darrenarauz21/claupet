@@ -4,8 +4,6 @@
 
 # Claupet
 
-**Su uso, las sesiones de sus agentes de código y una mascota de escritorio, junto al reloj.**
-
 [English](README.md) · **Español**
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-D97757)
@@ -14,7 +12,15 @@
 ![Mascotas](https://img.shields.io/badge/mascotas-Chibi%20·%20Dokki%20·%20Gemma%20·%20Ciel-8B5CF6)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-2A1F1A)
 
-[Descargar](#descargar) · [Las mascotas](#conozca-a-las-mascotas) · [Instalar](#instalar) · [Manual de uso](docs/manual/README.md) · [Para desarrolladores](#para-desarrolladores)
+## Un solo lugar para todos sus agentes de IA.
+
+Claude Code, Codex, Gemini, Copilot y OpenCode, lado a lado en una sola app. Comparten canvas, mueven los planes de sus
+proyectos y les encargan trabajo a sus propios especialistas. Usted ve quién trabaja en qué, qué sesión le necesita y qué tocó
+cada cambio.
+
+### [Descargar Claupet](#descargar) &nbsp;·&nbsp; [Ver qué hace →](#qué-hace)
+
+<sub>[Las mascotas](#conozca-a-las-mascotas) · [Instalar](#instalar) · [Manual de uso](docs/manual/README.md) · [Para desarrolladores](#para-desarrolladores)</sub>
 
 <img src="docs/capturas/mascotas.png" alt="Chibi, Dokki, Gemma y Ciel bailando juntas" width="664">
 
@@ -22,9 +28,9 @@
 
 ---
 
-Claude Code hace el trabajo. Claupet le mantiene al tanto: cuánto le queda de su plan, qué sesión
-le necesita y en qué anda cada una, sin abrir una terminal. ¿También usa Codex, Gemini, Copilot u OpenCode?
-Claupet los sigue a ellos también.
+Claupet es donde trabajan sus agentes de código. Ábralos en su Terminal, páseles un canvas o un plan, y tenga a la vista
+cada cuenta, cada límite y cada cambio sin saltar entre terminales. Mientras trabajan, una mascota de escritorio le
+acompaña junto al reloj.
 
 ## Qué hace
 

@@ -4,8 +4,6 @@
 
 # Claupet
 
-**Your usage, your coding-agent sessions and a little desktop pet, right next to the clock.**
-
 **English** · [Español](README.es.md)
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-D97757)
@@ -14,7 +12,14 @@
 ![Pets](https://img.shields.io/badge/pets-Chibi%20·%20Dokki%20·%20Gemma%20·%20Ciel-8B5CF6)
 ![License](https://img.shields.io/badge/license-MIT-2A1F1A)
 
-[Download](#download) · [Meet the pets](#meet-the-pets) · [Install](#install) · [User guide](docs/manual/en/README.md) · [For developers](#for-developers)
+## One home for all your AI coding agents.
+
+Claude Code, Codex, Gemini, Copilot and OpenCode, side by side in one app. They share canvases, move your project plans
+and hand work to your own specialists. You see who is on what, which session needs you and what every change touched.
+
+### [Download Claupet](#download) &nbsp;·&nbsp; [See what it does →](#what-it-does)
+
+<sub>[Meet the pets](#meet-the-pets) · [Install](#install) · [User guide](docs/manual/en/README.md) · [For developers](#for-developers)</sub>
 
 <img src="docs/capturas/mascotas.png" alt="Chibi, Dokki, Gemma and Ciel dancing together" width="664">
 
@@ -22,9 +27,9 @@
 
 ---
 
-Claude Code does the work. Claupet keeps you in the loop: how much of your plan is left, which
-session needs you and what each one is up to, without opening a terminal. Using Codex, Gemini,
-Copilot or OpenCode too? Claupet follows them as well.
+Claupet is where your coding agents work. Run them in its Terminal, hand them a canvas or a plan, and keep every account,
+limit and change in view without jumping between terminals. A little desktop pet keeps you company by the clock while
+they work.
 
 ## What it does
 
