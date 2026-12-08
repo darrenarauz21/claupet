@@ -209,7 +209,7 @@ sealed class TerminalProjects
     {
         try
         {
-            if (File.Exists(FilePath) && JsonSerializer.Deserialize<TerminalProjects>(File.ReadAllText(FilePath)) is { } projects)
+            if (File.Exists(FilePath) && JsonSerializer.Deserialize(File.ReadAllText(FilePath), CompactJson.Default.TerminalProjects) is { } projects)
             {
                 projects.ListWidth = Math.Clamp(projects.ListWidth, MinWidth, MaxWidth);
                 projects.PanelWidth = Math.Clamp(projects.PanelWidth, PanelMin, PanelMax);
@@ -226,7 +226,7 @@ sealed class TerminalProjects
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, CompactJson.Default.TerminalProjects));
         }
         catch (Exception) { }
     }

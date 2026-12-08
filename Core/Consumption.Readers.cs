@@ -64,7 +64,6 @@ sealed class UsageLedger
     const int Version = 1;
     /// <summary>Lo que se guarda: los archivos que cambiaron en este tiempo (los periodos llegan hasta 31 días).</summary>
     static readonly TimeSpan Keep = TimeSpan.FromDays(45);
-    static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
 
     /// <summary>La caché; null, solo en memoria.</summary>
     readonly string? _path;
@@ -83,7 +82,7 @@ sealed class UsageLedger
     /// <summary>Solo en memoria, sin leer ni escribir la caché: la bandeja (lo de hoy), para no pisar la de la Console.</summary>
     public static UsageLedger InMemory() => new(memory: true);
 
-    sealed class Stored
+    internal sealed class Stored
     {
         public int Version { get; set; }
         public Dictionary<string, UsageFile> Files { get; set; } = [];
@@ -95,7 +94,7 @@ sealed class UsageLedger
         {
             if (_path is null || !File.Exists(_path)) return;
             using var stream = File.OpenRead(_path);
-            if (JsonSerializer.Deserialize<Stored>(stream, Options) is { Version: Version } stored)
+            if (JsonSerializer.Deserialize(stream, CompactJson.Default.UsageCache) is { Version: Version } stored)
                 _files = new(stored.Files, StringComparer.OrdinalIgnoreCase);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { ErrorLog.Write(ex); }
@@ -113,7 +112,7 @@ sealed class UsageLedger
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
                 var temp = _path + ".tmp";
-                using (var stream = File.Create(temp)) JsonSerializer.Serialize(stream, new Stored { Version = Version, Files = _files }, Options);
+                using (var stream = File.Create(temp)) JsonSerializer.Serialize(stream, new Stored { Version = Version, Files = _files }, CompactJson.Default.UsageCache);
                 File.Move(temp, _path, overwrite: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); }

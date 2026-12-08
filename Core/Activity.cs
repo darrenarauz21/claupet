@@ -102,7 +102,6 @@ sealed class ActivityTracker
 {
     /// <summary>history.json, junto a los ajustes (las pruebas usan otro).</summary>
     readonly string _file;
-    static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     readonly Dictionary<string, long> _offsets = new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> _seen = new(StringComparer.Ordinal);
@@ -278,7 +277,7 @@ sealed class ActivityTracker
         try
         {
             if (!File.Exists(_file)) return new();
-            var raw = JsonSerializer.Deserialize<Dictionary<string, DayRecord>>(File.ReadAllText(_file), Options);
+            var raw = JsonSerializer.Deserialize(File.ReadAllText(_file), IndentedJson.Default.DictionaryStringDayRecord);
             var result = new Dictionary<DateOnly, DayRecord>();
             foreach (var (key, value) in raw ?? new())
                 if (DateOnly.TryParseExact(key, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
@@ -295,7 +294,7 @@ sealed class ActivityTracker
             Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
             var raw = days.OrderBy(kv => kv.Key).ToDictionary(kv => kv.Key.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), kv => kv.Value);
             var temp = _file + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(raw, Options));
+            File.WriteAllText(temp, JsonSerializer.Serialize(raw, IndentedJson.Default.DictionaryStringDayRecord));
             File.Move(temp, _file, overwrite: true);
         }
         catch (Exception) { }

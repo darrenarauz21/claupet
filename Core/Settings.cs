@@ -231,14 +231,12 @@ static class SettingsStore
 {
     static string Dir => DataFolder.Root;
     static string FilePath => Path.Combine(Dir, "settings.json");
-    static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-
     public static AppSettings Load()
     {
         try
         {
             if (File.Exists(FilePath))
-                return Migrate(JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? new());
+                return Migrate(JsonSerializer.Deserialize(File.ReadAllText(FilePath), IndentedJson.Default.AppSettings) ?? new());
         }
         catch (Exception) { }
         return Migrate(new());
@@ -260,7 +258,7 @@ static class SettingsStore
         try
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Options));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, IndentedJson.Default.AppSettings));
         }
         catch (Exception) { }
     }
