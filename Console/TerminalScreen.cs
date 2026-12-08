@@ -146,7 +146,7 @@ sealed class TerminalScreen : Control
         }
         if (screen.Selection.TryGetSelection(out var range))
         {
-            var shade = Translucent(_ink.Accent, 0.35);
+            var shade = Ui.Translucent(_ink.Accent, 0.35);
             for (var y = 0; y < screen.Rows; y++)
                 if (range.TryGetRowSpan(y, screen.Cols, out var from, out var to) && to >= from)
                     context.FillRectangle(shade, new Rect(from * _cellWidth, y * _cellHeight, (to - from + 1) * _cellWidth, _cellHeight));
@@ -162,7 +162,7 @@ sealed class TerminalScreen : Control
                 "subrayado" => new Rect(x, y + _cellHeight - 2, _cellWidth, 2),
                 _ => new Rect(x, y, _cellWidth, _cellHeight),
             };
-            context.FillRectangle(_cursor == "bloque" ? Translucent(_ink.Accent, 0.6) : _ink.Accent, cursor);
+            context.FillRectangle(_cursor == "bloque" ? Ui.Translucent(_ink.Accent, 0.6) : _ink.Accent, cursor);
         }
     }
 
@@ -195,9 +195,6 @@ sealed class TerminalScreen : Control
             _brushes[rgb] = brush = new SolidColorBrush(Avalonia.Media.Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
         return brush;
     }
-
-    static IBrush Translucent(IBrush brush, double opacity) =>
-        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
 
     // ── Teclado ─────────────────────────────────────────────────────────────────────────────
 

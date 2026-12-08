@@ -963,10 +963,10 @@ sealed partial class CanvasPane : Grid
         var lines = new StackPanel { Spacing = 3 };
         lines.Children.Add(new Border { Height = 3, Width = 15, CornerRadius = new CornerRadius(2), Background = AuthorColor(summary.LastAuthor), HorizontalAlignment = HorizontalAlignment.Left });
         foreach (var w in new[] { 24.0, 20, 24, 14 }) lines.Children.Add(new Border { Height = 3, Width = w, CornerRadius = new CornerRadius(2), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Left });
-        var sheet = new Border
+        var sheet = new Card(_ink, 7)
         {
-            Width = 34, Height = 40, CornerRadius = new CornerRadius(7), Background = _ink.Raised, BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1), Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
+            Width = 34, Height = 40, 
+            Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
         };
         grid.Children.Add(sheet);
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };

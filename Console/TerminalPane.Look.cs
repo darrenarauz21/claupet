@@ -192,12 +192,8 @@ sealed partial class TerminalPane
             var row = rows[i];
             stack.Children.Add(i == 0 ? row : new Border { BorderBrush = _ink.Hairline, BorderThickness = new Thickness(0, 1, 0, 0), Child = row });
         }
-        return new Border
+        return new Card(_ink, 12)
         {
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
             ClipToBounds = true,
             Child = stack,
         };
@@ -240,7 +236,7 @@ sealed partial class TerminalPane
             if (on)
             {
                 button.Background = _ink.Raised;
-                button.BoxShadow = BoxShadows.Parse("0 1 2 0 #29000000");
+                button.BoxShadow = Ink.RaisedShadow;
             }
             row.Children.Add(button);
         }

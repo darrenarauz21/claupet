@@ -163,14 +163,14 @@ sealed partial class TerminalPane
             // Lo único que pide algo de la persona: la pestaña entera en ámbar.
             var mark = Ui.Text("!", 17, _ink.Warn, FontWeight.ExtraBold);
             mark.HorizontalAlignment = HorizontalAlignment.Center;
-            badge = new Border { Background = Translucent(_ink.Warn, 0.16), BorderBrush = _ink.Warn, BorderThickness = new Thickness(1.5), Child = mark };
+            badge = new Border { Background = Ui.Translucent(_ink.Warn, 0.16), BorderBrush = _ink.Warn, BorderThickness = new Thickness(1.5), Child = mark };
         }
         else if (specialist is not null)
         {
             var color = new SolidColorBrush(Color.Parse(specialist.Color));
             badge = new Border
             {
-                Background = Translucent(color, 0.22),
+                Background = Ui.Translucent(color, 0.22),
                 Child = Ui.Icon(SpecialistsPane.Glyphs.TryGetValue(specialist.Glyph, out var glyph) ? glyph : SpecialistsPane.Icon, color, 15, 1.9),
             };
         }
@@ -250,7 +250,7 @@ sealed partial class TerminalPane
     Control Ring()
     {
         var ring = new Panel { Width = 42, Height = 42, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        ring.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Stroke = Translucent(_ink.Accent, 0.22), StrokeThickness = 2.2 });
+        ring.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Stroke = Ui.Translucent(_ink.Accent, 0.22), StrokeThickness = 2.2 });
         var spin = new RotateTransform();
         var arc = new Avalonia.Controls.Shapes.Path
         {

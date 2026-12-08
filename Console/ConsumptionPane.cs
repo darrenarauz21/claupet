@@ -600,12 +600,8 @@ sealed class ConsumptionPane : Border
 
     static string Usd(double value) => L.T("US$ {0:0.00}", value);
 
-    Border Card(Control child, double padding = 12) => new()
+    Border Card(Control child, double padding = 12) => new Card(_ink, 12)
     {
-        Background = _ink.Raised,
-        BorderBrush = _ink.Hairline,
-        BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(12),
         Padding = new Thickness(padding, padding * 0.85),
         Child = child,
     };
@@ -690,7 +686,7 @@ sealed class ConsumptionPane : Border
             if (on)
             {
                 button.Background = _ink.Raised;
-                button.BoxShadow = BoxShadows.Parse("0 1 2 0 #29000000");
+                button.BoxShadow = Ink.RaisedShadow;
             }
             row.Children.Add(button);
         }

@@ -233,7 +233,7 @@ sealed partial class TerminalPane
                 Width = 20,
                 Height = 20,
                 CornerRadius = new CornerRadius(7),
-                Background = Translucent(color, 0.15),
+                Background = Ui.Translucent(color, 0.15),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Child = Ui.Icon(SpecialistsPane.Glyphs.TryGetValue(specialist.Glyph, out var glyph) ? glyph : SpecialistsPane.Icon, color, 12, 1.9),
             };
@@ -328,15 +328,11 @@ sealed partial class TerminalPane
         foot.Children.Add(go);
         list.Children.Add(foot);
 
-        card = new Border
+        card = new Card(_ink, 12)
         {
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
             Padding = new Thickness(5),
             Width = 318,
-            BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 14 34 0 #40000000" : "0 14 34 0 #24000000"),
+            BoxShadow = _ink.DialogShadow,
             Focusable = true,
             Opacity = 0,
             Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(110) }],
@@ -682,7 +678,7 @@ sealed partial class TerminalPane
 
     void PaintChip(Border chip, bool selected)
     {
-        chip.Background = selected ? Translucent(_ink.Accent, 0.16) : Brushes.Transparent;
+        chip.Background = selected ? Ui.Translucent(_ink.Accent, 0.16) : Brushes.Transparent;
         chip.BorderBrush = selected ? Brushes.Transparent : _ink.Hairline;
         if (chip.Child is StackPanel { Children: [.., TextBlock text] }) text.Foreground = selected ? _ink.Text : _ink.Secondary;
     }

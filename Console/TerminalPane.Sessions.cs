@@ -114,7 +114,7 @@ sealed partial class TerminalPane
             });
             Grid.SetColumn(remove, 1);
             row.Children.Add(remove);
-            list.Children.Add(new Border { Background = _ink.Raised, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 4), Child = row });
+            list.Children.Add(new Card(_ink, 10) { Padding = new Thickness(10, 4), Child = row });
         }
         _contextBar.Child = list;
         _contextBar.IsVisible = true;

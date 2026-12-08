@@ -10,6 +10,18 @@ using Avalonia.Media.Immutable;
 sealed record Ink(bool Dark, IBrush Window, IBrush Surface, IBrush Raised, IBrush Pill, IBrush Hairline, IBrush Text,
     IBrush Secondary, IBrush Tertiary, IBrush Track, IBrush Accent, IBrush Warn, IBrush Danger, IBrush Keyword, IBrush String)
 {
+    /// <summary>La sombra de lo que flota sobre la ventana como un diálogo: una pregunta, el menú de la pestaña nueva.</summary>
+    public BoxShadows DialogShadow => BoxShadows.Parse(Dark ? "0 14 34 0 #40000000" : "0 14 34 0 #24000000");
+
+    /// <summary>La sombra de un menú o una lista que se abre (DropList, los del editor).</summary>
+    public BoxShadows MenuShadow => BoxShadows.Parse(Dark ? "0 12 32 0 #47000000" : "0 12 32 0 #24000000");
+
+    /// <summary>La sombra de la paleta de búsqueda y de lo que se abre encima de todo, igual en los dos modos.</summary>
+    public static BoxShadows PaletteShadow => BoxShadows.Parse("0 20 60 0 #47000000");
+
+    /// <summary>La sombra apenas marcada de un botón elegido dentro de un grupo.</summary>
+    public static BoxShadows RaisedShadow => BoxShadows.Parse("0 1 2 0 #29000000");
+
     const string SansChain = "Segoe UI Variable Text, Segoe UI, SF Pro Text, Helvetica Neue, Ubuntu, Cantarell, Noto Sans, DejaVu Sans, Arial";
     const string DisplayChain = "Segoe UI Variable Display, Segoe UI, SF Pro Display, Helvetica Neue, Ubuntu, Noto Sans, Arial";
     static readonly FontFamily SansDefault = new(SansChain), DisplayDefault = new(DisplayChain);

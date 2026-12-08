@@ -440,7 +440,7 @@ sealed class SpecialistsPane : Panel
             FontSize = 14,
             Padding = new Thickness(14, 12),
             CaretBrush = _ink.Accent,
-            SelectionBrush = PlanPanel.Translucent(_ink.Accent, 0.35),
+            SelectionBrush = Ui.Translucent(_ink.Accent, 0.35),
         };
         Paint(text, _ink.Raised, ro ? _ink.Secondary : _ink.Text, framed: true);
         text.TextChanged += (_, _) =>
@@ -592,7 +592,7 @@ sealed class SpecialistsPane : Panel
                 button.Width = 34;
                 button.Height = 30;
                 button.CornerRadius = new CornerRadius(9);
-                button.Background = chosen ? PlanPanel.Translucent(_ink.Accent, 0.13) : _ink.Pill;
+                button.Background = chosen ? Ui.Translucent(_ink.Accent, 0.13) : _ink.Pill;
                 if (ro) button.Cursor = Cursor.Default;
                 ToolTip.SetTip(button, AgentKinds.Label(kind));
                 row.Children.Add(button);
@@ -748,24 +748,20 @@ sealed class SpecialistsPane : Panel
                     s.Glyph = g;
                     Looked(s);
                     Draw();
-                }, (b, on) => b.Background = on && !chosen ? _ink.Pill : chosen ? PlanPanel.Translucent(_ink.Accent, 0.13) : Brushes.Transparent, L.T("Ícono"));
+                }, (b, on) => b.Background = on && !chosen ? _ink.Pill : chosen ? Ui.Translucent(_ink.Accent, 0.13) : Brushes.Transparent, L.T("Ícono"));
                 press.Width = press.Height = 34;
                 press.Margin = new Thickness(0, 0, 4, 4);
                 press.CornerRadius = new CornerRadius(9);
-                press.Background = chosen ? PlanPanel.Translucent(_ink.Accent, 0.13) : Brushes.Transparent;
+                press.Background = chosen ? Ui.Translucent(_ink.Accent, 0.13) : Brushes.Transparent;
                 glyphs.Children.Add(press);
             }
             body.Children.Add(glyphs);
         }
         Draw();
-        popup.Child = new Border
+        popup.Child = new Card(_ink)
         {
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
             Padding = new Thickness(6),
-            BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 14 34 0 #40000000" : "0 14 34 0 #24000000"),
+            BoxShadow = _ink.DialogShadow,
             Child = body,
         };
         popup.Closed += (_, _) => host.Children.Remove(popup);
@@ -797,7 +793,7 @@ sealed class SpecialistsPane : Panel
     Control EmptyState()
     {
         var panel = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 360, Margin = new Thickness(24) };
-        var avatar = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(16), Background = PlanPanel.Translucent(_ink.Accent, 0.15), Child = Ui.Icon(Icon, _ink.Accent, 26, 1.6), HorizontalAlignment = HorizontalAlignment.Center };
+        var avatar = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(16), Background = Ui.Translucent(_ink.Accent, 0.15), Child = Ui.Icon(Icon, _ink.Accent, 26, 1.6), HorizontalAlignment = HorizontalAlignment.Center };
         panel.Children.Add(avatar);
         var add = Ui.Press(Ui.Icon(PlusIcon, Ink.On(_ink.Accent), 15, 2.2), New, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Especialista nuevo"));
         add.Width = add.Height = 34;
@@ -832,7 +828,7 @@ sealed class SpecialistsPane : Panel
             Width = 24,
             Height = 24,
             CornerRadius = new CornerRadius(999),
-            Background = PlanPanel.Translucent(ink.Accent, 0.15),
+            Background = Ui.Translucent(ink.Accent, 0.15),
             Child = Ui.Icon(FlaskIcon, ink.Accent, 13, 2),
             VerticalAlignment = VerticalAlignment.Center,
             Focusable = true,
@@ -854,7 +850,7 @@ sealed class SpecialistsPane : Panel
     void PaintAvatar(Border avatar, Specialist s, double icon)
     {
         var color = new SolidColorBrush(Color.Parse(s.Color));
-        avatar.Background = PlanPanel.Translucent(color, 0.15);
+        avatar.Background = Ui.Translucent(color, 0.15);
         avatar.Child = Ui.Icon(Glyphs.TryGetValue(s.Glyph, out var path) ? path : Glyphs["search"], color, icon, 1.7);
     }
 
@@ -875,7 +871,7 @@ sealed class SpecialistsPane : Panel
             Margin = new Thickness(-8, 0, 0, 0),
             MinHeight = 0,
             CaretBrush = _ink.Accent,
-            SelectionBrush = PlanPanel.Translucent(_ink.Accent, 0.35),
+            SelectionBrush = Ui.Translucent(_ink.Accent, 0.35),
             // Un nombre o un rol largos pasan a la línea siguiente en vez de cortarse.
             TextWrapping = TextWrapping.Wrap,
             AcceptsReturn = false,

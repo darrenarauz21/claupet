@@ -37,17 +37,13 @@ static class ConfirmCard
         buttons.Children.Add(go);
         buttons.Children.Add(stay);
         panel.Children.Add(buttons);
-        var card = new Border
+        var card = new Card(ink)
         {
             Child = panel,
             Width = 420,
             Padding = new Thickness(20, 18),
             Margin = new Thickness(16),
-            CornerRadius = new CornerRadius(14),
-            Background = ink.Raised,
-            BorderBrush = ink.Hairline,
-            BorderThickness = new Thickness(1),
-            BoxShadow = BoxShadows.Parse(ink.Dark ? "0 14 34 0 #40000000" : "0 14 34 0 #24000000"),
+            BoxShadow = ink.DialogShadow,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };

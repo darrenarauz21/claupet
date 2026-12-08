@@ -332,7 +332,7 @@ sealed class ChatPane : Grid
         FontSize = 14.5,
         LineHeight = 23,
         Foreground = _ink.Text,
-        SelectionBrush = Translucent(_ink.Accent, 0.35),
+        SelectionBrush = Ui.Translucent(_ink.Accent, 0.35),
     };
 
     /// <summary>
@@ -420,7 +420,7 @@ sealed class ChatPane : Grid
                 LineHeight = 21.5,
                 Foreground = _ink.Text,
                 TextWrapping = TextWrapping.NoWrap,
-                SelectionBrush = Translucent(_ink.Accent, 0.35),
+                SelectionBrush = Ui.Translucent(_ink.Accent, 0.35),
             };
             var runs = new InlineCollection();
             foreach (var (text, kind) in CodeColors.Tokens(shown))
@@ -551,7 +551,7 @@ sealed class ChatPane : Grid
         _input.FontSize = 14.5;
         _input.Foreground = _ink.Text;
         _input.CaretBrush = _ink.Text;
-        _input.SelectionBrush = Translucent(_ink.Accent, 0.35);
+        _input.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         _input.Watermark = L.T("Escríbale a Claupet");
         Ui.AutomationName(_input, L.T("Mensaje para Claupet"));
         // Sin el marco ni los fondos de Fluent: el cuadro es la tarjeta de abajo.
@@ -590,14 +590,10 @@ sealed class ChatPane : Grid
         PaintFiles();
         card.Children.Add(_input);
         card.Children.Add(tools);
-        return new Border
+        return new Card(_ink, 22)
         {
             Margin = new Thickness(24, 4, 24, 20),
             MaxWidth = Column,
-            CornerRadius = new CornerRadius(22),
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
             BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 10 30 0 #4D000000" : "0 10 30 0 #24000000"),
             Padding = new Thickness(18, 12, 10, 8),
             Child = card,
@@ -798,8 +794,6 @@ sealed class ChatPane : Grid
         return pill;
     }
 
-    static IBrush Translucent(IBrush brush, double opacity) =>
-        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
 }
 
 /// <summary>Colores sencillos para el código de las respuestas: palabras clave, textos entre comillas y comentarios.</summary>

@@ -256,12 +256,8 @@ sealed class ThemeGallery : StackPanel
         var bar = new Grid { Height = 5, ColumnDefinitions = new ColumnDefinitions("62*,38*") };
         bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = ink.Track, [Grid.ColumnSpanProperty] = 2 });
         bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = ink.Accent });
-        var mini = new Border
+        var mini = new Card(ink, 8)
         {
-            Background = ink.Raised,
-            BorderBrush = ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(9, 7),
             Margin = new Thickness(12, 0, 0, 10),
             VerticalAlignment = VerticalAlignment.Bottom,

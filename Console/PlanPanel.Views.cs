@@ -93,7 +93,7 @@ sealed partial class PlanPanel
         {
             var tint = next.Date < today ? _ink.Danger : _ink.Accent;
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { Ui.Icon(PlanFlagIcon, tint, 13, 2), Ui.Text($"{next.Title} · {Until(next.Date, today)}", 12.5, tint, FontWeight.Medium) } };
-            words.Children.Add(new Border { Background = Translucent(tint, 0.13), CornerRadius = new CornerRadius(999), Padding = new Thickness(10, 4), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = line });
+            words.Children.Add(new Border { Background = Ui.Translucent(tint, 0.13), CornerRadius = new CornerRadius(999), Padding = new Thickness(10, 4), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = line });
         }
         Grid.SetColumn(words, 1);
         hero.Children.Add(words);
@@ -139,7 +139,7 @@ sealed partial class PlanPanel
     /// <summary>Una ficha: un ícono en su círculo, una cifra y de qué se trata. Con filter, tocarla filtra por eso.</summary>
     Control StatTile(string icon, IBrush tint, string value, string label, string? filter)
     {
-        var mark = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(999), Background = Translucent(tint, 0.15), Child = Ui.Icon(icon, tint, 15, 1.8) };
+        var mark = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(999), Background = Ui.Translucent(tint, 0.15), Child = Ui.Icon(icon, tint, 15, 1.8) };
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11, 0, 0, 0), Children = { Ui.Text(value, 18, _ink.Text, FontWeight.SemiBold, Ink.Display), Ui.Text(label, 11.5, _ink.Tertiary) } };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, words } };
         Border tile = filter is not null && FilterPicked is { } picked
@@ -190,7 +190,7 @@ sealed partial class PlanPanel
             Grid.SetColumn(go, 4);
             row.Children.Add(go);
         }
-        var card = new Border { Child = row, Background = _ink.Raised, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 6, 7, 6), Opacity = Shade(task) };
+        var card = new Card(_ink, 12) { Child = row, Padding = new Thickness(12, 6, 7, 6), Opacity = Shade(task) };
         ToolTip.SetTip(card, TaskTip(plan, task));
         Clickable(card, task);
         return card;
@@ -259,7 +259,7 @@ sealed partial class PlanPanel
             Grid.SetColumn(count, 2);
             head.Children.Add(count);
             stack.Children.Add(head);
-            var box = new Border { Background = Translucent(_ink.Pill, 0.38), CornerRadius = new CornerRadius(14), Padding = new Thickness(9), Margin = new Thickness(index == 0 ? 0 : 5, 0, index == columns.Count - 1 ? 0 : 5, 0), Child = stack };
+            var box = new Border { Background = Ui.Translucent(_ink.Pill, 0.38), CornerRadius = new CornerRadius(14), Padding = new Thickness(9), Margin = new Thickness(index == 0 ? 0 : 5, 0, index == columns.Count - 1 ? 0 : 5, 0), Child = stack };
             foreach (var task in tasks)
             {
                 var card = PlanCard(plan, task, today);
@@ -295,7 +295,7 @@ sealed partial class PlanPanel
         {
             foreach (var (box, _) in boxes)
             {
-                box.Background = box == over && dragging ? Translucent(_ink.Accent, 0.13) : Translucent(_ink.Pill, 0.38);
+                box.Background = box == over && dragging ? Ui.Translucent(_ink.Accent, 0.13) : Ui.Translucent(_ink.Pill, 0.38);
                 box.BorderBrush = box == over && dragging ? _ink.Accent : null;
                 box.BorderThickness = new Thickness(box == over && dragging ? 1.5 : 0);
             }
@@ -440,7 +440,7 @@ sealed partial class PlanPanel
         tiles.Children.Add(StatTile(PlanCalendarIcon, _ink.Tertiary, L.T("{0} días", to.DayNumber - from.DayNumber), $"{from.ToString("d MMM", CultureInfo.CurrentCulture)} → {to.AddDays(-1).ToString("d MMM", CultureInfo.CurrentCulture)}", null));
         page.Children.Add(tiles);
 
-        Border Card(Control child) => new() { Background = _ink.Raised, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(17, 15), Child = child };
+        Border Card(Control child) => new Card(_ink) { Padding = new Thickness(17, 15), Child = child };
         Control Key(IBrush brush, string name, bool dashed = false)
         {
             var mark = new Avalonia.Controls.Shapes.Line { StartPoint = new Point(0, 1), EndPoint = new Point(14, 1), Stroke = brush, StrokeThickness = 2, Width = 14, Height = 2, VerticalAlignment = VerticalAlignment.Center };
@@ -668,7 +668,7 @@ sealed class PlanBurnChart : Control
             line.EndFigure(false);
             fill.EndFigure(true);
         }
-        context.DrawGeometry(PlanPanel.Translucent(_ink.Accent, 0.14), null, area);
+        context.DrawGeometry(Ui.Translucent(_ink.Accent, 0.14), null, area);
         context.DrawLine(new Pen(_ink.Secondary, 1.5, new DashStyle([3, 3], 0)), new Point(0, height), new Point(width, Y(_burn.Total)));
         context.DrawGeometry(null, new Pen(_ink.Accent, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), real);
 

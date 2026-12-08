@@ -124,13 +124,9 @@ sealed class SettingsView : StackPanel
             if (card is null)
             {
                 card = new StackPanel();
-                Children.Add(new Border
+                Children.Add(new Card(ink, 16)
                 {
                     Child = card,
-                    CornerRadius = new CornerRadius(16),
-                    Background = ink.Raised,
-                    BorderBrush = ink.Hairline,
-                    BorderThickness = new Thickness(1),
                     Padding = new Thickness(16, 4),
                     Margin = new Thickness(0, Children.Count == head ? 24 : 0, 0, 0),
                 });
@@ -195,7 +191,7 @@ sealed class SettingsView : StackPanel
         {
             case Border border:
                 var background = border.Background;
-                border.Background = PlanPanel.Translucent(ink.Accent, 0.16);
+                border.Background = Ui.Translucent(ink.Accent, 0.16);
                 DispatcherTimer.RunOnce(() => border.Background = background, TimeSpan.FromSeconds(1.6));
                 break;
             case TextBlock caption:
