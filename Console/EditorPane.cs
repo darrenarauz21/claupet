@@ -39,6 +39,10 @@ sealed class EditorDoc
     public int IndentSize { get; set; } = 4;
     /// <summary>El grupo de pestañas en que está (EditorGroup.Id), o null.</summary>
     public string? Group { get; set; }
+    /// <summary>Una imagen: se ve, no se edita (el texto queda vacío y no se guarda).</summary>
+    public bool Image { get; init; }
+    /// <summary>El tamaño de la imagen, cuando ya se mostró.</summary>
+    public PixelSize? Pixels { get; set; }
     /// <summary>El número de «Sin título N».</summary>
     public int Number { get; set; } = 1;
     /// <summary>Con qué nombre se respalda lo que no se guardó (EditorSession).</summary>
@@ -96,8 +100,10 @@ static class EditorRecents
 /// </summary>
 sealed partial class EditorPane : Grid
 {
-    /// <summary>Se pidió mostrar u ocultar la lista de archivos (la columna de la izquierda).</summary>
+    /// <summary>Se pidió mostrar u ocultar el panel de archivos (la columna de la izquierda; Ctrl+B).</summary>
     public event Action? FilesToggled;
+    /// <summary>Se pidió ver el panel de archivos: el árbol (Ctrl+Mayús+E) o buscar en los archivos (Ctrl+Mayús+F).</summary>
+    public event Action<bool>? FilesShown;
     /// <summary>Cambió algo de la lista: se abrió, cerró, guardó o eligió un archivo.</summary>
     public event Action? DocsChanged;
 
@@ -135,6 +141,9 @@ sealed partial class EditorPane : Grid
     bool _wrap;
     /// <summary>Mostrar los espacios, las tabulaciones y los fines de línea.</summary>
     bool _spaces;
+
+    /// <summary>El panel de archivos del proyecto (árbol y buscar); la Console lo pone en la columna de la izquierda.</summary>
+    public EditorFiles Files { get; } = new();
 
     public EditorPane()
     {
@@ -182,18 +191,58 @@ sealed partial class EditorPane : Grid
         AddHandler(KeyDownEvent, (_, e) => HandleKey(e), RoutingStrategies.Tunnel);
         Grid.SetRow(_body, 1);
         _stage.Children.Add(_editor);
+        _stage.Children.Add(_imageView);
         _diskTimer.Tick += (_, _) =>
         {
             if (IsEffectivelyVisible) CheckDisk();
             SaveSessionIfChanged();
         };
-        AttachedToVisualTree += (_, _) => _diskTimer.Start();
+        AttachedToVisualTree += (_, _) =>
+        {
+            _diskTimer.Start();
+            Files.Resume();
+        };
         DetachedFromVisualTree += (_, _) =>
         {
             _diskTimer.Stop();
+            Files.Pause();
+            _quickOpened++;
             SaveSession();
         };
+        Files.OpenRequested += (path, line) => Open(path, line);
+        Files.Notice += (text, undo) => Toast(text, undo);
+        Files.Moved += Retarget;
+        Files.Trashed += path =>
+        {
+            // Lo que se fue a la Papelera se cierra si no tiene nada sin guardar; si tiene, queda (y se avisa que ya no está).
+            foreach (var doc in _docs.Where(d => d.Path is { } p && Under(p, path) && !d.Dirty).ToList()) Remove(doc);
+        };
+        Files.OpenFiles = () => _docs.Select(d =>
+        {
+            var group = d.Group is { } id ? _groups.FirstOrDefault(g => g.Id == id) : null;
+            return new EditorFiles.OpenFile(d.Title, d.Path, d.Dirty, d == _current, group?.Id, group?.Name, group is null ? null : GroupColor(group),
+                () => { Select(d); FocusText(); }, () => Close(d));
+        }).ToList();
+        Files.RecentFiles = () => _recents;
         Build();
+    }
+
+    /// <summary>Si path es folder o está dentro.</summary>
+    static bool Under(string path, string folder) =>
+        string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(System.IO.Path.TrimEndingDirectorySeparator(folder) + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Algo cambió de nombre o de lugar en el panel: sus pestañas siguen al archivo, sin preguntar por él.</summary>
+    void Retarget(string old, string now)
+    {
+        foreach (var doc in _docs)
+        {
+            if (doc.Path is not { } path || !Under(path, old)) continue;
+            doc.Path = now + path[old.Length..];
+            doc.Disk = TextFiles.StateOf(doc.Path);
+            doc.MissingChecks = 0;
+        }
+        Refresh();
     }
 
     public IReadOnlyList<EditorDoc> Docs => _docs;
@@ -217,6 +266,14 @@ sealed partial class EditorPane : Grid
     public void FocusText()
     {
         if (_current is not null) _editor.TextArea.Focus();
+    }
+
+    /// <summary>Lo elegido en el texto, si es una sola línea corta (para llenar buscar en los archivos); si no, null.</summary>
+    public string? SelectedWord()
+    {
+        if (_current is null || _editor.SelectionLength is 0 or > 200) return null;
+        var text = _editor.SelectedText;
+        return text.Contains('\n') ? null : text;
     }
 
     // ── Archivos ────────────────────────────────────────────────────────────────────────────
@@ -245,19 +302,23 @@ sealed partial class EditorPane : Grid
             if (file.TryGetLocalPath() is { } path) Open(path);
     }
 
-    /// <summary>Abre ese archivo (o, si ya está abierto, lo trae al frente).</summary>
-    public void Open(string path)
+    /// <summary>Abre ese archivo (o, si ya está abierto, lo trae al frente); con línea, va a ella.</summary>
+    public void Open(string path, int? line = null)
     {
+        if (_quick.IsVisible) _quick.IsVisible = false;
         if (_docs.FirstOrDefault(d => string.Equals(d.Path, path, StringComparison.OrdinalIgnoreCase)) is { } open)
         {
             Select(open);
-            return;
+            FocusText();
         }
-        if (Read(path) is { } doc)
+        else if (Read(path) is { } doc)
         {
             _recents = EditorRecents.Add(path);
+            Files.Adopt(path);
             Add(doc);
         }
+        else return;
+        if (line is { } l) Dispatcher.UIThread.Post(() => GoTo(l.ToString()), DispatcherPriority.Loaded);
     }
 
     /// <summary>El archivo como EditorDoc, sin agregarlo; null (y un aviso) si no se pudo.</summary>
@@ -268,6 +329,12 @@ sealed partial class EditorPane : Grid
             if (new FileInfo(path).Length > TextFiles.MaxEditable)
             {
                 Notice(L.T("«{0}» es demasiado grande para el editor (más de 20 MB).", System.IO.Path.GetFileName(path)));
+                return null;
+            }
+            if (FileKinds.IsImage(path)) return new EditorDoc { Path = path, Document = new TextDocument(), Image = true, Disk = TextFiles.StateOf(path) };
+            if (LooksBinary(path))
+            {
+                Notice(L.T("«{0}» no es un archivo de texto: el editor no lo puede mostrar.", System.IO.Path.GetFileName(path)));
                 return null;
             }
             var (text, encoding) = TextFiles.Read(path);
@@ -283,9 +350,20 @@ sealed partial class EditorPane : Grid
         }
     }
 
+    /// <summary>Hay un byte 0 al principio (y no es UTF-16 con BOM): no es texto.</summary>
+    static bool LooksBinary(string path)
+    {
+        using var stream = File.OpenRead(path);
+        var buffer = new byte[8192];
+        var read = stream.Read(buffer, 0, buffer.Length);
+        if (read >= 2 && ((buffer[0] == 0xFF && buffer[1] == 0xFE) || (buffer[0] == 0xFE && buffer[1] == 0xFF))) return false;
+        return Array.IndexOf(buffer, (byte)0, 0, read) >= 0;
+    }
+
     /// <summary>Guarda el archivo (si no tiene lugar todavía, pregunta dónde). true si quedó guardado.</summary>
     public async Task<bool> SaveAsync(EditorDoc doc, bool asNew = false, Action? saved = null)
     {
+        if (doc.Image) return true; // una imagen no se edita aquí
         var path = doc.Path;
         // Alguien más lo cambió (un agente, git): guardar ahora borraría eso sin que se note, así que se pregunta.
         if (path is not null && !asNew && TextFiles.Compare(path, doc.Disk) is { Change: DiskChange.Changed } outside)
@@ -369,6 +447,7 @@ sealed partial class EditorPane : Grid
         Show(doc);
         Refresh();
         CheckDisk(doc);
+        Files.SetActive(doc.Path);
     }
 
     /// <summary>Dónde estaban el cursor y el texto en el que se ve, para volver ahí.</summary>
@@ -402,7 +481,11 @@ sealed partial class EditorPane : Grid
         {
             _current = null;
             if (select && _docs.Count > 0) Select(_docs[Math.Min(at, _docs.Count - 1)]);
-            else Show(null);
+            else
+            {
+                Show(null);
+                Files.SetActive(null);
+            }
         }
         Refresh();
     }
@@ -421,6 +504,10 @@ sealed partial class EditorPane : Grid
         var open = _current is not null;
         switch (e.Key)
         {
+            case Key.P when ctrl && !shift && !alt: ShowQuickOpen(); break;
+            case Key.F when ctrl && shift && !alt: FilesShown?.Invoke(true); break;
+            case Key.E when ctrl && shift && !alt: FilesShown?.Invoke(false); break;
+            case Key.B when ctrl && !shift && !alt: FilesToggled?.Invoke(); break;
             case Key.N when ctrl && !alt: New(); break;
             case Key.O when ctrl && !alt: _ = OpenAsync(); break;
             case Key.S when ctrl && !alt && _current is { } doc: _ = SaveAsync(doc, asNew: shift); break;
@@ -483,6 +570,8 @@ sealed partial class EditorPane : Grid
         Children.Add(_body);
         Children.Add(StatusBar());
         BuildBars();
+        BuildQuickOpen();
+        Files.SetInk(_ink);
         _editor.Foreground = _ink.Text;
         _editor.LineNumbersForeground = _colors.LineNumber;
         _editor.TextArea.Caret.CaretBrush = _ink.Accent;
@@ -500,13 +589,25 @@ sealed partial class EditorPane : Grid
     /// <summary>El archivo en el editor, con el aspecto de su modo; sin archivo, la pantalla de inicio.</summary>
     void Show(EditorDoc? doc)
     {
+        _imageView.IsVisible = doc is { Image: true };
         if (doc is null)
         {
             HideBars();
+            if (_quick.IsVisible) return; // Ctrl+P sin archivos: la tarjeta sigue sobre el fondo vacío
             _body.Child = Start();
             UpdateStatus();
             return;
         }
+        if (doc.Image)
+        {
+            HideBars();
+            _editor.IsVisible = false;
+            ShowImage(doc);
+            if (_body.Child != _stage) _body.Child = _stage;
+            UpdateStatus();
+            return;
+        }
+        _editor.IsVisible = true;
         var view = _editor.TextArea.TextView;
         view.LineTransformers.Clear();
         view.ElementGenerators.Clear();
@@ -587,7 +688,7 @@ sealed partial class EditorPane : Grid
     Control Header()
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(14, 0) };
-        var files = Round(PanelIcon, L.T("Mostrar los archivos"), () => FilesToggled?.Invoke());
+        var files = Round(PanelIcon, L.T("Archivos del proyecto · Ctrl+B"), () => FilesToggled?.Invoke());
         bar.Children.Add(files);
         _tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(4, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         var tabs = new ScrollViewer
@@ -664,6 +765,26 @@ sealed partial class EditorPane : Grid
     {
         if (doc.Path is not { } path) return;
         var check = TextFiles.Compare(path, doc.Disk);
+        if (doc.Image)
+        {
+            // Una imagen no tiene nada sin guardar: si cambió, se vuelve a mostrar; si ya no está, se cierra.
+            switch (check.Change)
+            {
+                case DiskChange.Same:
+                    doc.MissingChecks = 0;
+                    if (check.State is { } same) doc.Disk = same;
+                    break;
+                case DiskChange.Changed:
+                    doc.MissingChecks = 0;
+                    doc.Disk = check.State;
+                    if (doc == _current) Show(doc);
+                    break;
+                case DiskChange.Missing:
+                    if (++doc.MissingChecks >= 2) Remove(doc);
+                    break;
+            }
+            return;
+        }
         switch (check.Change)
         {
             case DiskChange.Same:
@@ -976,23 +1097,53 @@ sealed partial class EditorPane : Grid
         return (pill, box);
     }
 
-    /// <summary>Un aviso chico abajo, al centro, que se va solo («12 reemplazos»).</summary>
-    void Toast(string text)
+    /// <summary>Un aviso chico abajo, al centro, que se va solo («12 reemplazos»); con undo, lleva «Deshacer».</summary>
+    void Toast(string text, Action? undo = null)
     {
-        var toast = new Border
+        foreach (var old in _stage.Children.OfType<Border>().Where(b => b.Tag as string == "toast").ToList()) _stage.Children.Remove(old);
+        Control content = Ui.Text(text, 13, _ink.Text);
+        Border? toast = null;
+        if (undo is not null)
         {
-            Child = Ui.Text(text, 13, _ink.Text),
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            ((TextBlock)content).VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(content);
+            var button = Pill(L.T("Deshacer"), _ink.Pill, _ink.Text, () =>
+            {
+                _stage.Children.Remove(toast!);
+                try { undo(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message); }
+            });
+            button.Height = 26;
+            button.Padding = new Thickness(12, 0);
+            row.Children.Add(button);
+            content = row;
+        }
+        toast = new Border
+        {
+            Tag = "toast",
+            Child = content,
             Background = _ink.Raised,
             BorderBrush = _ink.Hairline,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(999),
-            Padding = new Thickness(14, 7),
+            Padding = undo is null ? new Thickness(14, 7) : new Thickness(14, 4, 4, 4),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 14),
-            IsHitTestVisible = false,
+            IsHitTestVisible = undo is not null,
+            ZIndex = 30,
         };
+        if (_body.Child != _stage)
+        {
+            _editor.IsVisible = _current is { Image: false }; // sin archivos abiertos, el aviso también se ve (sobre el fondo vacío)
+            _body.Child = _stage;
+        }
         _stage.Children.Add(toast);
-        DispatcherTimer.RunOnce(() => _stage.Children.Remove(toast), TimeSpan.FromSeconds(2));
+        DispatcherTimer.RunOnce(() =>
+        {
+            _stage.Children.Remove(toast);
+            if (_current is null && !_quick.IsVisible && _stage.Children.OfType<Border>().All(b => b.Tag as string != "toast")) Show(null);
+        }, TimeSpan.FromSeconds(undo is null ? 2.5 : 6));
     }
 }
