@@ -20,6 +20,8 @@ sealed class EditorExplorerState
     public List<string> Expanded { get; set; } = [];
     public bool ShowIgnored { get; set; }
     public bool Visible { get; set; } = true;
+    /// <summary>«Abiertos» plegado arriba del árbol.</summary>
+    public bool OpenFolded { get; set; }
 
     /// <summary>Otro archivo en vez del de la persona: las pruebas no tocan su estado.</summary>
     internal static string? FileForTests { get; set; }
@@ -106,7 +108,7 @@ sealed partial class EditorFiles
 
     public EditorFiles()
     {
-        _body = new Border { Child = _rows, Focusable = true, Background = Brushes.Transparent };
+        _body = new Border { Child = new StackPanel { Children = { _openList, _rows } }, Focusable = true, FocusAdorner = null, Background = Brushes.Transparent };
         _body.KeyDown += (_, e) => Key(e);
         _refresh.Tick += (_, _) =>
         {
@@ -403,6 +405,7 @@ sealed partial class EditorFiles
 
     public void Render()
     {
+        RenderOpen();
         if (_searchMode)
         {
             RenderResults();
@@ -426,6 +429,7 @@ sealed partial class EditorFiles
                 ToolTip.SetTip(row, project);
                 _rows.Children.Add(row);
             }
+            AddRecents();
             return;
         }
         if (!Directory.Exists(_root))
@@ -471,7 +475,7 @@ sealed partial class EditorFiles
             if (_expanded.Contains(entry.Path)) chevron.RenderTransform = new RotateTransform(90);
             grid.Children.Add(chevron);
         }
-        var icon = Glyph(entry.Folder ? FolderIcon : FileIcon, _ink.Tertiary, 15);
+        var icon = FileKinds.Icon(entry.Name, entry.Folder, entry.Folder && _expanded.Contains(entry.Path), _ink);
         icon.Margin = new Thickness(2, 0, 6, 0);
         Grid.SetColumn(icon, 1);
         grid.Children.Add(icon);
@@ -491,21 +495,22 @@ sealed partial class EditorFiles
             Child = grid,
             Padding = new Thickness(6 + depth * 14, 0, 8, 0),
             CornerRadius = new CornerRadius(7),
-            Background = selected ? _ink.Pill : Brushes.Transparent,
+            Background = selected || active ? _ink.Pill : Brushes.Transparent,
             Opacity = ignored ? 0.5 : 1,
             Cursor = Ui.Hand,
-            BorderThickness = new Thickness(active ? 2 : 0, 0, 0, 0),
-            BorderBrush = _ink.Accent,
         };
         ToolTip.SetTip(row, relative);
         Ui.AutomationName(row, entry.Name);
-        row.PointerEntered += (_, _) => { if (!IsSelected(entry)) row.Background = _ink.Pill; };
-        row.PointerExited += (_, _) => { if (!IsSelected(entry) && _dropTarget != row) row.Background = Brushes.Transparent; };
+        row.PointerEntered += (_, _) => { if (!IsMarked(entry)) row.Background = _ink.Pill; };
+        row.PointerExited += (_, _) => { if (!IsMarked(entry) && _dropTarget != row) row.Background = Brushes.Transparent; };
         Drag(row, entry);
         return row;
     }
 
     bool IsSelected(ProjectEntry entry) => _selected is not null && Same(_selected, entry.Path);
+
+    /// <summary>Elegida en el árbol o abierta en el editor: queda con fondo.</summary>
+    bool IsMarked(ProjectEntry entry) => IsSelected(entry) || (!entry.Folder && _active is not null && Same(_active, entry.Path));
 
     /// <summary>La letra de git (M, A, D, U) de un archivo, o el punto de una carpeta con cambios adentro.</summary>
     Control? Mark(ProjectEntry entry, string relative)
@@ -538,7 +543,7 @@ sealed partial class EditorFiles
     {
         var isFolder = naming.New ? naming.NewFolder : naming.Path is { } p && Directory.Exists(p);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("14,Auto,*"), Height = 28 };
-        var icon = Glyph(isFolder ? FolderIcon : FileIcon, _ink.Tertiary, 15);
+        var icon = FileKinds.Icon(naming.New ? "" : Path.GetFileName(naming.Path!), isFolder, false, _ink);
         icon.Margin = new Thickness(2, 0, 6, 0);
         Grid.SetColumn(icon, 1);
         grid.Children.Add(icon);
@@ -868,15 +873,12 @@ sealed partial class EditorFiles
         if (_dropTarget == target) return;
         if (_dropTarget is { } old)
         {
-            old.BorderThickness = new Thickness(0);
             old.Background = Brushes.Transparent;
         }
         _dropTarget = target;
         if (target is not null)
         {
             target.Background = _ink.Pill;
-            target.BorderBrush = _ink.Accent;
-            target.BorderThickness = new Thickness(1.5);
         }
     }
 

@@ -39,6 +39,10 @@ sealed class EditorDoc
     public int IndentSize { get; set; } = 4;
     /// <summary>El grupo de pestañas en que está (EditorGroup.Id), o null.</summary>
     public string? Group { get; set; }
+    /// <summary>Una imagen: se ve, no se edita (el texto queda vacío y no se guarda).</summary>
+    public bool Image { get; init; }
+    /// <summary>El tamaño de la imagen, cuando ya se mostró.</summary>
+    public PixelSize? Pixels { get; set; }
     /// <summary>El número de «Sin título N».</summary>
     public int Number { get; set; } = 1;
     /// <summary>Con qué nombre se respalda lo que no se guardó (EditorSession).</summary>
@@ -187,6 +191,7 @@ sealed partial class EditorPane : Grid
         AddHandler(KeyDownEvent, (_, e) => HandleKey(e), RoutingStrategies.Tunnel);
         Grid.SetRow(_body, 1);
         _stage.Children.Add(_editor);
+        _stage.Children.Add(_imageView);
         _diskTimer.Tick += (_, _) =>
         {
             if (IsEffectivelyVisible) CheckDisk();
@@ -212,6 +217,13 @@ sealed partial class EditorPane : Grid
             // Lo que se fue a la Papelera se cierra si no tiene nada sin guardar; si tiene, queda (y se avisa que ya no está).
             foreach (var doc in _docs.Where(d => d.Path is { } p && Under(p, path) && !d.Dirty).ToList()) Remove(doc);
         };
+        Files.OpenFiles = () => _docs.Select(d =>
+        {
+            var group = d.Group is { } id ? _groups.FirstOrDefault(g => g.Id == id) : null;
+            return new EditorFiles.OpenFile(d.Title, d.Path, d.Dirty, d == _current, group?.Id, group?.Name, group is null ? null : GroupColor(group),
+                () => { Select(d); FocusText(); }, () => Close(d));
+        }).ToList();
+        Files.RecentFiles = () => _recents;
         Build();
     }
 
@@ -319,6 +331,12 @@ sealed partial class EditorPane : Grid
                 Notice(L.T("«{0}» es demasiado grande para el editor (más de 20 MB).", System.IO.Path.GetFileName(path)));
                 return null;
             }
+            if (FileKinds.IsImage(path)) return new EditorDoc { Path = path, Document = new TextDocument(), Image = true, Disk = TextFiles.StateOf(path) };
+            if (LooksBinary(path))
+            {
+                Notice(L.T("«{0}» no es un archivo de texto: el editor no lo puede mostrar.", System.IO.Path.GetFileName(path)));
+                return null;
+            }
             var (text, encoding) = TextFiles.Read(path);
             var doc = new EditorDoc { Path = path, Document = new TextDocument(text), Language = EditorLanguages.ForPath(path), Encoding = encoding, Disk = TextFiles.StateOf(path) };
             doc.DetectFormat();
@@ -332,9 +350,20 @@ sealed partial class EditorPane : Grid
         }
     }
 
+    /// <summary>Hay un byte 0 al principio (y no es UTF-16 con BOM): no es texto.</summary>
+    static bool LooksBinary(string path)
+    {
+        using var stream = File.OpenRead(path);
+        var buffer = new byte[8192];
+        var read = stream.Read(buffer, 0, buffer.Length);
+        if (read >= 2 && ((buffer[0] == 0xFF && buffer[1] == 0xFE) || (buffer[0] == 0xFE && buffer[1] == 0xFF))) return false;
+        return Array.IndexOf(buffer, (byte)0, 0, read) >= 0;
+    }
+
     /// <summary>Guarda el archivo (si no tiene lugar todavía, pregunta dónde). true si quedó guardado.</summary>
     public async Task<bool> SaveAsync(EditorDoc doc, bool asNew = false, Action? saved = null)
     {
+        if (doc.Image) return true; // una imagen no se edita aquí
         var path = doc.Path;
         // Alguien más lo cambió (un agente, git): guardar ahora borraría eso sin que se note, así que se pregunta.
         if (path is not null && !asNew && TextFiles.Compare(path, doc.Disk) is { Change: DiskChange.Changed } outside)
@@ -560,11 +589,21 @@ sealed partial class EditorPane : Grid
     /// <summary>El archivo en el editor, con el aspecto de su modo; sin archivo, la pantalla de inicio.</summary>
     void Show(EditorDoc? doc)
     {
+        _imageView.IsVisible = doc is { Image: true };
         if (doc is null)
         {
             HideBars();
             if (_quick.IsVisible) return; // Ctrl+P sin archivos: la tarjeta sigue sobre el fondo vacío
             _body.Child = Start();
+            UpdateStatus();
+            return;
+        }
+        if (doc.Image)
+        {
+            HideBars();
+            _editor.IsVisible = false;
+            ShowImage(doc);
+            if (_body.Child != _stage) _body.Child = _stage;
             UpdateStatus();
             return;
         }
@@ -726,6 +765,26 @@ sealed partial class EditorPane : Grid
     {
         if (doc.Path is not { } path) return;
         var check = TextFiles.Compare(path, doc.Disk);
+        if (doc.Image)
+        {
+            // Una imagen no tiene nada sin guardar: si cambió, se vuelve a mostrar; si ya no está, se cierra.
+            switch (check.Change)
+            {
+                case DiskChange.Same:
+                    doc.MissingChecks = 0;
+                    if (check.State is { } same) doc.Disk = same;
+                    break;
+                case DiskChange.Changed:
+                    doc.MissingChecks = 0;
+                    doc.Disk = check.State;
+                    if (doc == _current) Show(doc);
+                    break;
+                case DiskChange.Missing:
+                    if (++doc.MissingChecks >= 2) Remove(doc);
+                    break;
+            }
+            return;
+        }
         switch (check.Change)
         {
             case DiskChange.Same:
@@ -1077,7 +1136,7 @@ sealed partial class EditorPane : Grid
         };
         if (_body.Child != _stage)
         {
-            _editor.IsVisible = _current is not null; // sin archivos abiertos, el aviso también se ve (sobre el fondo vacío)
+            _editor.IsVisible = _current is { Image: false }; // sin archivos abiertos, el aviso también se ve (sobre el fondo vacío)
             _body.Child = _stage;
         }
         _stage.Children.Add(toast);

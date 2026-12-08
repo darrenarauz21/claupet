@@ -145,7 +145,7 @@ sealed partial class EditorPane
 
     void ShowFind(bool replace)
     {
-        if (_current is null) return;
+        if (_current is null or { Image: true }) return;
         _goToBar.IsVisible = false;
         // Lo seleccionado (si es una sola línea) es lo que se busca.
         var selected = _editor.SelectedText;
@@ -162,7 +162,7 @@ sealed partial class EditorPane
 
     void ShowGoTo()
     {
-        if (_current is not { } doc) return;
+        if (_current is not { Image: false } doc) return;
         _findBar.IsVisible = false;
         ClearMatches();
         _goToBox.Watermark = L.T("Ir a la línea (1–{0})", doc.Document.LineCount);

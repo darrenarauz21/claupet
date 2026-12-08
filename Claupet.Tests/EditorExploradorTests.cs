@@ -283,8 +283,11 @@ public sealed class EditorExploradorTests
         Settle(window);
     }
 
+    /// <summary>La fila del árbol (las de los abiertos, arriba, son botones: se pueden enfocar).</summary>
     static Control Row(Window window, string name) =>
-        Texts(window).First(t => t.Text == name).GetVisualAncestors().OfType<Border>().First(b => b.Padding.Left >= 6 && b.CornerRadius.TopLeft == 7);
+        Texts(window).Where(t => t.Text == name)
+            .Select(t => t.GetVisualAncestors().OfType<Border>().FirstOrDefault(b => b.Padding.Left >= 6 && b.CornerRadius.TopLeft == 7))
+            .First(b => b is { Focusable: false })!;
 
     [Fact]
     public void ElArbolMuestraLaCarpetaYAbreLosArchivos() => WithPanel((editor, window, dir) =>
@@ -365,5 +368,64 @@ public sealed class EditorExploradorTests
         Assert.True(editor.QuickOpenVisible);
         Assert.Equal(dir["proyecto/Console/EditorPane.cs"], editor.QuickMatches("edp")[0]);
         Assert.Equal(dir["proyecto/Core/Trash.cs"], editor.QuickMatches("trash:12").Single());
+    });
+
+    [Fact]
+    public void CadaTipoDeArchivoTieneSuIcono()
+    {
+        Assert.NotEqual(FileKinds.Of("Program.cs").Glyph, FileKinds.Of("datos.json").Glyph);
+        Assert.NotEqual(FileKinds.Of("Program.cs").Light, FileKinds.Of("app.ts").Light);
+        Assert.Equal(FileKinds.Of("foto.PNG").Glyph, FileKinds.Of("logo.webp").Glyph);
+        Assert.Equal(FileKinds.Of("README.md").Glyph, FileKinds.Of("notas.markdown").Glyph);
+        Assert.Equal("", FileKinds.Of("sin-extension").Light); // lo desconocido, sin color
+        Assert.True(FileKinds.IsImage("C:/x/Foto.JPG"));
+        Assert.False(FileKinds.IsImage("dibujo.svg")); // SVG es texto: se abre como código
+    }
+
+    [Fact]
+    public void LosAbiertosSeVenArribaConSusGrupos() => WithPanel((editor, window, dir) =>
+    {
+        var a = dir.Write("proyecto/uno.cs", "");
+        var b = dir.Write("proyecto/dos.md", "");
+        editor.Files.SetRoot(dir["proyecto"]);
+        editor.Open(a);
+        editor.Open(b);
+        var group = editor.NewGroup(editor.Docs[0]);
+        editor.Select(editor.Docs[1]);
+        Settle(window);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); // el grupo nuevo abre su lista para el nombre
+        Settle(window);
+        var names = Texts(window).Select(t => t.Text).ToList();
+        Assert.Contains("Abiertos", names);
+        Assert.Contains(group.Name, names);
+        Assert.True(names.IndexOf(group.Name) < names.IndexOf("uno.cs")); // el archivo, debajo de su grupo
+
+        Click(window, Texts(window).First(t => t.Text == "uno.cs"));
+        Assert.Equal(a, editor.Current?.Path);
+    });
+
+    [Fact]
+    public void LasImagenesSeVenYNoSeTocan() => WithPanel((editor, window, dir) =>
+    {
+        var png = dir["proyecto/punto.png"];
+        File.WriteAllBytes(png, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+        var before = File.ReadAllBytes(png);
+        editor.Open(png);
+        Settle(window);
+        Assert.True(editor.Current?.Image);
+        Assert.Equal(new PixelSize(1, 1), editor.Current?.Pixels);
+        Assert.True(editor.SaveAsync(editor.Current!).Result);
+        Assert.Equal(before, File.ReadAllBytes(png));
+        Assert.Contains(Texts(window), t => t.Text?.StartsWith("PNG · 1 × 1 px") == true);
+    });
+
+    [Fact]
+    public void LoQueNoEsTextoNoSeAbre() => WithPanel((editor, window, dir) =>
+    {
+        var bin = dir["proyecto/datos.bin"];
+        File.WriteAllBytes(bin, [0x4D, 0x5A, 0x00, 0x00, 0x01]);
+        editor.Open(bin);
+        Settle(window);
+        Assert.Null(editor.Current);
     });
 }

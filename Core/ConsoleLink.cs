@@ -71,7 +71,19 @@ static class ConsoleLink
     /// «Global\», con el nombre del usuario para que siga siendo uno por persona.
     /// </summary>
     static string MutexName(string name) =>
-        OperatingSystem.IsWindows() ? @"Local\" + name : @"Global\" + name + "." + Environment.UserName;
+        (OperatingSystem.IsWindows() ? @"Local\" + name : @"Global\" + name + "." + Environment.UserName) + Instance;
+
+    /// <summary>
+    /// --prueba: una Console aparte para probar una compilación con Claupet abierto. Sus nombres de instancia llevan
+    /// «.prueba» (no despierta a la de siempre ni se conecta con su bandeja) y sus datos van a una carpeta temporal.
+    /// </summary>
+    public const string TrialFlag = "--prueba";
+
+    // Se calcula al pedirlo: los nombres de arriba se inicializan antes que cualquier campo que vaya después.
+    public static bool Trial => Environment.GetCommandLineArgs().Contains(TrialFlag);
+
+    /// <summary>Lo que se agrega a los nombres de mutex y tuberías: nada, o «.prueba».</summary>
+    public static string Instance => Trial ? ".prueba" : "";
 
     /// <summary>Si la bandeja está abierta.</summary>
     public static bool TrayRunning()
@@ -82,7 +94,7 @@ static class ConsoleLink
     }
 
     /// <summary>Una tubería por usuario: con otra sesión abierta en el equipo, cada una tiene la suya.</summary>
-    public static string PipeName => "Claupet.Console." + Environment.UserName;
+    public static string PipeName => "Claupet.Console." + Environment.UserName + Instance;
 
     /// <summary>La versión de este ejecutable, con su commit («2.7.1+35814fe…»): dos compilaciones distintas no se confunden.</summary>
     public static string AppVersion { get; } =

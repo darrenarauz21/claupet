@@ -13,6 +13,7 @@ static class Program
     static int Main(string[] args)
     {
         Args = args;
+        if (args.Contains(ConsoleLink.TrialFlag)) UseTrialData();
         // --idioma <es|en>: ese idioma solo en esta ejecución (para probar las traducciones sin tocar los ajustes).
         L.Use(Array.IndexOf(args, "--idioma") is var li and >= 0 && li + 1 < args.Length ? args[li + 1] : SettingsStore.Load().Language);
 
@@ -83,6 +84,25 @@ static class Program
     }
 
     /// <summary>Espera el mutex de la instancia que se cierra; si se cerró sin soltarlo, igual queda tomado.</summary>
+    /// <summary>
+    /// --prueba: los datos van a %TEMP%\claupet-prueba, con una copia de los ajustes y de los proyectos de verdad (la
+    /// primera vez), así se prueba con lo de siempre sin tocarlo.
+    /// </summary>
+    static void UseTrialData()
+    {
+        var real = DataFolder.Root;
+        var trial = Path.Combine(Path.GetTempPath(), "claupet-prueba");
+        Directory.CreateDirectory(trial);
+        foreach (var file in new[] { "settings.json", "terminal-proyectos.json", "editor-recientes.json", "proyectos.json" })
+        {
+            var from = Path.Combine(real, file);
+            var to = Path.Combine(trial, file);
+            try { if (File.Exists(from) && !File.Exists(to)) File.Copy(from, to); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        DataFolder.RootForTests = trial;
+    }
+
     static bool WaitFor(Mutex mutex)
     {
         try { return mutex.WaitOne(TimeSpan.FromSeconds(15)); }

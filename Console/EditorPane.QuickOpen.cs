@@ -81,7 +81,7 @@ sealed partial class EditorPane
         _quick.IsVisible = true;
         if (_body.Child != _stage)
         {
-            _editor.IsVisible = _current is not null; // sin archivos abiertos también se puede
+            _editor.IsVisible = _current is { Image: false }; // sin archivos abiertos también se puede
             _body.Child = _stage;
         }
         DrawQuick();
@@ -164,7 +164,7 @@ sealed partial class EditorPane
             var name = Path.GetFileName(full);
             var hits = new HashSet<int>(query.Length > 0 && FuzzyMatch.Match(query, relative) is { } m ? m.NameHits : []);
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*") };
-            grid.Children.Add(EditorFiles.Glyph(EditorFiles.FileIcon, _ink.Tertiary, 15));
+            grid.Children.Add(FileKinds.Icon(name, false, false, _ink));
             var title = new TextBlock { FontFamily = Ink.Sans, FontSize = 13.5, Foreground = _ink.Text, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             for (var c = 0; c < name.Length; c++)
                 title.Inlines!.Add(hits.Contains(c) ? new Run(name[c].ToString()) { Foreground = _ink.Accent, FontWeight = FontWeight.SemiBold } : new Run(name[c].ToString()));

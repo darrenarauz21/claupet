@@ -61,6 +61,7 @@ sealed partial class EditorPane
             else CloseGroupList();
         }
         _sessionChanged = true;
+        Files.RenderOpen();
         DocsChanged?.Invoke();
     }
 

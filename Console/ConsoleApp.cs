@@ -29,7 +29,7 @@ static class ConsoleApp
     /// Por aquí una Console que se abre con otra ya abierta le pide venir al frente (y le pasa sus archivos, uno por
     /// línea). Una tubería con nombre, porque los eventos con nombre solo existen en Windows.
     /// </summary>
-    static string WakePipe => "Claupet.ConsoleWake." + Environment.UserName;
+    static string WakePipe => "Claupet.ConsoleWake." + Environment.UserName + ConsoleLink.Instance;
 
     /// <summary>
     /// El ejecutable de esta Console, tomado al abrir: al actualizarse, el archivo se reemplaza, y en Linux la ruta del
@@ -68,7 +68,7 @@ static class ConsoleApp
             return 0;
         }
         _ = Task.Run(ListenAsync);
-        StartTrayIfClosed(args.Contains(PreviewFlag));
+        if (!ConsoleLink.Trial) StartTrayIfClosed(args.Contains(PreviewFlag));
 
         return AppBuilder.Configure<ConsoleApplication>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
     }

@@ -257,7 +257,7 @@ sealed partial class EditorFiles
     Border ResultFile(string relative, int count)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), Height = 26 };
-        var icon = Glyph(FileIcon, _ink.Tertiary, 14);
+        var icon = FileKinds.Icon(relative[(relative.LastIndexOf('/') + 1)..], false, false, _ink, 14);
         icon.Margin = new Thickness(0, 0, 6, 0);
         grid.Children.Add(icon);
         var slash = relative.LastIndexOf('/');

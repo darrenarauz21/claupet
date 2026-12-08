@@ -2539,5 +2539,9 @@
   "Abiertos y recientes primero": "Open and recent first",
   "abierto": "open",
   "línea {0}": "line {0}",
-  "Archivos del proyecto · Ctrl+B": "Project files · Ctrl+B"
+  "Archivos del proyecto · Ctrl+B": "Project files · Ctrl+B",
+  "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "“{0}” isn't a text file: the editor can't show it.",
+  "Mostrar los abiertos": "Show open files",
+  "Ocultar los abiertos": "Hide open files",
+  "No se pudo mostrar «{0}».": "Couldn't show “{0}”."
 }
