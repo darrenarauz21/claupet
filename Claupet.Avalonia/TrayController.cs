@@ -849,8 +849,8 @@ sealed partial class TrayController
         var setup = new SetupWindow(_settings, ExePath, _theme, SetupDirs(), Features)
         {
             InstallPackage = HasExtensions ? InstallPackageAsync : null,
-            SpeechToTextExtension = _extensions?.ProviderFor(ExtensionSlots.SpeechToText)?.Manifest.Name.Text,
-            TextToSpeechExtension = _extensions?.ProviderFor(ExtensionSlots.TextToSpeech)?.Manifest.Name.Text,
+            SpeechToTextExtension = Handling(ExtensionSlots.SpeechToText)?.Manifest.Name.Text,
+            TextToSpeechExtension = Handling(ExtensionSlots.TextToSpeech)?.Manifest.Name.Text,
         };
         setup.Show();
         setup.Activate();

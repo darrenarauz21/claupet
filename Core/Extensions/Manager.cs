@@ -282,6 +282,20 @@ sealed class ExtensionManager : IAsyncDisposable
         return ext is not null && ext.Manifest.Provides.Contains(slot) ? ext : null;
     }
 
+    /// <summary>La extensión que dice ese idioma (VoiceRouting); null: la voz de Claupet o la del sistema.</summary>
+    public InstalledExtension? SpeakerFor(string language) =>
+        VoiceRouting.Speaker(ProviderFor(ExtensionSlots.TextToSpeech),
+            _installed.Where(e => IsEnabled(e.Id) && e.Manifest.Provides.Contains(ExtensionSlots.TextToSpeech)).OrderBy(e => e.Record.InstalledAt),
+            e => e.Manifest, language);
+
+    /// <summary>La extensión que entiende ese idioma (VoiceRouting); null: Whisper.</summary>
+    public InstalledExtension? ListenerFor(string language) =>
+        VoiceRouting.Listener(ProviderFor(ExtensionSlots.SpeechToText), e => e.Manifest, language);
+
+    /// <summary>Los idiomas que declaran las extensiones encendidas de texto a voz (se suman a los de la voz de Claupet).</summary>
+    public IEnumerable<string> SpokenLanguages() =>
+        _installed.Where(e => IsEnabled(e.Id) && e.Manifest.Provides.Contains(ExtensionSlots.TextToSpeech)).SelectMany(e => e.Manifest.Languages).Distinct();
+
     /// <summary>Quién ocupa la ranura (null: el integrado). Las otras dos ranuras exclusivas no cambian.</summary>
     public async Task SetProviderAsync(string slot, string? id)
     {
@@ -774,7 +788,7 @@ sealed class ExtensionManager : IAsyncDisposable
                     {
                         ["voices"] = new JsonArray(voices.Voices.Select(v => (JsonNode)new JsonObject { ["id"] = v.Id, ["name"] = v.Name }).ToArray()),
                         ["current"] = voices.Current,
-                        ["languages"] = new JsonArray(HostVoice.Languages.Select(l => (JsonNode)l).ToArray()),
+                        ["languages"] = new JsonArray(HostVoice.Spoken.Select(l => (JsonNode)l).ToArray()),
                         ["synthesize"] = voices.Synthesize,
                         ["listen"] = voices.Listen,
                     };
