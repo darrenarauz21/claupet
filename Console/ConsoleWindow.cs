@@ -322,9 +322,9 @@ sealed partial class ConsoleWindow : Window
         {
             // Maximizada, Windows deja una parte fuera de la pantalla: se compensa para que no se corte.
             if (e.Property == WindowStateProperty) _zoom.Margin = WindowState == WindowState.Maximized ? OffScreenMargin : default;
-            // El fondo animado no se mueve si no se ve.
-            if (e.Property == WindowStateProperty || e.Property == IsVisibleProperty)
-                _scene.Paused = WindowState == WindowState.Minimized || !IsVisible;
+            // El fondo animado no se mueve si no se ve ni mientras la ventana no tiene el foco (vuelve al activarla).
+            if (e.Property == WindowStateProperty || e.Property == IsVisibleProperty || e.Property == IsActiveProperty)
+                _scene.Paused = WindowState == WindowState.Minimized || !IsVisible || !IsActive;
         };
         ActualThemeVariantChanged += (_, _) =>
         {
