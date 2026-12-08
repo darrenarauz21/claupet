@@ -120,13 +120,15 @@ static class ExtensionProviders
     static bool OpenAiFormat(InstalledExtension ext) =>
         ext.Manifest.Runtime is { Type: RuntimeSpec.Http } runtime && runtime.Format != RuntimeSpec.ClaupetRpc;
 
-    public static ISpeechToText? SpeechToText(ExtensionManager manager) =>
-        manager.ProviderFor(ExtensionSlots.SpeechToText) is { } ext
+    /// <summary>La extensión que entiende ese idioma (VoiceRouting); null: Whisper.</summary>
+    public static ISpeechToText? SpeechToText(ExtensionManager manager, string language) =>
+        manager.ListenerFor(language) is { } ext
             ? OpenAiFormat(ext) ? new OpenAiTranscription(manager, ext) : new RpcSpeechToText(manager, ext)
             : null;
 
-    public static ITextToSpeech? TextToSpeech(ExtensionManager manager) =>
-        manager.ProviderFor(ExtensionSlots.TextToSpeech) is { } ext
+    /// <summary>La extensión que dice ese idioma (VoiceRouting); null: la voz de Claupet o la del sistema.</summary>
+    public static ITextToSpeech? TextToSpeech(ExtensionManager manager, string language) =>
+        manager.SpeakerFor(language) is { } ext
             ? OpenAiFormat(ext) ? new OpenAiSpeech(manager, ext) : new RpcTextToSpeech(manager, ext)
             : null;
 

@@ -76,7 +76,7 @@ static class HostMethods
     public static JsonObject Capabilities(bool extension) => new()
     {
         ["methods"] = new JsonArray(Available(extension).Select(n => (JsonNode)n).ToArray()),
-        ["languages"] = new JsonArray(HostVoice.Languages.Select(l => (JsonNode)l).ToArray()),
+        ["languages"] = new JsonArray(HostVoice.Spoken.Select(l => (JsonNode)l).ToArray()),
         ["events"] = new JsonArray(ExtensionManifest.EventNames.Select(e => (JsonNode)e).ToArray()),
     };
 

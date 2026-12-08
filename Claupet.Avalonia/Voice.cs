@@ -254,8 +254,8 @@ sealed class VoiceInput : IDisposable
 
     public bool Listening => _mic.Recording;
 
-    /// <summary>La extensión que ocupa la ranura de voz a texto; null: Whisper. Lo pone la app.</summary>
-    public static Func<ISpeechToText?>? External { get; set; }
+    /// <summary>La extensión que entiende ese idioma (VoiceRouting); null: Whisper. Lo pone la app.</summary>
+    public static Func<string, ISpeechToText?>? External { get; set; }
 
     Transcriber Transcriber => _transcriber ??= new Transcriber();
 
@@ -291,7 +291,7 @@ sealed class VoiceInput : IDisposable
     {
         _byButton = _buttonPending;
         _buttonPending = false;
-        _external = External?.Invoke();
+        _external = External?.Invoke(L.Language);
         if (_external is null && !VoiceModel.Ready)
         {
             _key.Reset();
@@ -435,8 +435,11 @@ sealed class VoiceInput : IDisposable
 /// </summary>
 sealed class ReadAloud : IDisposable
 {
-    /// <summary>La extensión que ocupa la ranura de texto a voz; null: la integrada. Lo pone la app.</summary>
-    public static Func<ITextToSpeech?>? External { get; set; }
+    /// <summary>La extensión que dice ese idioma (VoiceRouting); null: la integrada. Lo pone la app.</summary>
+    public static Func<string, ITextToSpeech?>? External { get; set; }
+
+    /// <summary>La voz de Claupet (Supertonic) habla ese idioma; si no, lo integrado es la voz del sistema.</summary>
+    static bool ClaupetSpeaks(string language) => HostVoice.Languages.Contains(VoiceRouting.Base(language));
 
     /// <summary>El archivo de estilo de una voz de un paquete. Lo pone la app.</summary>
     public static Func<string, CancellationToken, Task<string?>>? PackVoice { get; set; }
@@ -480,7 +483,8 @@ sealed class ReadAloud : IDisposable
             Finished();
             return;
         }
-        if (External?.Invoke() is { } tts)
+        var spoken = language ?? L.Language;
+        if (External?.Invoke(spoken) is { } tts)
         {
             var cancel = _speaking = new CancellationTokenSource();
             _ = Task.Run(async () =>
@@ -488,6 +492,12 @@ sealed class ReadAloud : IDisposable
                 try { await SpeakExternalAsync(tts, clean, Started, cancel.Token, language); }
                 finally { Finished(); }
             });
+        }
+        else if (!ClaupetSpeaks(spoken))
+        {
+            // Un idioma que la voz de Claupet no habla (el chino) y ninguna extensión dice: la voz del sistema.
+            Started();
+            _system.Say(Expressions.Strip(clean), Finished);
         }
         else if (voice.StartsWith(ExtensionManager.PackPrefix, StringComparison.Ordinal) && ClaupetVoiceModel.Ready && PackVoice is { } find)
         {
@@ -645,7 +655,7 @@ sealed class ReadAloud : IDisposable
     {
         var clean = Clean(text);
         if (clean.Length == 0) return ([], 0);
-        if (External?.Invoke() is { } tts)
+        if (External?.Invoke(language) is { } tts)
         {
             var parts = new List<float>();
             var rate = 0;
@@ -659,6 +669,8 @@ sealed class ReadAloud : IDisposable
             }, cancel);
             return ([.. parts], rate);
         }
+        if (!ClaupetSpeaks(language))
+            throw new InvalidOperationException(L.T("Idioma no disponible: «{0}». La voz de Claupet habla {1}.", language, string.Join(", ", HostVoice.Languages)));
         if (!ClaupetVoiceModel.Ready)
             throw new InvalidOperationException(L.T("Falta la voz de Claupet: se descarga en Claupet Console › Ajustes › Asistente."));
         string? styleFile = null;

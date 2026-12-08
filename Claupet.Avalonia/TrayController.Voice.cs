@@ -249,7 +249,7 @@ sealed partial class TrayController
 
     /// <summary>La fila del modelo de voz en Ajustes: qué dice y qué enlace lleva.</summary>
     (string Status, string Action) VoiceStatusText() =>
-        _extensions?.ProviderFor(ExtensionSlots.SpeechToText) is { } stt ? (L.T("Voz a texto: {0} (extensión)", stt.Manifest.Name.Text), "")
+        Handling(ExtensionSlots.SpeechToText) is { } stt ? (L.T("Voz a texto: {0} (extensión)", stt.Manifest.Name.Text), "")
         : VoiceModel.Ready ? (L.T("Modelo de voz: listo, en este equipo"), "")
         : _modelDownload is not null ? (L.T("Descargando el modelo de voz… {0} %", _modelPercent ?? 0), L.T("Cancelar"))
         : _modelError is not null ? (L.T("No se pudo descargar ({0})", _modelError), L.T("Reintentar"))
@@ -257,7 +257,8 @@ sealed partial class TrayController
 
     /// <summary>La fila de la voz de Claupet en Ajustes; vacía si no hace falta (ya está, o se eligió la del sistema).</summary>
     (string Status, string Action) SpeechStatusText() =>
-        !NeedsSupertonic(_settings.ReadAloudVoice) || ClaupetVoiceModel.Ready || _extensions?.ProviderFor(ExtensionSlots.TextToSpeech) is not null ? ("", "")
+        !NeedsSupertonic(_settings.ReadAloudVoice) || ClaupetVoiceModel.Ready || Handling(ExtensionSlots.TextToSpeech) is not null
+        || !HostVoice.Languages.Contains(L.Language) ? ("", "") // la dice una extensión o es un idioma que la voz de Claupet no habla
         : _speechDownload is not null ? (L.T("Descargando la voz… {0} %", _speechPercent ?? 0), L.T("Cancelar"))
         : _speechError is not null ? (L.T("No se pudo descargar ({0})", _speechError), L.T("Reintentar"))
         : (L.T("Voz de Claupet ({0} MB, una sola vez)", ClaupetVoiceModel.Size / 1_000_000), L.T("Descargar"));
@@ -332,7 +333,7 @@ sealed partial class TrayController
         SettingsStore.Save(_settings);
         UpdateVoice();
         // Se descarga una vez, al encenderlo; con una extensión de voz a texto no hace falta.
-        if (_settings.Mic && _extensions?.ProviderFor(ExtensionSlots.SpeechToText) is null) _ = DownloadVoiceModelAsync();
+        if (_settings.Mic && Handling(ExtensionSlots.SpeechToText) is null) _ = DownloadVoiceModelAsync();
     }
 
     void ToggleReadAloud()
