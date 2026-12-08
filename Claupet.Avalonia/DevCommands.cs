@@ -9,9 +9,9 @@ static class DevCommands
 {
     public static int? TryRun(string[] args)
     {
-        // --accion <acción> <valor> [pregunta]: hace esa acción de la mascota, sin pasar por Claude ni pedir permiso, y
+        // --action <acción> <valor> [pregunta]: hace esa acción de la mascota, sin pasar por Claude ni pedir permiso, y
         // dice cómo le fue. Sin ventanas no hay recorte, ni portapapeles de texto en Linux y macOS, ni nada que esconder.
-        if (Array.IndexOf(args, "--accion") is var a and >= 0 && a + 2 < args.Length)
+        if (Array.IndexOf(args, "--action") is var a and >= 0 && a + 2 < args.Length)
         {
             SystemActions.Desktop = Headless();
             var question = a + 3 < args.Length && !args[a + 3].StartsWith("--") ? args[a + 3] : null;
@@ -34,10 +34,10 @@ static class DevCommands
             return 0;
         }
 
-        // --preguntar <texto>: se lo pregunta a la mascota (con su cuenta y su modelo) y escribe la respuesta y la acción o
-        // la tarea que pediría. Con --hacer, además hace la acción (sin pedir permiso) y, si trajo datos, le vuelve a
-        // preguntar con ellos, como el chat. --modelo <id>: otro que el de la mascota.
-        if (Array.IndexOf(args, "--preguntar") is var q and >= 0 && q + 1 < args.Length)
+        // --ask <texto>: se lo pregunta a la mascota (con su cuenta y su modelo) y escribe la respuesta y la acción o
+        // la tarea que pediría. Con --do, además hace la acción (sin pedir permiso) y, si trajo datos, le vuelve a
+        // preguntar con ellos, como el chat. --model <id>: otro que el de la mascota.
+        if (Array.IndexOf(args, "--ask") is var q and >= 0 && q + 1 < args.Length)
         {
             var settings = SettingsStore.Load();
             SystemActions.Desktop = Headless();
@@ -45,7 +45,7 @@ static class DevCommands
             {
                 Prompt = args[q + 1],
                 Voice = AssistantVoice.Mascot,
-                Model = Array.IndexOf(args, "--modelo") is var qm and >= 0 && qm + 1 < args.Length ? args[qm + 1] : settings.MascotModel,
+                Model = Array.IndexOf(args, "--model") is var qm and >= 0 && qm + 1 < args.Length ? args[qm + 1] : settings.MascotModel,
                 ConfigDir = settings.AssistantAccount ?? settings.Selected,
             };
             var result = Assistant.AskAsync(request).GetAwaiter().GetResult();
@@ -54,7 +54,7 @@ static class DevCommands
                 Console.WriteLine($"[ACCION] {action.Kind} {action.Value}" + (action.Question is { } asked ? $" (pregunta: {asked})" : ""));
             if (result.Task is { } task) Console.WriteLine($"[TAREA] {task.Prompt}");
             Console.WriteLine(result.Error ?? result.Text);
-            if (result.Action is not { } done || !args.Contains("--hacer")) return result.Failed ? 1 : 0;
+            if (result.Action is not { } done || !args.Contains("--do")) return result.Failed ? 1 : 0;
             var outcome = SystemActions.RunAsync(done, palette => Console.WriteLine($"color de la app: {palette}")).GetAwaiter().GetResult();
             Console.WriteLine($"[HECHO] {outcome.Problem ?? outcome.Say ?? (outcome.Look is { } look ? $"para mirar: {look}" : "listo")}");
             if (outcome.Data is not { } data) return outcome.Problem is null ? 0 : 1;
@@ -64,10 +64,10 @@ static class DevCommands
             return follow.Failed ? 1 : 0;
         }
 
-        // --modelo-local <id> [pregunta] [--gpu | --cpu]: baja ese modelo local (y llama-server) como desde Ajustes, con el
+        // --local-model <id> [pregunta] [--gpu | --cpu]: baja ese modelo local (y llama-server) como desde Ajustes, con el
         // avance; con una pregunta, se la hace como la mascota y dice en qué corrió y cuánto tardó en arrancar y en responder.
         // --gpu: siempre con la tarjeta gráfica; --cpu: solo el procesador; sin ellas, como en Ajustes. Solo en Windows.
-        if (Array.IndexOf(args, "--modelo-local") is var lm and >= 0 && lm + 1 < args.Length)
+        if (Array.IndexOf(args, "--local-model") is var lm and >= 0 && lm + 1 < args.Length)
         {
             if (!OperatingSystem.IsWindows()) { Console.WriteLine("El modelo local todavía es solo de Windows."); return 1; }
             var choice = LocalModel.Find(args[lm + 1]);
@@ -97,9 +97,9 @@ static class DevCommands
             return answer.Failed ? 1 : 0;
         }
 
-        // --responder <pregunta>: la reparte como la mascota (Ajustes › Respuestas) y dice quién respondió y qué; no hace la
+        // --answer <pregunta>: la reparte como la mascota (Ajustes › Respuestas) y dice quién respondió y qué; no hace la
         // acción. Si el modelo local está descargado (en Windows), lo usa.
-        if (Array.IndexOf(args, "--responder") is var rs and >= 0 && rs + 1 < args.Length)
+        if (Array.IndexOf(args, "--answer") is var rs and >= 0 && rs + 1 < args.Length)
         {
             var settings = SettingsStore.Load();
             using var server = new LocalModelServer();
@@ -124,9 +124,9 @@ static class DevCommands
             return answer.Failed ? 1 : 0;
         }
 
-        // --tema <prompt>: le pide a Claude un tema propio (con la cuenta del asistente y la calidad de Ajustes), lo guarda
+        // --theme <prompt>: le pide a Claude un tema propio (con la cuenta del asistente y la calidad de Ajustes), lo guarda
         // en temas/ y escribe el JSON ya validado y corregido. No lo elige: eso queda para Ajustes.
-        if (Array.IndexOf(args, "--tema") is var th and >= 0 && th + 1 < args.Length)
+        if (Array.IndexOf(args, "--theme") is var th and >= 0 && th + 1 < args.Length)
         {
             var (theme, error, note) = CustomThemes.CreateAsync(args[th + 1], SettingsStore.Load()).GetAwaiter().GetResult();
             if (theme is null) { Console.WriteLine(error); return 1; }
@@ -136,16 +136,16 @@ static class DevCommands
             return 0;
         }
 
-        // --descargar-voz: baja la voz de Claupet como desde Ajustes, con el avance a la salida estándar.
-        if (args.Contains("--descargar-voz"))
+        // --download-voice: baja la voz de Claupet como desde Ajustes, con el avance a la salida estándar.
+        if (args.Contains("--download-voice"))
         {
             ClaupetVoiceModel.DownloadAsync(Percent(), CancellationToken.None).GetAwaiter().GetResult();
             Console.WriteLine(ClaupetVoiceModel.Ready ? "lista" : "incompleta");
             return ClaupetVoiceModel.Ready ? 0 : 1;
         }
 
-        // --decir <F4|M1> <texto>: lo dice con la voz de Claupet (ya descargada), como al leer una respuesta, y dice cuánto tardó.
-        if (Array.IndexOf(args, "--decir") is var t and >= 0 && t + 2 < args.Length)
+        // --say <F4|M1> <texto>: lo dice con la voz de Claupet (ya descargada), como al leer una respuesta, y dice cuánto tardó.
+        if (Array.IndexOf(args, "--say") is var t and >= 0 && t + 2 < args.Length)
         {
             if (!ClaupetVoiceModel.Ready) { Console.WriteLine("Falta descargar la voz (Ajustes › Asistente)."); return 1; }
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -165,8 +165,8 @@ static class DevCommands
             return 0;
         }
 
-        // --transcribir archivo.wav (16 kHz, mono, 16 bits): lo pasa a texto como el micrófono, con el modelo ya descargado.
-        if (Array.IndexOf(args, "--transcribir") is var w and >= 0 && w + 1 < args.Length)
+        // --transcribe archivo.wav (16 kHz, mono, 16 bits): lo pasa a texto como el micrófono, con el modelo ya descargado.
+        if (Array.IndexOf(args, "--transcribe") is var w and >= 0 && w + 1 < args.Length)
         {
             if (!VoiceModel.Ready) { Console.WriteLine("Falta descargar el modelo del micrófono (Ajustes › Asistente)."); return 1; }
             if (!File.Exists(args[w + 1])) { Console.WriteLine($"No encontré «{args[w + 1]}»."); return 1; }

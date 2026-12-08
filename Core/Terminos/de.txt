@@ -1,0 +1,31 @@
+NUTZUNGSBEDINGUNGEN VON CLAUPET
+Version 1
+
+Indem Sie diese Bedingungen akzeptieren und Claupet nutzen, stimmen Sie Folgendem zu. Wenn Sie nicht einverstanden sind, nutzen Sie Claupet nicht.
+
+1. Was Claupet ist
+Claupet ist eine kostenlose Open-Source-App, die Ihre Arbeit mit Claude Code begleitet: Sie zeigt die Nutzung Ihrer Konten an, informiert Sie über Ihre Sitzungen und bietet ein Maskottchen und einen Assistenten. Es ist ein unabhängiges Projekt: Es ist kein offizielles Produkt von Anthropic und steht in keiner Verbindung zu Anthropic. „Claude“ und „Claude Code“ sind Marken von Anthropic.
+
+2. Lizenz
+Claupet wird unter der MIT-Lizenz verbreitet: Sie dürfen es gemäß deren Bedingungen nutzen, kopieren, ändern und verbreiten. Diese stehen in der Datei LICENSE des Repositorys (github.com/darrenarauz21/claupet). Die enthaltenen Bibliotheken und die heruntergeladenen Modelle haben eigene Lizenzen, die in THIRD_PARTY_NOTICES.md aufgeführt sind.
+
+3. Ihr Claude-Konto
+Claupet liest, was Claude Code bereits auf Ihrem Computer speichert (Anmeldedaten, Sitzungen und Nutzung), um es Ihnen anzuzeigen. Was Sie im Chat, in der Insel oder beim Maskottchen fragen, wird über Claude Code mit dem von Ihnen gewählten Konto an Claude gesendet und zählt wie jede andere Nachricht zu Ihrem Tarif. Sie sind dafür verantwortlich, Claude gemäß den Bedingungen und Richtlinien von Anthropic zu nutzen, die Sie beim Erstellen Ihres Kontos akzeptiert haben.
+
+4. Ihre Daten
+Claupet speichert Ihre Einstellungen, Ihren Verlauf und die heruntergeladenen Modelle auf Ihrem Computer. Es speichert keine Passwörter und kopiert Ihre Claude-Code-Unterhaltungen nirgendwohin. Das Projekt hat keine eigenen Server: Es erhält Ihre Daten nicht. Claupet verbindet sich nur für das mit dem Internet, was Sie nutzen, zum Beispiel: die Nutzung Ihrer Konten (Anthropic), Ihre Fragen an Claude, das Wetter, wenn Sie danach fragen (Open-Meteo und, um Ihre Stadt zu finden, die Windows-Standortermittlung oder Ihre IP-Adresse mit ipwho.is), neue Versionen (GitHub; in den Einstellungen abschaltbar) und die Modelle, die Sie aktivieren (Hugging Face und GitHub).
+
+5. Was es auf Ihrem Computer tut
+Mit Ihrer Erlaubnis fügt Claupet der settings.json jedes Claude-Code-Ordners Hooks hinzu (vorher legt es eine Sicherungskopie an), kann mit Ihrem System starten und erstellt unter Windows Verknüpfungen. Wenn Sie es darum bitten, führt es Aktionen auf Ihrem Computer aus, etwa Bildschirmfotos, Zwischenablage, Fenster oder Erinnerungen; jede Art von Aktion fragt beim ersten Mal um Erlaubnis. Unter Windows entfernt die Deinstallation über Einstellungen › Apps die Hooks, den Start mit dem System, die Verknüpfungen und ausstehende Erinnerungen.
+
+6. KI-Antworten
+Antworten von Claude und vom lokalen Modell können falsch sein. Prüfen Sie, was sie vorschlagen, bevor Sie es verwenden oder sie etwas auf Ihrem Computer tun lassen.
+
+7. Erweiterungen
+Erweiterungen werden von Dritten erstellt. Claupet prüft ihre Signatur und zeigt Ihnen ihre Berechtigungen vor der Installation, ist aber nicht für das verantwortlich, was sie tun. Installieren Sie nur Erweiterungen von Autoren, denen Sie vertrauen.
+
+8. Keine Gewährleistung
+Claupet wird „wie besehen“ bereitgestellt, ohne jegliche ausdrückliche oder stillschweigende Gewährleistung, einschließlich der Gewährleistung der Marktgängigkeit, der Eignung für einen bestimmten Zweck und der Nichtverletzung von Rechten. In keinem Fall haften die Autoren oder Urheberrechtsinhaber für Ansprüche, Schäden oder sonstige Haftung, die sich aus der Software, ihrer Nutzung oder sonstigem Umgang mit ihr ergeben oder damit in Zusammenhang stehen.
+
+9. Änderungen
+Wenn sich diese Bedingungen ändern, bittet Claupet Sie beim Öffnen, sie erneut zu akzeptieren. Wenn Sie sie nicht akzeptieren, wird Claupet geschlossen und Sie können es deinstallieren.

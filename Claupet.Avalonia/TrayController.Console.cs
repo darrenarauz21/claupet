@@ -75,6 +75,7 @@ sealed partial class TrayController : IConsoleApp
             AnalyzeDrops = s.AnalyzeDrops,
             Mic = s.Mic,
             MicKey = TalkKeyLabel,
+            VoicePause = VoicePauses.Label(s.VoicePause),
             ChatKey = KeyNames.Label(s.ChatKey),
             CopilotKey = s.CopilotKey,
             VoiceStatus = VoiceStatusText().Status,
@@ -245,6 +246,14 @@ sealed partial class TrayController : IConsoleApp
             case "localidle": PickLocalIdle(); break;
             case "localgpu": PickLocalGpu(); break;
             case "local": LocalModelAction(); break;
+            case "voicepause":
+                Choose(VoicePauses.Choices(), _settings.VoicePause, id =>
+                {
+                    _settings.VoicePause = id;
+                    SettingsStore.Save(_settings);
+                    if (_voice is { } voice) voice.PauseMs = VoicePauses.Ms(id);
+                });
+                break;
             // En Windows se puede grabar otra tecla o combinación; en Linux y macOS, solo las que se mantienen.
             case "mickey":
                 Choose(KeyChoices(MicKeys.Choices, OperatingSystem.IsWindows() ? _settings.MicKey : "", L.T("Grabar otra tecla…")),
@@ -399,8 +408,10 @@ sealed partial class TrayController : IConsoleApp
         chat.Log.Add(new ChatTurn(true, ChatAttachments.Turn(text, files)));
         chat.Streaming = "";
         chat.Show(true);
-        // Con la voz encendida, la respuesta no se muestra mientras llega: sale cuando empieza a sonar.
+        // Con la voz encendida, la respuesta no se muestra mientras llega: sale cuando empieza a sonar. Con la voz de Claupet
+        // empieza a hablar antes de que termine (LiveAnswer) y desde ahí va saliendo.
         var speaking = _settings.ReadAloud;
+        Action? whenVoice = null; // el final, si la respuesta terminó antes de que sonara la voz
         // Los pedazos se juntan y la Console se entera como mucho diez veces por segundo: antes, con cada pedazo se copiaba
         // la respuesta y se mandaba la conversación.
         var pending = new System.Text.StringBuilder();
@@ -421,11 +432,12 @@ sealed partial class TrayController : IConsoleApp
         }
         void Stream(string piece)
         {
-            if (cancel.IsCancellationRequested || speaking) return;
+            VoiceTimings.Mark(VoiceTimings.FirstWord);
+            if (cancel.IsCancellationRequested) return;
             lock (pending)
             {
                 pending.Append(piece);
-                if (flushing) return;
+                if (flushing || speaking) return; // con la voz, se junta hasta que suene
                 flushing = true;
             }
             _ = Task.Delay(100).ContinueWith(_ => Dispatcher.UIThread.Post(Flush), TaskScheduler.Default);
@@ -464,6 +476,15 @@ sealed partial class TrayController : IConsoleApp
             Mascot = Mascots.Selected,
             Expressive = Expressive,
         };
+        var live = await Dispatcher.UIThread.InvokeAsync(() => StartLiveAnswer(() =>
+        {
+            if (cancel.IsCancellationRequested) return;
+            lock (pending) speaking = false;
+            Flush(); // lo que llegó mientras la voz no sonaba
+            whenVoice?.Invoke();
+            whenVoice = null;
+        }));
+        if (live is not null) request = request with { OnSpoken = live.Push };
         AssistantResult result;
         try { result = await Answers.AskAsync(request, _settings, Stream, cancel: cancel); }
         catch (Exception ex)
@@ -471,11 +492,13 @@ sealed partial class TrayController : IConsoleApp
             ErrorLog.Write(ex);
             result = new AssistantResult("", null, null, null, ex.Message);
         }
+        VoiceTimings.Mark(VoiceTimings.Answer);
         await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             chat.Streaming = null;
             if (cancel.IsCancellationRequested)
             {
+                live?.Finish();
                 chat.Show(false);
                 return;
             }
@@ -491,16 +514,31 @@ sealed partial class TrayController : IConsoleApp
             chat.Streaming = null;
             if (cancel.IsCancellationRequested)
             {
+                live?.Finish();
                 chat.Show(false);
                 return;
             }
-            ReadAloudIfOn(result, reply, () =>
+            void Show()
             {
                 if (cancel.IsCancellationRequested) return;
                 chat.Log.Add(new ChatTurn(false, reply, _settings.ShowWhoAnswered ? result.By?.Label : null));
                 chat.Show(false);
                 if (result is { Failed: false, Task: { } task }) _ = OfferTaskAsync(task);
-            });
+            }
+            // Ya se está leyendo mientras llegaba: el final sale ahora (o cuando suene la primera frase).
+            if (live?.Finish() == true)
+            {
+                if (!result.Failed)
+                {
+                    bool waiting;
+                    lock (pending) waiting = speaking;
+                    if (waiting) whenVoice = Show;
+                    else Show();
+                    return;
+                }
+                _readAloud?.Stop(); // lo que alcanzó a decir de una respuesta que falló, no sigue: se lee el error
+            }
+            ReadAloudIfOn(result, reply, Show);
         });
     }
 

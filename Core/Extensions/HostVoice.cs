@@ -16,17 +16,24 @@ static class HostVoice
         "id", "it", "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi",
     ];
 
+    /// <summary>Los idiomas que declaran las extensiones de texto a voz encendidas. Lo pone la app.</summary>
+    public static Func<IEnumerable<string>>? Extra { get; set; }
+
+    /// <summary>Lo que se puede decir: los de la voz de Claupet y los de las extensiones de texto a voz (VoiceRouting).</summary>
+    public static IReadOnlyList<string> Spoken => [.. Languages.Concat(Extra?.Invoke() ?? []).Distinct()];
+
     /// <summary>
-    /// El idioma pedido, si es uno de Languages (sin mayúsculas ni región: «pt-BR» es «pt»); sin pedir ninguno, el de la
-    /// app. Otro idioma no se acepta: la voz no lo hablaría bien.
+    /// El idioma pedido, si es uno de Spoken (sin mayúsculas ni región: «pt-BR» es «pt»); sin pedir ninguno, el de la
+    /// app. Otro idioma no se acepta: ninguna voz lo hablaría bien.
     /// </summary>
     public static string Language(string? asked)
     {
         if (string.IsNullOrWhiteSpace(asked)) return L.Language;
-        var code = asked.Trim().ToLowerInvariant().Split('-', '_')[0];
-        return Languages.Contains(code)
+        var code = VoiceRouting.Base(asked);
+        var spoken = Spoken;
+        return spoken.Contains(code)
             ? code
-            : throw new ArgumentException(L.T("Idioma no disponible: «{0}». La voz de Claupet habla {1}.", asked, string.Join(", ", Languages)));
+            : throw new ArgumentException(L.T("Idioma no disponible: «{0}». La voz de Claupet habla {1}.", asked, string.Join(", ", spoken)));
     }
 
     /// <summary>Un nombre de archivo seguro (letras, cifras, guiones y puntos, hasta 60), sin ruta; null si no queda nada.</summary>

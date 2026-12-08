@@ -154,6 +154,32 @@ public sealed class CustomThemesTests
     }
 
     [Fact]
+    public void GuardarRenuevaAunqueElArchivoCambieConLaMismaHora()
+    {
+        // En Windows la hora de un archivo avanza de a saltos (~15 ms): dos escrituras seguidas pueden quedar con la misma.
+        using var dir = new TempDir();
+        var (folder, custom) = (CustomThemes.Folder, Theme.SelectedCustom);
+        CustomThemes.Folder = dir.Path;
+        try
+        {
+            var saved = CustomThemes.Save(CustomThemes.Parse(Beach)!);
+            Theme.SelectedCustom = saved.Id;
+            Assert.Equal(saved.Name, CustomThemes.Load(saved.Id)?.Name);
+            var path = CustomThemes.PathFor(saved.Id);
+            var stamp = File.GetLastWriteTimeUtc(path);
+            File.WriteAllText(path, File.ReadAllText(path).Replace(saved.Name, "Playa cambiada"));
+            File.SetLastWriteTimeUtc(path, stamp);
+            Assert.Equal("Playa cambiada", CustomThemes.Load(saved.Id)?.Name); // cambió el tamaño
+            // Mismo tamaño y misma hora: guardar otro tema igual lo renueva.
+            File.WriteAllText(path, File.ReadAllText(path).Replace("Playa cambiada", "Playa cambiadA"));
+            File.SetLastWriteTimeUtc(path, stamp);
+            CustomThemes.Save(CustomThemes.Parse(Beach)! with { Id = "otro" });
+            Assert.Equal("Playa cambiadA", CustomThemes.Selected?.Name);
+        }
+        finally { (CustomThemes.Folder, Theme.SelectedCustom) = (folder, custom); }
+    }
+
+    [Fact]
     public void ElTemaElegidoNoSeLeeDelDiscoEnCadaTexto()
     {
         using var dir = new TempDir();

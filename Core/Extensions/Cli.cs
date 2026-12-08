@@ -3,15 +3,17 @@ namespace Claupet;
 /// <summary>
 /// Lo de las extensiones por línea de comandos, igual en las dos apps (como --dump, la salida se ve si se
 /// redirige: «Claupet.exe --extension-verify x.claupet | more»):
-///   --anfitrion-extension &lt;dll&gt; [--un-hilo]     el anfitrión de una DLL (lo arranca Claupet, no la persona)
+///   --extension-host &lt;dll&gt; [--single-thread]   el anfitrión de una DLL (lo arranca Claupet, no la persona)
 ///   --extension-keygen &lt;clave.pem&gt;               una clave de firma nueva (contraseña en CLAUPET_KEY_PASSWORD)
-///   --extension-pack &lt;carpeta&gt; &lt;salida.claupet&gt; [--clave &lt;clave.pem&gt; --firmante &lt;nombre&gt;]
+///   --extension-pack &lt;carpeta&gt; &lt;salida.claupet&gt; [--key &lt;clave.pem&gt; --signer &lt;nombre&gt;]
 ///   --extension-verify &lt;paquete.claupet&gt;         qué es, si sirve y quién lo firmó
-///   --extension-revocations &lt;clave.pem&gt; &lt;secuencia&gt; &lt;salida.json&gt; [--clave-revocada &lt;keyId&gt;]… [--version-revocada &lt;id&gt;=&lt;versión&gt;]…
-///   --extension-catalog &lt;clave.pem&gt; &lt;secuencia&gt; &lt;salida.json&gt; [&lt;paquete.claupet&gt;…] [--clave-revocada …]… [--version-revocada …]…
+///   --extension-revocations &lt;clave.pem&gt; &lt;secuencia&gt; &lt;salida.json&gt; [--revoked-key &lt;keyId&gt;]… [--revoked-version &lt;id&gt;=&lt;versión&gt;]…
+///   --extension-catalog &lt;clave.pem&gt; &lt;secuencia&gt; &lt;salida.json&gt; [&lt;paquete.claupet&gt;…] [--revoked-key …]… [--revoked-version …]…
 ///                                                       el catálogo firmado de las extensiones oficiales (catalog.json)
 ///   --release-sign &lt;clave.pem&gt; &lt;versión&gt; &lt;archivo&gt;…    la firma de cada archivo de una Release (archivo.firma), con la
-///                                                       clave de las Releases (la usa empaquetar.py --clave)
+///                                                       clave de las Releases (la usa empaquetar.py --key)
+/// Los nombres de antes (--clave, --firmante, --clave-revocada, --version-revocada) siguen valiendo: los pueden usar los
+/// scripts de publicación de otros repositorios.
 /// </summary>
 static class ExtensionCli
 {
@@ -23,7 +25,7 @@ static class ExtensionCli
         try
         {
             if (Index(args, "--extension-keygen") is { } k && k + 1 < args.Length) return KeyGen(args[k + 1]);
-            if (Index(args, "--extension-pack") is { } p && p + 2 < args.Length) return Pack(args[p + 1], args[p + 2], Value(args, "--clave"), Value(args, "--firmante"));
+            if (Index(args, "--extension-pack") is { } p && p + 2 < args.Length) return Pack(args[p + 1], args[p + 2], Value(args, "--key") ?? Value(args, "--clave"), Value(args, "--signer") ?? Value(args, "--firmante"));
             if (Index(args, "--extension-verify") is { } v && v + 1 < args.Length) return Verify(args[v + 1]);
             if (Index(args, "--extension-revocations") is { } r && r + 3 < args.Length) return Revocations(args, r);
             if (Index(args, "--extension-catalog") is { } c && c + 3 < args.Length) return Catalog(args, c);
@@ -57,7 +59,7 @@ static class ExtensionCli
     static ExtensionSigner? Signer(string? key, string? name)
     {
         if (key is null) return null;
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException(L.T("Falta --firmante <nombre>."));
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException(L.T("Falta --signer <nombre>."));
         return new ExtensionSigner(File.ReadAllText(key), Password, name);
     }
 
@@ -113,15 +115,15 @@ static class ExtensionCli
         return 0;
     }
 
-    /// <summary>Las claves y versiones revocadas que se dieron (--clave-revocada, --version-revocada id=versión).</summary>
+    /// <summary>Las claves y versiones revocadas que se dieron (--revoked-key, --revoked-version id=versión; también con los nombres de antes).</summary>
     static (List<string> Keys, Dictionary<string, string> Versions) Revoked(string[] args)
     {
         var keys = new List<string>();
         var versions = new Dictionary<string, string>();
         for (var i = 0; i < args.Length - 1; i++)
         {
-            if (args[i] == "--clave-revocada") keys.Add(args[i + 1]);
-            if (args[i] == "--version-revocada" && args[i + 1].Split('=') is [var id, var version] && ExtensionManifest.ValidId(id) && SemVersion.Parse(version) is not null)
+            if (args[i] is "--revoked-key" or "--clave-revocada") keys.Add(args[i + 1]);
+            if (args[i] is "--revoked-version" or "--version-revocada" && args[i + 1].Split('=') is [var id, var version] && ExtensionManifest.ValidId(id) && SemVersion.Parse(version) is not null)
                 versions[id] = version;
         }
         return (keys, versions);

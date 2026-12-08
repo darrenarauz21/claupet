@@ -185,8 +185,8 @@ Spanish) are in [DETALLES.md](DETALLES.md#personajes).
 | Whisper `ggml-small` | Microphone, speech to text | Your computer (488 MB, downloaded on first use) |
 | Supertonic 3 | Claupet's voice, text to speech | Your computer (about 400 MB, downloaded on first use) |
 
-Useful flags while developing: `--preview` opens a second window, `--mascota <chibi|dokki|gemma|ciel>`
-shows that pet just for that run, `--dump` prints a full usage check and `--preguntar "<text>"` asks
+Useful flags while developing: `--preview` opens a second window, `--pet <chibi|dokki|gemma|ciel>`
+shows that pet just for that run, `--dump` prints a full usage check and `--ask "<text>"` asks
 the pet from the console. The full technical notes (in Spanish) are in [DETALLES.md](DETALLES.md).
 
 If you like Claupet, consider giving it a ⭐ to help more people find it!

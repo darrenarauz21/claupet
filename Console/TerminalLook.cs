@@ -7,8 +7,8 @@ using Avalonia.Media.Immutable;
 /// <summary>
 /// Cómo se ve Claupet Terminal (Ajustes › Terminal): la letra de las sesiones, su tamaño, el interlineado, el color del
 /// texto, la paleta de los programas, el cursor, el fondo, las animaciones, las ligaduras, la lista de pestañas (con
-/// descripción o solo íconos) y la terminal por defecto. Se guarda en terminal.json, aparte de los ajustes de la bandeja:
-/// la Terminal no la necesita.
+/// descripción o solo íconos) y la terminal por defecto; y qué hace con las sesiones quietas y con el límite de uso. Se
+/// guarda en terminal.json, aparte de los ajustes de la bandeja: la Terminal no la necesita.
 /// </summary>
 sealed class TerminalLook
 {
@@ -35,6 +35,12 @@ sealed class TerminalLook
     /// se ve su escena detrás (como la opacidad de Windows Terminal, sin desenfoque). 0, sólidos.
     /// </summary>
     public int Transparency { get; set; }
+    /// <summary>Pausar sola una pestaña de agente quieta: cierra su proceso y la retoma al volver (TerminalPane.Idle.cs).</summary>
+    public bool HibernateIdle { get; set; } = true;
+    /// <summary>Después de cuántos minutos quieta se pausa (de 1 minuto a 24 horas).</summary>
+    public int HibernateMinutes { get; set; } = SessionHibernation.DefaultMinutes;
+    /// <summary>Si un turno se cortó por el límite de uso, pedirle al agente que siga cuando se reinicie.</summary>
+    public bool ContinueAfterLimit { get; set; } = true;
 
     public const double DefaultSize = 13.5;
     public static readonly double[] Sizes = [11.5, 12.5, 13.5, 14.5, 16, 18];
@@ -66,6 +72,7 @@ sealed class TerminalLook
                 if (!Palettes.Contains(look.Palette)) look.Palette = "claupet";
                 if (!Cursors.Contains(look.Cursor)) look.Cursor = "bloque";
                 look.Transparency = Math.Clamp(look.Transparency, 0, MaxTransparency);
+                look.HibernateMinutes = SessionHibernation.Clamp(look.HibernateMinutes);
                 return look;
             }
         }
@@ -249,4 +256,29 @@ sealed class TerminalProjects
         Folded.RemoveAll(f => Same(f, folder));
         if (folded) Folded.Add(folder);
     }
+
+    /// <summary>Lo de cada proyecto para sus worktrees de sesión (la rama de origen y la preparación). Queda aunque se desvincule.</summary>
+    public List<ProjectWorktree> Worktrees { get; set; } = [];
+
+    public ProjectWorktree? WorktreeOf(string folder) => Worktrees.FirstOrDefault(w => Same(w.Folder, folder));
+
+    /// <summary>Lo de ese proyecto, creado si todavía no estaba.</summary>
+    public ProjectWorktree WorktreeFor(string folder)
+    {
+        if (WorktreeOf(folder) is { } found) return found;
+        var added = new ProjectWorktree { Folder = folder };
+        Worktrees.Add(added);
+        return added;
+    }
+}
+
+/// <summary>
+/// Los worktrees de sesión de un proyecto: la rama de la que salió el último (la que se ofrece la próxima vez) y el comando
+/// de preparación, que corre en cada worktree nuevo antes de abrir el agente. Es de este equipo: no viene del repositorio.
+/// </summary>
+sealed class ProjectWorktree
+{
+    public string Folder { get; set; } = "";
+    public string? SourceBranch { get; set; }
+    public string? Setup { get; set; }
 }

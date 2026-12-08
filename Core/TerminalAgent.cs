@@ -101,6 +101,20 @@ sealed partial class AgentTranscript
     readonly List<AgentBlock> _blocks = [];
     readonly Dictionary<string, int> _parts = [];
     string? _message;
+    /// <summary>El mensaje que se transmite ahora, por quién lo transmite (la sesión, "", o el paso de un subagente).</summary>
+    readonly Dictionary<string, string> _streamingMessage = [];
+    /// <summary>La entrada de cada paso que se está transmitiendo, por su parte del mensaje («quién|msg_…:2»).</summary>
+    readonly Dictionary<string, StreamedStep> _streamingSteps = [];
+    /// <summary>
+    /// Los pasos que se vieron empezar en la transmisión y cuyo mensaje completo todavía no llegó, con quién los
+    /// transmite. Si la respuesta se corta (se cae la conexión), Claude Code la pide de nuevo y ese mensaje no llega nunca.
+    /// </summary>
+    readonly Dictionary<string, string> _unconfirmed = [];
+
+    sealed record StreamedStep(AgentBlock Step, StringBuilder Input);
+
+    /// <summary>Hasta dónde se busca sobre qué trabaja un paso en su entrada parcial (después viene el contenido).</summary>
+    const int PartialInputLimit = 8 * 1024;
 
     public IReadOnlyList<AgentBlock> Blocks => _blocks;
     public string? SessionId { get; private set; }
@@ -127,6 +141,20 @@ sealed partial class AgentTranscript
     /// <summary>El contexto usado, 0–100, si ya se sabe cuánto cabe.</summary>
     public double? ContextPercent => ContextWindow > 0 ? Math.Min(100, ContextUsed * 100.0 / ContextWindow) : null;
 
+    /// <summary>El último turno se cortó por el límite de uso de la cuenta (con o sin hora de reinicio conocida).</summary>
+    public bool LimitHit { get; private set; }
+    /// <summary>Si el último turno se cortó por el límite de uso: cuándo se reinicia, si se sabe. Null si no.</summary>
+    public DateTimeOffset? LimitResetsAt { get; private set; }
+
+    /// <summary>En este turno el agente dijo que la cuenta llegó a su límite (un rate_limit_event «rejected» o un error «rate_limit»).</summary>
+    bool _limitRejected;
+    /// <summary>La hora de reinicio que dio el aviso de límite de este turno.</summary>
+    DateTimeOffset? _limitResets;
+    /// <summary>Cuándo se reinicia cada ventana de uso agotada (llegó al 100 % o la rechazaron), por su nombre.</summary>
+    readonly Dictionary<string, DateTimeOffset> _exhausted = [];
+    /// <summary>El texto del último mensaje que no respondió ningún modelo («&lt;synthetic&gt;»): ahí llega el aviso de límite.</summary>
+    string? _syntheticText;
+
     /// <summary>Un pedido de la persona: su bloque y empieza un turno.</summary>
     /// <summary>Lo pedido en una sesión anterior (al retomarla): se ve igual, sin que el agente se ponga a trabajar.</summary>
     public AgentBlock Past(string text)
@@ -141,13 +169,26 @@ sealed partial class AgentTranscript
         Close();
         Busy = false;
         SessionId = sessionId ?? SessionId;
+        // Lo leído es de antes: un límite de entonces no se sigue ahora.
+        ForgetLimit();
     }
 
     public AgentBlock Ask(string text)
     {
         var block = Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text });
         Busy = true;
+        // Un pedido nuevo: lo del límite era del turno anterior.
+        ForgetLimit();
         return block;
+    }
+
+    void ForgetLimit()
+    {
+        LimitHit = false;
+        LimitResetsAt = null;
+        _limitRejected = false;
+        _limitResets = null;
+        _syntheticText = null;
     }
 
     /// <summary>Un aviso de la app (la sesión terminó, no se encontró Claude Code…).</summary>
@@ -181,7 +222,7 @@ sealed partial class AgentTranscript
                 break;
             case "stream_event" when r.TryGetProperty("event", out var e):
                 if (Json.Str(e, "type") == "message_start") Busy = true; // el modelo empezó a responder (ver abajo)
-                Stream(e, changed);
+                Stream(e, Json.Str(r, "parent_tool_use_id") ?? "", changed);
                 break;
             case "assistant" when r.TryGetProperty("message", out var m):
                 // El modelo que respondió de verdad (en modo plan, Claude Code puede usar otro que el de init). Los mensajes
@@ -193,6 +234,9 @@ sealed partial class AgentTranscript
                     // Ask: sin esto, trabajaba con la luz de la pestaña apagada. El resultado del turno la vuelve a apagar.
                     Busy = true;
                 }
+                else if (Json.Str(m, "model") is { } synthetic && synthetic.StartsWith('<')) _syntheticText = TextOf(m);
+                // El mensaje con que Claude Code avisa que la cuenta llegó a su límite viene marcado con este error.
+                if (Json.Str(r, "error") == "rate_limit") _limitRejected = true;
                 Assistant(m, changed);
                 break;
             // Los «isReplay» son ecos de lo que hizo el anfitrión (cambiar el modelo): no son pedidos de la persona.
@@ -205,10 +249,8 @@ sealed partial class AgentTranscript
             case "control_request" when r.TryGetProperty("request", out var req) && Json.Str(req, "subtype") == "can_use_tool":
                 Permission(r, req, changed);
                 break;
-            case "rate_limit_event" when r.TryGetProperty("rate_limit_info", out var info)
-                && info.TryGetProperty("unifiedWindows", out var windows):
-                if (windows.TryGetProperty("five_hour", out var five)) FiveHour = Json.Num(five, "utilization") * 100;
-                if (windows.TryGetProperty("seven_day", out var seven)) SevenDay = Json.Num(seven, "utilization") * 100;
+            case "rate_limit_event" when r.TryGetProperty("rate_limit_info", out var info) && info.ValueKind == JsonValueKind.Object:
+                RateLimit(info);
                 break;
             case "result":
                 Result(r, changed);
@@ -252,13 +294,20 @@ sealed partial class AgentTranscript
         }
     }
 
-    /// <summary>Los eventos parciales (--include-partial-messages): el texto llega a medida que se escribe.</summary>
-    void Stream(JsonElement e, List<AgentBlock> changed)
+    /// <summary>
+    /// Los eventos parciales (--include-partial-messages): el texto llega a medida que se escribe, y la entrada de un paso
+    /// también, así que el paso dice sobre qué trabaja (el archivo, el comando) antes de que llegue su mensaje completo.
+    /// by: quién transmite ("" la sesión; si no, el paso del subagente).
+    /// </summary>
+    void Stream(JsonElement e, string by, List<AgentBlock> changed)
     {
         switch (Json.Str(e, "type"))
         {
             case "message_start" when e.TryGetProperty("message", out var m):
+                // Empieza otra respuesta: lo que la anterior dejó a medias ya no va a llegar.
+                Cut(by, changed);
                 _message = Json.Str(m, "id");
+                _streamingMessage[by] = _message ?? "";
                 Usage(m);
                 break;
             case "content_block_start" when e.TryGetProperty("content_block", out var block):
@@ -275,19 +324,66 @@ sealed partial class AgentTranscript
                         break;
                     case "tool_use" when Json.Str(block, "id") is { } id:
                         Close(changed);
-                        StepFor(id, Json.Str(block, "name"), changed);
+                        var known = Step(id) is not null;
+                        var step = StepFor(id, Json.Str(block, "name"), changed);
+                        if (known) break;
+                        _unconfirmed[id] = by;
+                        _streamingSteps[StreamKey(by, e)] = new StreamedStep(step, new StringBuilder());
                         break;
                 }
                 break;
-            case "content_block_delta" when e.TryGetProperty("delta", out var delta)
-                && Json.Str(delta, "type") == "text_delta" && Json.Str(delta, "text") is { } piece:
-                if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Open) is { } say)
+            case "content_block_delta" when e.TryGetProperty("delta", out var delta):
+                switch (Json.Str(delta, "type"))
                 {
-                    say.Append(piece);
-                    Touch(say, changed);
+                    case "text_delta" when Json.Str(delta, "text") is { } piece:
+                        if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Open) is { } say)
+                        {
+                            say.Append(piece);
+                            Touch(say, changed);
+                        }
+                        break;
+                    case "input_json_delta" when Json.Str(delta, "partial_json") is { Length: > 0 } json
+                        && _streamingSteps.TryGetValue(StreamKey(by, e), out var streamed):
+                        PartialInput(streamed, json, changed);
+                        break;
                 }
                 break;
         }
+    }
+
+    string StreamKey(string by, JsonElement e) =>
+        $"{by}|{_streamingMessage.GetValueOrDefault(by)}:{(int)Json.Num(e, "index")}";
+
+    /// <summary>
+    /// Un pedazo de la entrada de un paso: en cuanto termina de llegar la ruta, el comando o lo que busca, el paso lo
+    /// muestra. Pasado el límite (el contenido de un archivo, por ejemplo) se deja de juntar.
+    /// </summary>
+    void PartialInput(StreamedStep streamed, string json, List<AgentBlock> changed)
+    {
+        if (streamed.Step.Text.Length > 0 || streamed.Input.Length > PartialInputLimit) return;
+        streamed.Input.Append(json);
+        if (AgentSteps.PartialTarget(streamed.Step.Tool, streamed.Input.ToString(), Cwd) is not { Length: > 0 } target) return;
+        streamed.Step.Text = target;
+        Touch(streamed.Step, changed);
+    }
+
+    /// <summary>
+    /// Los pasos que empezaron a llegar y cuyo mensaje completo nunca llegó (la respuesta se cortó y Claude Code la pidió de
+    /// nuevo, o terminó el turno): no se ejecutaron, así que no quedan girando. by null: los de todos.
+    /// </summary>
+    void Cut(string? by, List<AgentBlock> changed)
+    {
+        foreach (var (id, owner) in _unconfirmed.ToList())
+        {
+            if (by is not null && owner != by) continue;
+            _unconfirmed.Remove(id);
+            if (Step(id) is not { State: StepState.Running } step) continue;
+            step.State = StepState.Failed;
+            step.Output = L.T("Se cortó la respuesta antes de terminar este paso: no se ejecutó.");
+            Touch(step, changed);
+        }
+        foreach (var key in _streamingSteps.Keys.Where(k => by is null || k.StartsWith(by + "|", StringComparison.Ordinal)).ToList())
+            _streamingSteps.Remove(key);
     }
 
     /// <summary>
@@ -325,6 +421,7 @@ sealed partial class AgentTranscript
                     break;
                 case "tool_use" when Json.Str(part, "id") is { } id:
                     Close(changed);
+                    _unconfirmed.Remove(id);
                     var name = Json.Str(part, "name");
                     part.TryGetProperty("input", out var input);
                     if (name == "TodoWrite") Todos(input, changed);
@@ -394,14 +491,71 @@ sealed partial class AgentTranscript
         if (body.TryGetProperty("models", out var models) && ClaudeModels.Parse(models) is { Count: > 0 } offered) Offered = offered;
     }
 
+    /// <summary>
+    /// El uso de la cuenta que manda Claude Code: el porcentaje de la sesión de 5 horas y de la semana, cuándo se reinicia
+    /// cada ventana agotada y si rechazó el pedido por el límite («status»: «rejected», con su «resetsAt» en segundos).
+    /// </summary>
+    void RateLimit(JsonElement info)
+    {
+        if (info.TryGetProperty("unifiedWindows", out var windows) && windows.ValueKind == JsonValueKind.Object)
+        {
+            if (windows.TryGetProperty("five_hour", out var five)) FiveHour = Json.Num(five, "utilization") * 100;
+            if (windows.TryGetProperty("seven_day", out var seven)) SevenDay = Json.Num(seven, "utilization") * 100;
+            foreach (var window in windows.EnumerateObject())
+            {
+                if (window.Value.ValueKind != JsonValueKind.Object) continue;
+                var rejected = Json.Str(window.Value, "status") == "rejected";
+                if ((rejected || Json.Num(window.Value, "utilization") >= 1) && LimitResume.FromEpoch(Json.Num(window.Value, "resetsAt")) is { } at)
+                    _exhausted[window.Name] = at;
+                else _exhausted.Remove(window.Name);
+                if (rejected)
+                {
+                    _limitRejected = true;
+                    if (LimitResume.FromEpoch(Json.Num(window.Value, "resetsAt")) is { } when) _limitResets = Later(_limitResets, when);
+                }
+            }
+        }
+        if (Json.Str(info, "status") != "rejected") return;
+        _limitRejected = true;
+        if (LimitResume.FromEpoch(Json.Num(info, "resetsAt")) is { } resets) _limitResets = Later(_limitResets, resets);
+    }
+
+    static DateTimeOffset Later(DateTimeOffset? a, DateTimeOffset b) => a is { } x && x > b ? x : b;
+
+    /// <summary>
+    /// Al cerrar un turno: si se cortó por el límite de uso y cuándo se reinicia. Cuenta como límite si el turno falló (o
+    /// lo cerró un mensaje sin modelo) con el aviso de límite, o si Claude Code rechazó el pedido por el límite y el turno no
+    /// terminó bien: con el uso extra de la cuenta, un rechazo puede no cortar nada. La hora sale del rechazo, del texto
+    /// del aviso o, si no, de la ventana agotada que más tarda en reiniciarse.
+    /// </summary>
+    void NoteLimit(string? result, bool failed)
+    {
+        var text = failed && LimitResume.IsLimitText(result) ? result : _syntheticText;
+        var said = LimitResume.IsLimitText(text);
+        LimitHit = said || (_limitRejected && (failed || _syntheticText is not null));
+        LimitResetsAt = !LimitHit ? null
+            : _limitResets ?? LimitResume.ResetIn(text) ?? (_exhausted.Count > 0 ? _exhausted.Values.Max() : null);
+        _limitRejected = false;
+        _limitResets = null;
+        _syntheticText = null;
+    }
+
+    /// <summary>El texto de un mensaje (sus partes de texto, juntas).</summary>
+    static string? TextOf(JsonElement m) =>
+        m.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array
+            ? string.Concat(content.EnumerateArray().Where(p => Json.Str(p, "type") == "text").Select(p => Json.Str(p, "text")))
+            : null;
+
     void Result(JsonElement r, List<AgentBlock> changed)
     {
         Close(changed);
+        Cut(null, changed);
         Busy = false;
         if (r.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object)
             foreach (var model in usage.EnumerateObject())
                 ContextWindow = Math.Max(ContextWindow, (long)Json.Num(model.Value, "contextWindow"));
         var failed = r.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
+        NoteLimit(Json.Str(r, "result"), failed);
         Add(new AgentBlock
         {
             Kind = AgentBlockKind.Done,
@@ -518,6 +672,40 @@ static class AgentSteps
         null => L.T("usó una herramienta"),
         _ => tool,
     };
+
+    /// <summary>Las claves de la entrada de un paso que dicen sobre qué trabaja (las que lee Target), con su valor ya completo.</summary>
+    static readonly (string Key, System.Text.RegularExpressions.Regex Value)[] PartialKeys =
+        new[] { "file_path", "notebook_path", "command", "pattern", "query", "url", "description", "path" }
+            .Select(key => (key, new System.Text.RegularExpressions.Regex(
+                "\"" + key + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", System.Text.RegularExpressions.RegexOptions.CultureInvariant)))
+            .ToArray();
+
+    /// <summary>
+    /// Sobre qué trabaja un paso según lo que llegó de su entrada (un JSON a medias): solo los valores que ya terminaron
+    /// de llegar, leídos igual que en Target. "" si todavía no llegó ninguno.
+    /// </summary>
+    public static string PartialTarget(string? tool, string partial, string? cwd)
+    {
+        if (tool == "AskUserQuestion") return "";
+        var found = new JsonObject();
+        foreach (var (key, value) in PartialKeys)
+            if (value.Match(partial) is { Success: true } match && Unescape(match.Groups[1].Value) is { } text)
+                found[key] = text;
+        if (found.Count == 0) return "";
+        using var input = JsonDocument.Parse(found.ToJsonString());
+        return Target(tool, input.RootElement, cwd);
+    }
+
+    /// <summary>El texto de un valor de JSON tal como venía entre comillas; null si no se puede leer.</summary>
+    static string? Unescape(string raw)
+    {
+        try
+        {
+            using var value = JsonDocument.Parse("\"" + raw + "\"");
+            return value.RootElement.GetString();
+        }
+        catch (JsonException) { return null; }
+    }
 
     /// <summary>Sobre qué trabaja: la ruta (relativa a la carpeta de la sesión), el comando, lo que busca.</summary>
     public static string Target(string? tool, JsonElement input, string? cwd)
@@ -758,6 +946,70 @@ sealed class TerminalAgent : IDisposable
         Paused = Ended = true;
     }
 
+    /// <summary>
+    /// Pausa una sesión quieta (Ajustes › Terminal): cierra su proceso y la deja como las que vuelven al abrir la Console,
+    /// con su conversación para retomarla (Resume, con --resume), el modelo y el esfuerzo que tenía y su modo de permisos
+    /// real (ResumeOptions, ResumeMode). Solo Claude Code con su sesión anotada; devuelve si la pausó. followsSession: los
+    /// permisos de la pestaña siguen a los de la sesión. notice: el aviso que queda en la conversación.
+    /// </summary>
+    public bool Hibernate(bool followsSession, string notice)
+    {
+        if (_process is not { } process || _options.Kind != AgentKinds.Claude || Transcript.SessionId is not { } id || !Guid.TryParse(id, out _))
+            return false;
+        _options = ResumeOptions(_options, id, _modelWhileRunning, Effort,
+            ResumeMode(followsSession, Transcript.PermissionMode, Transcript.SessionMode, _options.PermissionMode));
+        _modelWhileRunning = default;
+        foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
+        Unregister();
+        // Sin _process, su salida ya no cuenta como «la sesión terminó» (ReadAsync lo mira).
+        _process = null;
+        try { process.StandardInput.Close(); } catch (Exception) { }
+        Assistant.Kill(process);
+        Paused = Ended = true;
+        Notice(notice);
+        return true;
+    }
+
+    /// <summary>
+    /// El modelo elegido con la sesión abierta, en el menú (SetModel) o con /model en la caja: con él se retoma después de
+    /// pausarla sola. No se usa el que dice la transcripción: es el nombre resuelto («claude-opus-…») y perdería un alias
+    /// como opusplan o el contexto de [1m], y en modo plan Claude Code responde con otro modelo por un rato.
+    /// </summary>
+    (string? Model, bool Set) _modelWhileRunning;
+
+    /// <summary>
+    /// Con qué opciones se retoma una sesión pausada sola: su conversación (--resume), el modelo elegido con ella abierta
+    /// (si no se eligió otro, el de al abrirla), el esfuerzo y el modo de permisos.
+    /// </summary>
+    internal static AgentOptions ResumeOptions(AgentOptions o, string sessionId, (string? Model, bool Set) chosen, string? effort, string? mode) =>
+        o with { Resume = sessionId, Model = chosen.Set ? chosen.Model : o.Model, Effort = effort ?? o.Effort, PermissionMode = mode };
+
+    /// <summary>
+    /// El modo de permisos con que se retoma: el real de la sesión (el último que dijo Claude Code), o null para que Claude
+    /// Code ponga el de su configuración. Null si la pestaña sigue a la sesión y el modo es el de al abrirla, y también con
+    /// un modo que no se elige en Claupet (bypassPermissions, dontAsk): ese lo pone la configuración de Claude Code, que
+    /// lo vuelve a poner al retomar sin --permission-mode (Arguments no los pasa). Sin modo conocido, el elegido.
+    /// </summary>
+    internal static string? ResumeMode(bool followsSession, string? actual, string? sessionMode, string? chosen)
+    {
+        if (actual is null) return followsSession ? null : chosen;
+        if (!Modes.Contains(actual)) return null;
+        return followsSession && actual == sessionMode ? null : actual;
+    }
+
+    /// <summary>
+    /// «/model X» en la caja cambia el modelo de la sesión abierta: (X, true); «/model default», (null, true), el de la
+    /// cuenta. Null si el pedido no es eso o el nombre no es válido.
+    /// </summary>
+    internal static (string? Model, bool Set)? ModelCommand(string text)
+    {
+        var t = text.Trim();
+        if (!t.StartsWith("/model", StringComparison.Ordinal) || (t.Length > 6 && !char.IsWhiteSpace(t[6]))) return null;
+        if (t[6..].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is not { } name) return null;
+        if (name.Equals("default", StringComparison.OrdinalIgnoreCase)) return (null, true);
+        return Launcher.IsValid(name) ? (name, true) : null;
+    }
+
     /// <summary>Arranca la sesión en pausa: Start (si no abre, queda terminada con su aviso) y avisa del cambio.</summary>
     public void Resume()
     {
@@ -820,6 +1072,8 @@ sealed class TerminalAgent : IDisposable
     public void Send(string text, IReadOnlyList<AgentImage>? images = null, string? hidden = null)
     {
         if (string.IsNullOrWhiteSpace(text) || !Running) return;
+        // /model cambia el modelo de la sesión: con él se retoma si después se pausa sola (Hibernate).
+        if (ModelCommand(text) is { } picked) _modelWhileRunning = picked;
         // El bloque se crea aunque nadie escuche (una prueba): Changed solo avisa.
         var ask = Transcript.Ask(text);
         Changed?.Invoke([ask]);
@@ -925,7 +1179,11 @@ sealed class TerminalAgent : IDisposable
     /// </summary>
     public void SetModel(string? model)
     {
-        if (Running) Write(_driver.SetModel(model));
+        if (Running)
+        {
+            Write(_driver.SetModel(model));
+            _modelWhileRunning = (model, true);
+        }
         else _options = _options with { Model = model };
     }
 
@@ -1093,6 +1351,9 @@ sealed class TerminalAgent : IDisposable
         var notice = Transcript.Notice(text);
         Changed?.Invoke([notice]);
     }
+
+    /// <summary>Un aviso de Claupet en la sesión (se ve aunque el agente todavía no haya abierto, como al preparar su worktree).</summary>
+    public void Announce(string text) => Notice(text);
 
     void Write(IEnumerable<string> lines)
     {

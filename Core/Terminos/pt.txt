@@ -1,0 +1,31 @@
+TERMOS E CONDIÇÕES DE USO DO CLAUPET
+Versão 1
+
+Ao aceitar estes termos e usar o Claupet, você concorda com o seguinte. Se não concordar, não o use.
+
+1. O que é o Claupet
+O Claupet é um aplicativo gratuito e de código aberto que acompanha seu trabalho com o Claude Code: mostra o uso das suas contas, avisa sobre suas sessões e oferece um mascote e um assistente. É um projeto independente: não é um produto oficial da Anthropic e não tem vínculo com a Anthropic. "Claude" e "Claude Code" são marcas da Anthropic.
+
+2. Licença
+O Claupet é distribuído sob a licença MIT: você pode usá-lo, copiá-lo, modificá-lo e distribuí-lo nos termos dela, que estão no arquivo LICENSE do repositório (github.com/darrenarauz21/claupet). As bibliotecas que ele inclui e os modelos que ele baixa têm licenças próprias, listadas em THIRD_PARTY_NOTICES.md.
+
+3. Sua conta do Claude
+O Claupet lê o que o Claude Code já guarda no seu computador (credenciais, sessões e uso) para mostrá-lo a você. O que você pede no chat, na ilha ou ao mascote é enviado ao Claude pelo Claude Code, com a conta que você escolher, e conta no seu plano como qualquer outra mensagem. Você é responsável por usar o Claude de acordo com os termos e as políticas da Anthropic que aceitou ao criar sua conta.
+
+4. Seus dados
+O Claupet guarda suas configurações, seu histórico e os modelos baixados no seu computador. Ele não guarda senhas nem copia suas conversas do Claude Code para nenhum outro lugar. O projeto não tem servidores próprios: não recebe seus dados. O Claupet se conecta à internet apenas para o que você usa, por exemplo: o uso das suas contas (Anthropic), suas perguntas ao Claude, o clima quando você pede (Open-Meteo e, para encontrar sua cidade, a localização do Windows ou seu endereço IP com ipwho.is), versões novas (GitHub; pode ser desativado em Configurações) e os modelos que você ativar (Hugging Face e GitHub).
+
+5. O que ele faz no seu computador
+Com sua permissão, o Claupet adiciona hooks ao settings.json de cada pasta do Claude Code (antes faz uma cópia de segurança), pode iniciar com o sistema e, no Windows, cria atalhos. Quando você pede, ele executa ações no seu computador, como capturas de tela, área de transferência, janelas ou lembretes; cada tipo de ação pede permissão na primeira vez. No Windows, desinstalá-lo em Configurações › Aplicativos remove os hooks, o início com o sistema, os atalhos e os lembretes pendentes.
+
+6. Respostas de IA
+As respostas do Claude e do modelo local podem estar erradas. Revise o que elas sugerem antes de usar ou de deixar que façam algo no seu computador.
+
+7. Extensões
+As extensões são feitas por terceiros. O Claupet verifica a assinatura delas e mostra suas permissões antes de instalá-las, mas não é responsável pelo que elas fazem. Instale apenas extensões de autores em quem você confia.
+
+8. Sem garantia
+O Claupet é fornecido "no estado em que se encontra", sem garantia de qualquer tipo, expressa ou implícita, incluindo as garantias de comercialização, adequação a um fim específico e não violação. Em nenhuma hipótese os autores ou titulares dos direitos autorais serão responsáveis por qualquer reclamação, dano ou outra responsabilidade decorrente do software, do seu uso ou de outras negociações com ele, ou relacionada a eles.
+
+9. Alterações
+Se estes termos mudarem, o Claupet pedirá que você os aceite novamente ao abrir. Se você não os aceitar, o Claupet fecha e você pode desinstalá-lo.

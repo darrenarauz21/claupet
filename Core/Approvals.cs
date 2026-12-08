@@ -25,7 +25,7 @@ sealed record ApprovalRequest(string SessionId, string Cwd, string Tool, string 
 
 /// <summary>
 /// Permisos y preguntas de Claude Code respondidos desde la isla, como en coucou. El hook
-/// PermissionRequest («--hook --permiso») le pasa el pedido a la app por un pipe con nombre (solo del
+/// PermissionRequest («--hook --permission») le pasa el pedido a la app por un pipe con nombre (solo del
 /// usuario) y espera su respuesta hasta 110 s. Si la app está cerrada, no contesta a tiempo o la
 /// persona no responde, el hook no escribe nada y Claude Code pregunta en la terminal como siempre:
 /// una sesión nunca queda trabada por la app. La respuesta es la documentada
@@ -47,7 +47,7 @@ static class Approvals
 
     // ── El hook ─────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Lo que corre Claude Code con «--hook --permiso»: pregunta a la app y escribe su respuesta, o nada.</summary>
+    /// <summary>Lo que corre Claude Code con «--hook --permission»: pregunta a la app y escribe su respuesta, o nada.</summary>
     public static int RunHook()
     {
         try
