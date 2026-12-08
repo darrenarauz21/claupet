@@ -97,26 +97,23 @@ static class Ui
     }
 
     /// <summary>
-    /// Lo que se ve de un aviso breve (Canvas, Proyectos): una píldora oscura con su ícono, el texto y, si la hay, una
-    /// acción subrayada («Deshacer»). Cada vista decide dónde va, cuándo aparece y cuándo se va.
+    /// Lo que se ve de un aviso breve (Canvas, Proyectos y el editor): una tarjeta redonda del tema con su ícono, si lo
+    /// tiene, el texto y, si hay una acción («Deshacer»), su botón. Cada vista decide dónde va, cuándo aparece y cuándo se va.
     /// </summary>
-    public static Border ToastBody(Ink ink, string text, string icon, (string Label, Action Run)? action = null)
+    public static Border ToastBody(Ink ink, string text, string? icon = null, (string Label, Action Run)? action = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(Icon(icon, ink.Window, 14));
-        var message = Text(text, 13, ink.Window);
+        if (icon is not null) row.Children.Add(Icon(icon, ink.Secondary, 14));
+        var message = Text(text, 13, ink.Text);
         message.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(message);
         if (action is { } act)
         {
-            var label = Text(act.Label, 13, ink.Window, FontWeight.SemiBold);
-            label.TextDecorations = TextDecorations.Underline;
-            var button = Press(label, act.Run, (b, on) => b.Opacity = on ? 0.8 : 1, act.Label);
-            button.Padding = new Thickness(6, 0, 0, 0);
-            button.VerticalAlignment = VerticalAlignment.Center;
+            var button = Pill(act.Label, ink.Pill, ink.Text, act.Run, height: 26, padding: 12);
+            button.Margin = new Thickness(2, 0, 0, 0);
             row.Children.Add(button);
         }
-        return new Border { Background = ink.Text, CornerRadius = new CornerRadius(999), Padding = new Thickness(14, 8), Child = row, MaxWidth = 520 };
+        return new Card(ink, 999) { Child = row, Padding = action is null ? new Thickness(14, 7) : new Thickness(14, 4, 4, 4), MaxWidth = 520 };
     }
 
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal, FontFamily? family = null) => new()
