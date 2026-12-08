@@ -29,7 +29,8 @@ sealed partial class TerminalPane
 
     bool _restoring;
 
-    static string OpenTabsPath => DataFolder.In("terminal-pestanas.json");
+    /// <summary>Dónde se anotan las pestañas abiertas. Las pruebas ponen uno propio: el de la carpeta de datos lo comparten todas.</summary>
+    internal string OpenTabsPath { get; init; } = DataFolder.In("terminal-pestanas.json");
 
     /// <summary>Una copia de prueba (--preview) no guarda ni abre las pestañas de la app de siempre.</summary>
     static bool PreviewCopy => Program.Args.Contains("--preview");
@@ -147,13 +148,17 @@ sealed partial class TerminalPane
     }
 
     /// <summary>
-    /// Retoma una pestaña que volvió en pausa: abre su agente en la misma pestaña (Claude Code con --resume) y, con Claude
-    /// Code, vuelve también el modelo del especialista (el esfuerzo ya quedó anotado como el de la pestaña).
+    /// Retoma una pestaña en pausa: abre su agente en la misma pestaña (Claude Code con --resume) y, si volvió al abrir la
+    /// Console, con Claude Code vuelve también el modelo del especialista (el esfuerzo ya quedó anotado como el de la
+    /// pestaña). Si se pausó sola (TerminalPane.Idle.cs), ya abre con el modelo que tenía: el del especialista pisaría uno
+    /// que la persona eligió después.
     /// </summary>
     void ResumePaused(Tab tab)
     {
+        var hibernated = tab.Hibernated;
+        tab.Hibernated = false;
         tab.Agent.Resume();
-        if (tab.Agent.Running && tab.Agent.Options.Kind == AgentKinds.Claude && tab.Role is { Agent: AgentKinds.Claude, Model: { } model })
+        if (!hibernated && tab.Agent.Running && tab.Agent.Options.Kind == AgentKinds.Claude && tab.Role is { Agent: AgentKinds.Claude, Model: { } model })
             tab.Agent.SetModel(model);
         if (tab != _current) return;
         // Si después termina, la franja dice eso y no «en pausa».

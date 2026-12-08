@@ -140,7 +140,7 @@ sealed class Transcriber : IDisposable
 
     static int Threads => Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
 
-    /// <summary>Las muestras de un WAV de 16 kHz, mono y 16 bits (--hablar y --transcribir); null si no tiene datos.</summary>
+    /// <summary>Las muestras de un WAV de 16 kHz, mono y 16 bits (--talk y --transcribe); null si no tiene datos.</summary>
     public static short[]? ReadWav(byte[] bytes)
     {
         var at = 12; // después de «RIFF», el largo y «WAVE»: los trozos, hasta «data»

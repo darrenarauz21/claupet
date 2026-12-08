@@ -383,6 +383,27 @@ public sealed class CodexDriverTests
         Assert.True(done.Failed);
         Assert.Equal("workspace routing discovery unauthorized (401)", done.Text);
         Assert.Equal(TimeSpan.FromMilliseconds(26407), done.Duration);
+        // Un error que no es del límite de uso no programa nada.
+        Assert.False(t.LimitHit);
+        Assert.Null(t.LimitResetsAt);
+    }
+
+    [Fact]
+    public void UnTurnoCortadoPorElLimiteDiceCuandoSeReinicia()
+    {
+        var (t, d, _) = Opened();
+        t.Ask("sigue");
+        d.Prompt("sigue");
+        const string limit = """{"message":"You've hit your usage limit.","codexErrorInfo":"usageLimitExceeded","additionalDetails":null}""";
+        Feed(d, [], TurnStarted,
+            """{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":100.0,"windowDurationMins":300,"resetsAt":1793470000},"secondary":{"usedPercent":61.5,"windowDurationMins":10080,"resetsAt":1793900000}}}}""",
+            $$$"""{"method":"error","params":{"error":{{{limit}}},"willRetry":false,"threadId":"{{{Thread}}}","turnId":"{{{Turn1}}}"}}""",
+            Completed("failed", limit, 120));
+
+        Assert.True(t.LimitHit);
+        // La ventana agotada es la de 5 horas: la semanal no llegó al 100 %.
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1793470000), t.LimitResetsAt);
+        Assert.True(t.Blocks[^1].Failed);
     }
 
     [Fact]

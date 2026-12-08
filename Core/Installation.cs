@@ -7,7 +7,7 @@ namespace Claupet;
 /// <summary>
 /// Claupet instalada como cualquier app de Windows, sin permisos de administrador: Claupet.exe en una carpeta propia
 /// (DefaultFolder, o la que elija la persona en el asistente) y una entrada en Configuración › Aplicaciones
-/// (HKCU\…\Uninstall\Claupet) con su desinstalador, «Claupet.exe --desinstalar». El .exe descargado se copia ahí y se
+/// (HKCU\…\Uninstall\Claupet) con su desinstalador, «Claupet.exe --uninstall». El .exe descargado se copia ahí y se
 /// abre desde ahí; los hooks, el inicio con Windows, los accesos directos y los recordatorios apuntan a la copia
 /// instalada, y los ajustes y los modelos siguen en la carpeta de datos (DataFolder). Las versiones nuevas (Updates)
 /// cambian el .exe en esa carpeta: por eso tiene que poder escribirse sin administrador.
@@ -16,7 +16,9 @@ namespace Claupet;
 static class Installation
 {
     public const string ExeName = "Claupet.exe";
-    public const string UninstallFlag = "--desinstalar";
+    public const string UninstallFlag = "--uninstall";
+    /// <summary>El de antes: las instalaciones anteriores lo dejaron en la entrada de Aplicaciones (UninstallString).</summary>
+    public const string LegacyUninstallFlag = "--desinstalar";
     const string AppFolder = "Claupet";
     const string IconName = "claupet.ico";
     const string Staged = ".nuevo";
@@ -174,7 +176,7 @@ static class Installation
     }
 
     /// <summary>
-    /// «Claupet.exe --desinstalar», desde Configuración › Aplicaciones: pregunta, cierra Claupet, quita los hooks de la app
+    /// «Claupet.exe --uninstall», desde Configuración › Aplicaciones: pregunta, cierra Claupet, quita los hooks de la app
     /// (con respaldo), el inicio con Windows, los accesos directos, los recordatorios pendientes y la entrada; si la
     /// persona quiere, también los ajustes y los modelos. El .exe lo borra cmd cuando este proceso termina (uno no puede
     /// borrarse a sí mismo): solo lo que puso la instalación, y la carpeta solo si queda vacía. ask y tell muestran los

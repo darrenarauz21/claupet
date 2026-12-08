@@ -80,29 +80,14 @@ static class CanvasPdf
         var page = Path.Combine(work, $"parte-{index}.html");
         var output = Path.Combine(work, $"parte-{index}.pdf");
         File.WriteAllText(page, html, new UTF8Encoding(false));
-        var start = new ProcessStartInfo(browser)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-        };
         // Un perfil aparte para cada una: así no choca con el navegador que la persona tenga abierto ni toca el suyo.
-        foreach (var arg in new[]
-        {
+        var result = ProcessRun.Run(browser,
+        [
             "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
             "--user-data-dir=" + Path.Combine(work, $"perfil-{index}"), "--no-pdf-header-footer", "--virtual-time-budget=8000",
             "--print-to-pdf=" + output, new Uri(page).AbsoluteUri,
-        })
-            start.ArgumentList.Add(arg);
-        using var process = Process.Start(start) ?? throw new CanvasException(L.T("No se pudo abrir {0}.", Path.GetFileName(browser)));
-        _ = process.StandardOutput.ReadToEndAsync();
-        _ = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(TimeoutSeconds * 1000))
-        {
-            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw new CanvasException(L.T("El PDF tardó demasiado."));
-        }
+        ], TimeSpan.FromSeconds(TimeoutSeconds)) ?? throw new CanvasException(L.T("No se pudo abrir {0}.", Path.GetFileName(browser)));
+        if (result.TimedOut) throw new CanvasException(L.T("El PDF tardó demasiado."));
         if (!File.Exists(output) || new FileInfo(output).Length == 0) throw new CanvasException(L.T("No se pudo crear el PDF."));
         return output;
     }

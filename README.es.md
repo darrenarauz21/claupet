@@ -188,9 +188,9 @@ gestos. Los detalles están en [DETALLES.md](DETALLES.md#personajes).
 | Whisper `ggml-small` | El micrófono: voz a texto | Su equipo (488 MB, se descarga la primera vez) |
 | Supertonic 3 | La voz de Claupet: texto a voz | Su equipo (unos 400 MB, se descarga la primera vez) |
 
-Opciones útiles al desarrollar: `--preview` abre una segunda ventana, `--mascota <chibi|dokki|gemma|ciel>`
+Opciones útiles al desarrollar: `--preview` abre una segunda ventana, `--pet <chibi|dokki|gemma|ciel>`
 muestra esa mascota solo en esa ejecución, `--dump` escribe una consulta completa de uso y
-`--preguntar "<texto>"` le pregunta a la mascota desde la consola. Todos los detalles técnicos están
+`--ask "<texto>"` le pregunta a la mascota desde la consola. Todos los detalles técnicos están
 en [DETALLES.md](DETALLES.md).
 
 ## Licencia

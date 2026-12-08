@@ -64,7 +64,7 @@ abstract class UnixDesktop(Func<IClipboard?>? clipboard, Func<Func<Task>, Task> 
 
     public async Task<(string? Text, string? ImageFile)> ReadClipboardAsync()
     {
-        // Sin ventanas (--accion) no hay portapapeles de Avalonia: solo la imagen, con los programas del sistema.
+        // Sin ventanas (--action) no hay portapapeles de Avalonia: solo la imagen, con los programas del sistema.
         var text = clipboard is null ? null : await Dispatcher.UIThread.InvokeAsync(async () => clipboard() is { } board ? await board.TryGetTextAsync() : null);
         if (text is { Length: > 0 }) return (text, null);
         var file = CaptureFiles.ClipboardImage();

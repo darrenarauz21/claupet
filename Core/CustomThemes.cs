@@ -172,21 +172,26 @@ static class CustomThemes
         return path;
     }
 
-    static readonly Dictionary<string, (DateTime Stamp, CustomTheme? Theme)> Cache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly Dictionary<string, (DateTime Stamp, long Length, CustomTheme? Theme)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Lee el tema del disco (con caché mientras no cambie el archivo); null si falta o está roto, sin excepción.</summary>
+    /// <summary>
+    /// Lee el tema del disco (con caché mientras no cambie el archivo: su hora y su tamaño); null si falta o está roto, sin
+    /// excepción. La hora sola no basta: en Windows avanza de a saltos (~15 ms) y dos escrituras seguidas pueden tener la
+    /// misma.
+    /// </summary>
     public static CustomTheme? Load(string id)
     {
         try
         {
             var path = PathFor(id);
-            if (!File.Exists(path)) return null;
-            var stamp = File.GetLastWriteTimeUtc(path);
+            var file = new FileInfo(path);
+            if (!file.Exists) return null;
+            var (stamp, length) = (file.LastWriteTimeUtc, file.Length);
             lock (Cache)
-                if (Cache.TryGetValue(path, out var hit) && hit.Stamp == stamp) return hit.Theme;
+                if (Cache.TryGetValue(path, out var hit) && hit.Stamp == stamp && hit.Length == length) return hit.Theme;
             // La letra se queda aunque no esté instalada: quien la usa (Ink) lo comprueba.
             var theme = Parse(File.ReadAllText(path), anyFont: true) is { } read ? read with { Id = SafeId(id) } : null;
-            lock (Cache) Cache[path] = (stamp, theme);
+            lock (Cache) Cache[path] = (stamp, length, theme);
             return theme;
         }
         catch (Exception) { return null; }
@@ -219,8 +224,18 @@ static class CustomThemes
         for (var n = 2; names.Contains(name); n++) name = $"{theme.Name} {n}";
         var saved = theme with { Id = id, Name = name };
         File.WriteAllText(PathFor(id), ToJson(saved), new UTF8Encoding(false));
-        _selected = null;
+        Forget();
         return saved;
+    }
+
+    /// <summary>
+    /// Guardar o borrar un tema desde Claupet lo renueva en el acto: la próxima lectura de cualquier tema va al disco, aunque
+    /// otro archivo haya cambiado sin que se mueva su hora (ni su tamaño).
+    /// </summary>
+    static void Forget()
+    {
+        lock (Cache) Cache.Clear();
+        _selected = null;
     }
 
     /// <summary>Borra el tema; true si había archivo.</summary>
@@ -231,8 +246,7 @@ static class CustomThemes
             var path = PathFor(id);
             if (!File.Exists(path)) return false;
             File.Delete(path);
-            lock (Cache) Cache.Remove(path);
-            _selected = null;
+            Forget();
             return true;
         }
         catch (Exception) { return false; }
