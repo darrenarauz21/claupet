@@ -23,8 +23,8 @@ sealed partial class TerminalPane
     /// </summary>
     internal bool AskInFolder(string text, string folder)
     {
-        var tab = _tabs.FirstOrDefault(t => t.Shell is null && t.Agent.Running && global::Claupet.Account.SamePath(t.Agent.Options.Folder, folder));
-        if (tab is not null)
+        var tab = _tabs.FirstOrDefault(t => Usable(t) && global::Claupet.Account.SamePath(t.Agent.Options.Folder, folder));
+        if (tab is not null && Ready(tab))
         {
             tab.Agent.Send(text);
             return true;
@@ -58,10 +58,10 @@ sealed partial class TerminalPane
     /// </summary>
     internal bool AskAgent(string text, string? folder)
     {
-        var agents = _tabs.Where(t => t.Shell is null && t.Agent.Running).ToList();
+        var agents = _tabs.Where(Usable).ToList();
         bool Here(Tab t) => folder is null || SameProject(t.Agent.Options.Folder, folder);
-        var tab = _current is { Shell: null } current && current.Agent.Running && Here(current) ? current : agents.FirstOrDefault(Here);
-        if (tab is not null)
+        var tab = _current is { Shell: null } current && Usable(current) && Here(current) ? current : agents.FirstOrDefault(Here);
+        if (tab is not null && Ready(tab))
         {
             tab.Agent.Send(text);
             return true;
@@ -75,6 +75,19 @@ sealed partial class TerminalPane
         _input.Text = text;
         _input.CaretIndex = text.Length;
         return false;
+    }
+
+    /// <summary>Una pestaña de agente que puede recibir un pedido: corre, o se pausó sola y se retoma (Wake) al mandárselo.</summary>
+    static bool Usable(Tab t) => t.Shell is null && (t.Agent.Running || t.Hibernated);
+
+    /// <summary>
+    /// La retoma si se pausó sola y dice si su agente quedó abierto. Si no abrió, el pedido no puede ir ahí: sigue por
+    /// el camino de abrir una pestaña nueva, para que no se pierda.
+    /// </summary>
+    bool Ready(Tab tab)
+    {
+        Wake(tab);
+        return tab.Agent.Running;
     }
 
     /// <summary>Si dos carpetas son del mismo proyecto (un worktree de sesión cuenta como el repositorio principal).</summary>

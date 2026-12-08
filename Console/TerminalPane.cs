@@ -88,6 +88,14 @@ sealed partial class TerminalPane : Grid
         public (string? Model, string? Effort)? RoleRestore { get; set; }
         /// <summary>Ya se le dijo que los especialistas son también sus subagentes (con el primer pedido).</summary>
         public bool SubagentsTold { get; set; }
+        /// <summary>Se pausó sola por estar quieta (TerminalPane.Idle.cs): al volver a ella se retoma sin pedirlo.</summary>
+        public bool Hibernated { get; set; }
+        /// <summary>Desde cuándo está quieta: terminó su turno, dejó de verse o le escribieron (lo último de eso). Add la pone con el reloj de la Terminal.</summary>
+        public DateTimeOffset QuietSince { get; set; } = DateTimeOffset.Now;
+        /// <summary>Cuándo pedirle que siga, si su último turno se cortó por el límite de uso; null, nada programado.</summary>
+        public DateTimeOffset? ContinueAt { get; set; }
+        /// <summary>A la hora de seguir había algo escrito sin enviar en su caja: no se le pidió y la franja lo dice.</summary>
+        public bool ContinueSkipped { get; set; }
     }
 
     /// <summary>
@@ -185,6 +193,7 @@ sealed partial class TerminalPane : Grid
         ApplyLook();
         Build();
         SizeChanged += (_, _) => FitShellSoon();
+        WatchIdle();
     }
 
     bool _fitPending;
@@ -230,9 +239,13 @@ sealed partial class TerminalPane : Grid
         else if (!_creating) _input.Focus();
     }
 
-    /// <summary>Al cerrar la Console: las pestañas se anotan para la próxima vez y ningún Claude Code queda corriendo.</summary>
+    /// <summary>
+    /// Al cerrar la Console: las pestañas se anotan para la próxima vez, ningún Claude Code queda corriendo y se detiene el
+    /// reloj de las sesiones quietas (TerminalPane.Idle.cs).
+    /// </summary>
     public void CloseAll()
     {
+        StopIdle();
         SaveOpen();
         foreach (var tab in _tabs)
         {
@@ -333,7 +346,12 @@ sealed partial class TerminalPane : Grid
 
     internal void Select(Tab tab)
     {
-        if (_current is { } previous) previous.Draft = _input.Text ?? "";
+        if (_current is { } previous)
+        {
+            previous.Draft = _input.Text ?? "";
+            // Desde ahora no se ve: cuenta como quieta para pausarla sola (TerminalPane.Idle.cs).
+            previous.QuietSince = Clock();
+        }
         _current = tab;
         tab.Unseen = false;
         _creating = false;
@@ -341,6 +359,8 @@ sealed partial class TerminalPane : Grid
         Build();
         RenderList();
         _input.Focus();
+        // Se pausó sola: al volver a ella se retoma, sin pedirlo.
+        Wake(tab);
     }
 
     /// <summary>¿Hay algo que se perdería? Un agente con un turno en curso, esperando un permiso o con tareas en segundo plano; un comando corriendo.</summary>
@@ -585,6 +605,8 @@ sealed partial class TerminalPane : Grid
         var typed = text;
         text = LongText.ExpandPastes(text, tab.Pastes);
         tab.Pastes.Clear();
+        // La persona le escribió: ya no se le pide que siga cuando se reinicie el límite (TerminalPane.Idle.cs).
+        CancelContinue(tab);
         // Con el especialista elegido en la caja, la nota de trabajar como él (una vez por cambio); con @especialista, la de
         // pasarle la tarea (a su subagente, si la sesión lo tiene); con #sesión o lo que se le trajo con «Enviar a…», el
         // contexto de esas sesiones. La persona no ve las notas, sí lo que escribió.
@@ -611,7 +633,11 @@ sealed partial class TerminalPane : Grid
             if (tab == _current && !_creating && _projects.PanelOpen && _projects.PanelTab != "procesos") LoadSide(tab);
             // Terminó su turno: el mensaje de otra sesión que esperaba, ahora (TerminalPane.Sessions.cs).
             Dispatcher.UIThread.Post(() => Pump(tab), DispatcherPriority.Background);
+            // Si se cortó por el límite de uso, a qué hora pedirle que siga (TerminalPane.Idle.cs).
+            ScheduleContinue(tab);
         }
+        // Empezó o terminó un turno: el reloj para pausarla sola cuenta desde ahora.
+        if (changed.Any(b => b.Kind is AgentBlockKind.Done or AgentBlockKind.Ask)) tab.QuietSince = Clock();
         // La lista se rehace solo si cambió lo que muestra de la pestaña: con cada pedazo de texto la rehacía entera.
         var listChanged = ListStateChanged(tab);
         if (tab == _current && !_creating && _modeText is { } modeText) modeText.Text = ModeText(tab);

@@ -263,13 +263,13 @@ three tabs:
 
 ## Settings › Terminal
 
-How sessions look. Open it from **Settings › Terminal** in the Console. It's saved on this computer and applies to every tab.
+How sessions look and what they do when they sit idle. Open it from **Settings › Terminal** in the Console. It's saved on this computer and applies to every tab.
 
 <p align="center">
   <img src="../../capturas/manual/terminal-ajustes.png" alt="The Terminal settings with their preview" width="720">
 </p>
 
-In three groups:
+In four groups:
 
 **Tabs**
 
@@ -277,6 +277,14 @@ In three groups:
 |---|---|
 | **Tab list** | With description or Icons only (also with the button at the top of the list). |
 | **Default terminal** | The one **New terminal here** opens, in each project's menu. |
+
+**Sessions**
+
+| Option | Values |
+|---|---|
+| **Pause idle sessions** | On by default. Closes the Claude Code of an unused tab to free memory; when you return to it, it resumes on its own, with its conversation and what you typed in the box. |
+| **Pause after** | From 1 minute to 24 hours (30 minutes by default) without working, without being shown and with no one writing to it. |
+| **Continue when the limit resets** | On by default. If a turn was cut off by the account's usage limit, it asks the agent to continue when the limit resets. |
 
 **Appearance** (at the top, a preview that changes as you pick)
 
@@ -299,6 +307,8 @@ back to the original values.
 
 - **Closing Claupet Console closes every Terminal session**: no agent is left running. If a tab is still working (background tasks included), it asks first; the same goes for closing that tab or unlinking its project.
 - **If a session ends**, a strip above the box says so and offers to resume it (or open it again). What you typed is kept and isn't sent on its own.
+- **An idle session pauses on its own** (if it's on in Settings › Terminal): only Claude Code ones, once they finished their turn, aren't shown (another tab, another Console section or the window minimized) and left nothing running: an unanswered permission or question, background tasks, specialists, messages from other sessions waiting, scheduled tasks (CronCreate, including those of `/loop`), a `ScheduleWakeup` in its last turn or a `Monitor` not stopped. Scheduled work is recognized from the steps of the conversation: anything scheduled outside it isn't seen. The list shows it as idle, not closed. It resumes when you see it again, or on its own if a message from another session or a request from Projects reaches it.
+- **If a turn is cut off by the usage limit**, a strip above the box says when it resets: at that time the agent is asked to continue ("Continue where you left off."). It won't happen if you write to it first, press **Cancel** or the reset is 24 hours or more away. If there's unsent text in its box at that time, it isn't asked and the strip says so. It works with Claude Code and Codex, while the Console is open.
 - The other agents need to be installed and signed in.
 
 ---

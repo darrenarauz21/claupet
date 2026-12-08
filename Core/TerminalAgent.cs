@@ -127,6 +127,20 @@ sealed partial class AgentTranscript
     /// <summary>El contexto usado, 0–100, si ya se sabe cuánto cabe.</summary>
     public double? ContextPercent => ContextWindow > 0 ? Math.Min(100, ContextUsed * 100.0 / ContextWindow) : null;
 
+    /// <summary>El último turno se cortó por el límite de uso de la cuenta (con o sin hora de reinicio conocida).</summary>
+    public bool LimitHit { get; private set; }
+    /// <summary>Si el último turno se cortó por el límite de uso: cuándo se reinicia, si se sabe. Null si no.</summary>
+    public DateTimeOffset? LimitResetsAt { get; private set; }
+
+    /// <summary>En este turno el agente dijo que la cuenta llegó a su límite (un rate_limit_event «rejected» o un error «rate_limit»).</summary>
+    bool _limitRejected;
+    /// <summary>La hora de reinicio que dio el aviso de límite de este turno.</summary>
+    DateTimeOffset? _limitResets;
+    /// <summary>Cuándo se reinicia cada ventana de uso agotada (llegó al 100 % o la rechazaron), por su nombre.</summary>
+    readonly Dictionary<string, DateTimeOffset> _exhausted = [];
+    /// <summary>El texto del último mensaje que no respondió ningún modelo («&lt;synthetic&gt;»): ahí llega el aviso de límite.</summary>
+    string? _syntheticText;
+
     /// <summary>Un pedido de la persona: su bloque y empieza un turno.</summary>
     /// <summary>Lo pedido en una sesión anterior (al retomarla): se ve igual, sin que el agente se ponga a trabajar.</summary>
     public AgentBlock Past(string text)
@@ -141,13 +155,26 @@ sealed partial class AgentTranscript
         Close();
         Busy = false;
         SessionId = sessionId ?? SessionId;
+        // Lo leído es de antes: un límite de entonces no se sigue ahora.
+        ForgetLimit();
     }
 
     public AgentBlock Ask(string text)
     {
         var block = Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text });
         Busy = true;
+        // Un pedido nuevo: lo del límite era del turno anterior.
+        ForgetLimit();
         return block;
+    }
+
+    void ForgetLimit()
+    {
+        LimitHit = false;
+        LimitResetsAt = null;
+        _limitRejected = false;
+        _limitResets = null;
+        _syntheticText = null;
     }
 
     /// <summary>Un aviso de la app (la sesión terminó, no se encontró Claude Code…).</summary>
@@ -193,6 +220,9 @@ sealed partial class AgentTranscript
                     // Ask: sin esto, trabajaba con la luz de la pestaña apagada. El resultado del turno la vuelve a apagar.
                     Busy = true;
                 }
+                else if (Json.Str(m, "model") is { } synthetic && synthetic.StartsWith('<')) _syntheticText = TextOf(m);
+                // El mensaje con que Claude Code avisa que la cuenta llegó a su límite viene marcado con este error.
+                if (Json.Str(r, "error") == "rate_limit") _limitRejected = true;
                 Assistant(m, changed);
                 break;
             // Los «isReplay» son ecos de lo que hizo el anfitrión (cambiar el modelo): no son pedidos de la persona.
@@ -205,10 +235,8 @@ sealed partial class AgentTranscript
             case "control_request" when r.TryGetProperty("request", out var req) && Json.Str(req, "subtype") == "can_use_tool":
                 Permission(r, req, changed);
                 break;
-            case "rate_limit_event" when r.TryGetProperty("rate_limit_info", out var info)
-                && info.TryGetProperty("unifiedWindows", out var windows):
-                if (windows.TryGetProperty("five_hour", out var five)) FiveHour = Json.Num(five, "utilization") * 100;
-                if (windows.TryGetProperty("seven_day", out var seven)) SevenDay = Json.Num(seven, "utilization") * 100;
+            case "rate_limit_event" when r.TryGetProperty("rate_limit_info", out var info) && info.ValueKind == JsonValueKind.Object:
+                RateLimit(info);
                 break;
             case "result":
                 Result(r, changed);
@@ -394,6 +422,61 @@ sealed partial class AgentTranscript
         if (body.TryGetProperty("models", out var models) && ClaudeModels.Parse(models) is { Count: > 0 } offered) Offered = offered;
     }
 
+    /// <summary>
+    /// El uso de la cuenta que manda Claude Code: el porcentaje de la sesión de 5 horas y de la semana, cuándo se reinicia
+    /// cada ventana agotada y si rechazó el pedido por el límite («status»: «rejected», con su «resetsAt» en segundos).
+    /// </summary>
+    void RateLimit(JsonElement info)
+    {
+        if (info.TryGetProperty("unifiedWindows", out var windows) && windows.ValueKind == JsonValueKind.Object)
+        {
+            if (windows.TryGetProperty("five_hour", out var five)) FiveHour = Json.Num(five, "utilization") * 100;
+            if (windows.TryGetProperty("seven_day", out var seven)) SevenDay = Json.Num(seven, "utilization") * 100;
+            foreach (var window in windows.EnumerateObject())
+            {
+                if (window.Value.ValueKind != JsonValueKind.Object) continue;
+                var rejected = Json.Str(window.Value, "status") == "rejected";
+                if ((rejected || Json.Num(window.Value, "utilization") >= 1) && LimitResume.FromEpoch(Json.Num(window.Value, "resetsAt")) is { } at)
+                    _exhausted[window.Name] = at;
+                else _exhausted.Remove(window.Name);
+                if (rejected)
+                {
+                    _limitRejected = true;
+                    if (LimitResume.FromEpoch(Json.Num(window.Value, "resetsAt")) is { } when) _limitResets = Later(_limitResets, when);
+                }
+            }
+        }
+        if (Json.Str(info, "status") != "rejected") return;
+        _limitRejected = true;
+        if (LimitResume.FromEpoch(Json.Num(info, "resetsAt")) is { } resets) _limitResets = Later(_limitResets, resets);
+    }
+
+    static DateTimeOffset Later(DateTimeOffset? a, DateTimeOffset b) => a is { } x && x > b ? x : b;
+
+    /// <summary>
+    /// Al cerrar un turno: si se cortó por el límite de uso y cuándo se reinicia. Cuenta como límite si el turno falló (o
+    /// lo cerró un mensaje sin modelo) con el aviso de límite, o si Claude Code rechazó el pedido por el límite y el turno no
+    /// terminó bien: con el uso extra de la cuenta, un rechazo puede no cortar nada. La hora sale del rechazo, del texto
+    /// del aviso o, si no, de la ventana agotada que más tarda en reiniciarse.
+    /// </summary>
+    void NoteLimit(string? result, bool failed)
+    {
+        var text = failed && LimitResume.IsLimitText(result) ? result : _syntheticText;
+        var said = LimitResume.IsLimitText(text);
+        LimitHit = said || (_limitRejected && (failed || _syntheticText is not null));
+        LimitResetsAt = !LimitHit ? null
+            : _limitResets ?? LimitResume.ResetIn(text) ?? (_exhausted.Count > 0 ? _exhausted.Values.Max() : null);
+        _limitRejected = false;
+        _limitResets = null;
+        _syntheticText = null;
+    }
+
+    /// <summary>El texto de un mensaje (sus partes de texto, juntas).</summary>
+    static string? TextOf(JsonElement m) =>
+        m.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array
+            ? string.Concat(content.EnumerateArray().Where(p => Json.Str(p, "type") == "text").Select(p => Json.Str(p, "text")))
+            : null;
+
     void Result(JsonElement r, List<AgentBlock> changed)
     {
         Close(changed);
@@ -402,6 +485,7 @@ sealed partial class AgentTranscript
             foreach (var model in usage.EnumerateObject())
                 ContextWindow = Math.Max(ContextWindow, (long)Json.Num(model.Value, "contextWindow"));
         var failed = r.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
+        NoteLimit(Json.Str(r, "result"), failed);
         Add(new AgentBlock
         {
             Kind = AgentBlockKind.Done,
@@ -758,6 +842,70 @@ sealed class TerminalAgent : IDisposable
         Paused = Ended = true;
     }
 
+    /// <summary>
+    /// Pausa una sesión quieta (Ajustes › Terminal): cierra su proceso y la deja como las que vuelven al abrir la Console,
+    /// con su conversación para retomarla (Resume, con --resume), el modelo y el esfuerzo que tenía y su modo de permisos
+    /// real (ResumeOptions, ResumeMode). Solo Claude Code con su sesión anotada; devuelve si la pausó. followsSession: los
+    /// permisos de la pestaña siguen a los de la sesión. notice: el aviso que queda en la conversación.
+    /// </summary>
+    public bool Hibernate(bool followsSession, string notice)
+    {
+        if (_process is not { } process || _options.Kind != AgentKinds.Claude || Transcript.SessionId is not { } id || !Guid.TryParse(id, out _))
+            return false;
+        _options = ResumeOptions(_options, id, _modelWhileRunning, Effort,
+            ResumeMode(followsSession, Transcript.PermissionMode, Transcript.SessionMode, _options.PermissionMode));
+        _modelWhileRunning = default;
+        foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
+        Unregister();
+        // Sin _process, su salida ya no cuenta como «la sesión terminó» (ReadAsync lo mira).
+        _process = null;
+        try { process.StandardInput.Close(); } catch (Exception) { }
+        Assistant.Kill(process);
+        Paused = Ended = true;
+        Notice(notice);
+        return true;
+    }
+
+    /// <summary>
+    /// El modelo elegido con la sesión abierta, en el menú (SetModel) o con /model en la caja: con él se retoma después de
+    /// pausarla sola. No se usa el que dice la transcripción: es el nombre resuelto («claude-opus-…») y perdería un alias
+    /// como opusplan o el contexto de [1m], y en modo plan Claude Code responde con otro modelo por un rato.
+    /// </summary>
+    (string? Model, bool Set) _modelWhileRunning;
+
+    /// <summary>
+    /// Con qué opciones se retoma una sesión pausada sola: su conversación (--resume), el modelo elegido con ella abierta
+    /// (si no se eligió otro, el de al abrirla), el esfuerzo y el modo de permisos.
+    /// </summary>
+    internal static AgentOptions ResumeOptions(AgentOptions o, string sessionId, (string? Model, bool Set) chosen, string? effort, string? mode) =>
+        o with { Resume = sessionId, Model = chosen.Set ? chosen.Model : o.Model, Effort = effort ?? o.Effort, PermissionMode = mode };
+
+    /// <summary>
+    /// El modo de permisos con que se retoma: el real de la sesión (el último que dijo Claude Code), o null para que Claude
+    /// Code ponga el de su configuración. Null si la pestaña sigue a la sesión y el modo es el de al abrirla, y también con
+    /// un modo que no se elige en Claupet (bypassPermissions, dontAsk): ese lo pone la configuración de Claude Code, que
+    /// lo vuelve a poner al retomar sin --permission-mode (Arguments no los pasa). Sin modo conocido, el elegido.
+    /// </summary>
+    internal static string? ResumeMode(bool followsSession, string? actual, string? sessionMode, string? chosen)
+    {
+        if (actual is null) return followsSession ? null : chosen;
+        if (!Modes.Contains(actual)) return null;
+        return followsSession && actual == sessionMode ? null : actual;
+    }
+
+    /// <summary>
+    /// «/model X» en la caja cambia el modelo de la sesión abierta: (X, true); «/model default», (null, true), el de la
+    /// cuenta. Null si el pedido no es eso o el nombre no es válido.
+    /// </summary>
+    internal static (string? Model, bool Set)? ModelCommand(string text)
+    {
+        var t = text.Trim();
+        if (!t.StartsWith("/model", StringComparison.Ordinal) || (t.Length > 6 && !char.IsWhiteSpace(t[6]))) return null;
+        if (t[6..].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is not { } name) return null;
+        if (name.Equals("default", StringComparison.OrdinalIgnoreCase)) return (null, true);
+        return Launcher.IsValid(name) ? (name, true) : null;
+    }
+
     /// <summary>Arranca la sesión en pausa: Start (si no abre, queda terminada con su aviso) y avisa del cambio.</summary>
     public void Resume()
     {
@@ -820,6 +968,8 @@ sealed class TerminalAgent : IDisposable
     public void Send(string text, IReadOnlyList<AgentImage>? images = null, string? hidden = null)
     {
         if (string.IsNullOrWhiteSpace(text) || !Running) return;
+        // /model cambia el modelo de la sesión: con él se retoma si después se pausa sola (Hibernate).
+        if (ModelCommand(text) is { } picked) _modelWhileRunning = picked;
         // El bloque se crea aunque nadie escuche (una prueba): Changed solo avisa.
         var ask = Transcript.Ask(text);
         Changed?.Invoke([ask]);
@@ -925,7 +1075,11 @@ sealed class TerminalAgent : IDisposable
     /// </summary>
     public void SetModel(string? model)
     {
-        if (Running) Write(_driver.SetModel(model));
+        if (Running)
+        {
+            Write(_driver.SetModel(model));
+            _modelWhileRunning = (model, true);
+        }
         else _options = _options with { Model = model };
     }
 

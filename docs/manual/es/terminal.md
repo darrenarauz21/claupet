@@ -263,13 +263,13 @@ El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a l
 
 ## Ajustes › Terminal
 
-Cómo se ven las sesiones. Se abre desde **Ajustes › Terminal** en la Console. Se guarda en este equipo y vale para todas las pestañas.
+Cómo se ven las sesiones y qué hacen cuando quedan quietas. Se abre desde **Ajustes › Terminal** en la Console. Se guarda en este equipo y vale para todas las pestañas.
 
 <p align="center">
   <img src="../../capturas/manual/terminal-ajustes.png" alt="Los ajustes de la Terminal con su vista previa" width="720">
 </p>
 
-En tres grupos:
+En cuatro grupos:
 
 **Pestañas**
 
@@ -277,6 +277,14 @@ En tres grupos:
 |---|---|
 | **Lista de pestañas** | Con descripción o Solo íconos (también con el botón de arriba de la lista). |
 | **Terminal por defecto** | La que abre **Nueva terminal aquí**, en el menú de cada proyecto. |
+
+**Sesiones**
+
+| Opción | Valores |
+|---|---|
+| **Pausar las sesiones quietas** | Encendida de entrada. Cierra el Claude Code de una pestaña que no se usa, para liberar memoria; al volver a ella se retoma solo, con su conversación y lo escrito en la caja. |
+| **Pausar después de** | De 1 minuto a 24 horas (de entrada, 30 minutos) sin trabajar, sin verse y sin que nadie le escriba. |
+| **Seguir al reiniciarse el límite** | Encendida de entrada. Si un turno se cortó por el límite de uso de la cuenta, a la hora del reinicio le pide al agente que siga. |
 
 **Apariencia** (arriba, una vista previa que cambia al elegir)
 
@@ -299,6 +307,8 @@ arriba, vuelve a los valores de entrada.
 
 - **Cerrar Claupet Console cierra todas las sesiones** de la Terminal: ningún agente queda corriendo. Si alguna pestaña sigue trabajando (también con tareas en segundo plano), primero pregunta; lo mismo al cerrar esa pestaña o desvincular su proyecto.
 - **Si una sesión termina**, una franja sobre la caja lo dice y ofrece retomarla (o abrirla de nuevo). Lo que haya escrito se conserva y no se envía solo.
+- **Una sesión quieta se pausa sola** (si está encendido en Ajustes › Terminal): solo las de Claude Code, cuando terminaron su turno, no se ven (otra pestaña, otra sección de la Console o la ventana minimizada) y no dejaron nada corriendo: un permiso o una pregunta sin responder, tareas en segundo plano, especialistas, mensajes de otras sesiones por entregar, tareas programadas (CronCreate, también las de `/loop`), un `ScheduleWakeup` en su último turno o un `Monitor` sin detener. Lo programado se reconoce por los pasos de la conversación: lo que se programó fuera de ella no se ve. En la lista se ve como quieta, no como cerrada. Se retoma al volver a verla, o sola si le llega un mensaje de otra sesión o un pedido de Proyectos.
+- **Si un turno se corta por el límite de uso**, una franja sobre la caja dice a qué hora se reinicia: a esa hora se le pide que siga («Continue where you left off.»). No pasa si le escribe antes, si toca **Cancelar** o si faltan 24 horas o más. Si a esa hora hay algo escrito sin enviar en su caja, no se le pide y la franja lo dice. Funciona con Claude Code y Codex, mientras la Console esté abierta.
 - Los otros agentes tienen que estar instalados y con la sesión iniciada.
 
 ---

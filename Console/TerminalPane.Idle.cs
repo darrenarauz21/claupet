@@ -1,0 +1,246 @@
+namespace Claupet;
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+/// <summary>
+/// Las sesiones quietas y el límite de uso (Ajustes › Terminal). Una pestaña de Claude Code que terminó su turno, no se ve
+/// y nadie tocó en un rato se pausa sola: su proceso se cierra (cada Claude Code abierto ocupa memoria) y queda como las
+/// que vuelven al abrir la Console. Al volver a verla, o si le llega un mensaje de otra sesión, se retoma con --resume,
+/// con lo escrito en su caja. Y si un turno se cortó por el límite de uso de la cuenta y se sabe cuándo se reinicia, a esa
+/// hora se le pide que siga, salvo que la persona le escriba antes, tenga algo escrito sin enviar o lo cancele en la
+/// franja de arriba de la caja.
+/// </summary>
+sealed partial class TerminalPane
+{
+    /// <summary>El reloj de las pausas y del límite, de cada Terminal (las pruebas ponen otro).</summary>
+    internal Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.Now;
+
+    /// <summary>Cada cuánto se mira si hay que pausar alguna pestaña o pedirle que siga.</summary>
+    static readonly TimeSpan IdleCheckEvery = TimeSpan.FromSeconds(30);
+
+    DispatcherTimer? _idleTimer;
+    /// <summary>La ventana en que está la Terminal: si se minimiza u oculta, la pestaña elegida tampoco se ve.</summary>
+    Window? _idleWindow;
+    readonly Border _limitBar = new() { IsVisible = false, Margin = new Thickness(12, 0, 12, 6) };
+
+    /// <summary>Para las pruebas: los ajustes de la Terminal sin leer ni guardar terminal.json.</summary>
+    internal void UseLook(TerminalLook look)
+    {
+        _look = look;
+        ApplyLook();
+    }
+
+    /// <summary>Empieza a mirar las pestañas quietas y las que esperan el reinicio del límite (una vez).</summary>
+    void WatchIdle()
+    {
+        if (_idleTimer is not null) return;
+        _idleTimer = new DispatcherTimer { Interval = IdleCheckEvery };
+        _idleTimer.Tick += (_, _) => CheckIdle();
+        _idleTimer.Start();
+    }
+
+    /// <summary>Al cerrar la Console: el reloj se detiene y se deja de mirar la ventana.</summary>
+    void StopIdle()
+    {
+        _idleTimer?.Stop();
+        _idleTimer = null;
+        if (_idleWindow is { } window) window.PropertyChanged -= OnIdleWindowChanged;
+        _idleWindow = null;
+    }
+
+    /// <summary>
+    /// La Terminal se ve: está en una ventana visible y no minimizada. En otra sección de la Console no está en la ventana
+    /// (ConsoleWindow cambia su contenido), así que tampoco se ve.
+    /// </summary>
+    bool OnScreen => TopLevel.GetTopLevel(this) is Window { IsVisible: true } window && window.WindowState != WindowState.Minimized;
+
+    /// <summary>La pestaña se ve: es la elegida y la Terminal está a la vista.</summary>
+    bool Shows(Tab tab) => tab == _current && !_creating && OnScreen;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (TopLevel.GetTopLevel(this) is Window window && window != _idleWindow)
+        {
+            if (_idleWindow is { } old) old.PropertyChanged -= OnIdleWindowChanged;
+            _idleWindow = window;
+            window.PropertyChanged += OnIdleWindowChanged;
+        }
+        // Se volvió a la Terminal desde otra sección: la pestaña elegida se ve otra vez.
+        WakeShown();
+    }
+
+    void OnIdleWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty || e.Property == IsVisibleProperty) WakeShown();
+    }
+
+    /// <summary>La pestaña elegida volvió a verse (la ventana se restauró o se volvió a la Terminal): si se pausó sola, se retoma.</summary>
+    void WakeShown()
+    {
+        if (_current is not { Shell: null } tab || !Shows(tab)) return;
+        tab.QuietSince = Clock();
+        Wake(tab);
+    }
+
+    /// <summary>
+    /// Una vuelta: la pestaña que se ve sigue «mirada»; a la que le toca seguir después del límite se le pide; y la que lleva
+    /// quieta el tiempo elegido se pausa.
+    /// </summary>
+    internal void CheckIdle()
+    {
+        var now = Clock();
+        if (_current is { Shell: null } shown && Shows(shown)) shown.QuietSince = now;
+        foreach (var tab in _tabs.Where(t => t.Shell is null).ToList())
+        {
+            // Mientras espera el reinicio del límite también se puede pausar: a la hora de seguir, se retoma primero.
+            if (tab.ContinueAt is { } at && now >= at) ContinueAfterLimit(tab);
+            else if (_look.HibernateIdle && SessionHibernation.Due(IdleOf(tab), now, TimeSpan.FromMinutes(SessionHibernation.Clamp(_look.HibernateMinutes))))
+                Hibernate(tab);
+        }
+    }
+
+    /// <summary>Lo que se mira de una pestaña para pausarla sola.</summary>
+    internal IdleTab IdleOf(Tab tab)
+    {
+        var agent = tab.Agent;
+        var t = agent.Transcript;
+        return new IdleTab(
+            Resumable: CanResume(tab),
+            Running: agent.Running,
+            Busy: t.Busy,
+            AwaitingAnswer: Waiting(t),
+            Visible: Shows(tab),
+            BackgroundTasks: t.BackgroundTasks,
+            SpecialistsRunning: _runs.Values.Any(r => r.From == agent.Driver.CanvasKey && !RunStates.Finished(r.State)),
+            MessagesWaiting: tab.Waiting.Count > 0,
+            QuietSince: tab.QuietSince)
+        {
+            Scheduled = SessionHibernation.Scheduled(t.Blocks),
+        };
+    }
+
+    /// <summary>Se puede retomar después: Claude Code con su conversación guardada (los otros agentes abren de nuevo, sin ella).</summary>
+    static bool CanResume(Tab tab)
+    {
+        var o = tab.Agent.Options;
+        if (o.Kind != AgentKinds.Claude || tab.Agent.Transcript.SessionId is not { } id || !Guid.TryParse(id, out _)) return false;
+        try { return File.Exists(Path.Combine(ClaudeHistory.ProjectDir(o.ConfigDir ?? global::Claupet.Account.DefaultDir, o.Folder), id + ".jsonl")); }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>La pausa: cierra el agente y deja la pestaña en pausa, para retomarla al volver.</summary>
+    void Hibernate(Tab tab)
+    {
+        var minutes = SessionHibernation.Clamp(_look.HibernateMinutes);
+        if (tab.Agent.Hibernate(tab.FollowsSession, L.T("Se pausó tras {0} sin uso, para liberar memoria. Se retoma al volver a esta pestaña.", IdleLabel(minutes))))
+            tab.Hibernated = true;
+    }
+
+    /// <summary>Retoma una pestaña que se pausó sola (al volver a verla, si le llega un mensaje o si le toca seguir después del límite).</summary>
+    void Wake(Tab tab)
+    {
+        if (!tab.Hibernated) return;
+        if (!tab.Agent.Paused)
+        {
+            tab.Hibernated = false;
+            return;
+        }
+        tab.QuietSince = Clock();
+        ResumePaused(tab);
+    }
+
+    /// <summary>
+    /// Al cerrar un turno: si se cortó por el límite de uso y se sabe cuándo se reinicia (menos de 24 horas), se programa
+    /// el pedido de seguir; si no, se olvida lo que hubiera.
+    /// </summary>
+    internal void ScheduleContinue(Tab tab)
+    {
+        var t = tab.Agent.Transcript;
+        tab.ContinueAt = _look.ContinueAfterLimit && t.LimitHit ? LimitResume.When(t.LimitResetsAt, Clock()) : null;
+        tab.ContinueSkipped = false;
+        if (tab == _current) DrawLimit();
+    }
+
+    /// <summary>La persona escribió o lo canceló: ya no se le pide que siga (y se quita el aviso de que no se pidió).</summary>
+    internal void CancelContinue(Tab tab)
+    {
+        if (tab.ContinueAt is null && !tab.ContinueSkipped) return;
+        tab.ContinueAt = null;
+        tab.ContinueSkipped = false;
+        if (tab == _current) DrawLimit();
+    }
+
+    /// <summary>Lo escrito sin enviar en la caja de la pestaña: la caja, si es la elegida; si no, lo que quedó guardado de ella.</summary>
+    string DraftOf(Tab tab) => tab == _current && !_creating ? _input.Text ?? "" : tab.Draft;
+
+    /// <summary>
+    /// Le toca seguir. Si la persona tiene algo escrito sin enviar, no se le pide (se mandaría en medio de lo que escribe):
+    /// la franja lo dice. Si no, y si se pausó sola, primero se retoma; si sigue abierta y quieta (y la opción sigue
+    /// encendida), se le manda el pedido. Si la persona ya le escribió, no llega aquí (CancelContinue).
+    /// </summary>
+    void ContinueAfterLimit(Tab tab)
+    {
+        tab.ContinueAt = null;
+        if (_look.ContinueAfterLimit && _tabs.Contains(tab))
+        {
+            if (!string.IsNullOrWhiteSpace(DraftOf(tab))) tab.ContinueSkipped = true;
+            else
+            {
+                Wake(tab);
+                if (tab.Agent.Running && !tab.Agent.Transcript.Busy) tab.Agent.Send(LimitResume.Prompt);
+            }
+        }
+        if (tab == _current) DrawLimit();
+    }
+
+    /// <summary>
+    /// La franja de arriba de la caja: cuándo se le pedirá que siga, con Cancelar; o, si a esa hora había algo escrito sin
+    /// enviar, que no se le pidió, con × para quitarla.
+    /// </summary>
+    void DrawLimit()
+    {
+        if (_creating || _current is not { Shell: null } tab || (tab.ContinueAt is null && !tab.ContinueSkipped))
+        {
+            _limitBar.IsVisible = false;
+            return;
+        }
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        TextBlock text;
+        Control button;
+        if (tab.ContinueAt is { } at)
+        {
+            var resets = (tab.Agent.Transcript.LimitResetsAt ?? at).LocalDateTime;
+            text = Ui.Text(L.T("Se cortó por el límite de uso. A las {0:t} se reinicia y le pedirá que siga.", resets), 12.5, _ink.Secondary);
+            ToolTip.SetTip(text, L.T("Si le escribe antes, ya no se lo pide. Se apaga en Ajustes › Terminal."));
+            button = RunButton(L.T("Cancelar"), () => CancelContinue(tab));
+        }
+        else
+        {
+            text = Ui.Text(L.T("Ya se reinició el límite de uso. No se le pidió que siga porque hay texto sin enviar en la caja."), 12.5, _ink.Secondary);
+            button = RunButton("×", () => CancelContinue(tab));
+            ToolTip.SetTip(button, L.T("Quitar el aviso"));
+        }
+        text.TextWrapping = TextWrapping.Wrap;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(text);
+        button.VerticalAlignment = VerticalAlignment.Center;
+        button.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(button);
+        _limitBar.Child = new Border { Background = _ink.Raised, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 6), Child = grid };
+        _limitBar.IsVisible = true;
+    }
+
+    /// <summary>Para las pruebas: si se ve la franja del límite.</summary>
+    internal bool LimitShown => _limitBar.IsVisible;
+
+    /// <summary>«30 min», «2 h»: la espera para pausar, como se elige en Ajustes.</summary>
+    internal static string IdleLabel(int minutes) => minutes < 60
+        ? L.T("{0} min", minutes)
+        : L.T("{0} h", minutes / 60);
+}

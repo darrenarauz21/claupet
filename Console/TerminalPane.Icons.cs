@@ -28,7 +28,8 @@ sealed partial class TerminalPane
     /// <summary>El estado de la pestaña: el de su agente o, si es una terminal de comandos, el de su comando.</summary>
     static TabMood MoodOf(Tab tab) => tab.Shell is { } shell
         ? shell.Transcript.Busy ? TabMood.Working : shell.Running ? TabMood.Idle : TabMood.Closed
-        : MoodOf(tab.Agent.Transcript, tab.Agent.Running, tab.Unseen);
+        // La que se pausó sola por estar quieta no está cerrada: se retoma al abrirla.
+        : MoodOf(tab.Agent.Transcript, tab.Agent.Running || tab.Hibernated, tab.Unseen);
 
     /// <summary>
     /// El estado de un agente: le necesita (un permiso o una pregunta sin responder), trabajando, cerrado, el último turno
