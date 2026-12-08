@@ -49,6 +49,8 @@ sealed partial class TerminalPane : Grid
         public string Draft { get; set; } = "";
         /// <summary>Ya se pidió retomarla: un segundo Intro no abre otra.</summary>
         public bool Reopening { get; set; }
+        /// <summary>Terminó un turno mientras la persona miraba otra cosa: la lista de íconos lo marca hasta que la abre.</summary>
+        public bool Unseen { get; set; }
         /// <summary>Las imágenes pegadas en la caja («[Imagen #1]»…): van con el pedido si su marca sigue en el texto.</summary>
         public List<AgentImage> Images { get; } = [];
         /// <summary>
@@ -316,40 +318,6 @@ sealed partial class TerminalPane : Grid
         return item;
     }
 
-    /// <summary>Una pestaña en la lista de íconos: el de Claude Code con el punto de su estado encima.</summary>
-    Control TabIcon(Tab tab)
-    {
-        var current = tab == _current && !_creating;
-        var t = tab.Agent.Transcript;
-        var kind = Ui.Text(KindMark(tab), 13, _ink.Accent, FontWeight.Bold, Mono);
-        kind.HorizontalAlignment = HorizontalAlignment.Center;
-        kind.VerticalAlignment = VerticalAlignment.Center;
-        var dot = new Border
-        {
-            Width = 8,
-            Height = 8,
-            CornerRadius = new CornerRadius(99),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, -2, -2, 0),
-            BorderBrush = _ink.Window,
-            BorderThickness = new Thickness(1.5),
-            Background = Dot(tab),
-        };
-        if (Busy(tab)) Pulse(dot);
-        var badge = new Panel { Width = 30, Height = 30 };
-        badge.Children.Add(new Border { CornerRadius = new CornerRadius(8), Background = current ? _ink.Raised : _ink.Pill, Child = kind });
-        badge.Children.Add(dot);
-        var item = Ui.Press(badge, () => Select(tab), current ? null : (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, Title(tab));
-        item.Padding = new Thickness(6);
-        item.Margin = new Thickness(8, 1);
-        item.CornerRadius = new CornerRadius(10);
-        item.HorizontalAlignment = HorizontalAlignment.Center;
-        if (current) item.Background = _ink.Pill;
-        ToolTip.SetTip(item, $"{Title(tab)}\n{tab.Project}{(tab.Branch is { } branch ? " · " + branch : "")}\n{Describe(tab)}");
-        return item;
-    }
-
     static bool Waiting(AgentTranscript t) => t.Blocks.Any(b => b.Kind == AgentBlockKind.Permission && b.Answer is null);
 
     /// <summary>El título de una pestaña: el principio de su primer pedido (solo el principio: el pedido puede ser un texto enorme y esto se pide en cada dibujo de la lista).</summary>
@@ -367,6 +335,7 @@ sealed partial class TerminalPane : Grid
     {
         if (_current is { } previous) previous.Draft = _input.Text ?? "";
         _current = tab;
+        tab.Unseen = false;
         _creating = false;
         _input.Text = tab.Draft;
         Build();
@@ -636,6 +605,8 @@ sealed partial class TerminalPane : Grid
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).
         if (changed.Any(b => b.Kind == AgentBlockKind.Done))
         {
+            // Terminó sin que la persona la mirara: queda marcada hasta que la abra.
+            if (tab != _current || _creating) tab.Unseen = true;
             RefreshGit(tab.Agent.Options.Folder, force: true);
             if (tab == _current && !_creating && _projects.PanelOpen && _projects.PanelTab != "procesos") LoadSide(tab);
             // Terminó su turno: el mensaje de otra sesión que esperaba, ahora (TerminalPane.Sessions.cs).

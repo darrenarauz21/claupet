@@ -232,7 +232,16 @@ una sesión en su carpeta.
 > Desvincular solo quita el proyecto de la lista: no borra la carpeta. Si tenía sesiones abiertas, las
 > cierra.
 
-El borde de la lista se arrastra para ensancharla, y el botón de arriba la cambia a **Solo íconos**.
+El borde de la lista se arrastra para ensancharla, y el botón de arriba la cambia a **Solo íconos**. Ahí:
+
+- Cada proyecto empieza con una ficha de sus iniciales en un color propio (siempre el mismo para esa carpeta); un clic
+  lo pliega o lo despliega. Plegado, la ficha lleva un punto si adentro hay una sesión que le necesita o que terminó.
+- Cada pestaña muestra las dos primeras letras de su pedido, con el sello chico de su agente. Una recién abierta muestra
+  la marca del agente; una terminal, `>_`; un especialista, su ícono y su color.
+- **Ámbar con «!»**: espera su respuesta (un permiso o una pregunta). **Un anillo que gira**: está trabajando. **Un
+  punto**: terminó y no la ha visto (se apaga al abrirla), o rojo si el último turno falló. **Atenuada**: está cerrada.
+- La abierta lleva una barra de acento a la izquierda. Al pasar el cursor se ve su pedido, el proyecto y la rama, cómo
+  corre y su estado.
 
 ## El panel Ramas, Cambios y Procesos
 

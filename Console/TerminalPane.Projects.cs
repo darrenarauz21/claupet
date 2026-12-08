@@ -64,11 +64,9 @@ sealed partial class TerminalPane
             var tabs = TabsOf(folder);
             if (_look.IconsOnly)
             {
-                // Solo íconos: una raya separa los proyectos y cada pestaña es su ícono, con el resto al pasar el cursor.
+                // Solo íconos: cada proyecto con su ficha (sus iniciales y su color) y sus pestañas, con la cara de cada una.
                 if (tabs.Count == 0) continue;
-                if (_list.Children.Count > 0)
-                    _list.Children.Add(new Border { Height = 1, Background = _ink.Hairline, Margin = new Thickness(14, 6) });
-                foreach (var tab in tabs) _list.Children.Add(TabIcon(tab));
+                _list.Children.Add(IconGroup(folder, tabs));
                 continue;
             }
             RefreshGit(folder);

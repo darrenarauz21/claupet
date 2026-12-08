@@ -231,7 +231,16 @@ session in its folder.
 > Unlinking only removes the project from the list: it doesn't delete the folder. If it had open sessions,
 > it closes them.
 
-Drag the edge of the list to widen it, and the button at the top switches it to **Icons only**.
+Drag the edge of the list to widen it, and the button at the top switches it to **Icons only**. There:
+
+- Each project starts with a chip with its initials in its own color (always the same for that folder); a click folds
+  or unfolds it. When folded, the chip shows a dot if a session inside needs you or has finished.
+- Each tab shows the first two letters of its request, with its agent's small seal. A freshly opened one shows the
+  agent's mark; a terminal, `>_`; a specialist, its icon and color.
+- **Amber with "!"**: waiting for your answer (a permission or a question). **A spinning ring**: working. **A dot**:
+  finished and you haven't seen it (it goes away when you open it), or red if the last turn failed. **Dimmed**: closed.
+- The open one has an accent bar on its left. Hovering shows its request, the project and branch, how it runs and its
+  status.
 
 ## The Branches, Changes and Processes panel
 
