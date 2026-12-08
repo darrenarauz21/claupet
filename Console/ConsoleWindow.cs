@@ -20,7 +20,7 @@ using Avalonia.Styling;
 /// </summary>
 sealed partial class ConsoleWindow : Window
 {
-    enum Mode { Chat, Terminal, Editor, Canvas, Projects, Specialists, Settings }
+    enum Mode { Chat, Terminal, Editor, Browser, Canvas, Projects, Specialists, Settings }
 
     /// <summary>
     /// La letra y el tamaño elegidos (Ajustes › Apariencia). Primero que todo: la letra tiene que estar puesta antes de
@@ -164,6 +164,7 @@ sealed partial class ConsoleWindow : Window
             if (!sent) SetMode(Mode.Terminal);
             return sent;
         }, sessions: sessions);
+        _browser = CreateBrowser();
         _projects = new ProjectsPane(_terminal.ProjectFolders, _terminal.WorkingIn,
             ask: (text, folder) => { if (!_terminal.AskInFolder(text, folder)) SetMode(Mode.Terminal); },
             work: (text, folder) => { _terminal.WorkOn(text, folder); SetMode(Mode.Terminal); });
@@ -254,6 +255,7 @@ sealed partial class ConsoleWindow : Window
         KeyDown += (_, e) =>
         {
             if (_mode == Mode.Editor) _editor.HandleKey(e);
+            else if (_mode == Mode.Browser) _browser.HandleKey(e);
             else if (_mode == Mode.Canvas) _canvas.HandleKey(e);
             else if (_mode == Mode.Projects) _projects.HandleKey(e);
             else if (_mode == Mode.Specialists) _specialists.HandleKey(e);
@@ -294,10 +296,7 @@ sealed partial class ConsoleWindow : Window
         _body.Children.Add(_grip);
         Grip();
         _sceneBox.Child = _scene;
-        Grid.SetColumn(_sceneBox, 2);
-        _body.Children.Add(_sceneBox);
-        Grid.SetColumn(_main, 2);
-        _body.Children.Add(_main);
+        LayoutWork();
         _root.Children.Add(_body);
         // Los avisos de canvas, sobre las vistas; la búsqueda, encima de todo, también de la barra de arriba.
         Grid.SetRowSpan(_canvasNotices, 2);
@@ -335,6 +334,7 @@ sealed partial class ConsoleWindow : Window
         Closed += (_, _) =>
         {
             _terminal.CloseAll();
+            _browser.Shutdown();
             _canvas.Close();
             _client.Dispose();
             _shut = true;
@@ -530,6 +530,8 @@ sealed partial class ConsoleWindow : Window
             _chat.SetInk(_ink);
             _editor.SetInk(_ink);
             _terminal.SetInk(_ink);
+            _browser.SetInk(_ink);
+            ((Border)_browserGrip.Child!).Background = _ink.Accent;
             _canvas.SetInk(_ink);
             _canvasNotices.SetInk(_ink);
             _projects.SetInk(_ink);
@@ -539,6 +541,8 @@ sealed partial class ConsoleWindow : Window
                 Mode.Chat => 250,
                 Mode.Terminal => _terminal.ListWidth,
                 Mode.Editor => _editorFiles ? EditorFiles.Width : 0,
+                // El Navegador usa todo el ancho: la página es lo que importa.
+                Mode.Browser => 0,
                 Mode.Canvas => _canvasFiles ? 260 : 0,
                 Mode.Projects => _projectsList ? 264 : 0,
                 Mode.Specialists => 272,
@@ -554,8 +558,15 @@ sealed partial class ConsoleWindow : Window
         _heading.Text = L.T("Ajustes");
         _heading.Foreground = _ink.Text;
         _heading.Margin = new Thickness(10, 2, 10, 12);
+        PlaceBrowser();
 
-        // La Terminal, el editor y Canvas no necesitan a la bandeja.
+        // La Terminal, el editor, el Navegador y Canvas no necesitan a la bandeja.
+        if (_mode == Mode.Browser)
+        {
+            // El Navegador no va dentro de la vista: va a su lado y ahora ocupa todo (ConsoleWindow.Browser.cs).
+            if (_main.Child is not null) _main.Child = null;
+            return;
+        }
         if (_mode == Mode.Terminal)
         {
             if (_main.Child != _terminal) _main.Child = _terminal;
@@ -804,6 +815,7 @@ sealed partial class ConsoleWindow : Window
         if (mode == Mode.Chat) _chat.FocusInput();
         if (mode == Mode.Editor) _editor.FocusText();
         if (mode == Mode.Terminal) _terminal.FocusInput();
+        if (mode == Mode.Browser && !_browser.HasPage) _browser.FocusAddress();
     }
 
     // ── Cabeceras de las listas ─────────────────────────────────────────────────────────────
@@ -1103,13 +1115,14 @@ sealed partial class ConsoleWindow : Window
     const string SettingsIcon = "M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2.5 V5 M12,19 V21.5 M5.3,5.3 L7.1,7.1 M16.9,16.9 L18.7,18.7 M2.5,12 H5 "
         + "M19,12 H21.5 M5.3,18.7 L7.1,16.9 M16.9,7.1 L18.7,5.3";
 
-    /// <summary>El riel de la izquierda: Chat, Terminal, Editor, Canvas, Proyectos, Especialistas y Ajustes.</summary>
+    /// <summary>El riel de la izquierda: Chat, Terminal, Editor, Navegador, Canvas, Proyectos, Especialistas y Ajustes.</summary>
     Control Rail()
     {
         var rail = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
         rail.Children.Add(RailButton(Icons.Comment, L.T("Chat"), _mode == Mode.Chat, () => SetMode(Mode.Chat)));
         rail.Children.Add(RailButton(TerminalIcon, L.T("Terminal"), _mode == Mode.Terminal, () => SetMode(Mode.Terminal)));
         rail.Children.Add(RailButton(EditorIcon, L.T("Editor"), _mode == Mode.Editor, () => SetMode(Mode.Editor)));
+        rail.Children.Add(RailButton(Icons.Globe, L.T("Navegador"), _mode == Mode.Browser, () => SetMode(Mode.Browser)));
         rail.Children.Add(RailButton(Icons.CanvasDoc, "Canvas", _mode == Mode.Canvas, () => SetMode(Mode.Canvas)));
         rail.Children.Add(RailButton(ProjectsIcon, L.T("Proyectos"), _mode == Mode.Projects, () => SetMode(Mode.Projects)));
         rail.Children.Add(RailButton(SpecialistsPane.Icon, L.T("Especialistas"), _mode == Mode.Specialists, () => SetMode(Mode.Specialists)));

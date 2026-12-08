@@ -5,7 +5,7 @@
 La ventana grande de Claupet: el chat, la Terminal, el editor, Canvas, Proyectos y todos los ajustes, en un solo lugar.
 
 **En esta página:** [Cómo abrirla](#cómo-abrirla) · [El riel](#el-riel) · [Chat](#chat) ·
-[Editor](#editor) · [Canvas](#canvas) · [Proyectos](#proyectos) · [Ajustes](#ajustes) · [Accesos directos](#accesos-directos)
+[Editor](#editor) · [Navegador](#navegador) · [Canvas](#canvas) · [Proyectos](#proyectos) · [Ajustes](#ajustes) · [Accesos directos](#accesos-directos)
 
 ## Cómo abrirla
 
@@ -24,13 +24,14 @@ Hay una sola Console a la vez. Sigue el modo claro u oscuro del sistema y el col
 
 ## El riel
 
-A la izquierda, un riel con siete botones:
+A la izquierda, un riel con ocho botones:
 
 | Botón | Para qué |
 |---|---|
 | 💬 **Chat** | Conversar con Claupet y guardar las conversaciones. |
 | ⌨️ **Terminal** | Sesiones de agentes y shells en bloques. Tiene su propia página: [Claupet Terminal](terminal.md). |
 | 📝 **Editor** | Abrir y escribir documentos y código. |
+| **Navegador** | Ver la página que desarrolla, dentro de Claupet y al lado de la Terminal. |
 | 🎨 **Canvas** | Documentos vivos que usted y cualquier IA editan a la vez. |
 | 📊 **Proyectos** | Los planes de sus proyectos: tablero, cronograma, diagrama y métricas. |
 | 🧑‍🔬 **Especialistas** | Agentes con su rol, sus instrucciones y sus herramientas (experimental). |
@@ -99,6 +100,31 @@ Un editor sencillo para documentos y código.
 | Ctrl+B | Mostrar u ocultar los archivos del proyecto |
 
 Guarda en UTF-8 y, si cierra un archivo con cambios, pregunta antes. Las pestañas llevan un punto si hay cambios sin guardar.
+
+## Navegador
+
+Para ver la página que está desarrollando sin salir de Claupet. Usa el motor web del sistema: WebView2 en Windows,
+WebKit en macOS y WPE WebKit o WebKitGTK 4.1 en Linux.
+
+- **Cómo se abre.** Con el botón del riel, a todo el ancho. Al tocar en la Terminal una dirección local (localhost,
+  127.0.0.1, [::1] o 0.0.0.0, también escrita sin http:// como «localhost:5173»), se abre al lado de la Terminal; las
+  demás direcciones siguen abriéndose en su navegador.
+- **La barra.** Atrás, adelante, recargar (detener mientras carga) y la dirección con el título de la página. Lo que
+  escriba sin http:// va con http:// si es local y con https:// si es un dominio; lo que no parece una dirección no se
+  busca en ningún buscador: se avisa. A la derecha: herramientas de desarrollo (en Windows; en macOS y Linux, clic
+  derecho › Inspeccionar elemento), abrir en el navegador del sistema y verlo al lado de la Terminal o en grande. Al lado
+  de la Terminal, su borde se arrastra para cambiar el ancho, y la **×** lo cierra.
+- **La página oculta sigue corriendo.** Al cerrarlo al lado de la Terminal o al cambiar de sección, la página no se
+  cierra: su audio, sus videos y sus temporizadores siguen hasta que cierre Claupet Console.
+- **Cada proyecto recuerda su última página** (solo las de este equipo, sin lo que va después de «?» o «#»): sin
+  página abierta, el Navegador la ofrece.
+- **Si no carga**, dice por qué (por ejemplo, que nada responde en ese puerto) y ofrece **Reintentar**.
+- **Su perfil es propio**, en la carpeta de datos de Claupet (`Navegador`), aparte del de Canvas. Las ventanas nuevas
+  se abren en el mismo Navegador. Una página web no abre archivos del equipo: un archivo se abre si usted lo escribe en
+  la barra. Los enlaces a otras apps (mailto:, protocolos de programas) no se abren.
+- **Permisos y descargas.** En Windows niega los permisos (cámara, micrófono, ubicación, notificaciones) y no descarga
+  archivos: avisa y, si es una dirección web, ofrece bajarlo con su navegador. En macOS y Linux, los permisos y las
+  descargas siguen lo que haga el motor del sistema.
 
 ## Canvas
 

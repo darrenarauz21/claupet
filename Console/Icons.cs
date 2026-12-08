@@ -64,6 +64,14 @@ static class Icons
         _ => Text,
     };
 
+    // El Navegador de la Console.
+    public const string Globe = "M12,3.5 A8.5,8.5 0 1 0 12.01,3.5 Z M3.5,12 H20.5 M12,3.5 C9,6.5 9,17.5 12,20.5 M12,3.5 C15,6.5 15,17.5 12,20.5";
+    public const string Forward = "M9,6 L15,12 L9,18";
+    /// <summary>Una caja con una flecha que sale: abrir en el navegador del sistema.</summary>
+    public const string External = "M13.5,4.5 H19.5 V10.5 M19.5,4.5 L11,13 M17,14 V18.5 A1,1 0 0 1 16,19.5 H5.5 A1,1 0 0 1 4.5,18.5 V8 A1,1 0 0 1 5.5,7 H10";
+    /// <summary>Dos flechas hacia las esquinas: ver en grande (el Navegador como sección).</summary>
+    public const string Expand = "M14,4.5 H19.5 V10 M19.5,4.5 L13.5,10.5 M10,19.5 H4.5 V14 M4.5,19.5 L10.5,13.5";
+
     // La mesa de diseño de Canvas.
     public const string Desk = "M3.5,5.5 H11 V12 H3.5 Z M13,5.5 H20.5 V9.5 H13 Z M13,11.5 H20.5 V18.5 H13 Z M3.5,14 H11 V18.5 H3.5 Z";
     public const string Back = "M15,18 L9,12 L15,6";
