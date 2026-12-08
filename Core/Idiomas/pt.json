@@ -2587,6 +2587,7 @@
   "Mostrar los abiertos": "Mostrar os abertos",
   "Ocultar los abiertos": "Ocultar os abertos",
   "No se pudo mostrar «{0}».": "Não foi possível mostrar “{0}”.",
+  "Se cortó la respuesta antes de terminar este paso: no se ejecutó.": "A resposta foi cortada antes de terminar esta etapa: ela não foi executada.",
   "Sesiones": "Sessões",
   "Pausar las sesiones quietas": "Pausar as sessões paradas",
   "Cierra el agente de una pestaña sin uso y la retoma al volver": "Fecha o agente de uma aba sem uso e o retoma ao voltar",

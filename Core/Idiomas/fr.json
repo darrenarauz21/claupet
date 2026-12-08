@@ -2587,6 +2587,7 @@
   "Mostrar los abiertos": "Afficher les fichiers ouverts",
   "Ocultar los abiertos": "Masquer les fichiers ouverts",
   "No se pudo mostrar «{0}».": "Impossible d'afficher « {0} ».",
+  "Se cortó la respuesta antes de terminar este paso: no se ejecutó.": "La réponse a été coupée avant la fin de cette étape : elle n'a pas été exécutée.",
   "Sesiones": "Sessions",
   "Pausar las sesiones quietas": "Mettre en pause les sessions inactives",
   "Cierra el agente de una pestaña sin uso y la retoma al volver": "Ferme l'agent d'un onglet inutilisé et le reprend à son retour",

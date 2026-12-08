@@ -2587,6 +2587,7 @@
   "Mostrar los abiertos": "显示已打开的文件",
   "Ocultar los abiertos": "隐藏已打开的文件",
   "No se pudo mostrar «{0}».": "无法显示“{0}”。",
+  "Se cortó la respuesta antes de terminar este paso: no se ejecutó.": "此步骤完成前响应已中断：未执行。",
   "Sesiones": "会话",
   "Pausar las sesiones quietas": "暂停闲置的会话",
   "Cierra el agente de una pestaña sin uso y la retoma al volver": "关闭未使用标签页的代理，返回时再恢复",

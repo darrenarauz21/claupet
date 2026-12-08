@@ -101,6 +101,20 @@ sealed partial class AgentTranscript
     readonly List<AgentBlock> _blocks = [];
     readonly Dictionary<string, int> _parts = [];
     string? _message;
+    /// <summary>El mensaje que se transmite ahora, por quién lo transmite (la sesión, "", o el paso de un subagente).</summary>
+    readonly Dictionary<string, string> _streamingMessage = [];
+    /// <summary>La entrada de cada paso que se está transmitiendo, por su parte del mensaje («quién|msg_…:2»).</summary>
+    readonly Dictionary<string, StreamedStep> _streamingSteps = [];
+    /// <summary>
+    /// Los pasos que se vieron empezar en la transmisión y cuyo mensaje completo todavía no llegó, con quién los
+    /// transmite. Si la respuesta se corta (se cae la conexión), Claude Code la pide de nuevo y ese mensaje no llega nunca.
+    /// </summary>
+    readonly Dictionary<string, string> _unconfirmed = [];
+
+    sealed record StreamedStep(AgentBlock Step, StringBuilder Input);
+
+    /// <summary>Hasta dónde se busca sobre qué trabaja un paso en su entrada parcial (después viene el contenido).</summary>
+    const int PartialInputLimit = 8 * 1024;
 
     public IReadOnlyList<AgentBlock> Blocks => _blocks;
     public string? SessionId { get; private set; }
@@ -208,7 +222,7 @@ sealed partial class AgentTranscript
                 break;
             case "stream_event" when r.TryGetProperty("event", out var e):
                 if (Json.Str(e, "type") == "message_start") Busy = true; // el modelo empezó a responder (ver abajo)
-                Stream(e, changed);
+                Stream(e, Json.Str(r, "parent_tool_use_id") ?? "", changed);
                 break;
             case "assistant" when r.TryGetProperty("message", out var m):
                 // El modelo que respondió de verdad (en modo plan, Claude Code puede usar otro que el de init). Los mensajes
@@ -280,13 +294,20 @@ sealed partial class AgentTranscript
         }
     }
 
-    /// <summary>Los eventos parciales (--include-partial-messages): el texto llega a medida que se escribe.</summary>
-    void Stream(JsonElement e, List<AgentBlock> changed)
+    /// <summary>
+    /// Los eventos parciales (--include-partial-messages): el texto llega a medida que se escribe, y la entrada de un paso
+    /// también, así que el paso dice sobre qué trabaja (el archivo, el comando) antes de que llegue su mensaje completo.
+    /// by: quién transmite ("" la sesión; si no, el paso del subagente).
+    /// </summary>
+    void Stream(JsonElement e, string by, List<AgentBlock> changed)
     {
         switch (Json.Str(e, "type"))
         {
             case "message_start" when e.TryGetProperty("message", out var m):
+                // Empieza otra respuesta: lo que la anterior dejó a medias ya no va a llegar.
+                Cut(by, changed);
                 _message = Json.Str(m, "id");
+                _streamingMessage[by] = _message ?? "";
                 Usage(m);
                 break;
             case "content_block_start" when e.TryGetProperty("content_block", out var block):
@@ -303,19 +324,66 @@ sealed partial class AgentTranscript
                         break;
                     case "tool_use" when Json.Str(block, "id") is { } id:
                         Close(changed);
-                        StepFor(id, Json.Str(block, "name"), changed);
+                        var known = Step(id) is not null;
+                        var step = StepFor(id, Json.Str(block, "name"), changed);
+                        if (known) break;
+                        _unconfirmed[id] = by;
+                        _streamingSteps[StreamKey(by, e)] = new StreamedStep(step, new StringBuilder());
                         break;
                 }
                 break;
-            case "content_block_delta" when e.TryGetProperty("delta", out var delta)
-                && Json.Str(delta, "type") == "text_delta" && Json.Str(delta, "text") is { } piece:
-                if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Open) is { } say)
+            case "content_block_delta" when e.TryGetProperty("delta", out var delta):
+                switch (Json.Str(delta, "type"))
                 {
-                    say.Append(piece);
-                    Touch(say, changed);
+                    case "text_delta" when Json.Str(delta, "text") is { } piece:
+                        if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Open) is { } say)
+                        {
+                            say.Append(piece);
+                            Touch(say, changed);
+                        }
+                        break;
+                    case "input_json_delta" when Json.Str(delta, "partial_json") is { Length: > 0 } json
+                        && _streamingSteps.TryGetValue(StreamKey(by, e), out var streamed):
+                        PartialInput(streamed, json, changed);
+                        break;
                 }
                 break;
         }
+    }
+
+    string StreamKey(string by, JsonElement e) =>
+        $"{by}|{_streamingMessage.GetValueOrDefault(by)}:{(int)Json.Num(e, "index")}";
+
+    /// <summary>
+    /// Un pedazo de la entrada de un paso: en cuanto termina de llegar la ruta, el comando o lo que busca, el paso lo
+    /// muestra. Pasado el límite (el contenido de un archivo, por ejemplo) se deja de juntar.
+    /// </summary>
+    void PartialInput(StreamedStep streamed, string json, List<AgentBlock> changed)
+    {
+        if (streamed.Step.Text.Length > 0 || streamed.Input.Length > PartialInputLimit) return;
+        streamed.Input.Append(json);
+        if (AgentSteps.PartialTarget(streamed.Step.Tool, streamed.Input.ToString(), Cwd) is not { Length: > 0 } target) return;
+        streamed.Step.Text = target;
+        Touch(streamed.Step, changed);
+    }
+
+    /// <summary>
+    /// Los pasos que empezaron a llegar y cuyo mensaje completo nunca llegó (la respuesta se cortó y Claude Code la pidió de
+    /// nuevo, o terminó el turno): no se ejecutaron, así que no quedan girando. by null: los de todos.
+    /// </summary>
+    void Cut(string? by, List<AgentBlock> changed)
+    {
+        foreach (var (id, owner) in _unconfirmed.ToList())
+        {
+            if (by is not null && owner != by) continue;
+            _unconfirmed.Remove(id);
+            if (Step(id) is not { State: StepState.Running } step) continue;
+            step.State = StepState.Failed;
+            step.Output = L.T("Se cortó la respuesta antes de terminar este paso: no se ejecutó.");
+            Touch(step, changed);
+        }
+        foreach (var key in _streamingSteps.Keys.Where(k => by is null || k.StartsWith(by + "|", StringComparison.Ordinal)).ToList())
+            _streamingSteps.Remove(key);
     }
 
     /// <summary>
@@ -353,6 +421,7 @@ sealed partial class AgentTranscript
                     break;
                 case "tool_use" when Json.Str(part, "id") is { } id:
                     Close(changed);
+                    _unconfirmed.Remove(id);
                     var name = Json.Str(part, "name");
                     part.TryGetProperty("input", out var input);
                     if (name == "TodoWrite") Todos(input, changed);
@@ -480,6 +549,7 @@ sealed partial class AgentTranscript
     void Result(JsonElement r, List<AgentBlock> changed)
     {
         Close(changed);
+        Cut(null, changed);
         Busy = false;
         if (r.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object)
             foreach (var model in usage.EnumerateObject())
@@ -602,6 +672,40 @@ static class AgentSteps
         null => L.T("usó una herramienta"),
         _ => tool,
     };
+
+    /// <summary>Las claves de la entrada de un paso que dicen sobre qué trabaja (las que lee Target), con su valor ya completo.</summary>
+    static readonly (string Key, System.Text.RegularExpressions.Regex Value)[] PartialKeys =
+        new[] { "file_path", "notebook_path", "command", "pattern", "query", "url", "description", "path" }
+            .Select(key => (key, new System.Text.RegularExpressions.Regex(
+                "\"" + key + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", System.Text.RegularExpressions.RegexOptions.CultureInvariant)))
+            .ToArray();
+
+    /// <summary>
+    /// Sobre qué trabaja un paso según lo que llegó de su entrada (un JSON a medias): solo los valores que ya terminaron
+    /// de llegar, leídos igual que en Target. "" si todavía no llegó ninguno.
+    /// </summary>
+    public static string PartialTarget(string? tool, string partial, string? cwd)
+    {
+        if (tool == "AskUserQuestion") return "";
+        var found = new JsonObject();
+        foreach (var (key, value) in PartialKeys)
+            if (value.Match(partial) is { Success: true } match && Unescape(match.Groups[1].Value) is { } text)
+                found[key] = text;
+        if (found.Count == 0) return "";
+        using var input = JsonDocument.Parse(found.ToJsonString());
+        return Target(tool, input.RootElement, cwd);
+    }
+
+    /// <summary>El texto de un valor de JSON tal como venía entre comillas; null si no se puede leer.</summary>
+    static string? Unescape(string raw)
+    {
+        try
+        {
+            using var value = JsonDocument.Parse("\"" + raw + "\"");
+            return value.RootElement.GetString();
+        }
+        catch (JsonException) { return null; }
+    }
 
     /// <summary>Sobre qué trabaja: la ruta (relativa a la carpeta de la sesión), el comando, lo que busca.</summary>
     public static string Target(string? tool, JsonElement input, string? cwd)

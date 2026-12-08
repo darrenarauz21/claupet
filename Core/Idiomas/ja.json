@@ -2587,6 +2587,7 @@
   "Mostrar los abiertos": "開いているファイルを表示",
   "Ocultar los abiertos": "開いているファイルを隠す",
   "No se pudo mostrar «{0}».": "「{0}」を表示できませんでした。",
+  "Se cortó la respuesta antes de terminar este paso: no se ejecutó.": "この手順が終わる前に応答が途切れたため、実行されていません。",
   "Sesiones": "セッション",
   "Pausar las sesiones quietas": "待機中のセッションを一時停止",
   "Cierra el agente de una pestaña sin uso y la retoma al volver": "未使用のタブのエージェントを閉じ、戻ったときに再開する",
