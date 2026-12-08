@@ -783,7 +783,7 @@
   "Clave privada: {0} (guárdela fuera de cualquier repositorio)": "Privater Schlüssel: {0} (außerhalb jedes Repositorys aufbewahren)",
   "Clave pública: {0}": "Öffentlicher Schlüssel: {0}",
   "Aviso: la clave privada quedó sin contraseña (CLAUPET_KEY_PASSWORD).": "Hinweis: Der private Schlüssel hat kein Passwort (CLAUPET_KEY_PASSWORD).",
-  "Falta --firmante <nombre>.": "--firmante <Name> fehlt.",
+  "Falta --signer <nombre>.": "--signer <Name> fehlt.",
   "Paquete: {0}": "Paket: {0}",
   "Sin firma.": "Nicht signiert.",
   "Firmado por {0} (clave {1}).": "Signiert von {0} (Schlüssel {1}).",

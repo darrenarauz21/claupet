@@ -783,7 +783,7 @@
   "Clave privada: {0} (guárdela fuera de cualquier repositorio)": "秘密鍵: {0} (どのリポジトリにも入れずに保管してください)",
   "Clave pública: {0}": "公開鍵: {0}",
   "Aviso: la clave privada quedó sin contraseña (CLAUPET_KEY_PASSWORD).": "警告: 秘密鍵にパスワードが設定されていません (CLAUPET_KEY_PASSWORD)。",
-  "Falta --firmante <nombre>.": "--firmante <名前> がありません。",
+  "Falta --signer <nombre>.": "--signer <名前> がありません。",
   "Paquete: {0}": "パッケージ: {0}",
   "Sin firma.": "署名なし。",
   "Firmado por {0} (clave {1}).": "{0} による署名 (鍵 {1})。",
