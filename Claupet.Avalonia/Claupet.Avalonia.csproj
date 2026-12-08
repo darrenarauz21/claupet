@@ -62,7 +62,11 @@
     <PackageReference Include="Markdig" Version="1.4.1" />
     <!-- En Windows, las secciones HTML y SVG de Claupet Canvas se ven vivas dentro del panel (CanvasLivePage): el motor
          de Edge (WebView2), que trae Windows. En Linux y macOS no se usa: ahí siguen con el botón del navegador. -->
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />    <!-- Los shells de Claupet Terminal en Linux y macOS: una pty abierta por su ayudante nativo (en Windows va la ConPTY
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <!-- El Navegador de la Console (BrowserPane): la vista web nativa de Avalonia (MIT), con el motor de cada sistema:
+         WebView2 en Windows, WKWebView en macOS y WPE o WebKitGTK en Linux. -->
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+    <!-- Los shells de Claupet Terminal en Linux y macOS: una pty abierta por su ayudante nativo (en Windows va la ConPTY
          propia, Core/PseudoConsole.cs). Su ConPTY de Windows no se usa: ni conpty.dll ni OpenConsole.exe en el paquete. -->
     <PackageReference Include="Porta.Pty" Version="2.2.3" />
     <PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.24.260710001" ExcludeAssets="all" />

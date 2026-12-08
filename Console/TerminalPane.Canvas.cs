@@ -17,6 +17,15 @@ sealed partial class TerminalPane
     /// <summary>Las carpetas vinculadas, para buscar en ellas los planes.</summary>
     internal IReadOnlyList<string> ProjectFolders() => Projects();
 
+    /// <summary>El proyecto de la pestaña elegida (el Navegador recuerda la última página de cada uno); null sin pestañas.</summary>
+    internal string? CurrentProject => _current?.ProjectFolder;
+
+    /// <summary>
+    /// Los ajustes de la Terminal, los mismos que ella guarda: el Navegador escribe ahí lo suyo (con otra copia, una pisaría
+    /// lo que guardó la otra).
+    /// </summary>
+    internal TerminalProjects ProjectSettings => _projects;
+
     /// <summary>
     /// Un pedido de la sección Proyectos: va a una sesión de esa misma carpeta (nunca a la de otro proyecto). Si no hay, se
     /// abre una que arranca con él ya enviado: devuelve false y hay que mostrar la Terminal.

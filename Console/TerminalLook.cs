@@ -189,7 +189,8 @@ sealed class TerminalLook
 
 /// <summary>
 /// Los proyectos de la Terminal: las carpetas vinculadas (quedan en la lista aunque no tengan sesiones), las plegadas y
-/// el ancho de la lista. Desvincular solo quita la carpeta de la lista: no la borra. Se guarda en terminal-proyectos.json.
+/// el ancho de la lista. Desvincular solo quita la carpeta de la lista: no la borra. También lo del Navegador de la Console
+/// (su ancho al lado de la Terminal y la última página de cada proyecto). Se guarda en terminal-proyectos.json.
 /// </summary>
 sealed class TerminalProjects
 {
@@ -203,6 +204,38 @@ sealed class TerminalProjects
 
     public const double MinWidth = 190, MaxWidth = 460, PanelMin = 220, PanelMax = 560;
 
+    /// <summary>El ancho del Navegador cuando se abre al lado de la Terminal (su borde se arrastra).</summary>
+    public double BrowserWidth { get; set; } = 520;
+    /// <summary>La última página del Navegador en cada proyecto, la más reciente primero.</summary>
+    public List<ProjectPage> Pages { get; set; } = [];
+    /// <summary>La última página abierta sin un proyecto (sin pestañas en la Terminal).</summary>
+    public string? LastPage { get; set; }
+
+    public const double BrowserMin = 320, BrowserMax = 1600;
+    /// <summary>Cuántos proyectos recuerdan su página: los más viejos se olvidan.</summary>
+    const int PagesKept = 40;
+
+    /// <summary>La última página de ese proyecto; sin proyecto, la última abierta sin él. null si no hay.</summary>
+    public string? PageOf(string? folder) =>
+        folder is null ? LastPage : Pages.FirstOrDefault(p => Same(p.Folder, folder))?.Address;
+
+    /// <summary>Recuerda la página de ese proyecto (o la de sin proyecto). True si cambió algo (hay que guardar).</summary>
+    public bool RememberPage(string? folder, string address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return false;
+        if (folder is null)
+        {
+            if (LastPage == address) return false;
+            LastPage = address;
+            return true;
+        }
+        if (Pages.Count > 0 && Same(Pages[0].Folder, folder) && Pages[0].Address == address) return false;
+        Pages.RemoveAll(p => Same(p.Folder, folder));
+        Pages.Insert(0, new ProjectPage { Folder = folder, Address = address });
+        if (Pages.Count > PagesKept) Pages.RemoveRange(PagesKept, Pages.Count - PagesKept);
+        return true;
+    }
+
     static string FilePath => DataFolder.In("terminal-proyectos.json");
 
     public static TerminalProjects Load()
@@ -214,6 +247,8 @@ sealed class TerminalProjects
                 projects.ListWidth = Math.Clamp(projects.ListWidth, MinWidth, MaxWidth);
                 projects.PanelWidth = Math.Clamp(projects.PanelWidth, PanelMin, PanelMax);
                 if (projects.PanelTab is not ("ramas" or "cambios" or "procesos" or "historial")) projects.PanelTab = "ramas";
+                projects.BrowserWidth = Math.Clamp(projects.BrowserWidth, BrowserMin, BrowserMax);
+                projects.Pages = (projects.Pages ?? []).Where(p => p is { Folder.Length: > 0, Address.Length: > 0 }).Take(PagesKept).ToList();
                 return projects;
             }
         }
@@ -221,12 +256,18 @@ sealed class TerminalProjects
         return new();
     }
 
+    /// <summary>
+    /// Se escribe aparte y después se pone en su lugar: si el proceso muere a mitad de escribir, queda el archivo de antes
+    /// entero (con sus carpetas, worktrees y plegados), no uno cortado.
+    /// </summary>
     public void Save()
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            var temporary = FilePath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(this));
+            File.Move(temporary, FilePath, overwrite: true);
         }
         catch (Exception) { }
     }
@@ -270,6 +311,13 @@ sealed class TerminalProjects
         Worktrees.Add(added);
         return added;
     }
+}
+
+/// <summary>La última página que se abrió en el Navegador de la Console para un proyecto.</summary>
+sealed class ProjectPage
+{
+    public string Folder { get; set; } = "";
+    public string Address { get; set; } = "";
 }
 
 /// <summary>
