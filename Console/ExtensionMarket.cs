@@ -368,16 +368,8 @@ sealed class ExtensionMarket : StackPanel
         Ui.IconButton(ink, icon, name, onClick, thickness: 1.8, color: accent ? Ink.On(ink.Accent) : ink.Secondary,
             background: accent ? ink.Accent : ink.Pill, radius: 10, fade: true);
 
-    static Border Pill(string text, Ink ink, bool accent, Action onClick)
-    {
-        var button = Ui.Press(Ui.Text(text, 13.5, accent ? Ink.On(ink.Accent) : ink.Text, FontWeight.SemiBold), onClick,
-            (b, hover) => b.Opacity = hover ? 0.88 : 1, text);
-        button.Background = accent ? ink.Accent : ink.Pill;
-        button.CornerRadius = new CornerRadius(999);
-        button.Height = 34;
-        button.Padding = new Thickness(16, 0);
-        return button;
-    }
+    static Border Pill(string text, Ink ink, bool accent, Action onClick) =>
+        Ui.Pill(text, accent ? ink.Accent : ink.Pill, accent ? Ink.On(ink.Accent) : ink.Text, onClick, 13.5, 34, 16, 0.88);
 
     /// <summary>Los botones de la fila (buscar actualizaciones, instalar desde archivo, ranuras); con File, piden antes el archivo.</summary>
     Border HeadIcon(RowIcon icon, Ink ink)

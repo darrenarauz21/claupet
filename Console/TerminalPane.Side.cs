@@ -777,7 +777,7 @@ sealed partial class TerminalPane
             text.TextTrimming = TextTrimming.CharacterEllipsis;
             panel.Children.Add(new Border
             {
-                Background = sign == '+' ? Translucent(Added, 0.10) : sign == '-' ? Translucent(_ink.Danger, 0.10) : Brushes.Transparent,
+                Background = sign == '+' ? Ui.Translucent(Added, 0.10) : sign == '-' ? Ui.Translucent(_ink.Danger, 0.10) : Brushes.Transparent,
                 Padding = new Thickness(6, 0),
                 Child = text,
             });

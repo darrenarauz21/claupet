@@ -410,7 +410,7 @@ sealed class ProjectsPane : Panel
             chip.Width = 34;
             chip.Height = 28;
             chip.CornerRadius = new CornerRadius(999);
-            chip.Background = on ? PlanPanel.Translucent(_ink.Accent, 0.13) : Brushes.Transparent;
+            chip.Background = on ? Ui.Translucent(_ink.Accent, 0.13) : Brushes.Transparent;
             ToolTip.SetTip(chip, name);
             chips.Children.Add(chip);
         }
@@ -719,11 +719,11 @@ sealed class ProjectsPane : Panel
 
     Border RoundButton(string icon, string name, Action click, bool on = false, double size = 34) =>
         Ui.IconButton(_ink, icon, name, click, size, 15, 1.8, color: on ? _ink.Accent : _ink.Secondary,
-            background: on ? PlanPanel.Translucent(_ink.Accent, 0.13) : null, still: on);
+            background: on ? Ui.Translucent(_ink.Accent, 0.13) : null, still: on);
 
     TextBox Input(string hint, double size)
     {
-        var box = new TextBox { PlaceholderText = hint, FontSize = size, FontFamily = Ink.Sans, Foreground = _ink.Text, CaretBrush = _ink.Accent, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Center, SelectionBrush = PlanPanel.Translucent(_ink.Accent, 0.35) };
+        var box = new TextBox { PlaceholderText = hint, FontSize = size, FontFamily = Ink.Sans, Foreground = _ink.Text, CaretBrush = _ink.Accent, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Center, SelectionBrush = Ui.Translucent(_ink.Accent, 0.35) };
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
             box.Resources[key] = Brushes.Transparent;
         box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
@@ -1035,7 +1035,7 @@ sealed class ProjectsPane : Panel
 
     Control Empty()
     {
-        var mark = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(999), Background = PlanPanel.Translucent(_ink.Accent, 0.13), Child = Ui.Icon(Icons.Spark, _ink.Accent, 24, 1.7) };
+        var mark = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(999), Background = Ui.Translucent(_ink.Accent, 0.13), Child = Ui.Icon(Icons.Spark, _ink.Accent, 24, 1.7) };
         return new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 90), Children = { mark, Ui.Text(L.T("Pedirle un plan a la IA"), 14, _ink.Tertiary) } };
     }
 
@@ -1355,7 +1355,7 @@ sealed class ProjectsPane : Panel
             MaxWidth = 560,
             CornerRadius = new CornerRadius(16),
             Background = _ink.Raised,
-            BoxShadow = BoxShadows.Parse("0 20 60 0 #47000000"),
+            BoxShadow = Ink.PaletteShadow,
             VerticalAlignment = VerticalAlignment.Top,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(20, 90, 20, 20),
@@ -1363,7 +1363,7 @@ sealed class ProjectsPane : Panel
             Child = new StackPanel { Children = { head, new Border { Height = 1, Background = _ink.Hairline }, new ScrollViewer { MaxHeight = 360, Content = results } } },
         };
         card.PointerPressed += (_, e) => e.Handled = true;
-        _veil.Background = PlanPanel.Translucent(Brushes.Black, 0.2);
+        _veil.Background = Ui.Translucent(Brushes.Black, 0.2);
         _veil.Child = card;
         _veil.PointerPressed += (_, e) => { if (e.Source == _veil) Close(); };
         _veil.IsVisible = true;
@@ -1400,7 +1400,7 @@ sealed class ProjectsPane : Panel
                 Toast(error ?? L.T("La carpeta volvió a {0} y está al día.", main), Icons.Undo);
                 if (error is null) RenderBar();
             });
-        }, (b, on) => b.Background = on ? PlanPanel.Translucent(_ink.Warn, 0.18) : Brushes.Transparent, L.T("Volver a {0}", main));
+        }, (b, on) => b.Background = on ? Ui.Translucent(_ink.Warn, 0.18) : Brushes.Transparent, L.T("Volver a {0}", main));
         back.Width = 24;
         back.Height = 24;
         back.CornerRadius = new CornerRadius(999);
@@ -1408,7 +1408,7 @@ sealed class ProjectsPane : Panel
         row.Children.Add(back);
         var box = new Border
         {
-            Background = PlanPanel.Translucent(_ink.Warn, 0.1),
+            Background = Ui.Translucent(_ink.Warn, 0.1),
             CornerRadius = new CornerRadius(999),
             Padding = new Thickness(10, 1, 2, 1),
             VerticalAlignment = VerticalAlignment.Center,
@@ -1425,8 +1425,7 @@ sealed class ProjectsPane : Panel
 
     void Toast(string text, string icon)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ui.Icon(icon, _ink.Window, 14, 1.9), Ui.Text(text, 13, _ink.Window) } };
-        _toast.Child = new Border { Background = _ink.Text, CornerRadius = new CornerRadius(999), Padding = new Thickness(14, 8), Child = row, MaxWidth = 520 };
+        _toast.Child = Ui.ToastBody(_ink, text, icon);
         _toast.IsVisible = true;
         _toastTimer.Stop();
         _toastTimer.Start();

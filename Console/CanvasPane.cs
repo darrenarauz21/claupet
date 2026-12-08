@@ -964,10 +964,10 @@ sealed partial class CanvasPane : Grid
         var lines = new StackPanel { Spacing = 3 };
         lines.Children.Add(new Border { Height = 3, Width = 15, CornerRadius = new CornerRadius(2), Background = AuthorColor(summary.LastAuthor), HorizontalAlignment = HorizontalAlignment.Left });
         foreach (var w in new[] { 24.0, 20, 24, 14 }) lines.Children.Add(new Border { Height = 3, Width = w, CornerRadius = new CornerRadius(2), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Left });
-        var sheet = new Border
+        var sheet = new Card(_ink, 7)
         {
-            Width = 34, Height = 40, CornerRadius = new CornerRadius(7), Background = _ink.Raised, BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1), Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
+            Width = 34, Height = 40, 
+            Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
         };
         grid.Children.Add(sheet);
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
@@ -1121,26 +1121,13 @@ sealed partial class CanvasPane : Grid
     /// <summary>Un aviso abajo, un momento. Con action lleva un botón (Deshacer) y dura más, para alcanzar a tocarlo.</summary>
     void Toast(string text, string icon, (string Label, Action Run)? action = null)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(Ui.Icon(icon, _ink.Window, 14));
-        var message = Ui.Text(text, 13, _ink.Window);
-        message.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(message);
-        if (action is { } act)
+        // La acción también esconde el aviso.
+        _toast.Child = Ui.ToastBody(_ink, text, icon, action is { } act ? (act.Label, () =>
         {
-            var label = Ui.Text(act.Label, 13, _ink.Window, FontWeight.SemiBold);
-            label.TextDecorations = TextDecorations.Underline;
-            var button = Ui.Press(label, () =>
-            {
-                _toastTimer.Stop();
-                ShowOverlay(_toast, false);
-                act.Run();
-            }, (b, on) => b.Opacity = on ? 0.8 : 1, act.Label);
-            button.Padding = new Thickness(6, 0, 0, 0);
-            button.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(button);
-        }
-        _toast.Child = new Border { Background = _ink.Text, CornerRadius = new CornerRadius(999), Padding = new Thickness(14, 8), Child = row, MaxWidth = 520 };
+            _toastTimer.Stop();
+            ShowOverlay(_toast, false);
+            act.Run();
+        }) : null);
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
         _toast.Margin = new Thickness(0, 0, 0, _history ? 74 : 22);

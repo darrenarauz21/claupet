@@ -281,13 +281,9 @@ sealed partial class TerminalPane
             hint.IsVisible = !narrow;
             Grid.SetRow(_send, stacked ? 1 : 0);
         }
-        var card = new Border
+        var card = new Card(_ink, 12)
         {
             Margin = new Thickness(12, 0, 12, 12),
-            CornerRadius = new CornerRadius(12),
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
             Padding = new Thickness(6, 4),
             MinHeight = 42,
             Child = line,
@@ -600,16 +596,12 @@ sealed partial class TerminalPane
             IsLightDismissEnabled = true,
             ShouldUseOverlayLayer = true,
         };
-        var card = new Border
+        var card = new Card(_ink, 12)
         {
             Child = content,
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
             Padding = new Thickness(5),
             Width = width,
-            BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 14 34 0 #40000000" : "0 14 34 0 #24000000"),
+            BoxShadow = _ink.DialogShadow,
             Focusable = true,
         };
         // Va encima de anchor: su alto es lo que queda hasta el borde de arriba (antes, con decenas de modelos, la tarjeta
@@ -1224,7 +1216,7 @@ sealed partial class TerminalPane
                 {
                     var selected = chosen.Contains(label);
                     option.BorderBrush = selected ? Brushes.Transparent : _ink.Hairline;
-                    option.Background = selected ? Translucent(_ink.Accent, 0.16) : Brushes.Transparent;
+                    option.Background = selected ? Ui.Translucent(_ink.Accent, 0.16) : Brushes.Transparent;
                 });
                 options.Children.Add(option);
             }
@@ -1379,7 +1371,7 @@ sealed partial class TerminalPane
             FontSize = size,
             LineHeight = size * _look.LineSpacing,
             Foreground = brush,
-            SelectionBrush = Translucent(_ink.Accent, 0.35),
+            SelectionBrush = Ui.Translucent(_ink.Accent, 0.35),
             Focusable = true,
         };
         if (family == Mono) ApplyLigatures(block);

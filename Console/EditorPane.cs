@@ -820,12 +820,12 @@ sealed partial class EditorPane : Grid
     void AskChanged(EditorDoc doc, DiskCheck check, bool saving, Action? saved)
     {
         AskAbout(doc, L.T("«{0}» cambió fuera del editor.", doc.Title));
-        _confirm.Children.Add(Pill(L.T("Recargar"), _ink.Pill, _ink.Text, () =>
+        _confirm.Children.Add(Ui.Pill(L.T("Recargar"), _ink.Pill, _ink.Text, () =>
         {
             EndConfirm(run: false);
             Reload(doc, check);
         }));
-        _confirm.Children.Add(Pill(saving ? L.T("Sobrescribir") : L.T("Conservar lo mío"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), async () =>
+        _confirm.Children.Add(Ui.Pill(saving ? L.T("Sobrescribir") : L.T("Conservar lo mío"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), async () =>
         {
             EndConfirm(run: false);
             doc.Disk = check.State;
@@ -837,12 +837,12 @@ sealed partial class EditorPane : Grid
     void AskMissing(EditorDoc doc)
     {
         AskAbout(doc, L.T("«{0}» ya no está en el disco.", doc.Title));
-        _confirm.Children.Add(Pill(doc.Dirty ? L.T("Cerrar sin guardar") : L.T("Cerrar"), _ink.Pill, _ink.Text, () =>
+        _confirm.Children.Add(Ui.Pill(doc.Dirty ? L.T("Cerrar sin guardar") : L.T("Cerrar"), _ink.Pill, _ink.Text, () =>
         {
             EndConfirm(run: false);
             Remove(doc);
         }));
-        _confirm.Children.Add(Pill(L.T("Conservar"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), () =>
+        _confirm.Children.Add(Ui.Pill(L.T("Conservar"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), () =>
         {
             EndConfirm(run: false);
             doc.Disk = null;
@@ -874,9 +874,9 @@ sealed partial class EditorPane : Grid
         question.MaxWidth = 340;
         question.TextTrimming = TextTrimming.CharacterEllipsis;
         _confirm.Children.Add(question);
-        _confirm.Children.Add(Pill(L.T("Cancelar"), _ink.Pill, _ink.Text, () => EndConfirm(run: false)));
-        _confirm.Children.Add(Pill(L.T("No guardar"), _ink.Pill, _ink.Text, () => EndConfirm(run: true)));
-        _confirm.Children.Add(Pill(L.T("Guardar"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), async () =>
+        _confirm.Children.Add(Ui.Pill(L.T("Cancelar"), _ink.Pill, _ink.Text, () => EndConfirm(run: false)));
+        _confirm.Children.Add(Ui.Pill(L.T("No guardar"), _ink.Pill, _ink.Text, () => EndConfirm(run: true)));
+        _confirm.Children.Add(Ui.Pill(L.T("Guardar"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), async () =>
         {
             if (await SaveAsync(doc, saved: then)) EndConfirm(run: true);
         }));
@@ -989,21 +989,7 @@ sealed partial class EditorPane : Grid
     /// <summary>Un botón redondo de la pantalla de inicio: el ícono, y lo que hace al pasar el puntero.</summary>
     static Border StartButton(string path, string name, IBrush background, IBrush foreground, Action onClick)
     {
-        var icon = new Viewbox
-        {
-            Width = 20,
-            Height = 20,
-            Child = new Avalonia.Controls.Shapes.Path
-            {
-                Data = Geometry.Parse(path),
-                Stroke = foreground,
-                StrokeThickness = 1.8,
-                StrokeLineCap = PenLineCap.Round,
-                StrokeJoin = PenLineJoin.Round,
-                Width = 24,
-                Height = 24,
-            },
-        };
+        var icon = Ui.Icon(path, foreground, 20, 1.8);
         var button = Ui.Press(icon, onClick, (b, on) => b.Opacity = on ? 0.86 : 1, name);
         button.Background = background;
         button.Width = 44;
@@ -1013,26 +999,12 @@ sealed partial class EditorPane : Grid
         return button;
     }
 
-    Border Pill(string text, IBrush background, IBrush foreground, Action onClick)
-    {
-        var pill = Ui.Press(Ui.Text(text, 13, foreground, FontWeight.SemiBold), onClick, null, text);
-        pill.Background = background;
-        pill.Height = 32;
-        pill.Padding = new Thickness(14, 0);
-        pill.CornerRadius = new CornerRadius(999);
-        return pill;
-    }
-
     /// <summary>Una tarjeta flotante (buscar, ir a la línea, la lista de un grupo), como las listas de la Console.</summary>
-    Border Card(Control child, double radius = 14) => new()
+    Border Card(Control child, double radius = 14) => new Card(_ink, radius)
     {
         Child = child,
-        Background = _ink.Raised,
-        BorderBrush = _ink.Hairline,
-        BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(radius),
         Padding = new Thickness(6),
-        BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 12 32 0 #47000000" : "0 12 32 0 #24000000"),
+        BoxShadow = _ink.MenuShadow,
     };
 
     /// <summary>Una caja de texto sin el borde ni el fondo del tema, dentro de una píldora.</summary>
@@ -1070,39 +1042,19 @@ sealed partial class EditorPane : Grid
     void Toast(string text, Action? undo = null)
     {
         foreach (var old in _stage.Children.OfType<Border>().Where(b => b.Tag as string == "toast").ToList()) _stage.Children.Remove(old);
-        Control content = Ui.Text(text, 13, _ink.Text);
         Border? toast = null;
-        if (undo is not null)
+        toast = Ui.ToastBody(_ink, text, action: undo is null ? null : (L.T("Deshacer"), () =>
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            ((TextBlock)content).VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(content);
-            var button = Pill(L.T("Deshacer"), _ink.Pill, _ink.Text, () =>
-            {
-                _stage.Children.Remove(toast!);
-                try { undo(); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message); }
-            });
-            button.Height = 26;
-            button.Padding = new Thickness(12, 0);
-            row.Children.Add(button);
-            content = row;
-        }
-        toast = new Border
-        {
-            Tag = "toast",
-            Child = content,
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(999),
-            Padding = undo is null ? new Thickness(14, 7) : new Thickness(14, 4, 4, 4),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, 14),
-            IsHitTestVisible = undo is not null,
-            ZIndex = 30,
-        };
+            _stage.Children.Remove(toast!);
+            try { undo(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message); }
+        }));
+        toast.Tag = "toast";
+        toast.HorizontalAlignment = HorizontalAlignment.Center;
+        toast.VerticalAlignment = VerticalAlignment.Bottom;
+        toast.Margin = new Thickness(0, 0, 0, 14);
+        toast.IsHitTestVisible = undo is not null;
+        toast.ZIndex = 30;
         if (_body.Child != _stage)
         {
             _editor.IsVisible = _current is { Image: false }; // sin archivos abiertos, el aviso también se ve (sobre el fondo vacío)

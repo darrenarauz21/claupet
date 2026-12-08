@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/capturas/mascotas.png" alt="Chibi, Dokki, Gemma and Ciel dancing together" width="664">
+<img src="docs/capturas/icono.png" alt="Claupet" width="96">
 
 # Claupet
 
@@ -16,6 +16,8 @@
 
 [Download](#download) · [Meet the pets](#meet-the-pets) · [Install](#install) · [User guide](docs/manual/en/README.md) · [For developers](#for-developers)
 
+<img src="docs/capturas/mascotas.png" alt="Chibi, Dokki, Gemma and Ciel dancing together" width="664">
+
 </div>
 
 ---
@@ -26,39 +28,92 @@ Copilot or OpenCode too? Claupet follows them as well.
 
 ## What it does
 
-- 📊 **Usage at a glance.** Your 5-hour session and weekly limits for every account, with reset
-  times, and six months of use in a calendar. The tray icon shows your session percentage.
-- 🧭 **Live sessions.** See which Claude Code sessions are working, waiting for you or done, and
-  start a new one with the account, folder and model you want.
-- 🎬 **Activity.** Follow each session step by step, live. It all comes from local files: zero
-  tokens.
-- 🤖 **Codex, Gemini, Copilot and OpenCode too.** If you also use Codex CLI, Gemini CLI, GitHub Copilot CLI or OpenCode,
-  their sessions show up in Usage and Activity (with Codex's limits and the tokens of Gemini and OpenCode too), read
-  from their own files.
-- 🔔 **Friendly heads-ups.** A little note, with sound, when a session finishes, asks something,
-  needs permission, fails, or you're close to a limit.
-- 🐾 **Desktop pets with personality.** Chibi, Dokki, Gemma or Ciel (or the classic critter) read,
-  search, type and build along with your sessions, each with their own gestures, voice and way of
-  talking. One pet per agent if you like: [meet them below](#meet-the-pets).
-- 💬 **Talk to Claupet** *(Windows)*. Ask the pet, or the island at the top of your screen, by typing
-  or out loud, and hear the answer in Claupet's own voice. Drop a file on the pet and get a summary.
-  It can also change your wallpaper, theme, volume or music, and hands bigger jobs to Claude Code.
-- 🧰 **A hand with Windows** *(Windows)*. It takes or crops screenshots (and looks at them, if you
-  want), adds events to your calendar, saves notes, reminds you of things even with the app closed and
-  handles windows, brightness, the clipboard, folders and the computer. Each one asks first.
-- 📶 **Built for real networks.** Follows your Windows proxy, renews expired sessions on its own
-  and, offline, still says hi and tells you the time.
-- 🎨 **Make it yours.** Color palettes, your own themes made from a prompt, pets, animations and
-  sound packs.
-- 🌎 **In seven languages.** English, Spanish, Brazilian Portuguese, French, German, Japanese and
-  Simplified Chinese. It starts in your system's language; switch it any time in **Settings › System**.
+<table>
+<tr>
+<td width="45%" valign="middle">
+
+### Claupet Terminal
+
+Run Claude Code, Codex, Gemini, Copilot or OpenCode in tabs grouped by project, with the branch and what is left to commit. Each step shows up live: what it read, what it searched and every edit, line by line. Pause quiet sessions and pick them up where they left off.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/en/terminal.png" alt="A Claude Code session in Claupet Terminal, with the edits it made" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Canvas
+
+A live document you share with your agents: text, code, tables, charts and Mermaid diagrams. They write it while they work, you comment, and every version stays.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/en/canvas.png" alt="A canvas with a summary, a flow diagram and a table" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Projects and plans
+
+Plans kept as files in your repo, drawn as a summary, a board, a timeline and a diagram. Each task says which agent is on it, and the plan updates itself as they move.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/en/proyectos-tablero.png" alt="A project board with tasks by state and the agent on each one" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Specialists
+
+Agents with their own role, instructions, model and tools. Open one in a tab or let a session hand it a job.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/en/especialistas.png" alt="A PR reviewer specialist with its instructions, model and tools" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Extensions
+
+Voices, dictation, assistants, skills and pets from a signed official catalog, or from a .claupet file.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/en/extensiones.png" alt="The extensions catalog" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Usage at a glance
+
+Your 5-hour session and weekly limits for every account, with reset times, plus Codex and the other agents. The tray icon shows your session percentage, and six months of use wait in a calendar.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/en/uso.png" alt="Usage by the clock: session, week and other agents" width="100%"></td>
+</tr>
+</table>
+
+**And also**
+
+- **Desktop pets with personality.** Chibi, Dokki, Gemma or Ciel read, search, type and build along with your
+  sessions, each with their own gestures, voice and way of talking. One pet per agent if you like:
+  [meet them below](#meet-the-pets).
+- **Talk to Claupet** *(Windows)*. Ask the pet, or the island at the top of your screen, by typing or out loud, and
+  hear the answer in Claupet's own voice. Drop a file on the pet and get a summary.
+- **A hand with Windows** *(Windows)*. Screenshots, calendar events, notes, reminders even with the app closed,
+  windows, brightness, the clipboard and folders. Each one asks first.
+- **Friendly heads-ups.** A little note, with sound, when a session finishes, asks something, needs permission, fails,
+  or you're close to a limit.
+- **Built for real networks.** Follows your Windows proxy, renews expired sessions on its own and, offline, still
+  says hi and tells you the time.
+- **Make it yours.** Color palettes, your own themes made from a prompt, pets, animations and sound packs.
+- **In seven languages.** English, Spanish, Brazilian Portuguese, French, German, Japanese and Simplified Chinese.
+  It starts in your system's language; switch it any time in **Settings › System**.
 
 <p align="center">
   <img src="docs/capturas/isla-chat.png" alt="The island with an answer" width="48%">
   <img src="docs/capturas/caja.png" alt="The pet carries a file to the island, which summarizes it" width="48%">
 </p>
 
-📖 **[User guide](docs/manual/en/README.md):** every feature, step by step, with screenshots.
+**[User guide](docs/manual/en/README.md):** every feature, step by step, with screenshots.
 
 ## Meet the pets
 
@@ -152,6 +207,14 @@ dotnet test Claupet.Tests                          # tests (on Windows)
 python herramientas/empaquetar.py                  # self-contained packages in paquetes/
 ```
 
+The screenshots in this README are drawn from the app with sample data, in English and Spanish. To take them again
+after a design change:
+
+```powershell
+$env:CLAUPET_README_SHOTS = "$PWD\docs\capturas\readme"
+dotnet test Claupet.Tests --filter CapturasReadme
+```
+
 ### Project layout
 
 ```text
@@ -189,7 +252,7 @@ Useful flags while developing: `--preview` opens a second window, `--pet <chibi|
 shows that pet just for that run, `--dump` prints a full usage check and `--ask "<text>"` asks
 the pet from the console. The full technical notes (in Spanish) are in [DETALLES.md](DETALLES.md).
 
-If you like Claupet, consider giving it a ⭐ to help more people find it!
+If you like Claupet, consider giving it a star to help more people find it!
 
 ## License
 

@@ -77,6 +77,45 @@ static class Ui
         return button;
     }
 
+    /// <summary>El mismo color con otra opacidad (de 0 a 1); un pincel que no es de un color, tal cual.</summary>
+    public static IBrush Translucent(IBrush brush, double opacity) =>
+        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
+
+    /// <summary>
+    /// Un botón con texto en forma de píldora: el único de la Console; cada vista le pasa su medida. size: la letra;
+    /// height y padding: el alto y el margen a los lados; fade: la opacidad al pasar el mouse (null: no cambia).
+    /// </summary>
+    public static Border Pill(string text, IBrush background, IBrush foreground, Action onClick, double size = 13, double height = 32,
+        double padding = 14, double? fade = null)
+    {
+        var pill = Press(Text(text, size, foreground, FontWeight.SemiBold), onClick, fade is { } opacity ? (b, on) => b.Opacity = on ? opacity : 1 : null, text);
+        pill.Background = background;
+        pill.Height = height;
+        pill.Padding = new Thickness(padding, 0);
+        pill.CornerRadius = new CornerRadius(999);
+        return pill;
+    }
+
+    /// <summary>
+    /// Lo que se ve de un aviso breve (Canvas, Proyectos y el editor): una tarjeta redonda del tema con su ícono, si lo
+    /// tiene, el texto y, si hay una acción («Deshacer»), su botón. Cada vista decide dónde va, cuándo aparece y cuándo se va.
+    /// </summary>
+    public static Border ToastBody(Ink ink, string text, string? icon = null, (string Label, Action Run)? action = null)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        if (icon is not null) row.Children.Add(Icon(icon, ink.Secondary, 14));
+        var message = Text(text, 13, ink.Text);
+        message.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(message);
+        if (action is { } act)
+        {
+            var button = Pill(act.Label, ink.Pill, ink.Text, act.Run, height: 26, padding: 12);
+            button.Margin = new Thickness(2, 0, 0, 0);
+            row.Children.Add(button);
+        }
+        return new Card(ink, 999) { Child = row, Padding = action is null ? new Thickness(14, 7) : new Thickness(14, 4, 4, 4), MaxWidth = 520 };
+    }
+
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal, FontFamily? family = null) => new()
     {
         Text = text,

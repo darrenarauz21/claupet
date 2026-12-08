@@ -219,9 +219,9 @@ sealed partial class PlanPanel
         {
             Width = GraphNodeWidth,
             Height = GraphNodeHeight,
-            Background = Translucent(past ? _ink.Tertiary : _ink.Accent, 0.1),
+            Background = Ui.Translucent(past ? _ink.Tertiary : _ink.Accent, 0.1),
             CornerRadius = new CornerRadius(999),
-            BorderBrush = past ? _ink.Hairline : Translucent(_ink.Accent, 0.6),
+            BorderBrush = past ? _ink.Hairline : Ui.Translucent(_ink.Accent, 0.6),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(14, 0),
             Child = row,

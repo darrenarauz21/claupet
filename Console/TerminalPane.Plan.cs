@@ -175,8 +175,8 @@ sealed partial class TerminalPane
             for (var i = 0; i < views.Length; i++) buttonBorders[i].Child = Ui.Icon(views[i].Icon, i == index ? _ink.Text : _ink.Tertiary, 15, 1.8);
             var onJson = id == "json";
             var rawButton = Ui.Press(Ui.Icon(PlanJsonIcon, onJson ? _ink.Accent : _ink.Secondary, 15, 1.8), () => Select(onJson ? "resumen" : "json"),
-                (b, hover) => b.Background = onJson ? Translucent(_ink.Accent, 0.14) : hover ? _ink.Pill : Brushes.Transparent, L.T("Ver JSON"));
-            rawButton.Background = onJson ? Translucent(_ink.Accent, 0.14) : Brushes.Transparent;
+                (b, hover) => b.Background = onJson ? Ui.Translucent(_ink.Accent, 0.14) : hover ? _ink.Pill : Brushes.Transparent, L.T("Ver JSON"));
+            rawButton.Background = onJson ? Ui.Translucent(_ink.Accent, 0.14) : Brushes.Transparent;
             rawButton.CornerRadius = new CornerRadius(999);
             rawButton.Width = 30;
             rawButton.Height = 30;

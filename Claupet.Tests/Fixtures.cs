@@ -97,6 +97,22 @@ sealed class FakeHostApi : IExtensionHostApi
     sealed class Unsubscribe : IDisposable { public void Dispose() { } }
 }
 
+/// <summary>Las claves de las extensiones en memoria (se pierden al cerrar): para las pruebas, sin DPAPI.</summary>
+sealed class MemorySecretStore : ISecretStore
+{
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), string> _values = new();
+    public string? Get(string extensionId, string key) => _values.TryGetValue((extensionId, key), out var v) ? v : null;
+    public void Set(string extensionId, string key, string? value)
+    {
+        if (value is null) _values.TryRemove((extensionId, key), out _);
+        else _values[(extensionId, key)] = value;
+    }
+    public void Remove(string extensionId)
+    {
+        foreach (var k in _values.Keys.Where(k => k.Item1 == extensionId)) _values.TryRemove(k, out _);
+    }
+}
+
 /// <summary>Un administrador de extensiones sobre una carpeta temporal, con sus ajustes en memoria.</summary>
 sealed class ManagerFixture : IAsyncDisposable
 {

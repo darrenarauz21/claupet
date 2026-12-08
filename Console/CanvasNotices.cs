@@ -147,27 +147,16 @@ sealed class CanvasNotices : StackPanel
             Close();
             _open(id);
         }));
-        card = new Border
+        card = new Card(_ink)
         {
             Child = new StackPanel { Spacing = 12, Children = { top, buttons } },
             Padding = new Thickness(16, 14),
-            CornerRadius = new CornerRadius(14),
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
             BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 10 28 0 #40000000" : "0 10 28 0 #22000000"),
         };
         Ui.AutomationName(card, $"{title}. {detail}");
         return card;
     }
 
-    static Border Button(string text, IBrush background, IBrush foreground, Action onClick)
-    {
-        var button = Ui.Press(Ui.Text(text, 12.5, foreground, FontWeight.SemiBold), onClick, (b, on) => b.Opacity = on ? 0.88 : 1, text);
-        button.Background = background;
-        button.Height = 30;
-        button.Padding = new Thickness(12, 0);
-        button.CornerRadius = new CornerRadius(999);
-        return button;
-    }
+    static Border Button(string text, IBrush background, IBrush foreground, Action onClick) =>
+        Ui.Pill(text, background, foreground, onClick, 12.5, 30, 12, 0.88);
 }

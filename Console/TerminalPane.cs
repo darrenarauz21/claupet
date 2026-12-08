@@ -696,7 +696,7 @@ sealed partial class TerminalPane : Grid
         box.FontFamily = Mono;
         box.Foreground = _ink.Text;
         box.CaretBrush = _ink.Accent;
-        box.SelectionBrush = Translucent(_ink.Accent, 0.35);
+        box.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         box.VerticalContentAlignment = VerticalAlignment.Center;
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
                      "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
@@ -829,18 +829,9 @@ sealed partial class TerminalPane : Grid
 
     Border Round(string path, string name, Action onClick) => Ui.IconButton(_ink, path, name, onClick, 30, 14, 1.8);
 
-    Border Pill(string text, IBrush background, IBrush foreground, Action onClick)
-    {
-        var pill = Ui.Press(Ui.Text(text, 12.5, foreground, FontWeight.SemiBold), onClick, (b, on) => b.Opacity = on ? 0.86 : 1, text);
-        pill.Background = background;
-        pill.Height = 28;
-        pill.Padding = new Thickness(12, 0);
-        pill.CornerRadius = new CornerRadius(999);
-        return pill;
-    }
+    Border Pill(string text, IBrush background, IBrush foreground, Action onClick) =>
+        Ui.Pill(text, background, foreground, onClick, 12.5, 28, 12, 0.86);
 
-    static IBrush Translucent(IBrush brush, double opacity) =>
-        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
 }
 
 /// <summary>Lo último que se eligió en la sesión nueva de la Terminal (carpetas recientes, cuenta, modelo, esfuerzo, permisos).</summary>

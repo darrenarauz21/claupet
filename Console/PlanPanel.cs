@@ -105,7 +105,7 @@ sealed partial class PlanPanel(Ink ink)
                 Width = 30,
                 Height = 30,
                 CornerRadius = new CornerRadius(999),
-                Background = Translucent(tint, 0.15),
+                Background = Ui.Translucent(tint, 0.15),
                 Child = Ui.Icon(icon, tint, 15, 1.8),
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -282,7 +282,7 @@ sealed partial class PlanPanel(Ink ink)
         {
             Background = _ink.Surface,
             CornerRadius = new CornerRadius(10),
-            BorderBrush = late ? Translucent(_ink.Danger, 0.7) : _ink.Hairline,
+            BorderBrush = late ? Ui.Translucent(_ink.Danger, 0.7) : _ink.Hairline,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12, 9, task.Editor is null ? 10 : 32, 10),
             Child = stack,
@@ -357,7 +357,7 @@ sealed partial class PlanPanel(Ink ink)
         {
             var day = from.AddDays(i);
             if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-                Place(canvas, new Border { Width = PlanDay, Height = height - PlanHeader, Background = Translucent(_ink.Track, 0.45) }, X(day), PlanHeader);
+                Place(canvas, new Border { Width = PlanDay, Height = height - PlanHeader, Background = Ui.Translucent(_ink.Track, 0.45) }, X(day), PlanHeader);
             if (day.DayOfWeek == DayOfWeek.Monday || i == 0)
             {
                 // La fecha no va donde está la marca de «hoy» (se taparían).
@@ -411,7 +411,7 @@ sealed partial class PlanPanel(Ink ink)
                     Width = width,
                     Height = PlanRow - 12,
                     CornerRadius = new CornerRadius(6),
-                    Background = Translucent(tone, task.State == PlanState.Blocked ? 0.15 : 0.24),
+                    Background = Ui.Translucent(tone, task.State == PlanState.Blocked ? 0.15 : 0.24),
                     BorderBrush = late ? _ink.Danger : task.State == PlanState.Blocked ? _ink.Warn : Brushes.Transparent,
                     BorderThickness = new Thickness(late || task.State == PlanState.Blocked ? 1.5 : 0),
                     ClipToBounds = true,
@@ -580,7 +580,7 @@ sealed partial class PlanPanel(Ink ink)
             CornerRadius = new CornerRadius(radius),
             BorderBrush = tint,
             BorderThickness = new Thickness(1.5),
-            Background = Translucent(tint, 0.12),
+            Background = Ui.Translucent(tint, 0.12),
             IsHitTestVisible = false,
         };
         if (Moving) ring.Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(700) }];
@@ -702,9 +702,6 @@ sealed partial class PlanPanel(Ink ink)
 
 
     internal IBrush Added => _ink.Dark ? new SolidColorBrush(Color.FromRgb(0xA8, 0xC7, 0xA0)) : new SolidColorBrush(Color.FromRgb(0x3F, 0x6B, 0x3A));
-
-    internal static IBrush Translucent(IBrush brush, double opacity) =>
-        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
 
     /// <summary>Repite una animación mientras el control está en pantalla.</summary>
     static void Loop(Control control, Animation animation)

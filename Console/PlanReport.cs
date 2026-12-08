@@ -521,7 +521,7 @@ sealed class PlanReport
                 Height = 11,
                 CornerRadius = new CornerRadius(3),
                 ClipToBounds = true,
-                Background = PlanPanel.Translucent(tint, 0.24),
+                Background = Ui.Translucent(tint, 0.24),
                 BorderBrush = late ? _ink.Danger : Brushes.Transparent,
                 BorderThickness = new Thickness(late ? 1 : 0),
                 Child = fill,
@@ -587,7 +587,7 @@ sealed class PlanReport
             Children =
             {
                 Entry(Sample(_ink.Secondary, null), L.T("Avance")),
-                Entry(Sample(PlanPanel.Translucent(_ink.Secondary, 0.24), null), L.T("Pendiente")),
+                Entry(Sample(Ui.Translucent(_ink.Secondary, 0.24), null), L.T("Pendiente")),
                 Entry(Sample(null, _ink.Danger), L.T("Atrasada")),
                 Entry(new Border { Width = 8, Height = 8, Background = _ink.Accent, RenderTransform = new RotateTransform(45), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0) }, L.T("Hito")),
                 Entry(new Border { Width = 1.5, Height = 11, Background = _ink.Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0) }, L.T("Hoy")),

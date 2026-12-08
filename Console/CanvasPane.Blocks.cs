@@ -335,12 +335,8 @@ sealed partial class CanvasPane
     {
         if (PlanPanel.TryParse(json) is not { } plan) return null;
         var panel = new PlanPanel(_ink);
-        return new Border
+        return new Card(_ink, 12)
         {
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
             ClipToBounds = true,
             MaxHeight = 560,
             Child = view switch { "board" => panel.Board(plan), "timeline" => panel.Timeline(plan), "graph" => panel.Graph(plan), _ => panel.Summary(plan) },
@@ -1014,12 +1010,8 @@ sealed partial class CanvasPane
     }
 
     /// <summary>Una píldora flotante (las herramientas, la línea de versiones, el aviso de versión anterior).</summary>
-    Border Floating(Control child, Thickness padding) => new()
+    Border Floating(Control child, Thickness padding) => new Card(_ink, 999)
     {
-        Background = _ink.Raised,
-        BorderBrush = _ink.Hairline,
-        BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(999),
         Padding = padding,
         BoxShadow = Shadow(),
         Child = child,

@@ -440,7 +440,7 @@ sealed partial class TerminalPane
         else buttons.Children.Add(RunButton("×", () => { _runsDismissed.Add(run.Id); DrawRuns(); }));
         Grid.SetColumn(buttons, 2);
         grid.Children.Add(buttons);
-        return new Border { Background = _ink.Raised, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 6), Child = grid };
+        return new Card(_ink, 10) { Padding = new Thickness(10, 6), Child = grid };
     }
 
     Control RunButton(string label, Action action)
