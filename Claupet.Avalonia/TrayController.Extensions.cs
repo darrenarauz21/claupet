@@ -514,7 +514,7 @@ sealed partial class TrayController : IExtensionsHost
                 var owner = new Avalonia.Controls.Window
                 {
                     Width = 1, Height = 1, Opacity = 0, ShowInTaskbar = false, Topmost = true, CanResize = false,
-                    SystemDecorations = Avalonia.Controls.SystemDecorations.None,
+                    WindowDecorations = Avalonia.Controls.WindowDecorations.None,
                     WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.CenterScreen,
                 };
                 owner.Show();

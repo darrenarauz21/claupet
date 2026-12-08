@@ -516,7 +516,7 @@ sealed partial class TerminalPane
         if (_historySearch?.Parent is Panel { Parent: { } holder } kept && holder == _sideBody && _historyRows?.Parent == _sideBody)
             return (kept, _historyRows);
         _sideBody.Children.Clear();
-        var box = _historySearch = new TextBox { Text = _historyQuery, Watermark = L.T("Buscar en el historial"), MinHeight = 0 };
+        var box = _historySearch = new TextBox { Text = _historyQuery, PlaceholderText = L.T("Buscar en el historial"), MinHeight = 0 };
         Plain(box);
         box.FontFamily = Ink.Sans;
         box.FontSize = 12.5;

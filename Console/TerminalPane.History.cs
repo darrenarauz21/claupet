@@ -303,7 +303,7 @@ sealed partial class TerminalPane
             if (await clipboard.TryGetBitmapAsync() is { } bitmap)
             {
                 using var png = new MemoryStream();
-                bitmap.Save(png);
+                bitmap.Save(png, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
                 bitmap.Dispose();
                 return new AgentImage("image/png", Convert.ToBase64String(png.ToArray()));
             }

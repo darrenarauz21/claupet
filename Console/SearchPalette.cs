@@ -184,7 +184,7 @@ sealed class SearchPalette : Border
 
     void Paint(string placeholder)
     {
-        _query.Watermark = placeholder;
+        _query.PlaceholderText = placeholder;
         _query.FontSize = 15;
         _query.FontFamily = Ink.Sans;
         _query.Foreground = _ink.Text;

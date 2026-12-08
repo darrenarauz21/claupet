@@ -109,7 +109,7 @@ public class CanvasDeskTests
         Assert.Contains("Más grande", texts);
         Assert.Contains("h1 Hola", texts);
         Assert.DoesNotContain(texts, t => t?.StartsWith("[Claupet Canvas]") == true);
-        if (Environment.GetEnvironmentVariable("CLAUPET_DESK_SHOT") is { Length: > 0 } shot) window.CaptureRenderedFrame()?.Save(shot);
+        if (Environment.GetEnvironmentVariable("CLAUPET_DESK_SHOT") is { Length: > 0 } shot) window.CaptureRenderedFrame()?.Save(shot, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
 
         pane.LeaveMesa();
         Headless.Frame(window);

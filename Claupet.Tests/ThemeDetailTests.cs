@@ -235,7 +235,7 @@ public sealed class ThemeDetailTests
             try
             {
                 using var png = new MemoryStream();
-                window.CaptureRenderedFrame()!.Save(png);
+                window.CaptureRenderedFrame()!.Save(png, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
                 png.Position = 0;
                 using var frame = SKBitmap.Decode(png);
                 for (var y = 0; y < frame.Height; y += 2)

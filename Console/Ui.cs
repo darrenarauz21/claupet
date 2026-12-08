@@ -220,7 +220,7 @@ static class Ui
         using var bmp = new RenderTargetBitmap(new PixelSize(64, 64), new Vector(96, 96));
         using (var dc = bmp.CreateDrawingContext()) PaintLogo(dc, new Rect(0, 0, 64, 64));
         var stream = new MemoryStream();
-        bmp.Save(stream);
+        bmp.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         return new WindowIcon(stream);
     }

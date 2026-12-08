@@ -47,7 +47,7 @@ public class CanvasPaneTests
         Assert.Contains(Texts(window), t => t == "X");
 
         if (Environment.GetEnvironmentVariable("CLAUPET_CANVAS_SHOT") is { Length: > 0 } shot)
-            window.CaptureRenderedFrame()?.Save(shot);
+            window.CaptureRenderedFrame()?.Save(shot, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         pane.Close();
         window.Close();
         Dispatcher.UIThread.RunJobs();

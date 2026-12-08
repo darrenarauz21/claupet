@@ -5,6 +5,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
@@ -207,7 +208,7 @@ sealed partial class CanvasPane
         var stack = new StackPanel { Spacing = 10, Width = 320 };
         var box = new TextBox
         {
-            Watermark = section is null ? L.T("¿Qué hago en este canvas?") : L.T("¿Qué cambio?"),
+            PlaceholderText = section is null ? L.T("¿Qué hago en este canvas?") : L.T("¿Qué cambio?"),
             BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 13.5, VerticalContentAlignment = VerticalAlignment.Center,
         };
         Plain(box);
@@ -279,7 +280,7 @@ sealed partial class CanvasPane
         }
         Draw();
         stack.Children.Add(messages);
-        var box = new TextBox { Watermark = L.T("Comentar…"), BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 13, VerticalContentAlignment = VerticalAlignment.Center };
+        var box = new TextBox { PlaceholderText = L.T("Comentar…"), BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 13, VerticalContentAlignment = VerticalAlignment.Center };
         Plain(box);
         void Send()
         {
@@ -475,7 +476,7 @@ sealed partial class CanvasPane
         }
 
         var stack = new StackPanel { Width = 480 };
-        var query = new TextBox { Watermark = L.T("Buscar o insertar…"), BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 15, VerticalContentAlignment = VerticalAlignment.Center };
+        var query = new TextBox { PlaceholderText = L.T("Buscar o insertar…"), BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 15, VerticalContentAlignment = VerticalAlignment.Center };
         Plain(query);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(10, 6, 10, 8) };
         var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17);

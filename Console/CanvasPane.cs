@@ -6,6 +6,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -447,7 +448,7 @@ sealed partial class CanvasPane : Grid
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
-            Watermark = section.Kind switch
+            PlaceholderText = section.Kind switch
             {
                 CanvasKinds.Markdown => L.T("Escriba…"),
                 CanvasKinds.Image => "https://… · C:\\… · data:image/…",
@@ -500,7 +501,7 @@ sealed partial class CanvasPane : Grid
         for (Visual? v = visual; v is not null; v = v.GetVisualParent())
             if (v is Control { Tag: string tag } && tag == "blk:" + sectionId) return true;
         // Lo que está en una ventana emergente (un menú) no cuenta como «afuera».
-        return visual.GetVisualRoot() is PopupRoot;
+        return TopLevel.GetTopLevel(visual) is PopupRoot;
     }
 
     /// <summary>Un plan de partida: una etapa y dos tareas, para ver el resumen, el tablero y el cronograma de una vez.</summary>
@@ -831,7 +832,7 @@ sealed partial class CanvasPane : Grid
         _listState = state;
         _listView.Children.Clear();
         _agoLabels.Clear();
-        _search.Watermark = L.T("Buscar");
+        _search.PlaceholderText = L.T("Buscar");
         Plain(_search);
         _search.Background = _ink.Pill;
         _search.BorderThickness = new Thickness(0);

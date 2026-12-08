@@ -200,7 +200,7 @@ sealed class SpecialistsPane : Panel
     void RenderSearch()
     {
         if (_listView.Children.Count > 1) _listView.Children.RemoveAt(0);
-        _search.Watermark = L.T("Buscar");
+        _search.PlaceholderText = L.T("Buscar");
         Paint(_search, _ink.Pill, _ink.Text, framed: false);
         _search.Resources["TextControlBackgroundFocused"] = _ink.Raised;
         _search.Resources["TextControlBorderBrushFocused"] = _ink.Accent;
@@ -435,7 +435,7 @@ sealed class SpecialistsPane : Panel
             MaxHeight = 340,
             MaxLength = Specialist.MaxInstructions,
             IsReadOnly = ro,
-            Watermark = L.T("Cómo trabaja, qué cuida, qué evita…"),
+            PlaceholderText = L.T("Cómo trabaja, qué cuida, qué evita…"),
             FontFamily = Ink.Sans,
             FontSize = 14,
             Padding = new Thickness(14, 12),
@@ -810,7 +810,7 @@ sealed class SpecialistsPane : Panel
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
             timer.Tick += (_, _) =>
             {
-                if (avatar.GetVisualRoot() is null) { timer.Stop(); return; }
+                if (!avatar.IsAttachedToVisualTree()) { timer.Stop(); return; }
                 avatar.RenderTransform = TransformOperations.Parse(up ? "translateY(-5px)" : "translateY(0px)");
                 up = !up;
             };
@@ -860,7 +860,7 @@ sealed class SpecialistsPane : Panel
         var box = new TextBox
         {
             Text = value,
-            Watermark = hint,
+            PlaceholderText = hint,
             FontSize = size,
             FontFamily = family,
             FontWeight = weight,
@@ -886,7 +886,7 @@ sealed class SpecialistsPane : Panel
         }
         box.KeyDown += (_, e) =>
         {
-            if (e.Key is Key.Enter or Key.Escape) TopLevel.GetTopLevel(box)?.FocusManager?.ClearFocus();
+            if (e.Key is Key.Enter or Key.Escape) TopLevel.GetTopLevel(box)?.FocusManager?.Focus(null);
         };
         return box;
     }

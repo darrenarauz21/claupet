@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -167,7 +168,7 @@ sealed partial class TerminalPane
         Plain(_input);
         _input.FontFamily = Ink.Sans;
         _input.FontSize = 13.5;
-        _input.Watermark = L.T("Escriba a {0}…", AgentKinds.Label(agent.Options.Kind));
+        _input.PlaceholderText = L.T("Escriba a {0}…", AgentKinds.Label(agent.Options.Kind));
         _input.VerticalAlignment = VerticalAlignment.Center;
         _input.Margin = new Thickness(8, 0, 4, 0);
         Ui.AutomationName(_input, L.T("Mensaje para {0}", AgentKinds.Label(agent.Options.Kind)));
@@ -485,7 +486,7 @@ sealed partial class TerminalPane
 
             if (choices.Count > ModelSearchFrom)
             {
-                var box = new TextBox { Watermark = L.T("Buscar modelo"), MinHeight = 0 };
+                var box = new TextBox { PlaceholderText = L.T("Buscar modelo"), MinHeight = 0 };
                 Plain(box);
                 box.FontFamily = Ink.Sans;
                 box.FontSize = 12.5;
@@ -1184,7 +1185,7 @@ sealed partial class TerminalPane
             Plain(other);
             other.FontFamily = Ink.Sans;
             other.FontSize = 12.5;
-            other.Watermark = L.T("Otra respuesta…");
+            other.PlaceholderText = L.T("Otra respuesta…");
             Ui.AutomationName(other, L.T("Otra respuesta…"));
             foreach (var (label, description) in q.Options)
             {

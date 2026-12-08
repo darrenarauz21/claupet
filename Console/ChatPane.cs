@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -552,7 +553,7 @@ sealed class ChatPane : Grid
         _input.Foreground = _ink.Text;
         _input.CaretBrush = _ink.Text;
         _input.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
-        _input.Watermark = L.T("Escríbale a Claupet");
+        _input.PlaceholderText = L.T("Escríbale a Claupet");
         Ui.AutomationName(_input, L.T("Mensaje para Claupet"));
         // Sin el marco ni los fondos de Fluent: el cuadro es la tarjeta de abajo.
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",

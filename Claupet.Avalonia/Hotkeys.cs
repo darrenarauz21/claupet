@@ -314,7 +314,7 @@ sealed class KeyRecorderWindow : Window
         _talk = talk;
         _title = title;
         _proc = Callback;
-        SystemDecorations = SystemDecorations.BorderOnly;
+        WindowDecorations = WindowDecorations.BorderOnly;
         CanResize = false;
         ShowInTaskbar = false;
         Topmost = true;

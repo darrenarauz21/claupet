@@ -723,7 +723,7 @@ sealed class ProjectsPane : Panel
 
     TextBox Input(string hint, double size)
     {
-        var box = new TextBox { Watermark = hint, FontSize = size, FontFamily = Ink.Sans, Foreground = _ink.Text, CaretBrush = _ink.Accent, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Center, SelectionBrush = Ui.Translucent(_ink.Accent, 0.35) };
+        var box = new TextBox { PlaceholderText = hint, FontSize = size, FontFamily = Ink.Sans, Foreground = _ink.Text, CaretBrush = _ink.Accent, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Center, SelectionBrush = Ui.Translucent(_ink.Accent, 0.35) };
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
             box.Resources[key] = Brushes.Transparent;
         box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
