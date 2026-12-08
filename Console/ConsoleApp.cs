@@ -30,7 +30,7 @@ static class ConsoleApp
     /// línea). Una tubería con nombre, porque los eventos con nombre solo existen en Windows. La copia de prueba tiene
     /// la suya (PreviewSuffix).
     /// </summary>
-    static string WakePipe => "Claupet.ConsoleWake." + Environment.UserName + (_preview ? PreviewSuffix : "");
+    static string WakePipe => "Claupet.ConsoleWake." + Environment.UserName + ConsoleLink.Instance + (_preview ? PreviewSuffix : "");
 
     /// <summary>
     /// Una copia de prueba (--preview) es una sola ventana aparte: con su propio candado y su propia tubería se abre al
@@ -75,7 +75,7 @@ static class ConsoleApp
             return 0;
         }
         _ = Task.Run(ListenAsync);
-        StartTrayIfClosed(args.Contains(PreviewFlag));
+        if (!ConsoleLink.Trial) StartTrayIfClosed(args.Contains(PreviewFlag));
 
         return AppBuilder.Configure<ConsoleApplication>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
     }

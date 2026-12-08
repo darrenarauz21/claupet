@@ -78,7 +78,6 @@ sealed partial class ConsoleWindow : Window
     bool _canvasFiles = true;
     /// <summary>Cómo estaba la lista de canvas antes de abrir la mesa de diseño.</summary>
     bool _canvasFilesBeforeMesa = true;
-    readonly StackPanel _fileList = new() { Spacing = 2 };
     /// <summary>El borde de la lista de la Terminal, que se arrastra para ensancharla (la Terminal recuerda la medida).</summary>
     readonly Border _grip = new()
     {
@@ -90,7 +89,7 @@ sealed partial class ConsoleWindow : Window
         ZIndex = 1,
         Child = new Border { Width = 2, CornerRadius = new CornerRadius(1), HorizontalAlignment = HorizontalAlignment.Center, Opacity = 0 },
     };
-    /// <summary>La lista de archivos del editor, a la izquierda (se muestra con el botón de la cabecera del editor).</summary>
+    /// <summary>El panel de archivos del editor, a la izquierda (Ctrl+B o el botón de la cabecera del editor; se recuerda).</summary>
     bool _editorFiles;
     /// <summary>Ya se preguntó por los cambios sin guardar: ahora sí se cierra.</summary>
     bool _closing;
@@ -219,12 +218,25 @@ sealed partial class ConsoleWindow : Window
         _canvas.Offered += _canvasNotices.Offer;
         _chat.Request += OnChatRequest;
         _chat.FileLinkOpened += OpenChatFile;
+        _editorFiles = _editor.Files.Visible;
+        // Los proyectos que ofrece el panel: los de la Terminal.
+        _editor.Files.Projects = () => TerminalProjects.Load().Folders;
         _editor.FilesToggled += () =>
         {
-            _editorFiles = !_editorFiles;
+            _editor.Files.Visible = _editorFiles = !_editorFiles;
             Render(rebuild: true);
         };
-        _editor.DocsChanged += () => { if (_mode == Mode.Editor && _editorFiles) RenderFileList(); };
+        _editor.FilesShown += search =>
+        {
+            if (!_editorFiles)
+            {
+                _editor.Files.Visible = _editorFiles = true;
+                Render(rebuild: true);
+            }
+            if (search) _editor.Files.ShowSearch(text: _editor.SelectedWord());
+            else _editor.Files.ShowFiles();
+        };
+        _editor.Files.HeaderChanged += () => { if (_mode == Mode.Editor && _editorFiles) _asideTop.Child = _editor.Files.Header(); };
         _terminal.TabsChanged += () => { if (_mode == Mode.Terminal) _asideTop.Child = _terminal.Header(); };
         _terminal.ListChanged += () => { if (_mode == Mode.Terminal) Render(rebuild: true); };
         // Ctrl+Shift+K busca en toda la Console, desde cualquier sección; Ctrl+K, en Ajustes (en Canvas y en Proyectos, en
@@ -524,7 +536,7 @@ sealed partial class ConsoleWindow : Window
             {
                 Mode.Chat => 250,
                 Mode.Terminal => _terminal.ListWidth,
-                Mode.Editor => _editorFiles ? 250 : 0,
+                Mode.Editor => _editorFiles ? EditorFiles.Width : 0,
                 Mode.Canvas => _canvasFiles ? 260 : 0,
                 Mode.Projects => _projectsList ? 264 : 0,
                 Mode.Specialists => 272,
@@ -534,8 +546,8 @@ sealed partial class ConsoleWindow : Window
             _aside.IsVisible = _body.ColumnDefinitions[1].Width.Value > 0;
             _grip.IsVisible = _mode == Mode.Terminal && _terminal.ListWidth > TerminalProjects.MinWidth - 1;
             ((Border)_grip.Child!).Background = _ink.Accent;
-            _asideTop.Child = _mode switch { Mode.Chat => ChatsHeader(), Mode.Terminal => _terminal.Header(), Mode.Editor => FilesHeader(), Mode.Canvas => CanvasHeader(), Mode.Projects => ProjectsHeader(), Mode.Specialists => SpecialistsHeader(), _ => _heading };
-            _asideScroll.Content = _mode switch { Mode.Chat => _chatList, Mode.Terminal => _terminal.List, Mode.Editor => _fileList, Mode.Canvas => _canvasList, Mode.Projects => _projects.List, Mode.Specialists => _specialists.List, _ => _sections };
+            _asideTop.Child = _mode switch { Mode.Chat => ChatsHeader(), Mode.Terminal => _terminal.Header(), Mode.Editor => _editor.Files.Header(), Mode.Canvas => CanvasHeader(), Mode.Projects => ProjectsHeader(), Mode.Specialists => SpecialistsHeader(), _ => _heading };
+            _asideScroll.Content = _mode switch { Mode.Chat => _chatList, Mode.Terminal => _terminal.List, Mode.Editor => _editor.Files.Body, Mode.Canvas => _canvasList, Mode.Projects => _projects.List, Mode.Specialists => _specialists.List, _ => _sections };
         }
         _heading.Text = L.T("Ajustes");
         _heading.Foreground = _ink.Text;
@@ -549,7 +561,6 @@ sealed partial class ConsoleWindow : Window
         }
         if (_mode == Mode.Editor)
         {
-            if (_editorFiles) RenderFileList();
             if (_main.Child != _editor) _main.Child = _editor;
             return;
         }
@@ -793,10 +804,7 @@ sealed partial class ConsoleWindow : Window
         if (mode == Mode.Terminal) _terminal.FocusInput();
     }
 
-    // ── Archivos del editor ─────────────────────────────────────────────────────────────────
-
-    /// <summary>«Archivos» y el botón de uno nuevo, como «Chats».</summary>
-    Control FilesHeader() => ListHeader(L.T("Archivos"), _editor.New, L.T("Texto nuevo"));
+    // ── Cabeceras de las listas ─────────────────────────────────────────────────────────────
 
     /// <summary>«Canvas» y el botón de uno nuevo.</summary>
     Control CanvasHeader() => ListHeader("Canvas", _canvas.New, L.T("Canvas nuevo"));
@@ -859,30 +867,6 @@ sealed partial class ConsoleWindow : Window
         Grid.SetColumn(button, 1);
         bar.Children.Add(button);
         return bar;
-    }
-
-    /// <summary>Los abiertos (el actual marcado, con su punto si tiene cambios) y, debajo, los recientes.</summary>
-    void RenderFileList()
-    {
-        _fileList.Children.Clear();
-        void Caption(string text) => _fileList.Children.Add(new TextBlock
-        {
-            Text = text,
-            FontFamily = Ink.Sans,
-            FontSize = 12,
-            FontWeight = FontWeight.Medium,
-            Foreground = _ink.Tertiary,
-            Margin = new Thickness(10, 14, 10, 4),
-        });
-        if (_editor.Docs.Count > 0) Caption(L.T("Abiertos"));
-        foreach (var doc in _editor.Docs)
-        {
-            var open = doc;
-            _fileList.Children.Add(_editor.FileRow(doc.Path ?? doc.Title, () => _editor.Select(open), doc == _editor.Current, doc.Dirty));
-        }
-        var recents = _editor.Recents.Where(p => File.Exists(p) && _editor.Docs.All(d => !string.Equals(d.Path, p, StringComparison.OrdinalIgnoreCase))).Take(10).ToList();
-        if (recents.Count > 0) Caption(L.T("Recientes"));
-        foreach (var path in recents) _fileList.Children.Add(_editor.FileRow(path, () => _editor.Open(path)));
     }
 
     // ── Chats ───────────────────────────────────────────────────────────────────────────────

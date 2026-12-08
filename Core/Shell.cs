@@ -15,4 +15,18 @@ static class Shell
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { ErrorLog.Write(ex); }
     }
+
+    /// <summary>Muestra el archivo o la carpeta en el Explorador de Windows o en el Finder, marcado; en Linux abre su carpeta.</summary>
+    public static void Reveal(string path)
+    {
+        try
+        {
+            // explorer.exe quiere «/select,"ruta"» en un solo argumento, tal cual.
+            var start = OperatingSystem.IsWindows() ? new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = false }
+                : OperatingSystem.IsMacOS() ? new ProcessStartInfo("open") { ArgumentList = { "-R", path }, UseShellExecute = false }
+                : new ProcessStartInfo("xdg-open") { ArgumentList = { Directory.Exists(path) ? path : Path.GetDirectoryName(path) ?? path }, UseShellExecute = false };
+            Process.Start(start)?.Dispose();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { ErrorLog.Write(ex); }
+    }
 }

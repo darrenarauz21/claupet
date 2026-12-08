@@ -69,6 +69,18 @@ sealed partial class EditorPane
     {
         _status.IsVisible = _current is not null;
         if (_current is not { } doc) return;
+        foreach (var item in new[] { _indent, _encoding, _newLine, _language, _zoomLabel })
+            if (item.Parent is Visual box) box.IsVisible = !doc.Image;
+        if (doc.Image)
+        {
+            // Una imagen: el tipo, el tamaño en píxeles y lo que pesa.
+            _selectionItem.IsVisible = false;
+            var parts = new List<string> { System.IO.Path.GetExtension(doc.Path ?? "").TrimStart('.').ToUpperInvariant() };
+            if (doc.Pixels is { } px) parts.Add($"{px.Width} × {px.Height} px");
+            if (doc.Disk is { } disk) parts.Add(Bytes(disk.Length));
+            _position.Text = string.Join(" · ", parts);
+            return;
+        }
         var caret = _editor.TextArea.Caret;
         _position.Text = L.T("Lín {0}, col {1}", caret.Line, caret.Column);
         var selection = _editor.TextArea.Selection;
