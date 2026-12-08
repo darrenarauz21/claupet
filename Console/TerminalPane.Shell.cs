@@ -17,7 +17,6 @@ sealed partial class TerminalPane
 {
     /// <summary>Cuántas líneas de la salida se ven en un bloque antes de «… N líneas más».</summary>
     const int ShellPreview = 30;
-    const string CopyIcon = "M9,9 H18 A1,1 0 0 1 19,10 V19 A1,1 0 0 1 18,20 H9 A1,1 0 0 1 8,19 V10 A1,1 0 0 1 9,9 Z M5,15 V5 A1,1 0 0 1 6,4 H15";
     const string RepeatIcon = "M4,12 A8,8 0 1 0 6.4,6.3 M4,3.5 V8 H8.5";
 
     /// <summary>La pantalla completa del shell elegido, mientras un programa la usa (vim, less, claude…).</summary>
@@ -140,7 +139,7 @@ sealed partial class TerminalPane
         where.Children.Add(Ui.Text(tab.Project, 14, _ink.Text, FontWeight.SemiBold));
         if (tab.Branch is { } branch)
         {
-            where.Children.Add(Icon(BranchIcon, _ink.Tertiary, 12, 1.8));
+            where.Children.Add(Ui.Icon(BranchIcon, _ink.Tertiary, 12, 1.8));
             var name = Ui.Text(branch, 12.5, _ink.Secondary, family: Mono);
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.MaxWidth = 220;
@@ -154,10 +153,10 @@ sealed partial class TerminalPane
         _shellStatus.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(_shellStatus, 1);
         bar.Children.Add(_shellStatus);
-        _shellInterrupt = Round(StopIcon, L.T("Interrumpir (Ctrl+C)"), shell.Interrupt);
+        _shellInterrupt = Round(Icons.Stop, L.T("Interrumpir (Ctrl+C)"), shell.Interrupt);
         Grid.SetColumn(_shellInterrupt, 2);
         bar.Children.Add(_shellInterrupt);
-        var close = Round(CloseIcon, L.T("Cerrar la sesión"), () => RequestClose(tab));
+        var close = Round(Icons.Cross, L.T("Cerrar la sesión"), () => RequestClose(tab));
         close.Margin = new Thickness(2, 0, 0, 0);
         Grid.SetColumn(close, 3);
         bar.Children.Add(close);
@@ -242,7 +241,7 @@ sealed partial class TerminalPane
         line.Children.Add(prompt);
         Grid.SetColumn(_input, 1);
         line.Children.Add(_input);
-        var send = Ui.Press(Icon(SendIcon, Ink.On(_ink.Accent), 15, 2.2), () => SubmitShell(shell), null, L.T("Ejecutar"));
+        var send = Ui.Press(Ui.Icon(Icons.Send, Ink.On(_ink.Accent), 15, 2.2), () => SubmitShell(shell), null, L.T("Ejecutar"));
         send.Width = 30;
         send.Height = 30;
         send.CornerRadius = new CornerRadius(999);
@@ -445,7 +444,7 @@ sealed partial class TerminalPane
 
         // Copiar y Repetir, con íconos, aparecen al pasar el cursor (sin mover nada: ya ocupan su lugar).
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(8, -4, 0, -4), Opacity = 0, VerticalAlignment = VerticalAlignment.Top };
-        actions.Children.Add(Tool(CopyIcon, L.T("Copiar"), () => Copy(block)));
+        actions.Children.Add(Tool(Icons.CopyText, L.T("Copiar"), () => Copy(block)));
         if (!block.Running) actions.Children.Add(Tool(RepeatIcon, L.T("Repetir"), () => Repeat(block)));
         Grid.SetColumn(actions, 2);
         head.Children.Add(actions);
@@ -503,13 +502,13 @@ sealed partial class TerminalPane
         }
         if (code == 0)
         {
-            var ok = Icon(CheckIcon, Added, 13, 2.2);
+            var ok = Ui.Icon(Icons.Check, Added, 13, 2.2);
             ToolTip.SetTip(ok, L.T("Terminó bien (código 0)"));
             row.Children.Add(ok);
             return row;
         }
         var failed = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        failed.Children.Add(Icon(CrossIcon, _ink.Danger, 11, 2.4));
+        failed.Children.Add(Ui.Icon(Icons.Cross, _ink.Danger, 11, 2.4));
         failed.Children.Add(Ui.Text(code.ToString(), 11.5, _ink.Danger, FontWeight.SemiBold, Mono));
         var badge = new Border
         {
@@ -571,15 +570,7 @@ sealed partial class TerminalPane
 
 
     /// <summary>Un botón chico con ícono, para las acciones de un bloque (se resalta sobre el fondo del bloque).</summary>
-    Border Tool(string path, string name, Action onClick)
-    {
-        var button = Ui.Press(Icon(path, _ink.Secondary, 13, 1.8), onClick, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, name);
-        button.Width = 26;
-        button.Height = 26;
-        button.CornerRadius = new CornerRadius(999);
-        ToolTip.SetTip(button, name);
-        return button;
-    }
+    Border Tool(string path, string name, Action onClick) => Ui.IconButton(_ink, path, name, onClick, 26, 13, 1.8, hover: _ink.Track);
 
     /// <summary>Copia la salida; si no tuvo, el comando.</summary>
     void Copy(ShellBlock block)

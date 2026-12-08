@@ -119,7 +119,7 @@ sealed partial class TerminalPane
         }
         PaintPlace();
         var placeRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var placeIcon = Icon(FolderIcon, _ink.Accent, 16, 1.8);
+        var placeIcon = Ui.Icon(Icons.FileFolder, _ink.Accent, 16, 1.8);
         placeIcon.Margin = new Thickness(0, 0, 10, 0);
         placeRow.Children.Add(placeIcon);
         var placeText = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
@@ -142,7 +142,7 @@ sealed partial class TerminalPane
         // El worktree propio: solo con un agente o un especialista, y en un repositorio de git.
         var isolate = new StackPanel { Spacing = 0, Margin = new Thickness(4, 2, 4, 0) };
         var isolateRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(10, 4, 4, 0) };
-        var isolateIcon = Icon(BranchIcon, _ink.Tertiary, 14, 1.8);
+        var isolateIcon = Ui.Icon(BranchIcon, _ink.Tertiary, 14, 1.8);
         isolateIcon.Margin = new Thickness(0, 0, 10, 0);
         isolateRow.Children.Add(isolateIcon);
         var isolateName = Ui.Text(L.T("Worktree propio"), 13, _ink.Text);
@@ -235,7 +235,7 @@ sealed partial class TerminalPane
                 CornerRadius = new CornerRadius(7),
                 Background = Translucent(color, 0.15),
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Child = Icon(SpecialistsPane.Glyphs.TryGetValue(specialist.Glyph, out var glyph) ? glyph : SpecialistsPane.Icon, color, 12, 1.9),
+                Child = Ui.Icon(SpecialistsPane.Glyphs.TryGetValue(specialist.Glyph, out var glyph) ? glyph : SpecialistsPane.Icon, color, 12, 1.9),
             };
             row.Children.Add(face);
             var name = Ui.Text(specialist.Name, 13, _ink.Text);
@@ -393,7 +393,7 @@ sealed partial class TerminalPane
             choosing = true;
             var page = new StackPanel { Spacing = 1 };
             var backRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            backRow.Children.Add(Icon("M15,6 L9,12 L15,18", _ink.Secondary, 13, 2));
+            backRow.Children.Add(Ui.Icon("M15,6 L9,12 L15,18", _ink.Secondary, 13, 2));
             backRow.Children.Add(Ui.Text(L.T("Elegir proyecto"), 13, _ink.Text, FontWeight.SemiBold));
             var back = Ui.Press(backRow, ShowMain, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Volver"));
             back.Padding = new Thickness(10, 7);
@@ -408,8 +408,8 @@ sealed partial class TerminalPane
             }
             foreach (var folder in folders) page.Children.Add(ProjectRow(folder, string.Equals(folder, where, StringComparison.OrdinalIgnoreCase), () => Chosen(folder)));
             page.Children.Add(MenuRule());
-            page.Children.Add(BrowseRow(FolderIcon, L.T("Buscar una carpeta…"), () => Browse(file: false)));
-            page.Children.Add(BrowseRow(FileIcon, L.T("Buscar un archivo del proyecto…"), () => Browse(file: true)));
+            page.Children.Add(BrowseRow(Icons.FileFolder, L.T("Buscar una carpeta…"), () => Browse(file: false)));
+            page.Children.Add(BrowseRow(Icons.File, L.T("Buscar un archivo del proyecto…"), () => Browse(file: true)));
             scroller.Content = page;
             back.Focus();
         }
@@ -528,7 +528,7 @@ sealed partial class TerminalPane
         row.Children.Add(text);
         if (selected)
         {
-            var check = Icon(CheckIcon, _ink.Accent, 14, 2.2);
+            var check = Ui.Icon(Icons.Check, _ink.Accent, 14, 2.2);
             check.Margin = new Thickness(10, 0, 0, 0);
             Grid.SetColumn(check, 1);
             row.Children.Add(check);
@@ -543,7 +543,7 @@ sealed partial class TerminalPane
     Border BrowseRow(string icon, string text, Action onClick)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        row.Children.Add(Icon(icon, _ink.Secondary, 15, 1.8));
+        row.Children.Add(Ui.Icon(icon, _ink.Secondary, 15, 1.8));
         row.Children.Add(Ui.Text(text, 13, _ink.Text));
         var item = Ui.Press(row, onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, text);
         item.Height = 34;
@@ -634,7 +634,7 @@ sealed partial class TerminalPane
         about.TextAlignment = TextAlignment.Center;
         panel.Children.Add(about);
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-        content.Children.Add(Icon(PlusIcon, Ink.On(_ink.Accent), 13, 2.2));
+        content.Children.Add(Ui.Icon(Icons.Plus, Ink.On(_ink.Accent), 13, 2.2));
         content.Children.Add(Ui.Text(L.T("Nueva pestaña"), 13, Ink.On(_ink.Accent), FontWeight.SemiBold));
         Border? button = null;
         button = Ui.Press(content, () => ShowNew(null, button), (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Nueva pestaña"));

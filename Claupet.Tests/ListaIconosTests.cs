@@ -142,9 +142,12 @@ public sealed class ListaIconosTests
             Assert.Contains("✻", texts);                     // la recién abierta, sin título: la marca de su agente
             Assert.Equal(1, texts.Count(t => t == "!"));
 
-            // La abierta (la última que se agregó) lleva la barra de acento: una sola.
-            var bars = list.GetVisualDescendants().OfType<Border>().Where(b => b.Width == 3 && b.Height == 22).ToList();
-            Assert.Single(bars);
+            // La abierta (la última que se agregó) se marca con un fondo suave, sin franjas de color.
+            Assert.DoesNotContain(list.GetVisualDescendants().OfType<Border>(), b => b.Width == 3 && b.Height == 22);
+            var marked = list.GetVisualDescendants().OfType<Border>()
+                .Where(b => b.CornerRadius == new Avalonia.CornerRadius(10) && b.Background is Avalonia.Media.ISolidColorBrush { Color.A: > 0 })
+                .ToList();
+            Assert.Single(marked);
 
             // Plegar un proyecto desde su ficha: sus pestañas se van, y la ficha avisa que adentro hay una que le necesita.
             var chip = list.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "CU");

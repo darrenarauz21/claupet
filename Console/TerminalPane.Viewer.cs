@@ -20,7 +20,6 @@ using AvaloniaEdit.Highlighting;
 /// </summary>
 sealed partial class TerminalPane
 {
-    const string FileIcon = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M14,3 V8 H19";
     const string ImageFileIcon = "M5,4 H19 A1,1 0 0 1 20,5 V19 A1,1 0 0 1 19,20 H5 A1,1 0 0 1 4,19 V5 A1,1 0 0 1 5,4 Z M4,16 L9,11 L14,16 M13,15 L16,12 L20,16 M15.5,8.5 A1,1 0 1 0 15.51,8.5 Z";
     const string PinIcon = "M9,4 H15 M10,4 V10 L7,14 H17 L14,10 V4 M12,14 V20";
     const string ExternalIcon = "M14,4 H20 V10 M20,4 L11,13 M18,14 V19 A1,1 0 0 1 17,20 H5 A1,1 0 0 1 4,19 V7 A1,1 0 0 1 5,6 H10";
@@ -110,7 +109,7 @@ sealed partial class TerminalPane
         titles.Children.Add(name);
         titles.Children.Add(where);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto"), Height = 46, Background = Brushes.Transparent, Margin = new Thickness(12, 0, 8, 0) };
-        head.Children.Add(Icon(IsImage(preview.Path) ? ImageFileIcon : FileIcon, LinkBrush, 15, 1.7));
+        head.Children.Add(Ui.Icon(IsImage(preview.Path) ? ImageFileIcon : Icons.File, LinkBrush, 15, 1.7));
         Grid.SetColumn(titles, 1);
         head.Children.Add(titles);
         if (canDock)
@@ -123,14 +122,14 @@ sealed partial class TerminalPane
         {
             // Copiar todo el archivo de una vez; el ícono pasa a ✓ un momento para confirmar.
             Border? copy = null;
-            copy = Round(CopyIcon, L.T("Copiar el contenido"), () =>
+            copy = Round(Icons.CopyText, L.T("Copiar el contenido"), () =>
             {
                 string text;
                 try { text = File.ReadAllText(preview.Path); }
                 catch (Exception) { return; }
                 CopyToClipboard(text);
-                copy!.Child = Icon(CheckIcon, _ink.Accent, 14, 2);
-                DispatcherTimer.RunOnce(() => copy.Child = Icon(CopyIcon, _ink.Secondary, 14, 1.8), TimeSpan.FromSeconds(1.5));
+                copy!.Child = Ui.Icon(Icons.Check, _ink.Accent, 14, 2);
+                DispatcherTimer.RunOnce(() => copy.Child = Ui.Icon(Icons.CopyText, _ink.Secondary, 14, 1.8), TimeSpan.FromSeconds(1.5));
             });
             Grid.SetColumn(copy, 2);
             head.Children.Add(copy);
@@ -138,7 +137,7 @@ sealed partial class TerminalPane
         var external = Round(ExternalIcon, L.T("Abrir con el programa del sistema"), () => Shell.Open(preview.Path));
         Grid.SetColumn(external, 4);
         head.Children.Add(external);
-        var close = Round(CloseIcon, L.T("Cerrar (Esc)"), ClosePreview);
+        var close = Round(Icons.Cross, L.T("Cerrar (Esc)"), ClosePreview);
         Grid.SetColumn(close, 5);
         head.Children.Add(close);
         ToolTip.SetTip(titles, preview.Path);

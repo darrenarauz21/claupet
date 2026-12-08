@@ -22,7 +22,6 @@ sealed record SearchPick(string Icon, string Name, string Where, Action Go, stri
 sealed class SearchPalette : Border
 {
     const int Max = 14;
-    internal const string Lens = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20";
 
     readonly TextBox _query = new() { MinHeight = 0, BorderThickness = new Thickness(0), Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center };
     readonly StackPanel _results = new() { Spacing = 1, Margin = new Thickness(6) };
@@ -134,7 +133,7 @@ sealed class SearchPalette : Border
         for (var i = 0; i < _shown.Count; i++)
         {
             var pick = _shown[i];
-            var mark = PlanPanel.Icon(pick.Icon, _ink.Secondary, 15, 1.8);
+            var mark = Ui.Icon(pick.Icon, _ink.Secondary, 15, 1.8);
             var label = Ui.Text(pick.Name, 14, _ink.Text);
             label.Margin = new Thickness(12, 0);
             label.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -202,7 +201,7 @@ sealed class SearchPalette : Border
             _query.Resources[key] = _ink.Tertiary;
         Ui.AutomationName(_query, placeholder);
 
-        var lens = PlanPanel.Icon(Lens, _ink.Tertiary, 17, 1.9);
+        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17, 1.9);
         lens.Margin = new Thickness(0, 0, 10, 0);
         if (_query.Parent is Panel old) old.Children.Remove(_query);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 13), Children = { lens } };

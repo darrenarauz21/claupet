@@ -665,7 +665,7 @@ sealed partial class ConsoleWindow : Window
     /// </summary>
     Control SettingsSearchField()
     {
-        var lens = PlanPanel.Icon(SearchPalette.Lens, _ink.Tertiary, 15, 1.9);
+        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 15, 1.9);
         lens.Margin = new Thickness(0, 0, 8, 0);
         var hint = Ui.Text(L.T("Buscar en Ajustes"), 13.5, _ink.Tertiary);
         var keys = new Border
@@ -851,7 +851,7 @@ sealed partial class ConsoleWindow : Window
             Height = 15,
             Child = new Avalonia.Controls.Shapes.Path
             {
-                Data = Geometry.Parse("M12,5 V19 M5,12 H19"),
+                Data = Geometry.Parse(Icons.Plus),
                 Stroke = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)),
                 StrokeThickness = 2.2,
                 StrokeLineCap = PenLineCap.Round,
@@ -891,7 +891,7 @@ sealed partial class ConsoleWindow : Window
             Height = 15,
             Child = new Avalonia.Controls.Shapes.Path
             {
-                Data = Geometry.Parse("M12,5 V19 M5,12 H19"),
+                Data = Geometry.Parse(Icons.Plus),
                 Stroke = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)),
                 StrokeThickness = 2.2,
                 StrokeLineCap = PenLineCap.Round,
@@ -1096,10 +1096,8 @@ sealed partial class ConsoleWindow : Window
     }
 
     // Los íconos del riel, en un cuadro de 24 (los del diseño).
-    const string ChatIcon = "M5,5 H19 A1,1 0 0 1 20,6 V15 A1,1 0 0 1 19,16 H10 L5,20 V6 A1,1 0 0 1 6,5 Z";
     const string TerminalIcon = "M4,5 H20 A1,1 0 0 1 21,6 V18 A1,1 0 0 1 20,19 H4 A1,1 0 0 1 3,18 V6 A1,1 0 0 1 4,5 Z M7,10 L10,12.5 L7,15 M12.5,15 H16.5";
     const string EditorIcon = "M14,3 H7 A1,1 0 0 0 6,4 V20 A1,1 0 0 0 7,21 H17 A1,1 0 0 0 18,20 V7 L14,3 Z M14,3 V7 H18 M9.5,12 H14.5 M9.5,16 H12.5";
-    const string CanvasIcon = "M4,4 H20 A1,1 0 0 1 21,5 V19 A1,1 0 0 1 20,20 H4 A1,1 0 0 1 3,19 V5 A1,1 0 0 1 4,4 Z M3,9 H21 M10,9 V20 M13,13 H18 M13,16.5 H16.5";
     const string ProjectsIcon = "M4,6 H10 L12,8 H20 V19 H4 Z M8,15.5 V13 M12,15.5 V11 M16,15.5 V12.5";
     const string SettingsIcon = "M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2.5 V5 M12,19 V21.5 M5.3,5.3 L7.1,7.1 M16.9,16.9 L18.7,18.7 M2.5,12 H5 "
         + "M19,12 H21.5 M5.3,18.7 L7.1,16.9 M16.9,7.1 L18.7,5.3";
@@ -1108,10 +1106,10 @@ sealed partial class ConsoleWindow : Window
     Control Rail()
     {
         var rail = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-        rail.Children.Add(RailButton(ChatIcon, L.T("Chat"), _mode == Mode.Chat, () => SetMode(Mode.Chat)));
+        rail.Children.Add(RailButton(Icons.Comment, L.T("Chat"), _mode == Mode.Chat, () => SetMode(Mode.Chat)));
         rail.Children.Add(RailButton(TerminalIcon, L.T("Terminal"), _mode == Mode.Terminal, () => SetMode(Mode.Terminal)));
         rail.Children.Add(RailButton(EditorIcon, L.T("Editor"), _mode == Mode.Editor, () => SetMode(Mode.Editor)));
-        rail.Children.Add(RailButton(CanvasIcon, "Canvas", _mode == Mode.Canvas, () => SetMode(Mode.Canvas)));
+        rail.Children.Add(RailButton(Icons.CanvasDoc, "Canvas", _mode == Mode.Canvas, () => SetMode(Mode.Canvas)));
         rail.Children.Add(RailButton(ProjectsIcon, L.T("Proyectos"), _mode == Mode.Projects, () => SetMode(Mode.Projects)));
         rail.Children.Add(RailButton(SpecialistsPane.Icon, L.T("Especialistas"), _mode == Mode.Specialists, () => SetMode(Mode.Specialists)));
         rail.Children.Add(RailButton(SettingsIcon, L.T("Ajustes"), _mode == Mode.Settings, () => SetMode(Mode.Settings)));

@@ -125,7 +125,7 @@ sealed class CanvasNotices : StackPanel
         var icon = new Viewbox
         {
             Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0),
-            Child = new Path { Data = Geometry.Parse(CanvasIcons.Canvas), Stroke = _ink.Accent, StrokeThickness = 1.6, Width = 24, Height = 24, Stretch = Stretch.None },
+            Child = new Path { Data = Geometry.Parse(Icons.Canvas), Stroke = _ink.Accent, StrokeThickness = 1.6, Width = 24, Height = 24, Stretch = Stretch.None },
         };
         var texts = new StackPanel { Spacing = 3 };
         texts.Children.Add(new TextBlock { Text = title, FontFamily = Ink.Display, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = _ink.Text, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
