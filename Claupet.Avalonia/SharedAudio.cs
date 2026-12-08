@@ -151,7 +151,7 @@ sealed class LoopbackCapture : IDisposable
             enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
             enumerator.GetDefaultAudioEndpoint(0, 0, out device); // eRender, eConsole
             var clientId = typeof(IAudioClient).GUID;
-            device.Activate(ref clientId, 0x17, IntPtr.Zero, out var activated); // CLSCTX_ALL
+            device.Activate(ref clientId, CoreAudio.AllContexts, IntPtr.Zero, out var activated);
             client = (IAudioClient)activated;
             client.GetMixFormat(out format);
             var (rate, channels, isFloat, bits) = ReadFormat(format);
@@ -259,44 +259,4 @@ sealed class LoopbackCapture : IDisposable
 
     // Core Audio: solo los métodos hasta el último que se usa, en su orden.
 
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    class MMDeviceEnumerator { }
-
-    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IMMDeviceEnumerator
-    {
-        void EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
-        void GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
-    }
-
-    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IMMDevice
-    {
-        void Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object endpoint);
-    }
-
-    [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IAudioClient
-    {
-        void Initialize(int shareMode, int streamFlags, long bufferDuration, long periodicity, IntPtr format, IntPtr sessionGuid);
-        void GetBufferSize(out uint frames);
-        void GetStreamLatency(out long latency);
-        void GetCurrentPadding(out uint frames);
-        [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closest);
-        void GetMixFormat(out IntPtr format);
-        void GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
-        void Start();
-        void Stop();
-        void Reset();
-        void SetEventHandle(IntPtr handle);
-        void GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
-    }
-
-    [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IAudioCaptureClient
-    {
-        void GetBuffer(out IntPtr data, out uint frames, out uint flags, out ulong devicePosition, out ulong qpcPosition);
-        void ReleaseBuffer(uint frames);
-        void GetNextPacketSize(out uint frames);
-    }
 }
