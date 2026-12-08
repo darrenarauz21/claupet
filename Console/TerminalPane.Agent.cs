@@ -200,7 +200,9 @@ sealed partial class TerminalPane
         ToolTip.SetTip(model, L.T("El modelo y el esfuerzo de esta pestaña: valen desde el turno siguiente."));
         chips.Children.Add(model);
         _modeText = null;
-        if (agent.Driver.Modes.Count > 0)
+        // OpenCode no tiene modos de permiso como Claude Code, Codex, Gemini o Copilot: lo que anuncia por ACP
+        // (build, plan) son sus agentes, así que aquí no se ofrece el selector.
+        if (agent.Driver.Modes.Count > 0 && agent.Options.Kind != AgentKinds.OpenCode)
         {
             TextBlock? modeText = null;
             Border? modeChip = null;
