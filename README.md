@@ -150,9 +150,9 @@ Your 5-hour session and weekly limits for every account, with reset times, plus 
 Each one has their own gestures and voice, and the assistant takes on their personality. Pick yours in
 **Settings › Appearance › Pet**.
 
-Following Codex, Gemini or Copilot as well? Turn on **One pet per agent**: each agent gets its own pet
-next to Claude Code's. It types while that agent is working and naps when it's quiet. Any character
-works for any agent.
+Working with several agents? Turn on **One pet per agent**: Claude Code, Codex, Gemini, Copilot and OpenCode
+each get their own pet. It types while that agent is working and naps when it's quiet. Any character works for any
+agent.
 
 ## Download
 
@@ -163,8 +163,9 @@ works for any agent.
 | macOS, Intel | [Claupet-macos-x64.zip](https://github.com/darrenarauz21/claupet/releases/latest/download/Claupet-macos-x64.zip) |
 | Linux (x64) | [Claupet-linux-x64.tar.gz](https://github.com/darrenarauz21/claupet/releases/latest/download/Claupet-linux-x64.tar.gz) |
 
-Every file is self-contained. You only need [Claude Code](https://claude.com/product/claude-code)
-installed and signed in. Older versions are in [Releases](https://github.com/darrenarauz21/claupet/releases).
+Every file is self-contained. Bring the agents you already use, installed and signed in:
+[Claude Code](https://claude.com/product/claude-code) (the pet's chat goes through it), Codex, Gemini CLI, Copilot CLI
+or OpenCode. Older versions are in [Releases](https://github.com/darrenarauz21/claupet/releases).
 
 ## Install
 
@@ -190,10 +191,10 @@ them all.
 
 ## Good to know
 
-- **Private by design.** Claupet reads what Claude Code already keeps on your computer. It never
-  stores passwords or your conversations.
-- **Chatting uses your plan.** Questions to the pet go through Claude Code with the account you
-  pick, like any other message.
+- **Private by design.** Claupet reads what your agents already keep on your computer. It never stores
+  passwords or your conversations.
+- **Your accounts, your plans.** Every agent runs with your own account. Questions to the pet go through Claude Code
+  with the account you pick, like any other message.
 - **Something off?** **Settings › Copy diagnostics** gathers what's needed to help you.
 
 ## For developers
@@ -201,7 +202,7 @@ them all.
 ### Run it from source
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.404 or later (`global.json`
-asks for it: earlier ones bundle a runtime with known vulnerabilities), and Claude Code signed in. Python 3 is only
+asks for it: earlier ones bundle a runtime with known vulnerabilities), and at least Claude Code signed in. Python 3 is only
 needed to build the release packages.
 
 ```powershell
@@ -225,7 +226,7 @@ dotnet test Claupet.Tests --filter CapturasReadme
 ```text
 Core/                     shared logic: usage, sessions, activity, notices, assistant, network
 Core/Pets/                the characters: Dokki, Gemma and Ciel (Chibi is in Core/ChibiSprite.cs)
-Console/                  Claupet Console, the big window
+Console/                  Claupet Console: Terminal, Canvas, Projects, Specialists, editor and settings
 Claupet.Avalonia/         the app on Windows, Linux and macOS: tray, mascot, island, voice
 Claupet.Tests/            tests
 herramientas/             packaging and install scripts
@@ -243,7 +244,7 @@ Spanish) are in [DETALLES.md](DETALLES.md#personajes).
 | UI | Avalonia 11, the same on Windows, Linux and macOS |
 | Speech to text | Whisper.net (whisper.cpp) |
 | Text to speech | ONNX Runtime, plus System.Speech for Windows voices |
-| Claude | Claude Code CLI (`claude -p`), with your own account |
+| Agents | The CLIs of Claude Code, Codex, Gemini, Copilot and OpenCode, each with your own account |
 
 ### Models
 
