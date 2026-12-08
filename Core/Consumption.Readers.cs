@@ -101,20 +101,26 @@ sealed class UsageLedger
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { ErrorLog.Write(ex); }
     }
 
-    /// <summary>Guarda lo leído (sin los archivos que ya no cambian hace más de Keep).</summary>
+    /// <summary>Lo leído cambió desde la última vez que se guardó (o desde que se cargó la caché).</summary>
+    bool _dirty;
+
+    /// <summary>Guarda lo leído (sin los archivos que ya no cambian hace más de Keep), solo si cambió algo.</summary>
     public void Save()
     {
         if (_path is null) return;
         lock (_lock)
         {
             var old = DateTime.UtcNow - Keep;
-            foreach (var key in _files.Where(f => f.Value.Modified < old).Select(f => f.Key).ToList()) _files.Remove(key);
+            foreach (var key in _files.Where(f => f.Value.Modified < old).Select(f => f.Key).ToList())
+                if (_files.Remove(key)) _dirty = true;
+            if (!_dirty) return;
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
                 var temp = _path + ".tmp";
                 using (var stream = File.Create(temp)) JsonSerializer.Serialize(stream, new Stored { Version = Version, Files = _files }, Options);
                 File.Move(temp, _path, overwrite: true);
+                _dirty = false;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); }
         }
@@ -136,6 +142,7 @@ sealed class UsageLedger
                 || known.Length != s.File.Length || known.Modified != s.File.LastWriteTimeUtc).ToList();
             long total = pending.Sum(s => Math.Max(1, s.File.Length - (s.Appends && _files.TryGetValue(s.File.FullName, out var k) && s.File.Length >= k.Offset ? k.Offset : 0)));
             long done = 0;
+            if (pending.Count > 0) _dirty = true;
             foreach (var source in pending)
             {
                 cancel.ThrowIfCancellationRequested();
