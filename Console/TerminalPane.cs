@@ -696,7 +696,7 @@ sealed partial class TerminalPane : Grid
         box.FontFamily = Mono;
         box.Foreground = _ink.Text;
         box.CaretBrush = _ink.Accent;
-        box.SelectionBrush = Translucent(_ink.Accent, 0.35);
+        box.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         box.VerticalContentAlignment = VerticalAlignment.Center;
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
                      "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
@@ -839,8 +839,6 @@ sealed partial class TerminalPane : Grid
         return pill;
     }
 
-    static IBrush Translucent(IBrush brush, double opacity) =>
-        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
 }
 
 /// <summary>Lo último que se eligió en la sesión nueva de la Terminal (carpetas recientes, cuenta, modelo, esfuerzo, permisos).</summary>

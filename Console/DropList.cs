@@ -78,15 +78,11 @@ static class DropList
             items.Add(item);
         }
 
-        var card = new Border
+        var card = new Card(ink)
         {
             Child = new ScrollViewer { Content = list, MaxHeight = 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
-            Background = ink.Raised,
-            BorderBrush = ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
             Padding = new Thickness(5),
-            BoxShadow = BoxShadows.Parse(ink.Dark ? "0 12 32 0 #47000000" : "0 12 32 0 #24000000"),
+            BoxShadow = ink.MenuShadow,
             MinWidth = Math.Max(anchor.Bounds.Width, 200),
             MaxWidth = 380,
             Opacity = 0,

@@ -174,7 +174,7 @@ sealed class SearchPalette : Border
             _card.HorizontalAlignment = HorizontalAlignment.Left;
             _card.Width = Math.Max(field.Bounds.Width + 12, 460);
             _card.Margin = new Thickness(Math.Max(0, at.X - 6), Math.Max(0, at.Y - 6), 20, 20);
-            Background = PlanPanel.Translucent(Brushes.Black, 0.08);
+            Background = Ui.Translucent(Brushes.Black, 0.08);
             return;
         }
         _card.HorizontalAlignment = HorizontalAlignment.Center;
@@ -190,7 +190,7 @@ sealed class SearchPalette : Border
         _query.Foreground = _ink.Text;
         _query.CaretBrush = _ink.Accent;
         _query.Background = Brushes.Transparent;
-        _query.SelectionBrush = PlanPanel.Translucent(_ink.Accent, 0.35);
+        _query.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
             _query.Resources[key] = Brushes.Transparent;
         _query.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
@@ -212,13 +212,13 @@ sealed class SearchPalette : Border
         _card.MaxWidth = 600;
         _card.CornerRadius = new CornerRadius(16);
         _card.Background = _ink.Raised;
-        _card.BoxShadow = BoxShadows.Parse("0 20 60 0 #47000000");
+        _card.BoxShadow = Ink.PaletteShadow;
         _card.VerticalAlignment = VerticalAlignment.Top;
         _card.HorizontalAlignment = HorizontalAlignment.Center;
         _card.Margin = new Thickness(20, 90, 20, 20);
         _card.ClipToBounds = true;
         _card.Child = new StackPanel { Children = { head, new Border { Height = 1, Background = _ink.Hairline }, _scroll } };
-        Background = PlanPanel.Translucent(Brushes.Black, 0.2);
+        Background = Ui.Translucent(Brushes.Black, 0.2);
         Child = _card;
     }
 }

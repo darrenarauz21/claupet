@@ -1024,15 +1024,11 @@ sealed partial class EditorPane : Grid
     }
 
     /// <summary>Una tarjeta flotante (buscar, ir a la línea, la lista de un grupo), como las listas de la Console.</summary>
-    Border Card(Control child, double radius = 14) => new()
+    Border Card(Control child, double radius = 14) => new Card(_ink, radius)
     {
         Child = child,
-        Background = _ink.Raised,
-        BorderBrush = _ink.Hairline,
-        BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(radius),
         Padding = new Thickness(6),
-        BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 12 32 0 #47000000" : "0 12 32 0 #24000000"),
+        BoxShadow = _ink.MenuShadow,
     };
 
     /// <summary>Una caja de texto sin el borde ni el fondo del tema, dentro de una píldora.</summary>
@@ -1088,14 +1084,10 @@ sealed partial class EditorPane : Grid
             row.Children.Add(button);
             content = row;
         }
-        toast = new Border
+        toast = new Card(_ink, 999)
         {
             Tag = "toast",
             Child = content,
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(999),
             Padding = undo is null ? new Thickness(14, 7) : new Thickness(14, 4, 4, 4),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Bottom,

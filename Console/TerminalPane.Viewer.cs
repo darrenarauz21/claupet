@@ -148,15 +148,11 @@ sealed partial class TerminalPane
         Grid.SetRow(view, 1);
         body.Children.Add(view);
         var move = new TranslateTransform();
-        var card = new Border
+        var card = new Card(_ink, 12)
         {
             Width = Math.Clamp(SessionWidth() * 0.5, 320, 680),
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(16, 54, 16, 16),
-            CornerRadius = new CornerRadius(12),
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
             BoxShadow = BoxShadows.Parse("0 8 28 0 #40000000"),
             ClipToBounds = true,
             RenderTransform = move,
@@ -259,7 +255,7 @@ sealed partial class TerminalPane
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
         };
-        editor.TextArea.SelectionBrush = Translucent(_ink.Accent, 0.3);
+        editor.TextArea.SelectionBrush = Ui.Translucent(_ink.Accent, 0.3);
         editor.TextArea.SelectionForeground = null;
         editor.TextArea.SelectionBorder = null;
         editor.TextArea.Caret.CaretBrush = Brushes.Transparent; // solo para mirar

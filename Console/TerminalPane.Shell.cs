@@ -472,7 +472,7 @@ sealed partial class TerminalPane
         {
             Background = Seen(_ink.Pill, _look.ShellOpacity),
             CornerRadius = new CornerRadius(10),
-            BorderBrush = block.Failed ? Translucent(_ink.Danger, 0.45) : Brushes.Transparent,
+            BorderBrush = block.Failed ? Ui.Translucent(_ink.Danger, 0.45) : Brushes.Transparent,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12, 8),
             Margin = new Thickness(0, 4, 0, 2),
@@ -512,7 +512,7 @@ sealed partial class TerminalPane
         failed.Children.Add(Ui.Text(code.ToString(), 11.5, _ink.Danger, FontWeight.SemiBold, Mono));
         var badge = new Border
         {
-            Background = Translucent(_ink.Danger, 0.12),
+            Background = Ui.Translucent(_ink.Danger, 0.12),
             CornerRadius = new CornerRadius(999),
             Padding = new Thickness(7, 1),
             Child = failed,

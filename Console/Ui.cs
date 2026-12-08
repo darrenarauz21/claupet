@@ -77,6 +77,10 @@ static class Ui
         return button;
     }
 
+    /// <summary>El mismo color con otra opacidad (de 0 a 1); un pincel que no es de un color, tal cual.</summary>
+    public static IBrush Translucent(IBrush brush, double opacity) =>
+        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
+
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal, FontFamily? family = null) => new()
     {
         Text = text,

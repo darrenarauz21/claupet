@@ -118,12 +118,8 @@ sealed partial class CanvasPane
     Border Popover(Control anchor, Control content, Thickness? padding = null, PlacementMode placement = PlacementMode.Bottom)
     {
         ClosePopover();
-        var card = new Border
+        var card = new Card(_ink)
         {
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
             Padding = padding ?? new Thickness(6),
             BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 12 32 0 #59000000" : "0 12 32 0 #26000000"),
             Child = content,

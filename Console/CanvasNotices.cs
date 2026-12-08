@@ -147,14 +147,10 @@ sealed class CanvasNotices : StackPanel
             Close();
             _open(id);
         }));
-        card = new Border
+        card = new Card(_ink)
         {
             Child = new StackPanel { Spacing = 12, Children = { top, buttons } },
             Padding = new Thickness(16, 14),
-            CornerRadius = new CornerRadius(14),
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
             BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 10 28 0 #40000000" : "0 10 28 0 #22000000"),
         };
         Ui.AutomationName(card, $"{title}. {detail}");
