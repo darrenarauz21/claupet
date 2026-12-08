@@ -135,6 +135,12 @@ enum UpdateStep { None, Checking, Available, Downloading, Ready, Failed }
 enum UpdateRequest { None, AskToInstall, OpenPage, Restart }
 
 /// <summary>
+/// La cápsula de la versión nueva en la barra de Claupet Console: en qué va (Available, Downloading o Ready), la
+/// versión, el botón y, al bajarla, el porcentaje. El botón hace lo mismo que la fila de Ajustes › Sistema.
+/// </summary>
+sealed record UpdateBanner(UpdateStep Step, string Version, string Action, int Percent = 0);
+
+/// <summary>
 /// Las versiones nuevas de Claupet, desde las Releases de GitHub: una vez al día (con «Buscar actualizaciones»
 /// encendido) mira la última, sin sesión, y si es más nueva avisa. Con la clave de las Releases (ReleaseKey) y el
 /// permiso de la persona, baja el archivo de este sistema, comprueba su firma y su SHA-256, lo deja listo y lo cambia al
@@ -336,6 +342,15 @@ sealed class Updates : IDisposable
         UpdateStep.Ready => (L.T("Claupet {0} está lista: se instala al reiniciar", Latest!.Version), L.T("Reiniciar ahora")),
         UpdateStep.Failed => (L.T("No se pudo instalar ({0})", Problem ?? ""), L.T("Ver la versión nueva")),
         _ => (Answer ?? "", ""),
+    };
+
+    /// <summary>La cápsula de Claupet Console: con una versión nueva, bajándola o lista para instalar; null, nada que mostrar.</summary>
+    public UpdateBanner? Banner() => Step switch
+    {
+        UpdateStep.Available => new(Step, Latest!.Version.ToString(), CanInstall ? L.T("Descargar") : L.T("Ver la versión nueva")),
+        UpdateStep.Downloading => new(Step, Latest!.Version.ToString(), L.T("Cancelar"), Percent),
+        UpdateStep.Ready => new(Step, Latest!.Version.ToString(), L.T("Reiniciar ahora")),
+        _ => null,
     };
 
     /// <summary>

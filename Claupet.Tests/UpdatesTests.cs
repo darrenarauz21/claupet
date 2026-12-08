@@ -135,6 +135,30 @@ public sealed class UpdatesTests
     }
 
     [Fact]
+    public async Task LaCapsulaDeLaConsoleSaleEnCadaInicioMientrasHayaVersionNueva()
+    {
+        using var kit = new Kit();
+        using var server = new FakeHttpServer((_, path, _, _) => path == "/latest"
+            ? (200, "application/json", Encoding.UTF8.GetBytes(Release("v2.3.0", "https://x", false, Asset)))
+            : (404, "text/plain", []));
+        var updates = kit.Make(server.Url + "/latest");
+        Assert.Null(updates.Banner());
+        await updates.CheckAsync();
+        Assert.Equal(new UpdateBanner(UpdateStep.Available, "2.3.0", L.T("Ver la versión nueva")), updates.Banner());
+
+        // Otro inicio de Claupet: el aviso emergente ya salió (una vez por versión), la cápsula vuelve a salir.
+        var again = kit.Make(server.Url + "/latest");
+        await again.CheckAsync();
+        Assert.Single(kit.Found);
+        Assert.Equal(updates.Banner(), again.Banner());
+
+        // Llega entera a la Console con el estado.
+        var line = ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.State, Update = again.Banner() });
+        Assert.Equal(again.Banner(), ConsoleLink.Decode(line)!.Update);
+        Assert.Null(ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.State }))!.Update);
+    }
+
+    [Fact]
     public async Task SinConexionNoDiceNadaYVuelveAIntentarlo()
     {
         using var kit = new Kit();
@@ -203,9 +227,11 @@ public sealed class UpdatesTests
             Assert.True(updates.CanInstall);
             Assert.Equal(UpdateRequest.AskToInstall, updates.Act());
             Assert.Contains("2.3.0", updates.ConfirmText);
+            Assert.Equal(L.T("Descargar"), updates.Banner()!.Action);
 
             await updates.DownloadAsync();
             Assert.Equal(UpdateStep.Ready, updates.Step);
+            Assert.Equal(new UpdateBanner(UpdateStep.Ready, "2.3.0", L.T("Reiniciar ahora")), updates.Banner());
             Assert.Equal(content, File.ReadAllBytes(updates.Staged!));
             Assert.Equal(UpdateRequest.Restart, updates.Act());
 
