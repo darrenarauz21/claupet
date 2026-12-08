@@ -71,7 +71,7 @@ sealed partial class IslandWindow : Window
     readonly TextBox _box;
     readonly List<(Rect Bounds, string Key, object? Tag)> _hits = new();
     readonly Flows.Arrivals _arrivals = new();
-    SD.Color _accent = Hex(0xD97757);
+    SD.Color _accent = Hex(0xA86F55);
     Shape _shape = Shape.Hidden;
     Page _page = Page.Home;
     Screen? _screen;
