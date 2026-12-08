@@ -9,8 +9,8 @@ static class Terms
 {
     public const string Version = "1";
 
-    /// <summary>El texto en el idioma de la app (en español, si falta el suyo).</summary>
-    public static string Text => Read(L.Language) ?? Read("es") ?? "";
+    /// <summary>El texto en el idioma de la app; si falta el suyo, en inglés (y si tampoco, en español).</summary>
+    public static string Text => Read(L.Language) ?? Read("en") ?? Read("es") ?? "";
 
     public static bool Accepted(AppSettings settings) => settings.TermsAccepted == Version;
 
