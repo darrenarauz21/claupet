@@ -4,8 +4,6 @@
 
 # Claupet
 
-**Su uso, las sesiones de sus agentes de código y una mascota de escritorio, junto al reloj.**
-
 [English](README.md) · **Español**
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-D97757)
@@ -14,7 +12,15 @@
 ![Mascotas](https://img.shields.io/badge/mascotas-Chibi%20·%20Dokki%20·%20Gemma%20·%20Ciel-8B5CF6)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-2A1F1A)
 
-[Descargar](#descargar) · [Las mascotas](#conozca-a-las-mascotas) · [Instalar](#instalar) · [Manual de uso](docs/manual/README.md) · [Para desarrolladores](#para-desarrolladores)
+## Un solo lugar para todos sus agentes de IA.
+
+Claude Code, Codex, Gemini, Copilot y OpenCode, lado a lado en una sola app. Comparten canvas, mueven los planes de sus
+proyectos y les encargan trabajo a sus propios especialistas. Usted ve quién trabaja en qué, qué sesión le necesita y qué tocó
+cada cambio.
+
+### [Descargar Claupet](#descargar) &nbsp;·&nbsp; [Ver qué hace →](#qué-hace)
+
+<sub>[Las mascotas](#conozca-a-las-mascotas) · [Instalar](#instalar) · [Manual de uso](docs/manual/README.md) · [Para desarrolladores](#para-desarrolladores)</sub>
 
 <img src="docs/capturas/mascotas.png" alt="Chibi, Dokki, Gemma y Ciel bailando juntas" width="664">
 
@@ -22,9 +28,9 @@
 
 ---
 
-Claude Code hace el trabajo. Claupet le mantiene al tanto: cuánto le queda de su plan, qué sesión
-le necesita y en qué anda cada una, sin abrir una terminal. ¿También usa Codex, Gemini, Copilot u OpenCode?
-Claupet los sigue a ellos también.
+Claupet es donde trabajan sus agentes de código. Ábralos en su Terminal, páseles un canvas o un plan, y tenga a la vista
+cada cuenta, cada límite y cada cambio sin saltar entre terminales. Mientras trabajan, una mascota de escritorio le
+acompaña junto al reloj.
 
 ## Qué hace
 
@@ -145,9 +151,9 @@ La sesión de 5 horas y la semana de cada cuenta, con la hora en que se reinicia
 Cada una tiene sus gestos y su voz, y el asistente toma su personalidad. Elija la suya en
 **Ajustes › Apariencia › Mascota**.
 
-¿Sigue también a Codex, Gemini o Copilot? Encienda **Una mascota por cada agente**: cada agente tiene
-la suya junto a la de Claude Code. Teclea mientras ese agente trabaja y duerme cuando está quieto.
-Cualquier personaje sirve para cualquier agente.
+¿Trabaja con varios agentes? Encienda **Una mascota por cada agente**: Claude Code, Codex, Gemini, Copilot y
+OpenCode tienen cada uno la suya. Teclea mientras ese agente trabaja y duerme cuando está quieto. Cualquier personaje
+sirve para cualquier agente.
 
 ## Descargar
 
@@ -158,9 +164,9 @@ Cualquier personaje sirve para cualquier agente.
 | macOS con Intel | [Claupet-macos-x64.zip](https://github.com/darrenarauz21/claupet/releases/latest/download/Claupet-macos-x64.zip) |
 | Linux (x64) | [Claupet-linux-x64.tar.gz](https://github.com/darrenarauz21/claupet/releases/latest/download/Claupet-linux-x64.tar.gz) |
 
-Cada archivo trae todo lo que necesita. Solo hace falta tener
-[Claude Code](https://claude.com/product/claude-code) instalado y con la sesión iniciada. Las versiones
-anteriores están en [Releases](https://github.com/darrenarauz21/claupet/releases).
+Cada archivo trae todo lo que necesita. Traiga los agentes que ya usa, instalados y con la sesión iniciada:
+[Claude Code](https://claude.com/product/claude-code) (el chat de la mascota va por él), Codex, Gemini CLI, Copilot CLI
+u OpenCode. Las versiones anteriores están en [Releases](https://github.com/darrenarauz21/claupet/releases).
 
 ## Instalar
 
@@ -186,10 +192,10 @@ ofrece configurar los avisos de permisos, el inicio con el sistema y las notific
 
 ## Bueno saber
 
-- **Privada por diseño.** Claupet lee lo que Claude Code ya guarda en su equipo. No guarda
-  contraseñas ni sus conversaciones.
-- **El chat usa su plan.** Las preguntas a la mascota van por Claude Code con la cuenta que usted
-  elija, como cualquier mensaje.
+- **Privada por diseño.** Claupet lee lo que sus agentes ya guardan en su equipo. No guarda contraseñas ni sus
+  conversaciones.
+- **Sus cuentas, sus planes.** Cada agente trabaja con su propia cuenta. Las preguntas a la mascota van por Claude Code
+  con la cuenta que usted elija, como cualquier mensaje.
 - **¿Algo no va?** **Ajustes › Copiar diagnóstico** reúne lo necesario para ayudarle.
 
 ## Para desarrolladores
@@ -197,8 +203,8 @@ ofrece configurar los avisos de permisos, el inicio con el sistema y las notific
 ### Correrla desde el código
 
 Necesita el [SDK de .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), el 10.0.404 o uno posterior
-(lo pide `global.json`: los anteriores traen un runtime con vulnerabilidades conocidas), y Claude Code con la sesión
-iniciada. Python 3 solo hace falta para armar los paquetes.
+(lo pide `global.json`: los anteriores traen un runtime con vulnerabilidades conocidas), y al menos Claude Code con
+la sesión iniciada. Python 3 solo hace falta para armar los paquetes.
 
 ```powershell
 git clone https://github.com/darrenarauz21/claupet.git
@@ -221,7 +227,7 @@ dotnet test Claupet.Tests --filter CapturasReadme
 ```text
 Core/                     lógica común: uso, sesiones, actividad, avisos, asistente y red
 Core/Pets/                los personajes: Dokki, Gemma y Ciel (Chibi está en Core/ChibiSprite.cs)
-Console/                  Claupet Console, la ventana grande
+Console/                  Claupet Console: Terminal, Canvas, Proyectos, Especialistas, editor y ajustes
 Claupet.Avalonia/         la app en Windows, Linux y macOS: bandeja, mascota, isla y voz
 Claupet.Tests/            pruebas
 herramientas/             empaquetado y scripts de instalación
@@ -239,7 +245,7 @@ gestos. Los detalles están en [DETALLES.md](DETALLES.md#personajes).
 | Interfaz | Avalonia 11, la misma en Windows, Linux y macOS |
 | Voz a texto | Whisper.net (whisper.cpp) |
 | Texto a voz | ONNX Runtime, y System.Speech para las voces de Windows |
-| Claude | CLI de Claude Code (`claude -p`), con su propia cuenta |
+| Agentes | Los CLI de Claude Code, Codex, Gemini, Copilot y OpenCode, cada uno con su propia cuenta |
 
 ### Modelos
 
