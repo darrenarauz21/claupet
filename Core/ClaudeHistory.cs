@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Claupet;
@@ -264,16 +263,10 @@ static partial class ClaudeHistory
                             transcript.Past(prompt);
                             break;
                         case "user":
-                            // Los resultados de los pasos; el detalle (el diff) viene como toolUseResult en el .jsonl.
-                            if (JsonNode.Parse(line) is JsonObject node && node["toolUseResult"] is { } detail)
-                            {
-                                node["tool_use_result"] = detail.DeepClone();
-                                transcript.Apply(node.ToJsonString());
-                            }
-                            else transcript.Apply(line);
-                            break;
                         case "assistant":
-                            transcript.Apply(line);
+                            // Los resultados de los pasos traen el detalle (el diff) como toolUseResult en el .jsonl; la
+                            // línea ya leída va directo, sin volver a leerla.
+                            transcript.ApplyRecorded(r);
                             break;
                     }
                 }
