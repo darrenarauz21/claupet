@@ -76,6 +76,7 @@
   "Sin internet no puedo leerlo. Revisa tu conexión.": "没有网络无法读取。请检查网络连接。",
   "No puedo responder a esa pregunta: en este momento no tengo acceso a internet. Revisa tu conexión.": "暂时无法回答这个问题：目前无法访问互联网。请检查网络连接。",
   "Hoy es {0:dddd d 'de' MMMM 'de' yyyy}. (^_^)": "今天是 {0:yyyy'年'M'月'd'日' dddd}。(^_^)",
+  "Son las {0:h:mm tt}. (^_^)": "现在是 {0:H:mm}。(^_^)",
   "¡Hola! (^_^) Estoy bien, aunque ahora mismo no tengo internet: sí puedo decirte la hora o la fecha.": "你好！(^_^) 我很好，不过现在没有网络，但还能告诉你时间或日期。",
   "una chica chibi de pelo naranja con un hoodie de cangrejo": "一个橙色头发、穿着螃蟹连帽衫的 Q 版女孩",
   "la mascota clásica, una criaturita naranja de pixeles": "经典宠物，一只橙色的像素小生物",

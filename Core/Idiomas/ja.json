@@ -76,6 +76,7 @@
   "Sin internet no puedo leerlo. Revisa tu conexión.": "インターネットに接続していないため読み込めません。接続を確認してください。",
   "No puedo responder a esa pregunta: en este momento no tengo acceso a internet. Revisa tu conexión.": "今はインターネットにアクセスできないため、その質問には答えられません。接続を確認してください。",
   "Hoy es {0:dddd d 'de' MMMM 'de' yyyy}. (^_^)": "今日は{0:yyyy'年'M'月'd'日' dddd}です。(^_^)",
+  "Son las {0:h:mm tt}. (^_^)": "今は {0:H:mm} です。(^_^)",
   "¡Hola! (^_^) Estoy bien, aunque ahora mismo no tengo internet: sí puedo decirte la hora o la fecha.": "こんにちは! (^_^) 元気です。今はインターネットにつながっていませんが、時刻や日付ならお伝えできます。",
   "una chica chibi de pelo naranja con un hoodie de cangrejo": "カニのパーカーを着たオレンジ色の髪のちびキャラの女の子",
   "la mascota clásica, una criaturita naranja de pixeles": "定番のマスコット、オレンジ色の小さなピクセルの生き物",

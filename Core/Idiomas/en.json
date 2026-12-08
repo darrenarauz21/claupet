@@ -76,6 +76,7 @@
   "Sin internet no puedo leerlo. Revisa tu conexión.": "I can't read it without internet. Check your connection.",
   "No puedo responder a esa pregunta: en este momento no tengo acceso a internet. Revisa tu conexión.": "I can't answer that right now: I don't have internet access. Check your connection.",
   "Hoy es {0:dddd d 'de' MMMM 'de' yyyy}. (^_^)": "Today is {0:dddd, MMMM d, yyyy}. (^_^)",
+  "Son las {0:h:mm tt}. (^_^)": "It's {0:h:mm tt}. (^_^)",
   "¡Hola! (^_^) Estoy bien, aunque ahora mismo no tengo internet: sí puedo decirte la hora o la fecha.": "Hi! (^_^) I'm good, though I don't have internet right now. I can still tell you the time or the date.",
   "una chica chibi de pelo naranja con un hoodie de cangrejo": "a chibi girl with orange hair and a crab hoodie",
   "la mascota clásica, una criaturita naranja de pixeles": "the classic mascot, a little orange pixel critter",

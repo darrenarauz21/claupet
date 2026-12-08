@@ -76,6 +76,7 @@
   "Sin internet no puedo leerlo. Revisa tu conexión.": "Ohne Internet kann ich das nicht lesen. Bitte prüfen Sie Ihre Verbindung.",
   "No puedo responder a esa pregunta: en este momento no tengo acceso a internet. Revisa tu conexión.": "Das kann ich gerade nicht beantworten: Ich habe keinen Internetzugang. Bitte prüfen Sie Ihre Verbindung.",
   "Hoy es {0:dddd d 'de' MMMM 'de' yyyy}. (^_^)": "Heute ist {0:dddd, d. MMMM yyyy}. (^_^)",
+  "Son las {0:h:mm tt}. (^_^)": "Es ist {0:HH:mm} Uhr. (^_^)",
   "¡Hola! (^_^) Estoy bien, aunque ahora mismo no tengo internet: sí puedo decirte la hora o la fecha.": "Hallo! (^_^) Mir geht es gut, aber gerade habe ich kein Internet. Die Uhrzeit oder das Datum kann ich Ihnen trotzdem sagen.",
   "una chica chibi de pelo naranja con un hoodie de cangrejo": "ein Chibi-Mädchen mit orangefarbenen Haaren und Krabben-Hoodie",
   "la mascota clásica, una criaturita naranja de pixeles": "das klassische Maskottchen, ein kleines oranges Pixelwesen",
