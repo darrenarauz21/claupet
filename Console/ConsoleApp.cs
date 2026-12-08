@@ -196,6 +196,7 @@ sealed class ConsoleApplication : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        StartupTrace.Mark("framework");
         ClipboardPaste.Install();
         // Un error al dibujar una sección queda en el registro de errores y no cierra la ventana.
         Dispatcher.UIThread.UnhandledException += (_, e) =>
@@ -205,6 +206,11 @@ sealed class ConsoleApplication : Application
         };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = Window = new ConsoleWindow(ConsoleApp.Section);
+        if (StartupTrace.Enabled && Window is { } window)
+        {
+            window.Opened += (_, _) => StartupTrace.Mark("console");
+            Dispatcher.UIThread.Post(() => StartupTrace.Mark("idle"), DispatcherPriority.ApplicationIdle);
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }

@@ -12,8 +12,11 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        StartupTrace.Mark("main");
         Args = args;
         if (args.Contains(ConsoleLink.TrialFlag)) UseTrialData();
+        // --hook: lo lanza Claude Code en cada evento, así que va antes que todo lo demás (no usa los ajustes ni el idioma).
+        if (args.Contains(HookInstaller.HookFlag)) return HookInstaller.IsApprovals(args) ? Approvals.RunHook() : NoticeDetector.RunHook();
         // --lang <código>: ese idioma solo en esta ejecución (para probar las traducciones sin tocar los ajustes).
         L.Use(Array.IndexOf(args, "--lang") is var li and >= 0 && li + 1 < args.Length ? args[li + 1] : SettingsStore.Load().Language);
 
@@ -31,7 +34,6 @@ static class Program
         if (ExtensionCli.TryRun(args) is { } extensionCode) return extensionCode;
         // Mismos modos de línea de comandos que la app de Windows.
         if (args.Contains("--dump")) return Dump.Run();
-        if (args.Contains(HookInstaller.HookFlag)) return HookInstaller.IsApprovals(args) ? Approvals.RunHook() : NoticeDetector.RunHook();
         if (args.Contains("--diag"))
         {
             var settings = SettingsStore.Load();
@@ -80,6 +82,7 @@ static class Program
 
         // Un error inesperado queda anotado: sirve para el diagnóstico (los de la interfaz, además, no cierran la app: App).
         AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write(e.ExceptionObject as Exception);
+        StartupTrace.Mark("avalonia");
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
 
@@ -155,6 +158,7 @@ sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        StartupTrace.Mark("framework");
         ClipboardPaste.Install();
         // Un error en la interfaz queda en el registro de errores y la app sigue, como en Claupet Console.
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
@@ -170,6 +174,10 @@ sealed class App : Application
             activityView: args.Contains("--activity"),
             demo: args.Contains("--demo"),
             autoSetup: !preview || args.Contains("--setup"));
+        StartupTrace.Mark("tray");
+        // Cuando el hilo de la interfaz queda libre: ya corrió todo lo que el arranque dejó en cola.
+        if (StartupTrace.Enabled)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => StartupTrace.Mark("idle"), Avalonia.Threading.DispatcherPriority.ApplicationIdle);
         base.OnFrameworkInitializationCompleted();
     }
 }

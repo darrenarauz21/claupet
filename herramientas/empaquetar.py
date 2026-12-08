@@ -76,9 +76,13 @@ def icns():
 # ── Compilación ──────────────────────────────────────────────────────────────────────────────
 
 def publish(project, rid, output, single_file):
-    args = ["dotnet", "publish", project, "-c", "Release", "-r", rid, "--self-contained", "true", "-o", output, "-nologo", "-v", "q"]
+    # ReadyToRun: el código ya va compilado, sin esperar al JIT al abrir. Sin comprimir: si no, se descomprime todo en
+    # cada inicio. Medido en Windows (herramientas/medir_arranque.py): la bandeja y la Console quedan listas en 0,8 s
+    # en vez de 1,8 s, cada hook tarda 200 ms en vez de 300 y usa menos RAM; el .exe pasa de 56 a 173 MB.
+    args = ["dotnet", "publish", project, "-c", "Release", "-r", rid, "--self-contained", "true", "-o", output, "-nologo", "-v", "q",
+            "-p:PublishReadyToRun=true"]
     if single_file:
-        args += ["-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true"]
+        args += ["-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true"]
     print(f"  compilando {rid}…")
     subprocess.run(args, check=True)
     for pdb in [f for f in os.listdir(output) if f.endswith(".pdb")]:

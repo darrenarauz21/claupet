@@ -84,4 +84,17 @@
     </ItemGroup>
   </Target>
 
+  <!-- Whisper.net copia sus bibliotecas de todos los sistemas (runtimes/<sistema>/) sin mirar para cuál se publica. Al
+       publicar para un sistema (con -r) quedan solo las suyas: en Windows eran 14,6 de 16,7 MB que además se extraían a
+       %TEMP%\.net en cada versión. Sin -r (dotnet build, las pruebas) quedan todas. Whisper llama «macos» a lo que .NET
+       llama «osx». -->
+  <Target Name="WhisperSoloDelSistema" BeforeTargets="AssignTargetPaths" Condition="'$(RuntimeIdentifier)' != ''">
+    <PropertyGroup>
+      <WhisperRuntimeFolder>runtimes/$(RuntimeIdentifier.Replace('osx-', 'macos-'))/</WhisperRuntimeFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <None Remove="@(None)" Condition="$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/')) And !$([System.String]::Copy('%(None.TargetPath)').StartsWith('$(WhisperRuntimeFolder)'))" />
+    </ItemGroup>
+  </Target>
+
 </Project>
