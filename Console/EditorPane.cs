@@ -978,27 +978,9 @@ sealed partial class EditorPane : Grid
 
     // ── Piezas ──────────────────────────────────────────────────────────────────────────────
 
-    static Viewbox Glyph(string path, IBrush brush, double size, bool fill = false) => new()
-    {
-        Width = size,
-        Height = size,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = fill ? null : brush,
-            Fill = fill ? brush : null,
-            StrokeThickness = 1.7,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
-
     Border Round(string path, string name, Action onClick, bool fill = false)
     {
-        var button = Ui.Press(Glyph(path, _ink.Secondary, 17, fill), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
+        var button = Ui.Press(Ui.Icon(path, _ink.Secondary, 17, fill: fill), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
         button.Width = 34;
         button.Height = 34;
         button.CornerRadius = new CornerRadius(999);
@@ -1009,7 +991,7 @@ sealed partial class EditorPane : Grid
     /// <summary>Un botón chico de ícono (buscar, los grupos): 28 de lado, con su descripción al pasar el puntero.</summary>
     Border Small(string path, string name, Action onClick, double size = 15)
     {
-        var button = Ui.Press(Glyph(path, _ink.Tertiary, size), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
+        var button = Ui.Press(Ui.Icon(path, _ink.Tertiary, size), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
         button.Width = 28;
         button.Height = 28;
         button.CornerRadius = new CornerRadius(8);

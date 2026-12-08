@@ -169,7 +169,7 @@ sealed partial class PlanPanel
         var when = Ui.Text($"{(task.Days == 1 ? L.T("1 día") : L.T("{0} días", task.Days))} · {Day(task.Start)}", 11, late ? _ink.Danger : _ink.Tertiary);
         when.TextTrimming = TextTrimming.CharacterEllipsis;
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Children = { title, when } };
-        var state = Icon(icon, tint, 15, 2);
+        var state = Ui.Icon(icon, tint, 15, 2);
         ToolTip.SetTip(state, tip);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { state } };
         Grid.SetColumn(text, 1);
@@ -212,7 +212,7 @@ sealed partial class PlanPanel
         var title = Ui.Text(milestone.Title, 12.5, _ink.Text, FontWeight.SemiBold);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Children = { title, Ui.Text(Day(milestone.Date), 11, _ink.Tertiary) } };
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { Icon(PlanFlagIcon, past ? _ink.Tertiary : _ink.Accent, 15, 2) } };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { Ui.Icon(PlanFlagIcon, past ? _ink.Tertiary : _ink.Accent, 15, 2) } };
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
         var card = new Border

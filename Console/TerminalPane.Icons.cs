@@ -170,7 +170,7 @@ sealed partial class TerminalPane
             badge = new Border
             {
                 Background = Translucent(color, 0.22),
-                Child = Icon(SpecialistsPane.Glyphs.TryGetValue(specialist.Glyph, out var glyph) ? glyph : SpecialistsPane.Icon, color, 15, 1.9),
+                Child = Ui.Icon(SpecialistsPane.Glyphs.TryGetValue(specialist.Glyph, out var glyph) ? glyph : SpecialistsPane.Icon, color, 15, 1.9),
             };
         }
         else

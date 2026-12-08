@@ -705,7 +705,7 @@ sealed partial class CanvasPane : Grid
     Control Empty()
     {
         var panel = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 110, 24, 24) };
-        var mark = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(18), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Center, Child = Glyph(CanvasIcons.Canvas, _ink.Accent, 28) };
+        var mark = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(18), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Center, Child = Ui.Icon(CanvasIcons.Canvas, _ink.Accent, 28) };
         panel.Children.Add(mark);
         panel.Children.Add(new TextBlock { Text = "Canvas", FontFamily = Ink.Display, FontSize = 22, FontWeight = FontWeight.SemiBold, Foreground = _ink.Text, HorizontalAlignment = HorizontalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = L.T("Usted y cualquier IA, en el mismo documento."), Foreground = _ink.Secondary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
@@ -768,7 +768,7 @@ sealed partial class CanvasPane : Grid
         }
         track.Children.Add(dots);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(Glyph(CanvasIcons.History, _ink.Tertiary, 15));
+        row.Children.Add(Ui.Icon(CanvasIcons.History, _ink.Tertiary, 15));
         row.Children.Add(track);
         row.Children.Add(IconButton(CanvasIcons.Close, L.T("Cerrar"), ToggleHistory, size: 28, glyph: 14));
         return Floating(row, new Thickness(14, 6, 6, 6));
@@ -841,7 +841,7 @@ sealed partial class CanvasPane : Grid
         var search = new Panel { Margin = new Thickness(2, 0, 2, 10) };
         if (_search.Parent is Panel previous) previous.Children.Remove(_search);
         search.Children.Add(_search);
-        var lens = Glyph(CanvasIcons.Search, _ink.Tertiary, 14);
+        var lens = Ui.Icon(CanvasIcons.Search, _ink.Tertiary, 14);
         lens.HorizontalAlignment = HorizontalAlignment.Left;
         lens.Margin = new Thickness(11, 0, 0, 0);
         lens.IsHitTestVisible = false;
@@ -912,7 +912,7 @@ sealed partial class CanvasPane : Grid
     {
         var name = ProjectName(project);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 26 };
-        var chevron = Glyph(folded ? CanvasIcons.Folded : CanvasIcons.Unfolded, _ink.Tertiary, 10, 2);
+        var chevron = Ui.Icon(folded ? CanvasIcons.Folded : CanvasIcons.Unfolded, _ink.Tertiary, 10, 2);
         chevron.Margin = new Thickness(0, 0, 7, 0);
         row.Children.Add(chevron);
         var label = Ui.Text(name, 12, _ink.Secondary, FontWeight.SemiBold);
@@ -1121,7 +1121,7 @@ sealed partial class CanvasPane : Grid
     void Toast(string text, string icon, (string Label, Action Run)? action = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(Glyph(icon, _ink.Window, 14));
+        row.Children.Add(Ui.Icon(icon, _ink.Window, 14));
         var message = Ui.Text(text, 13, _ink.Window);
         message.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(message);

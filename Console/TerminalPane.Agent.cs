@@ -32,7 +32,7 @@ sealed partial class TerminalPane
         // La carpeta y la rama se achican (la rama se corta con «…») para que el contexto y los botones siempre quepan.
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), Margin = new Thickness(16, 0, 8, 0) };
         var where = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto,*,Auto"), VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
-        var folder = Icon(FolderIcon, _ink.Tertiary, 13, 1.8);
+        var folder = Ui.Icon(FolderIcon, _ink.Tertiary, 13, 1.8);
         folder.Margin = new Thickness(0, 0, 5, 0);
         where.Children.Add(folder);
         var project = Ui.Text(tab.Project, 12.5, _ink.Text, FontWeight.Medium, Mono);
@@ -48,7 +48,7 @@ sealed partial class TerminalPane
             sep.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(sep, 2);
             where.Children.Add(sep);
-            var icon = Icon(BranchIcon, _ink.Tertiary, 13, 1.8);
+            var icon = Ui.Icon(BranchIcon, _ink.Tertiary, 13, 1.8);
             icon.Margin = new Thickness(0, 0, 5, 0);
             Grid.SetColumn(icon, 3);
             where.Children.Add(icon);
@@ -235,7 +235,7 @@ sealed partial class TerminalPane
         hint.Margin = new Thickness(6, 0, 4, 0);
         Grid.SetColumn(hint, 2);
         line.Children.Add(hint);
-        var arrow = Icon(SendIcon, _ink.Tertiary, 15, 2);
+        var arrow = Ui.Icon(SendIcon, _ink.Tertiary, 15, 2);
         _send = Ui.Press(arrow, Submit, (b, on) =>
         {
             b.Background = on ? _ink.Pill : Brushes.Transparent;
@@ -496,7 +496,7 @@ sealed partial class TerminalPane
                 var field = new Panel { Margin = new Thickness(6, 0, 6, 6) };
                 field.Children.Add(new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(9) });
                 field.Children.Add(box);
-                var lens = Icon(SearchIcon, _ink.Tertiary, 13, 1.8);
+                var lens = Ui.Icon(SearchIcon, _ink.Tertiary, 13, 1.8);
                 lens.HorizontalAlignment = HorizontalAlignment.Left;
                 lens.Margin = new Thickness(10, 0, 0, 0);
                 lens.IsHitTestVisible = false;
@@ -1279,7 +1279,7 @@ sealed partial class TerminalPane
         if (block.Turns > 0) parts.Add(block.Turns == 1 ? L.T("1 turno") : L.T("{0} turnos", block.Turns));
         if (block.Cost > 0) parts.Add(L.T("US$ {0:0.0000}", block.Cost));
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(24, 2, 0, 6) };
-        row.Children.Add(Icon(block.Failed ? CrossIcon : CheckIcon, block.Failed ? _ink.Danger : Added, 12, 2.2));
+        row.Children.Add(Ui.Icon(block.Failed ? CrossIcon : CheckIcon, block.Failed ? _ink.Danger : Added, 12, 2.2));
         var text = Ui.Text(block.Failed && block.Text.Length > 0 ? block.Text : string.Join(" · ", parts), 11.5, block.Failed ? _ink.Danger : _ink.Tertiary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         row.Children.Add(text);
@@ -1300,10 +1300,10 @@ sealed partial class TerminalPane
         Control icon = state switch
         {
             StepState.Running => Spinner(),
-            StepState.Waiting => Icon(PauseIcon, _ink.Warn, 12, 2.2),
-            StepState.Done => Icon(CheckIcon, Added, 12, 2.2),
-            StepState.Failed => Icon(CrossIcon, _ink.Danger, 12, 2.2),
-            _ => Icon(BlockedIcon, _ink.Danger, 12, 1.8),
+            StepState.Waiting => Ui.Icon(PauseIcon, _ink.Warn, 12, 2.2),
+            StepState.Done => Ui.Icon(CheckIcon, Added, 12, 2.2),
+            StepState.Failed => Ui.Icon(CrossIcon, _ink.Danger, 12, 2.2),
+            _ => Ui.Icon(BlockedIcon, _ink.Danger, 12, 1.8),
         };
         icon.HorizontalAlignment = HorizontalAlignment.Left;
         icon.VerticalAlignment = VerticalAlignment.Center;
@@ -1339,11 +1339,11 @@ sealed partial class TerminalPane
         copy = Tool(CopyIcon, L.T("Copiar el código"), () =>
         {
             CopyToClipboard(code);
-            copy!.Child = Icon(CheckIcon, Added, 13, 2.2);
+            copy!.Child = Ui.Icon(CheckIcon, Added, 13, 2.2);
             ToolTip.SetTip(copy, L.T("Copiado"));
             DispatcherTimer.RunOnce(() =>
             {
-                copy.Child = Icon(CopyIcon, _ink.Secondary, 13, 1.8);
+                copy.Child = Ui.Icon(CopyIcon, _ink.Secondary, 13, 1.8);
                 ToolTip.SetTip(copy, L.T("Copiar el código"));
             }, TimeSpan.FromMilliseconds(1500));
         });

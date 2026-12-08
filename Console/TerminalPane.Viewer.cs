@@ -110,7 +110,7 @@ sealed partial class TerminalPane
         titles.Children.Add(name);
         titles.Children.Add(where);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto"), Height = 46, Background = Brushes.Transparent, Margin = new Thickness(12, 0, 8, 0) };
-        head.Children.Add(Icon(IsImage(preview.Path) ? ImageFileIcon : FileIcon, LinkBrush, 15, 1.7));
+        head.Children.Add(Ui.Icon(IsImage(preview.Path) ? ImageFileIcon : FileIcon, LinkBrush, 15, 1.7));
         Grid.SetColumn(titles, 1);
         head.Children.Add(titles);
         if (canDock)
@@ -129,8 +129,8 @@ sealed partial class TerminalPane
                 try { text = File.ReadAllText(preview.Path); }
                 catch (Exception) { return; }
                 CopyToClipboard(text);
-                copy!.Child = Icon(CheckIcon, _ink.Accent, 14, 2);
-                DispatcherTimer.RunOnce(() => copy.Child = Icon(CopyIcon, _ink.Secondary, 14, 1.8), TimeSpan.FromSeconds(1.5));
+                copy!.Child = Ui.Icon(CheckIcon, _ink.Accent, 14, 2);
+                DispatcherTimer.RunOnce(() => copy.Child = Ui.Icon(CopyIcon, _ink.Secondary, 14, 1.8), TimeSpan.FromSeconds(1.5));
             });
             Grid.SetColumn(copy, 2);
             head.Children.Add(copy);

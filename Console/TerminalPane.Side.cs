@@ -138,7 +138,7 @@ sealed partial class TerminalPane
     /// <summary>Un ícono de la franja del panel (una vista o un archivo fijado), resaltado si es el que se ve.</summary>
     Border SideTab(string icon, string name, bool selected, Action onClick, IBrush? brush = null)
     {
-        var button = Ui.Press(Icon(icon, brush ?? (selected ? _ink.Text : _ink.Tertiary), 15, 1.7), onClick,
+        var button = Ui.Press(Ui.Icon(icon, brush ?? (selected ? _ink.Text : _ink.Tertiary), 15, 1.7), onClick,
             selected ? null : (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
         button.Width = 30;
         button.Height = 28;
@@ -526,7 +526,7 @@ sealed partial class TerminalPane
         var field = new Panel { Margin = new Thickness(0, 2, 0, 6) };
         field.Children.Add(new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(9) });
         field.Children.Add(box);
-        var lens = Icon(SearchIcon, _ink.Tertiary, 13, 1.8);
+        var lens = Ui.Icon(SearchIcon, _ink.Tertiary, 13, 1.8);
         lens.HorizontalAlignment = HorizontalAlignment.Left;
         lens.VerticalAlignment = VerticalAlignment.Center;
         lens.Margin = new Thickness(10, 0, 0, 0);
@@ -618,7 +618,7 @@ sealed partial class TerminalPane
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(Ui.Text(L.T("Historial"), 12.5, _ink.Secondary));
-        row.Children.Add(Icon(ChevronDownIcon, _ink.Tertiary, 9, 2));
+        row.Children.Add(Ui.Icon(ChevronDownIcon, _ink.Tertiary, 9, 2));
         Border? title = null;
         title = Ui.Press(row, () => DropList.Show(title!, _ink,
             [_historyClearable
@@ -901,7 +901,7 @@ sealed partial class TerminalPane
         mb.Margin = new Thickness(8, 0, 6, 0);
         Grid.SetColumn(mb, 1);
         row.Children.Add(mb);
-        var button = Ui.Press(Icon(StopSquare, _ink.Danger, 11, 2), stop, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, stopName);
+        var button = Ui.Press(Ui.Icon(StopSquare, _ink.Danger, 11, 2), stop, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, stopName);
         button.Width = 24;
         button.Height = 24;
         button.CornerRadius = new CornerRadius(999);

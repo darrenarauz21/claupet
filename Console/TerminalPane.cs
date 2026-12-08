@@ -797,27 +797,9 @@ sealed partial class TerminalPane : Grid
 
     // ── Piezas ──────────────────────────────────────────────────────────────────────────────
 
-    static Viewbox Icon(string path, IBrush brush, double size, double thickness) => new()
-    {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = thickness,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
-
     Border Round(string path, string name, Action onClick)
     {
-        var button = Ui.Press(Icon(path, _ink.Secondary, 14, 1.8), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
+        var button = Ui.Press(Ui.Icon(path, _ink.Secondary, 14, 1.8), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
         button.Width = 30;
         button.Height = 30;
         button.CornerRadius = new CornerRadius(999);

@@ -407,7 +407,7 @@ sealed class ProjectsPane : Panel
         })
         {
             var on = _chip == id;
-            var chip = Ui.Press(PlanPanel.Icon(icon, on ? _ink.Accent : _ink.Tertiary, 13, 1.9), () =>
+            var chip = Ui.Press(Ui.Icon(icon, on ? _ink.Accent : _ink.Tertiary, 13, 1.9), () =>
             {
                 _chip = id;
                 _tools = null;
@@ -480,7 +480,7 @@ sealed class ProjectsPane : Panel
     {
         var name = ProjectName(folder);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 26 };
-        var chevron = PlanPanel.Icon(folded ? CanvasIcons.Folded : CanvasIcons.Unfolded, _ink.Tertiary, 10, 2);
+        var chevron = Ui.Icon(folded ? CanvasIcons.Folded : CanvasIcons.Unfolded, _ink.Tertiary, 10, 2);
         chevron.Margin = new Thickness(0, 0, 7, 0);
         row.Children.Add(chevron);
         var label = Ui.Text(name, 12, _ink.Secondary, FontWeight.SemiBold);
@@ -726,7 +726,7 @@ sealed class ProjectsPane : Panel
 
     Border RoundButton(string icon, string name, Action click, bool on = false, double size = 34)
     {
-        var button = Ui.Press(PlanPanel.Icon(icon, on ? _ink.Accent : _ink.Secondary, 15, 1.8), click, (b, hover) => { if (!on) b.Background = hover ? _ink.Pill : Brushes.Transparent; }, name);
+        var button = Ui.Press(Ui.Icon(icon, on ? _ink.Accent : _ink.Secondary, 15, 1.8), click, (b, hover) => { if (!on) b.Background = hover ? _ink.Pill : Brushes.Transparent; }, name);
         button.Width = size;
         button.Height = size;
         button.CornerRadius = new CornerRadius(999);
@@ -753,7 +753,7 @@ sealed class ProjectsPane : Panel
     Border Pill(string icon, TextBox box, string? keys)
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var glass = PlanPanel.Icon(icon, _ink.Tertiary, 14, 1.9);
+        var glass = Ui.Icon(icon, _ink.Tertiary, 14, 1.9);
         glass.Margin = new Thickness(0, 0, 8, 0);
         row.Children.Add(glass);
         Grid.SetColumn(box, 1);
@@ -899,7 +899,7 @@ sealed class ProjectsPane : Panel
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (id, icon, name) in views)
         {
-            var button = Ui.Press(PlanPanel.Icon(icon, id == _view ? _ink.Text : _ink.Tertiary, 15, 1.8), () => ShowView(id), null, name);
+            var button = Ui.Press(Ui.Icon(icon, id == _view ? _ink.Text : _ink.Tertiary, 15, 1.8), () => ShowView(id), null, name);
             button.Width = SegWidth;
             button.Height = SegHeight;
             button.CornerRadius = new CornerRadius(999);
@@ -924,7 +924,7 @@ sealed class ProjectsPane : Panel
         if (_knob is not null) _knob.Margin = new Thickness(index * SegWidth, 0, 0, 0);
         if (_segButtons is not null)
             for (var i = 0; i < views.Length && i < _segButtons.Children.Count; i++)
-                ((Border)_segButtons.Children[i]).Child = PlanPanel.Icon(views[i].Icon, i == index ? _ink.Text : _ink.Tertiary, 15, 1.8);
+                ((Border)_segButtons.Children[i]).Child = Ui.Icon(views[i].Icon, i == index ? _ink.Text : _ink.Tertiary, 15, 1.8);
         RenderView(keep: false);
     }
 
@@ -1049,7 +1049,7 @@ sealed class ProjectsPane : Panel
 
     Control Empty()
     {
-        var mark = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(999), Background = PlanPanel.Translucent(_ink.Accent, 0.13), Child = PlanPanel.Icon(SparkIcon, _ink.Accent, 24, 1.7) };
+        var mark = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(999), Background = PlanPanel.Translucent(_ink.Accent, 0.13), Child = Ui.Icon(SparkIcon, _ink.Accent, 24, 1.7) };
         return new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 90), Children = { mark, Ui.Text(L.T("Pedirle un plan a la IA"), 14, _ink.Tertiary) } };
     }
 
@@ -1082,13 +1082,13 @@ sealed class ProjectsPane : Panel
             e.Handled = true;
             SendAsk();
         };
-        var send = Ui.Press(PlanPanel.Icon(SendIcon, Ink.On(_ink.Accent), 15, 2), SendAsk, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Enviar"));
+        var send = Ui.Press(Ui.Icon(SendIcon, Ink.On(_ink.Accent), 15, 2), SendAsk, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Enviar"));
         send.Width = 32;
         send.Height = 32;
         send.CornerRadius = new CornerRadius(999);
         send.Background = _ink.Accent;
         ToolTip.SetTip(send, L.T("Enviar"));
-        var spark = PlanPanel.Icon(SparkIcon, _ink.Accent, 15, 1.8);
+        var spark = Ui.Icon(SparkIcon, _ink.Accent, 15, 1.8);
         spark.Margin = new Thickness(0, 0, 9, 0);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { spark } };
         Grid.SetColumn(_askBox, 1);
@@ -1167,7 +1167,7 @@ sealed class ProjectsPane : Panel
         var waits = plan.Tasks.Where(t => t.Depends.Contains(task.Id)).ToList();
         var can = task.State != PlanState.Done && needs.All(n => n.State == PlanState.Done);
         var onAccent = can ? Ink.On(_ink.Accent) : _ink.Tertiary;
-        var workRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { PlanPanel.Icon(PlanPanel.PlanPlayIcon, onAccent, 15, 2), Ui.Text(L.T("Trabajar en esto"), 14, onAccent, FontWeight.SemiBold) } };
+        var workRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Icon(PlanPanel.PlanPlayIcon, onAccent, 15, 2), Ui.Text(L.T("Trabajar en esto"), 14, onAccent, FontWeight.SemiBold) } };
         Border work = can ? Ui.Press(workRow, () => Work(task), (b, on) => b.Opacity = on ? 0.9 : 1, L.T("Trabajar en esto")) : new Border { Child = workRow };
         work.Height = 42;
         work.CornerRadius = new CornerRadius(12);
@@ -1186,7 +1186,7 @@ sealed class ProjectsPane : Panel
             var (state, icon, tint) = look[i];
             var on = task.State == state;
             var name = PlanPanel.StateName(state);
-            var button = Ui.Press(PlanPanel.Icon(icon, on ? tint : _ink.Tertiary, 15, 1.9), () => SetState(task, state), null, name);
+            var button = Ui.Press(Ui.Icon(icon, on ? tint : _ink.Tertiary, 15, 1.9), () => SetState(task, state), null, name);
             button.Height = 30;
             button.CornerRadius = new CornerRadius(999);
             button.Background = on ? _ink.Raised : Brushes.Transparent;
@@ -1199,7 +1199,7 @@ sealed class ProjectsPane : Panel
         var facts = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*"), RowDefinitions = new RowDefinitions("Auto,8,Auto") };
         void Fact(int row, int column, string icon, string text, string tip)
         {
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { PlanPanel.Icon(icon, _ink.Secondary, 14, 1.8), Ui.Text(text, 12.5, _ink.Secondary) } };
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ui.Icon(icon, _ink.Secondary, 14, 1.8), Ui.Text(text, 12.5, _ink.Secondary) } };
             var fact = new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(11), Padding = new Thickness(11, 8), Child = line };
             ToolTip.SetTip(fact, tip);
             Grid.SetRow(fact, row);
@@ -1222,11 +1222,11 @@ sealed class ProjectsPane : Panel
         Control Links(string icon, string name, IEnumerable<PlanTask> tasks)
         {
             var group = new StackPanel { Spacing = 1 };
-            group.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4), Children = { PlanPanel.Icon(icon, _ink.Tertiary, 13, 2), Ui.Text(name, 12, _ink.Tertiary, FontWeight.SemiBold) } });
+            group.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4), Children = { Ui.Icon(icon, _ink.Tertiary, 13, 2), Ui.Text(name, 12, _ink.Tertiary, FontWeight.SemiBold) } });
             foreach (var other in tasks)
             {
                 var (mark, tint, state) = panel.StateLook(plan, other);
-                var glyph = PlanPanel.Icon(mark, tint, 14, 2);
+                var glyph = Ui.Icon(mark, tint, 14, 2);
                 ToolTip.SetTip(glyph, state);
                 var label = Ui.Text(other.Title, 13, _ink.Text);
                 label.Margin = new Thickness(9, 0);
@@ -1321,7 +1321,7 @@ sealed class ProjectsPane : Panel
             for (var i = 0; i < picks.Count; i++)
             {
                 var (icon, name, where, go) = picks[i];
-                var mark = PlanPanel.Icon(icon, _ink.Secondary, 15, 1.8);
+                var mark = Ui.Icon(icon, _ink.Secondary, 15, 1.8);
                 var label = Ui.Text(name, 14, _ink.Text);
                 label.Margin = new Thickness(12, 0);
                 var place = Ui.Text(where, 12, _ink.Tertiary);
@@ -1358,7 +1358,7 @@ sealed class ProjectsPane : Panel
             e.Handled = true;
         };
         Draw();
-        var lens = PlanPanel.Icon(SearchIcon, _ink.Tertiary, 17, 1.9);
+        var lens = Ui.Icon(SearchIcon, _ink.Tertiary, 17, 1.9);
         lens.Margin = new Thickness(0, 0, 10, 0);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 13), Children = { lens } };
         Grid.SetColumn(query, 1);
@@ -1407,7 +1407,7 @@ sealed class ProjectsPane : Panel
         var merged = Ui.Text("", 12, _ink.Warn);
         merged.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(merged);
-        var back = Ui.Press(PlanPanel.Icon(ReturnIcon, _ink.Warn, 13, 1.9), async () =>
+        var back = Ui.Press(Ui.Icon(ReturnIcon, _ink.Warn, 13, 1.9), async () =>
         {
             var error = await SessionWorktrees.SwitchToDefaultAsync(folder, [global::Claupet.Account.DefaultDir]);
             Dispatcher.UIThread.Post(() =>
@@ -1440,7 +1440,7 @@ sealed class ProjectsPane : Panel
 
     void Toast(string text, string icon)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { PlanPanel.Icon(icon, _ink.Window, 14, 1.9), Ui.Text(text, 13, _ink.Window) } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ui.Icon(icon, _ink.Window, 14, 1.9), Ui.Text(text, 13, _ink.Window) } };
         _toast.Child = new Border { Background = _ink.Text, CornerRadius = new CornerRadius(999), Padding = new Thickness(14, 8), Child = row, MaxWidth = 520 };
         _toast.IsVisible = true;
         _toastTimer.Stop();

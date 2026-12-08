@@ -62,7 +62,7 @@ static class DropList
             row.Children.Add(text);
             if (entry.Selected)
             {
-                var check = Icon(CheckIcon, ink.Accent, 15);
+                var check = Ui.Icon(CheckIcon, ink.Accent, 15, 2.2);
                 check.Margin = new Thickness(14, 0, 0, 0);
                 Grid.SetColumn(check, 1);
                 row.Children.Add(check);
@@ -128,20 +128,4 @@ static class DropList
         Dispatcher.UIThread.Post(() => start.Focus(), DispatcherPriority.Loaded);
     }
 
-    static Viewbox Icon(string path, IBrush brush, double size) => new()
-    {
-        Width = size,
-        Height = size,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = 2.2,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
 }

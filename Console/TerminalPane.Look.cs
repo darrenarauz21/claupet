@@ -386,7 +386,7 @@ sealed partial class TerminalPane
         var size = _look.Size;
         var lines = new StackPanel { Spacing = 2 };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var sign = Icon(CheckIcon, Added, 12, 2.2);
+        var sign = Ui.Icon(CheckIcon, Added, 12, 2.2);
         sign.Margin = new Thickness(0, 0, 10, 0);
         head.Children.Add(sign);
         var command = Ui.Text("git log --oneline -2", size, _ink.Text, FontWeight.SemiBold, Mono);

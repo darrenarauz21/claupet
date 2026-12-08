@@ -159,7 +159,7 @@ sealed partial class TerminalPane
         var buttonBorders = new List<Border>();
         foreach (var (viewId, icon, name) in views)
         {
-            var button = Ui.Press(Icon(icon, _ink.Tertiary, 15, 1.8), () => Select(viewId), null, name);
+            var button = Ui.Press(Ui.Icon(icon, _ink.Tertiary, 15, 1.8), () => Select(viewId), null, name);
             button.Width = SegWidth;
             button.Height = SegHeight;
             button.CornerRadius = new CornerRadius(999);
@@ -175,9 +175,9 @@ sealed partial class TerminalPane
             var index = views.ToList().FindIndex(v => v.Id == id);
             knob.Margin = new Thickness(Math.Max(0, index) * SegWidth, 0, 0, 0);
             knob.Opacity = index < 0 ? 0 : 1;
-            for (var i = 0; i < views.Length; i++) buttonBorders[i].Child = Icon(views[i].Icon, i == index ? _ink.Text : _ink.Tertiary, 15, 1.8);
+            for (var i = 0; i < views.Length; i++) buttonBorders[i].Child = Ui.Icon(views[i].Icon, i == index ? _ink.Text : _ink.Tertiary, 15, 1.8);
             var onJson = id == "json";
-            var rawButton = Ui.Press(Icon(PlanJsonIcon, onJson ? _ink.Accent : _ink.Secondary, 15, 1.8), () => Select(onJson ? "resumen" : "json"),
+            var rawButton = Ui.Press(Ui.Icon(PlanJsonIcon, onJson ? _ink.Accent : _ink.Secondary, 15, 1.8), () => Select(onJson ? "resumen" : "json"),
                 (b, hover) => b.Background = onJson ? Translucent(_ink.Accent, 0.14) : hover ? _ink.Pill : Brushes.Transparent, L.T("Ver JSON"));
             rawButton.Background = onJson ? Translucent(_ink.Accent, 0.14) : Brushes.Transparent;
             rawButton.CornerRadius = new CornerRadius(999);

@@ -344,7 +344,7 @@ sealed partial class EditorFiles
     Control ProjectRow()
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        row.Children.Add(Glyph(FolderIcon, _ink.Secondary, 15));
+        row.Children.Add(Ui.Icon(FolderIcon, _ink.Secondary, 15));
         var name = Ui.Text(_root is null ? L.T("Elegir una carpeta…") : Path.GetFileName(_root), 13.5, _root is null ? _ink.Secondary : _ink.Text,
             _root is null ? FontWeight.Normal : FontWeight.SemiBold);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -354,7 +354,7 @@ sealed partial class EditorFiles
         if (_branch is { } branch)
         {
             var b = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            b.Children.Add(Glyph(BranchIcon, _ink.Tertiary, 12));
+            b.Children.Add(Ui.Icon(BranchIcon, _ink.Tertiary, 12));
             var text = Ui.Text(branch, 11.5, _ink.Tertiary);
             text.MaxWidth = 120;
             text.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -420,7 +420,7 @@ sealed partial class EditorFiles
             foreach (var project in (Projects?.Invoke() ?? []).Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).Take(10))
             {
                 var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                line.Children.Add(Glyph(FolderIcon, _ink.Tertiary, 15));
+                line.Children.Add(Ui.Icon(FolderIcon, _ink.Tertiary, 15));
                 line.Children.Add(Ui.Text(Path.GetFileName(Path.TrimEndingDirectorySeparator(project)), 13, _ink.Secondary));
                 var chosen = project;
                 var row = Ui.Press(line, () => SetRoot(chosen), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, project);
@@ -471,7 +471,7 @@ sealed partial class EditorFiles
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("14,Auto,*,Auto"), Height = 26 };
         if (entry.Folder)
         {
-            var chevron = Glyph(ChevronIcon, _ink.Tertiary, 12);
+            var chevron = Ui.Icon(ChevronIcon, _ink.Tertiary, 12);
             if (_expanded.Contains(entry.Path)) chevron.RenderTransform = new RotateTransform(90);
             grid.Children.Add(chevron);
         }
@@ -929,27 +929,9 @@ sealed partial class EditorFiles
         return hint;
     }
 
-    internal static Viewbox Glyph(string path, IBrush brush, double size) => new()
-    {
-        Width = size,
-        Height = size,
-        VerticalAlignment = VerticalAlignment.Center,
-        RenderTransformOrigin = RelativePoint.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = 1.7,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
-
     Border Tool(string icon, string name, Action onClick, bool on = false)
     {
-        var button = Ui.Press(Glyph(icon, on ? _ink.Accent : _ink.Tertiary, 15), onClick, (b, hover) => b.Background = hover || on ? _ink.Pill : Brushes.Transparent, name);
+        var button = Ui.Press(Ui.Icon(icon, on ? _ink.Accent : _ink.Tertiary, 15), onClick, (b, hover) => b.Background = hover || on ? _ink.Pill : Brushes.Transparent, name);
         button.Width = 28;
         button.Height = 28;
         button.CornerRadius = new CornerRadius(8);
@@ -960,7 +942,7 @@ sealed partial class EditorFiles
 
     Border Segment(string icon, string name, bool on, Action onClick)
     {
-        var button = Ui.Press(Glyph(icon, on ? _ink.Text : _ink.Tertiary, 15), onClick, on ? null : (b, hover) => b.Background = hover ? _ink.Track : Brushes.Transparent, name);
+        var button = Ui.Press(Ui.Icon(icon, on ? _ink.Text : _ink.Tertiary, 15), onClick, on ? null : (b, hover) => b.Background = hover ? _ink.Track : Brushes.Transparent, name);
         button.Width = 34;
         button.Height = 26;
         button.CornerRadius = new CornerRadius(999);

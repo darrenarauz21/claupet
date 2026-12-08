@@ -60,7 +60,7 @@ sealed partial class EditorFiles
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         if (onToggle is not null)
         {
-            var chevron = Glyph(ChevronIcon, _ink.Tertiary, 11);
+            var chevron = Ui.Icon(ChevronIcon, _ink.Tertiary, 11);
             if (!folded) chevron.RenderTransform = new RotateTransform(90);
             line.Children.Add(chevron);
         }
@@ -98,7 +98,7 @@ sealed partial class EditorFiles
         grid.Children.Add(name);
         var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = _ink.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0), IsVisible = file.Dirty };
         ToolTip.SetTip(dot, L.T("Sin guardar"));
-        var close = Ui.Press(Glyph(CloseIcon, _ink.Tertiary, 12), file.Close, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, L.T("Cerrar"));
+        var close = Ui.Press(Ui.Icon(CloseIcon, _ink.Tertiary, 12), file.Close, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, L.T("Cerrar"));
         close.Width = close.Height = 20;
         close.CornerRadius = new CornerRadius(6);
         close.IsVisible = false;

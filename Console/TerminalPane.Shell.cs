@@ -140,7 +140,7 @@ sealed partial class TerminalPane
         where.Children.Add(Ui.Text(tab.Project, 14, _ink.Text, FontWeight.SemiBold));
         if (tab.Branch is { } branch)
         {
-            where.Children.Add(Icon(BranchIcon, _ink.Tertiary, 12, 1.8));
+            where.Children.Add(Ui.Icon(BranchIcon, _ink.Tertiary, 12, 1.8));
             var name = Ui.Text(branch, 12.5, _ink.Secondary, family: Mono);
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.MaxWidth = 220;
@@ -242,7 +242,7 @@ sealed partial class TerminalPane
         line.Children.Add(prompt);
         Grid.SetColumn(_input, 1);
         line.Children.Add(_input);
-        var send = Ui.Press(Icon(SendIcon, Ink.On(_ink.Accent), 15, 2.2), () => SubmitShell(shell), null, L.T("Ejecutar"));
+        var send = Ui.Press(Ui.Icon(SendIcon, Ink.On(_ink.Accent), 15, 2.2), () => SubmitShell(shell), null, L.T("Ejecutar"));
         send.Width = 30;
         send.Height = 30;
         send.CornerRadius = new CornerRadius(999);
@@ -503,13 +503,13 @@ sealed partial class TerminalPane
         }
         if (code == 0)
         {
-            var ok = Icon(CheckIcon, Added, 13, 2.2);
+            var ok = Ui.Icon(CheckIcon, Added, 13, 2.2);
             ToolTip.SetTip(ok, L.T("Terminó bien (código 0)"));
             row.Children.Add(ok);
             return row;
         }
         var failed = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        failed.Children.Add(Icon(CrossIcon, _ink.Danger, 11, 2.4));
+        failed.Children.Add(Ui.Icon(CrossIcon, _ink.Danger, 11, 2.4));
         failed.Children.Add(Ui.Text(code.ToString(), 11.5, _ink.Danger, FontWeight.SemiBold, Mono));
         var badge = new Border
         {
@@ -573,7 +573,7 @@ sealed partial class TerminalPane
     /// <summary>Un botón chico con ícono, para las acciones de un bloque (se resalta sobre el fondo del bloque).</summary>
     Border Tool(string path, string name, Action onClick)
     {
-        var button = Ui.Press(Icon(path, _ink.Secondary, 13, 1.8), onClick, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, name);
+        var button = Ui.Press(Ui.Icon(path, _ink.Secondary, 13, 1.8), onClick, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, name);
         button.Width = 26;
         button.Height = 26;
         button.CornerRadius = new CornerRadius(999);

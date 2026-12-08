@@ -96,7 +96,7 @@ sealed partial class PlanPanel
         if ((plan.Milestones.FirstOrDefault(m => m.Date >= today) ?? plan.Milestones.LastOrDefault()) is { } next)
         {
             var tint = next.Date < today ? _ink.Danger : _ink.Accent;
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { Icon(PlanFlagIcon, tint, 13, 2), Ui.Text($"{next.Title} · {Until(next.Date, today)}", 12.5, tint, FontWeight.Medium) } };
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { Ui.Icon(PlanFlagIcon, tint, 13, 2), Ui.Text($"{next.Title} · {Until(next.Date, today)}", 12.5, tint, FontWeight.Medium) } };
             words.Children.Add(new Border { Background = Translucent(tint, 0.13), CornerRadius = new CornerRadius(999), Padding = new Thickness(10, 4), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = line });
         }
         Grid.SetColumn(words, 1);
@@ -136,14 +136,14 @@ sealed partial class PlanPanel
 
     Control SectionTitle(string icon, string text)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4), Children = { Icon(icon, _ink.Tertiary, 13, 2), Ui.Text(text, 12, _ink.Tertiary, FontWeight.SemiBold) } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4), Children = { Ui.Icon(icon, _ink.Tertiary, 13, 2), Ui.Text(text, 12, _ink.Tertiary, FontWeight.SemiBold) } };
         return row;
     }
 
     /// <summary>Una ficha: un ícono en su círculo, una cifra y de qué se trata. Con filter, tocarla filtra por eso.</summary>
     Control StatTile(string icon, IBrush tint, string value, string label, string? filter)
     {
-        var mark = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(999), Background = Translucent(tint, 0.15), Child = Icon(icon, tint, 15, 1.8) };
+        var mark = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(999), Background = Translucent(tint, 0.15), Child = Ui.Icon(icon, tint, 15, 1.8) };
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11, 0, 0, 0), Children = { Ui.Text(value, 18, _ink.Text, FontWeight.SemiBold, Ink.Display), Ui.Text(label, 11.5, _ink.Tertiary) } };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, words } };
         Border tile = filter is not null && FilterPicked is { } picked
@@ -165,7 +165,7 @@ sealed partial class PlanPanel
     {
         var (icon, tint, name) = StateLook(plan, task);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), Height = 30 };
-        var state = Icon(icon, tint, 15, 2);
+        var state = Ui.Icon(icon, tint, 15, 2);
         ToolTip.SetTip(state, name);
         row.Children.Add(state);
         var title = Ui.Text(task.Title, 13.5, _ink.Text, FontWeight.Medium);
@@ -184,7 +184,7 @@ sealed partial class PlanPanel
         row.Children.Add(days);
         if (TaskWork is { } work && task.State != PlanState.Review)
         {
-            var go = Ui.Press(Icon(PlanPlayIcon, Ink.On(_ink.Accent), 13, 2), () => work(task), (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Trabajar en esto"));
+            var go = Ui.Press(Ui.Icon(PlanPlayIcon, Ink.On(_ink.Accent), 13, 2), () => work(task), (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Trabajar en esto"));
             go.Width = 30;
             go.Height = 30;
             go.CornerRadius = new CornerRadius(999);
@@ -254,7 +254,7 @@ sealed partial class PlanPanel
             var tasks = plan.Tasks.Where(t => t.State == state).ToList();
             var stack = new StackPanel { Spacing = 7 };
             var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(4, 2, 4, 4) };
-            head.Children.Add(Icon(icon, tint, 14, 2));
+            head.Children.Add(Ui.Icon(icon, tint, 14, 2));
             var label = Ui.Text(name, 12.5, _ink.Secondary, FontWeight.SemiBold);
             label.Margin = new Thickness(7, 0, 0, 0);
             Grid.SetColumn(label, 1);
@@ -558,7 +558,7 @@ sealed partial class PlanPanel
         }
         if (feed.Children.Count == 0)
         {
-            var none = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 90, 0, 0), Children = { Icon(ActivityIcon, _ink.Tertiary, 30, 1.4), Ui.Text(L.T("Sin actividad todavía"), 13.5, _ink.Tertiary) } };
+            var none = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 90, 0, 0), Children = { Ui.Icon(ActivityIcon, _ink.Tertiary, 30, 1.4), Ui.Text(L.T("Sin actividad todavía"), 13.5, _ink.Tertiary) } };
             return new ScrollViewer { Content = none };
         }
         return new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = feed };

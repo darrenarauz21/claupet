@@ -665,7 +665,7 @@ sealed partial class ConsoleWindow : Window
     /// </summary>
     Control SettingsSearchField()
     {
-        var lens = PlanPanel.Icon(SearchPalette.Lens, _ink.Tertiary, 15, 1.9);
+        var lens = Ui.Icon(SearchPalette.Lens, _ink.Tertiary, 15, 1.9);
         lens.Margin = new Thickness(0, 0, 8, 0);
         var hint = Ui.Text(L.T("Buscar en Ajustes"), 13.5, _ink.Tertiary);
         var keys = new Border

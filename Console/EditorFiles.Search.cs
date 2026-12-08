@@ -132,7 +132,7 @@ sealed partial class EditorFiles
     Border Toggle(string? label, string name, bool on, Action flip, bool underline = false)
     {
         Control content = label is null
-            ? Glyph(EyeIcon, on ? _ink.Accent : _ink.Tertiary, 13)
+            ? Ui.Icon(EyeIcon, on ? _ink.Accent : _ink.Tertiary, 13)
             : new TextBlock
             {
                 Text = label,

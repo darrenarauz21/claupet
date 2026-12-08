@@ -25,6 +25,29 @@ static class Ui
         _ => null,
     };
 
+    /// <summary>
+    /// Un ícono de trazo: un path de 24×24 al tamaño pedido, con las puntas y las uniones redondeadas. fill: relleno en vez
+    /// de trazo. Es el único de la Console: antes había una copia en cada vista.
+    /// </summary>
+    public static Viewbox Icon(string path, IBrush? brush, double size, double thickness = 1.7, bool fill = false) => new()
+    {
+        Width = size,
+        Height = size,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(path),
+            Stroke = fill ? null : brush,
+            Fill = fill ? brush : null,
+            StrokeThickness = thickness,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Width = 24,
+            Height = 24,
+        },
+    };
+
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal, FontFamily? family = null) => new()
     {
         Text = text,

@@ -271,7 +271,7 @@ sealed partial class CanvasPane
 
         // A la izquierda: el tipo y el asa; arriba a la derecha: las herramientas. Aparecen al pasar el mouse.
         var gutter = new StackPanel { Spacing = 2, Margin = new Thickness(-42, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-        var kind = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = _ink.Pill, Child = Glyph(CanvasIcons.Of(section.Kind), _ink.Tertiary, 14) };
+        var kind = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = _ink.Pill, Child = Ui.Icon(CanvasIcons.Of(section.Kind), _ink.Tertiary, 14) };
         ToolTip.SetTip(kind, CanvasKinds.Label(section.Kind) + (section.Language is { } lang && section.Kind != CanvasKinds.Markdown ? " · " + lang : ""));
         gutter.Children.Add(kind);
         if (!readOnly) gutter.Children.Add(GripHandle(section));
@@ -464,7 +464,7 @@ sealed partial class CanvasPane
             var view = views[i];
             var index = i;
             var on = view == current;
-            var button = Ui.Press(Glyph(ViewIcon(view), on ? _ink.Text : _ink.Tertiary, 14), () =>
+            var button = Ui.Press(Ui.Icon(ViewIcon(view), on ? _ink.Text : _ink.Tertiary, 14), () =>
             {
                 knob.RenderTransform = TransformOperations.Parse($"translateX({index * W}px)");
                 _views[sectionId] = view;
@@ -742,7 +742,7 @@ sealed partial class CanvasPane
         var frame = new Grid { Height = 120 };
         frame.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = _ink.Pill });
         var center = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        center.Children.Add(Glyph(CanvasIcons.Image, _ink.Tertiary, 26));
+        center.Children.Add(Ui.Icon(CanvasIcons.Image, _ink.Tertiary, 26));
         center.Children.Add(new TextBlock { Text = source, FontSize = 11.5, Foreground = _ink.Tertiary, MaxWidth = 460, TextTrimming = TextTrimming.CharacterEllipsis });
         frame.Children.Add(center);
         if (source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
@@ -914,7 +914,7 @@ sealed partial class CanvasPane
 
     Control GripHandle(CanvasSection section)
     {
-        var grip = new Border { Width = 28, Height = 22, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeAll), Child = Glyph(CanvasIcons.Grip, _ink.Tertiary, 14, 2.6) };
+        var grip = new Border { Width = 28, Height = 22, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeAll), Child = Ui.Icon(CanvasIcons.Grip, _ink.Tertiary, 14, 2.6) };
         ToolTip.SetTip(grip, L.T("Arrastrar para mover"));
         grip.PointerEntered += (_, _) => grip.Background = _ink.Pill;
         grip.PointerExited += (_, _) => grip.Background = Brushes.Transparent;
@@ -1008,7 +1008,7 @@ sealed partial class CanvasPane
         var user = author is null or CanvasJson.User;
         var color = AuthorColor(author);
         Control content = user
-            ? Glyph(CanvasIcons.Pen, Brushes.White, size * 0.5)
+            ? Ui.Icon(CanvasIcons.Pen, Brushes.White, size * 0.5)
             : new TextBlock { Text = Initial(author!), FontSize = size * 0.42, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = color, Child = content };
     }
@@ -1098,29 +1098,11 @@ sealed partial class CanvasPane
         return new SolidColorBrush(Color.FromArgb((byte)(c.A * alpha / 255), c.R, c.G, c.B));
     }
 
-    static Viewbox Glyph(string path, IBrush brush, double size, double stroke = 1.7) => new()
-    {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = stroke,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
-
     /// <summary>Un botón redondo de solo ícono, con su nombre al pasar el mouse.</summary>
     Border IconButton(string path, string name, Action onClick, bool fill = false, double size = 34, double glyph = 17, bool on = false, bool accent = false)
     {
         var brush = on || accent ? _ink.Accent : _ink.Secondary;
-        var icon = Glyph(path, brush, glyph);
+        var icon = Ui.Icon(path, brush, glyph);
         var shape = (Path)icon.Child!;
         if (fill) { shape.Fill = brush; shape.Stroke = null; }
         var idle = on ? WithAlpha(_ink.Accent, 0x22) : (IBrush)Brushes.Transparent;

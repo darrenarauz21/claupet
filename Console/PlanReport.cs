@@ -258,7 +258,7 @@ sealed class PlanReport
     Control StateCell(PlanTask task)
     {
         var (icon, tint, name) = _panel.StateLook(_plan, task);
-        var mark = PlanPanel.Icon(icon, tint, 13, 2);
+        var mark = Ui.Icon(icon, tint, 13, 2);
         mark.Margin = new Thickness(0, 1, 6, 0);
         mark.VerticalAlignment = VerticalAlignment.Top;
         return Tagged(mark, name, 12, _ink.Secondary);
@@ -331,7 +331,7 @@ sealed class PlanReport
         var lead = new List<Control> { Section(L.T("Resumen")), Figures(figures.ToArray()), bar };
         if (_plan.Milestones.FirstOrDefault(m => m.Date >= _today) is { } next)
         {
-            var mark = PlanPanel.Icon(PlanPanel.PlanFlagIcon, _ink.Accent, 14, 2);
+            var mark = Ui.Icon(PlanPanel.PlanFlagIcon, _ink.Accent, 14, 2);
             mark.Margin = new Thickness(0, 0, 7, 0);
             var line = Tagged(mark, $"{next.Title}  ·  {PlanPanel.Day(next.Date)}  ·  {PlanPanel.Until(next.Date, _today)}", 12.5, _ink.Secondary);
             line.Margin = new Thickness(0, 14, 0, 0);
@@ -500,7 +500,7 @@ sealed class PlanReport
         Control TaskLine(PlanTask task, IBrush tint)
         {
             var (icon, stateTint, _) = _panel.StateLook(_plan, task);
-            var mark = PlanPanel.Icon(icon, stateTint, 12, 2);
+            var mark = Ui.Icon(icon, stateTint, 12, 2);
             mark.Margin = new Thickness(0, 0, 6, 0);
             mark.VerticalAlignment = VerticalAlignment.Center;
             var label = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 0, 10, 0) };
@@ -663,7 +663,7 @@ sealed class PlanReport
     {
         var (icon, tint, _) = _panel.StateLook(_plan, task);
         var late = task.LateOn(_today);
-        var mark = PlanPanel.Icon(icon, tint, 13, 2);
+        var mark = Ui.Icon(icon, tint, 13, 2);
         mark.Margin = new Thickness(0, 1, 6, 0);
         mark.VerticalAlignment = VerticalAlignment.Top;
         var words = new StackPanel { Spacing = 1, Children = { Words(task.Title, 11, _ink.Text, FontWeight.Medium, lines: 2), Ui.Text(Dates(task), 10, late ? _ink.Danger : _ink.Tertiary) } };
@@ -684,7 +684,7 @@ sealed class PlanReport
 
     Control MilestoneNode(PlanMilestone milestone, double width, double height)
     {
-        var mark = PlanPanel.Icon(PlanPanel.PlanFlagIcon, _ink.Accent, 13, 2);
+        var mark = Ui.Icon(PlanPanel.PlanFlagIcon, _ink.Accent, 13, 2);
         mark.Margin = new Thickness(0, 1, 6, 0);
         mark.VerticalAlignment = VerticalAlignment.Top;
         var words = new StackPanel { Spacing = 1, Children = { Words(milestone.Title, 11, _ink.Text, FontWeight.SemiBold, lines: 2), Ui.Text(Short(milestone.Date), 10, _ink.Tertiary) } };

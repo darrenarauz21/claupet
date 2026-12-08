@@ -234,9 +234,9 @@ sealed class ChatPane : Grid
         var tools = _tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         _model = Ui.Text("", 13, _ink.Secondary);
         var pill = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        pill.Children.Add(Icon(CloudIcon, _ink.Secondary, 14, 1.8));
+        pill.Children.Add(Ui.Icon(CloudIcon, _ink.Secondary, 14, 1.8));
         pill.Children.Add(_model);
-        pill.Children.Add(Icon(ChevronIcon, _ink.Secondary, 12, 2));
+        pill.Children.Add(Ui.Icon(ChevronIcon, _ink.Secondary, 12, 2));
         _modelPill = Ui.Press(pill, () => Act("imodel"), (b, on) => b.Background = on ? _ink.Track : _ink.Pill, L.T("Cambiar de modelo"));
         _modelPill.Background = _ink.Pill;
         _modelPill.Height = 32;
@@ -397,14 +397,14 @@ sealed class ChatPane : Grid
         header.Children.Add(Ui.Text(LanguageName(segment.Language), 12.5, _ink.Tertiary));
         // Copiar con su ícono; al tocarlo, un visto un momento (y «Copiado» en la descripción).
         Border? copy = null;
-        copy = Ui.Press(Icon(CopyIcon, _ink.Secondary, 15, 1.8), () =>
+        copy = Ui.Press(Ui.Icon(CopyIcon, _ink.Secondary, 15, 1.8), () =>
         {
             _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(segment.Text);
-            copy!.Child = Icon(CheckIcon, _ink.Accent, 15, 2.2);
+            copy!.Child = Ui.Icon(CheckIcon, _ink.Accent, 15, 2.2);
             ToolTip.SetTip(copy, L.T("Copiado"));
             DispatcherTimer.RunOnce(() =>
             {
-                copy.Child = Icon(CopyIcon, _ink.Secondary, 15, 1.8);
+                copy.Child = Ui.Icon(CopyIcon, _ink.Secondary, 15, 1.8);
                 ToolTip.SetTip(copy, L.T("Copiar"));
             }, TimeSpan.FromMilliseconds(1500));
         }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Copiar"));
@@ -582,7 +582,7 @@ sealed class ChatPane : Grid
         _hint.Margin = new Thickness(10, 0, 10, 0);
         Grid.SetColumn(_hint, 2);
         tools.Children.Add(_hint);
-        _send = Ui.Press(Icon(SendIcon, Brushes.Black, 16, 2.2), Submit, null, L.T("Enviar"));
+        _send = Ui.Press(Ui.Icon(SendIcon, Brushes.Black, 16, 2.2), Submit, null, L.T("Enviar"));
         _send.Width = 36;
         _send.Height = 36;
         _send.CornerRadius = new CornerRadius(999);
@@ -613,7 +613,7 @@ sealed class ChatPane : Grid
     /// <summary>Mientras responde, el botón de enviar pasa a detener.</summary>
     void PaintSend(bool asking)
     {
-        _send.Child = asking ? Icon(StopIcon, Brushes.Black, 16, 0, fill: true) : Icon(SendIcon, Brushes.Black, 16, 2.2);
+        _send.Child = asking ? Ui.Icon(StopIcon, Brushes.Black, 16, 0, fill: true) : Ui.Icon(SendIcon, Brushes.Black, 16, 2.2);
         ToolTip.SetTip(_send, asking ? L.T("Detener") : L.T("Enviar"));
         Ui.AutomationName(_send, asking ? L.T("Detener") : L.T("Enviar"));
     }
@@ -701,7 +701,7 @@ sealed class ChatPane : Grid
             remove.Height = 20;
             remove.CornerRadius = new CornerRadius(999);
             remove.Margin = new Thickness(6, 0, 0, 0);
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Icon(AttachIcon, _ink.Secondary, 13, 1.8), name, remove } };
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(AttachIcon, _ink.Secondary, 13, 1.8), name, remove } };
             var chip = new Border
             {
                 Background = _ink.Pill,
@@ -765,7 +765,7 @@ sealed class ChatPane : Grid
         _listening = on;
         _mic.Tag = on;
         _mic.Background = on ? _ink.Pill : Brushes.Transparent;
-        _mic.Child = Icon(MicIcon, on ? _ink.Accent : _ink.Secondary, 17, 1.7);
+        _mic.Child = Ui.Icon(MicIcon, on ? _ink.Accent : _ink.Secondary, 17, 1.7);
         ToolTip.SetTip(_mic, on ? L.T("Terminar") : L.T("Hablar"));
         _hint.Text = note ?? SendHint;
         _hint.Foreground = on ? _ink.Accent : note is null ? _ink.Tertiary : _ink.Secondary;
@@ -780,29 +780,10 @@ sealed class ChatPane : Grid
 
     // ── Piezas ──────────────────────────────────────────────────────────────────────────────
 
-    static Viewbox Icon(string path, IBrush brush, double size, double thickness, bool fill = false) => new()
-    {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = fill ? null : brush,
-            Fill = fill ? brush : null,
-            StrokeThickness = thickness,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
-
     /// <summary>Un botón redondo de 34 con un ícono; apagado, dice «próximamente».</summary>
     Border Round(string path, string name, Action onClick, bool fill = false, bool enabled = true)
     {
-        var button = Ui.Press(Icon(path, _ink.Secondary, 17, fill ? 0 : 1.7, fill), enabled ? onClick : () => { },
+        var button = Ui.Press(Ui.Icon(path, _ink.Secondary, 17, fill ? 0 : 1.7, fill), enabled ? onClick : () => { },
             enabled ? (b, on) => b.Background = on || b.Tag is true ? _ink.Pill : Brushes.Transparent : null, name);
         button.Width = 34;
         button.Height = 34;

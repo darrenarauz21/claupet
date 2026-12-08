@@ -92,7 +92,7 @@ sealed partial class TerminalPane
         var branch = SessionWorktrees.Default(folder) ?? status?.Branch ?? GitBranch.Of(folder);
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 26 };
-        var chevron = Icon(folded ? ChevronRightIcon : ChevronDownIcon, _ink.Tertiary, 10, 2);
+        var chevron = Ui.Icon(folded ? ChevronRightIcon : ChevronDownIcon, _ink.Tertiary, 10, 2);
         chevron.Margin = new Thickness(0, 0, 7, 0);
         row.Children.Add(chevron);
         var label = Ui.Text(name, 12, _ink.Secondary, FontWeight.SemiBold);
@@ -123,7 +123,7 @@ sealed partial class TerminalPane
         }
         // El + a la vista si el proyecto no tiene pestañas; si tiene, al pasar el cursor, como el «⋯».
         Border? add = null;
-        add = Ui.Press(Icon(PlusIcon, _ink.Secondary, 13, 1.8), () => ShowNew(folder, add!),
+        add = Ui.Press(Ui.Icon(PlusIcon, _ink.Secondary, 13, 1.8), () => ShowNew(folder, add!),
             (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, L.T("Nueva pestaña aquí"));
         add.Width = 24;
         add.Height = 24;
@@ -132,7 +132,7 @@ sealed partial class TerminalPane
         ToolTip.SetTip(add, L.T("Nueva pestaña aquí"));
         right.Children.Add(add);
         Border? more = null;
-        more = Ui.Press(Icon(DotsIcon, _ink.Secondary, 14, 3), () => ProjectMenu(more!, folder, tabs.Count),
+        more = Ui.Press(Ui.Icon(DotsIcon, _ink.Secondary, 14, 3), () => ProjectMenu(more!, folder, tabs.Count),
             (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, L.T("Más opciones de {0}", name));
         more.Width = 24;
         more.Height = 24;

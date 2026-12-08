@@ -80,7 +80,7 @@ sealed partial class EditorPane
         // El punto de «sin guardar» y la × comparten lugar: al pasar el puntero, la ×.
         var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = _ink.Accent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(dot, L.T("Sin guardar"));
-        var close = Ui.Press(Glyph(CloseIcon, _ink.Secondary, 12), () => Close(doc), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Cerrar · Ctrl+W"));
+        var close = Ui.Press(Ui.Icon(CloseIcon, _ink.Secondary, 12), () => Close(doc), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Cerrar · Ctrl+W"));
         close.Width = 18;
         close.Height = 18;
         close.CornerRadius = new CornerRadius(999);
@@ -195,7 +195,7 @@ sealed partial class EditorPane
             ToolTip.SetTip(dot, L.T("Hay cambios sin guardar"));
             row.Children.Add(dot);
         }
-        var chevron = Glyph(ChevronIcon, _ink.Secondary, 13);
+        var chevron = Ui.Icon(ChevronIcon, _ink.Secondary, 13);
         chevron.RenderTransform = open ? new RotateTransform(180) : null;
         row.Children.Add(chevron);
         Border? pill = null;

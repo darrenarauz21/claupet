@@ -63,7 +63,7 @@ sealed class ExtensionMarket : StackPanel
         _tabsBox.Child = _tabs;
 
         var searchRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-        searchRow.Children.Add(Glyph(Icons.Search, null, 15));
+        searchRow.Children.Add(Ui.Icon(Icons.Search, null, 15, 1.8));
         Grid.SetColumn(_search, 1);
         searchRow.Children.Add(_search);
         _searchBox.Child = searchRow;
@@ -162,7 +162,7 @@ sealed class ExtensionMarket : StackPanel
         }
 
         _status.Children.Clear();
-        _status.Children.Add(Glyph(Icons.Shield, ink.Tertiary, 14));
+        _status.Children.Add(Ui.Icon(Icons.Shield, ink.Tertiary, 14, 1.8));
         _status.Children.Add(Ui.Text(_row.Value, 12.5, ink.Tertiary));
     }
 
@@ -190,7 +190,7 @@ sealed class ExtensionMarket : StackPanel
     {
         var on = _tab == tab;
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-        content.Children.Add(Glyph(icon, on ? ink.Text : ink.Secondary, 15));
+        content.Children.Add(Ui.Icon(icon, on ? ink.Text : ink.Secondary, 15, 1.8));
         content.Children.Add(Ui.Text(text, 13.5, on ? ink.Text : ink.Secondary));
         if (badge > 0)
             content.Children.Add(new Border
@@ -217,7 +217,7 @@ sealed class ExtensionMarket : StackPanel
     {
         var on = _kind == kind;
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (icon is not null) content.Children.Add(Glyph(icon, on ? ink.Text : ink.Secondary, 13));
+        if (icon is not null) content.Children.Add(Ui.Icon(icon, on ? ink.Text : ink.Secondary, 13, 1.8));
         content.Children.Add(Ui.Text(text, 12.5, on ? ink.Text : ink.Secondary));
         var chip = Ui.Press(content, () =>
         {
@@ -243,7 +243,7 @@ sealed class ExtensionMarket : StackPanel
             CornerRadius = new CornerRadius(12),
             Background = new SolidColorBrush(tint),
             VerticalAlignment = VerticalAlignment.Top,
-            Child = Glyph(KindIcon(card.Provides.FirstOrDefault() ?? ""), Brushes.White, 22),
+            Child = Ui.Icon(KindIcon(card.Provides.FirstOrDefault() ?? ""), Brushes.White, 22, 1.8),
             Opacity = card.Installed is not null && !card.Enabled ? 0.5 : 1,
         };
 
@@ -251,7 +251,7 @@ sealed class ExtensionMarket : StackPanel
         title.Children.Add(Ui.Text(card.Name, 14, ink.Text, FontWeight.SemiBold));
         if (card.Official)
         {
-            var shield = Glyph(Icons.Shield, ink.Accent, 15);
+            var shield = Ui.Icon(Icons.Shield, ink.Accent, 15, 1.8);
             ToolTip.SetTip(shield, L.T("Oficial: firmada por Claupet"));
             title.Children.Add(shield);
         }
@@ -337,7 +337,7 @@ sealed class ExtensionMarket : StackPanel
     static Control Meta(string icon, string text, Ink ink)
     {
         var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 10, 2) };
-        item.Children.Add(Glyph(icon, ink.Tertiary, 12));
+        item.Children.Add(Ui.Icon(icon, ink.Tertiary, 12, 1.8));
         item.Children.Add(Ui.Text(text, 12, ink.Tertiary));
         return item;
     }
@@ -366,7 +366,7 @@ sealed class ExtensionMarket : StackPanel
 
     Border RoundIcon(string icon, string name, Ink ink, bool accent, Action onClick)
     {
-        var button = Ui.Press(Glyph(icon, accent ? Ink.On(ink.Accent) : ink.Secondary, 17), onClick,
+        var button = Ui.Press(Ui.Icon(icon, accent ? Ink.On(ink.Accent) : ink.Secondary, 17, 1.8), onClick,
             (b, hover) => b.Opacity = hover ? 0.85 : 1, name);
         button.Width = 34;
         button.Height = 34;
@@ -399,7 +399,7 @@ sealed class ExtensionMarket : StackPanel
             _ => Icons.Box,
         };
         var key = icon.Key;
-        var button = Ui.Press(Glyph(path, ink.Secondary, 17), () =>
+        var button = Ui.Press(Ui.Icon(path, ink.Secondary, 17, 1.8), () =>
         {
             if (icon.File is { } pattern) _ = PickFileAsync(pattern, key, icon.Name);
             else _act(key, null);
@@ -424,23 +424,6 @@ sealed class ExtensionMarket : StackPanel
     }
 
     static void AutomationName(Control control, string name) => Avalonia.Automation.AutomationProperties.SetName(control, name);
-
-    static Viewbox Glyph(string data, IBrush? brush, double size) => new()
-    {
-        Width = size,
-        Height = size,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(data),
-            Stroke = brush,
-            StrokeThickness = 1.8,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
 
     static string KindIcon(string kind) => kind switch
     {

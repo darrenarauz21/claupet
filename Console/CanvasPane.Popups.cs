@@ -51,7 +51,7 @@ sealed partial class CanvasPane
         }
         else
         {
-            row.Children.Add(Glyph(CanvasIcons.Warn, _ink.Warn, 15));
+            row.Children.Add(Ui.Icon(CanvasIcons.Warn, _ink.Warn, 15));
             _chipName = Ui.Text(System.IO.Path.GetFileName(path), 12.5, _ink.Tertiary);
             row.Children.Add(_chipName);
             Border? self = null;
@@ -192,7 +192,7 @@ sealed partial class CanvasPane
         var grid = new UniformGrid { Columns = 4 };
         foreach (var (kind, view, icon, name) in items)
         {
-            var button = Ui.Press(Glyph(icon, _ink.Secondary, 19), () => { ClosePopover(); AddSection(kind, after, view); }, null, name);
+            var button = Ui.Press(Ui.Icon(icon, _ink.Secondary, 19), () => { ClosePopover(); AddSection(kind, after, view); }, null, name);
             button.Width = 46;
             button.Height = 46;
             button.Margin = new Thickness(2);
@@ -331,7 +331,7 @@ sealed partial class CanvasPane
             danger |= isDanger;
             var brush = isDanger ? _ink.Danger : _ink.Text;
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            row.Children.Add(Glyph(icon, isDanger ? _ink.Danger : _ink.Secondary, 15));
+            row.Children.Add(Ui.Icon(icon, isDanger ? _ink.Danger : _ink.Secondary, 15));
             row.Children.Add(Ui.Text(name, 13.5, brush));
             var action = run;
             var item = Ui.Press(row, () => { ClosePopover(); action(); }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
@@ -482,7 +482,7 @@ sealed partial class CanvasPane
         var query = new TextBox { Watermark = L.T("Buscar o insertar…"), BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 15, VerticalContentAlignment = VerticalAlignment.Center };
         Plain(query);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(10, 6, 10, 8) };
-        var lens = Glyph(CanvasIcons.Search, _ink.Tertiary, 17);
+        var lens = Ui.Icon(CanvasIcons.Search, _ink.Tertiary, 17);
         lens.Margin = new Thickness(0, 0, 8, 0);
         head.Children.Add(lens);
         Grid.SetColumn(query, 1);
@@ -503,7 +503,7 @@ sealed partial class CanvasPane
             {
                 var (icon, name, keys, run) = shown[i];
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-                var glyph = Glyph(icon, _ink.Secondary, 16);
+                var glyph = Ui.Icon(icon, _ink.Secondary, 16);
                 glyph.Margin = new Thickness(0, 0, 12, 0);
                 row.Children.Add(glyph);
                 var label = Ui.Text(name, 14, _ink.Text);
