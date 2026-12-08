@@ -173,10 +173,12 @@ public sealed class InstallationTests : IDisposable
         var mine = _dir.Write("Programas/Claupet/notas.txt", "de la persona");
 
         Installation.ScheduleRemoval(folder);
-        for (var i = 0; i < 100 && File.Exists(exe); i++) await Task.Delay(100);
+        // Borra uno tras otro y el ícono va al final: se espera a ese (con el equipo ocupado, el .exe se va antes).
+        var icon = Path.Combine(folder, "claupet.ico");
+        for (var i = 0; i < 100 && (File.Exists(exe) || File.Exists(icon)); i++) await Task.Delay(100);
 
         Assert.False(File.Exists(exe));
-        Assert.False(File.Exists(Path.Combine(folder, "claupet.ico")));
+        Assert.False(File.Exists(icon));
         Assert.True(File.Exists(mine));
     }
 

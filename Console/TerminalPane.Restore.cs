@@ -29,7 +29,8 @@ sealed partial class TerminalPane
 
     bool _restoring;
 
-    static string OpenTabsPath => DataFolder.In("terminal-pestanas.json");
+    /// <summary>Dónde se anotan las pestañas abiertas. Las pruebas ponen uno propio: el de la carpeta de datos lo comparten todas.</summary>
+    internal string OpenTabsPath { get; init; } = DataFolder.In("terminal-pestanas.json");
 
     /// <summary>Una copia de prueba (--preview) no guarda ni abre las pestañas de la app de siempre.</summary>
     static bool PreviewCopy => Program.Args.Contains("--preview");
