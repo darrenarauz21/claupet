@@ -670,18 +670,7 @@ static class Assistant
     public static ProcessStartInfo ClaudeStart(string claude, string? configDir, IEnumerable<string> args)
     {
         Directory.CreateDirectory(WorkDir);
-        var start = new ProcessStartInfo
-        {
-            WorkingDirectory = WorkDir,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            StandardInputEncoding = new UTF8Encoding(false),
-        };
+        var start = ProcessRun.Piped(WorkDir);
         if (claude.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
         {
             // Instalado con npm: claude.cmd va por cmd.exe. Los argumentos son solo opciones y rutas, sin texto de la persona.

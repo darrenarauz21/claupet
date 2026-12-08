@@ -60,15 +60,8 @@ static class ReminderTasks
 
     static void Run(params string[] args)
     {
-        var start = new ProcessStartInfo("schtasks.exe")
-        {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-        };
-        foreach (var arg in args) start.ArgumentList.Add(arg);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("schtasks");
-        var error = process.StandardError.ReadToEndAsync();
-        process.StandardOutput.ReadToEnd();
-        if (!process.WaitForExit(15000)) { process.Kill(); throw new InvalidOperationException("schtasks: sin respuesta"); }
-        if (process.ExitCode != 0) throw new InvalidOperationException("schtasks: " + error.Result.Trim());
+        var result = ProcessRun.Run("schtasks.exe", args, TimeSpan.FromSeconds(15)) ?? throw new InvalidOperationException("schtasks");
+        if (result.TimedOut) throw new InvalidOperationException("schtasks: sin respuesta");
+        if (result.Code != 0) throw new InvalidOperationException("schtasks: " + result.Error.Trim());
     }
 }
