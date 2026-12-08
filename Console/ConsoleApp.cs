@@ -50,15 +50,24 @@ static class ConsoleApp
     static bool _preview;
 
     /// <summary>La abre la Console que se reinicia: espera a que esa termine de cerrarse (como la bandeja).</summary>
-    public const string RestartFlag = "--reiniciar";
+    public const string RestartFlag = "--restart";
+
+    /// <summary>
+    /// El nombre de antes de --restart. Se sigue aceptando: al actualizarse, la bandeja o la Console de la versión anterior
+    /// abren la nueva con él.
+    /// </summary>
+    public const string LegacyRestartFlag = "--reiniciar";
+
+    /// <summary>La abrió otra instancia que se reinicia (con el nombre de ahora o el de antes).</summary>
+    public static bool IsRestart(string[] args) => args.Contains(RestartFlag) || args.Contains(LegacyRestartFlag);
 
     public static int Run(string[] args)
     {
         ExePath = Environment.ProcessPath;
-        Restarted = args.Contains(RestartFlag);
+        Restarted = IsRestart(args);
         _preview = args.Contains(PreviewFlag);
-        // --seccion=<id>: con qué sección de Ajustes se abre (la manda la bandeja).
-        Section = args.FirstOrDefault(a => a.StartsWith("--seccion=", StringComparison.Ordinal))?["--seccion=".Length..];
+        // --section=<id>: con qué sección de Ajustes se abre (la manda la bandeja).
+        Section = ConsoleLink.SectionIn(args);
         Files = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal) && File.Exists(a)).Select(Path.GetFullPath).ToList();
         var settings = SettingsStore.Load(); // solo se lee: los cambios los guarda la bandeja
         L.Use(settings.Language);
@@ -89,7 +98,7 @@ static class ConsoleApp
 
     /// <summary>
     /// Abre otra Console con el ejecutable de ahora (el nuevo, después de actualizar), que espera a que esta termine
-    /// (--reiniciar). section: la sección de Ajustes en que estaba, si estaba en una.
+    /// (--restart). section: la sección de Ajustes en que estaba, si estaba en una.
     /// </summary>
     public static void Reopen(string? section)
     {
@@ -98,7 +107,7 @@ static class ConsoleApp
         start.ArgumentList.Add(Flag);
         start.ArgumentList.Add(RestartFlag);
         if (_preview) start.ArgumentList.Add(PreviewFlag);
-        if (section is not null) start.ArgumentList.Add("--seccion=" + section);
+        if (section is not null) start.ArgumentList.Add(ConsoleLink.SectionFlag + section);
         try { Process.Start(start)?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { ErrorLog.Write(ex); }
     }

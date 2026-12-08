@@ -142,18 +142,18 @@ public class ProcessExtensionTests
     {
         await using var f = new ManagerFixture();
         var ext = await f.InstallAsync(Manifest(), Files); // sin ocupar ranuras
-        Assert.Null(ExtensionProviders.SpeechToText(f.Manager));
+        Assert.Null(ExtensionProviders.SpeechToText(f.Manager, "es"));
         Assert.Null(ExtensionProviders.Assistant(f.Manager));
 
         await f.Manager.SetProviderAsync(ExtensionSlots.SpeechToText, ext.Id);
         await f.Manager.SetProviderAsync(ExtensionSlots.TextToSpeech, ext.Id);
         await f.Manager.SetProviderAsync(ExtensionSlots.Assistant, ext.Id);
 
-        var stt = ExtensionProviders.SpeechToText(f.Manager)!;
+        var stt = ExtensionProviders.SpeechToText(f.Manager, "es")!;
         Assert.Equal("oí 16000 muestras en es", await stt.TranscribeAsync(new short[16000], "es", CancellationToken.None));
 
         var chunks = new List<(int Samples, int Rate)>();
-        await ExtensionProviders.TextToSpeech(f.Manager)!.SpeakAsync("hola", null, "es", (s, r) => chunks.Add((s.Length, r)), CancellationToken.None);
+        await ExtensionProviders.TextToSpeech(f.Manager, "es")!.SpeakAsync("hola", null, "es", (s, r) => chunks.Add((s.Length, r)), CancellationToken.None);
         Assert.Equal([(2205, 22050), (2205, 22050)], chunks);
 
         var pieces = new StringBuilder();
@@ -384,13 +384,13 @@ public class HttpProviderTests
               "settings": [ { "key": "voice", "type": "choice", "label": "Voz", "choices": ["alloy", "nova"], "default": "nova" } ] }
             """, [], ExtensionSlots.TextToSpeech);
 
-        Assert.Equal("hola desde el servidor", await ExtensionProviders.SpeechToText(f.Manager)!.TranscribeAsync(new short[16000], "es", CancellationToken.None));
+        Assert.Equal("hola desde el servidor", await ExtensionProviders.SpeechToText(f.Manager, "es")!.TranscribeAsync(new short[16000], "es", CancellationToken.None));
         var upload = server.Requests.Single(r => r.Path == "/audio/transcriptions");
         Assert.StartsWith("multipart/form-data", upload.Headers["Content-Type"]);
         Assert.Contains("RIFF", Encoding.ASCII.GetString(upload.Body));
 
         var audio = new List<(int, int)>();
-        await ExtensionProviders.TextToSpeech(f.Manager)!.SpeakAsync("hola", null, "es", (s, r) => audio.Add((s.Length, r)), CancellationToken.None);
+        await ExtensionProviders.TextToSpeech(f.Manager, "es")!.SpeakAsync("hola", null, "es", (s, r) => audio.Add((s.Length, r)), CancellationToken.None);
         Assert.Equal([(2400, 24000)], audio);
         Assert.Equal("nova", JsonNode.Parse(server.Requests.Single(r => r.Path == "/audio/speech").Body)!["voice"]!.GetValue<string>());
     }
@@ -422,9 +422,9 @@ public class HttpProviderTests
 
         var answer = await ExtensionProviders.Assistant(f.Manager)!.RespondAsync(new BrainRequest("s", [new BrainMessage("user", "hola")], null), null, CancellationToken.None);
         Assert.Equal("respuesta del servidor", answer.Text);
-        Assert.Equal("dicho al servidor", await ExtensionProviders.SpeechToText(f.Manager)!.TranscribeAsync(new short[1600], "es", CancellationToken.None));
+        Assert.Equal("dicho al servidor", await ExtensionProviders.SpeechToText(f.Manager, "es")!.TranscribeAsync(new short[1600], "es", CancellationToken.None));
         var audio = new List<(int, int)>();
-        await ExtensionProviders.TextToSpeech(f.Manager)!.SpeakAsync("hola", null, "es", (s, r) => audio.Add((s.Length, r)), CancellationToken.None);
+        await ExtensionProviders.TextToSpeech(f.Manager, "es")!.SpeakAsync("hola", null, "es", (s, r) => audio.Add((s.Length, r)), CancellationToken.None);
         Assert.Equal([(1600, 16000)], audio);
         Assert.All(server.Requests, r => Assert.Equal("/rpc", r.Path));
     }

@@ -7,7 +7,7 @@ namespace Claupet;
 
 /// <summary>
 /// Las DLL de terceros (cualquier lenguaje con la ABI de C: C, C++, Rust, Go, Zig, .NET con NativeAOT…)
-/// no se cargan dentro de Claupet: esta misma app arranca otra vez con «--anfitrion-extension &lt;dll&gt;»,
+/// no se cargan dentro de Claupet: esta misma app arranca otra vez con «--extension-host &lt;dll&gt;»,
 /// carga la DLL ahí y la traduce a JSON-RPC por stdio. Si la DLL se cuelga o revienta, cae ese proceso y
 /// Claupet sigue (y vuelve al integrado). La ABI (docs/extensiones/claupet.h):
 ///
@@ -25,7 +25,7 @@ namespace Claupet;
 /// </summary>
 static class NativeExtensionHost
 {
-    public const string Flag = "--anfitrion-extension", SingleFlag = "--un-hilo";
+    public const string Flag = "--extension-host", SingleFlag = "--single-thread";
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int ApiVersionFn();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int InitFn(IntPtr host);

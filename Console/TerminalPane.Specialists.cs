@@ -14,7 +14,7 @@ using Avalonia.Threading;
 /// - Al escribir «@» aparece la lista de especialistas (flechas, Intro o Tab para elegir, Esc para cerrar). Un pedido con
 ///   @especialista va con una nota para el agente de la pestaña: en Claude Code, que se lo pase a su subagente (los
 ///   especialistas van como subagentes al abrir, --agents) y el trabajo queda en la sesión; en los demás agentes, o si es
-///   un especialista que la sesión no recibió, que se lo delegue con pedir_a_especialista (aparte). «Abrir aparte», en
+///   un especialista que la sesión no recibió, que se lo delegue con specialist_ask (aparte). «Abrir aparte», en
 ///   la lista, lo abre en una pestaña propia.
 /// Arriba de la caja se ven las corridas aparte de los especialistas que llamó esa pestaña (las lee del diario, aunque
 /// corran en otro proceso): cómo van, su último paso, «Ver su sesión» y «Detener».

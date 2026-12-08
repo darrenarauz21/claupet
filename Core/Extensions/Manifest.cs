@@ -297,6 +297,11 @@ sealed record ExtensionManifest
     public IReadOnlyList<CommandSpec> Commands { get; init; } = [];
     public IReadOnlyList<string> Events { get; init; } = [];
     public IReadOnlyList<VoiceSpec> Voices { get; init; } = [];
+    /// <summary>
+    /// Los idiomas que dice (text-to-speech) o entiende (speech-to-text), por su código ISO 639-1; vacío: todos. Con
+    /// ellos, VoiceRouting la usa solo en esos idiomas y en los demás sigue lo integrado.
+    /// </summary>
+    public IReadOnlyList<string> Languages { get; init; } = [];
     public PetSpec? Pet { get; init; }
     public IReadOnlyDictionary<string, string> Sounds { get; init; } = new Dictionary<string, string>();
     public IReadOnlyList<string> Permissions { get; init; } = [];
@@ -386,6 +391,7 @@ sealed record ExtensionManifest
             foreach (var e in events.Where(e => !EventNames.Contains(e))) errors.Add(L.T("Evento desconocido: «{0}».", e));
             if (events.Count > 0 && !provides.Contains(ExtensionSlots.Skill)) errors.Add(L.T("«events» es de una extensión con «skill»."));
 
+            var languages = LanguagesOf(r, errors, provides);
             var voices = VoicesOf(r, errors, files);
             if (provides.Contains(ExtensionSlots.VoiceStyle) != (voices.Count > 0))
                 errors.Add(L.T("«voice-style» va con al menos una voz en «voices»."));
@@ -411,7 +417,7 @@ sealed record ExtensionManifest
             {
                 Id = id, Version = version!.Value, Name = name, Description = description, Author = author, License = license,
                 Homepage = homepage, MinClaupet = min, Api = api, Provides = provides, Runtime = runtime, Commands = commands,
-                Events = events, Voices = voices, Pet = pet, Sounds = sounds, Permissions = permissions, Requires = requires, Settings = settings,
+                Events = events, Voices = voices, Languages = languages, Pet = pet, Sounds = sounds, Permissions = permissions, Requires = requires, Settings = settings,
                 Mcp = mcp, Agents = agents,
             }, errors);
         }
@@ -689,6 +695,28 @@ sealed record ExtensionManifest
             list.Add(new CommandSpec(name, Text(item, "description", errors, required: true, max: 120)));
         }
         if (list.Count > 32) errors.Add(L.T("«{0}» trae demasiados elementos.", "commands"));
+        return list;
+    }
+
+    static readonly Regex LanguagePattern = new("^[a-z]{2,3}$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// «languages»: hasta 64 códigos ISO 639-1 en minúsculas («es», «zh»), sin repetir; solo con «text-to-speech» o
+    /// «speech-to-text». Una región («pt-BR») se queda en su idioma.
+    /// </summary>
+    static IReadOnlyList<string> LanguagesOf(JsonElement r, List<string> errors, IReadOnlyList<string> provides)
+    {
+        var list = new List<string>();
+        foreach (var code in Strings(r, "languages", errors))
+        {
+            var language = code.Split('-', '_')[0];
+            if (!LanguagePattern.IsMatch(language)) errors.Add(L.T("«languages»: «{0}» no es un código de idioma como «es» o «zh».", code));
+            else if (list.Contains(language)) errors.Add(L.T("«languages» repite «{0}».", language));
+            else list.Add(language);
+        }
+        if (list.Count > 64) errors.Add(L.T("«{0}» trae demasiados elementos.", "languages"));
+        if (list.Count > 0 && !provides.Contains(ExtensionSlots.TextToSpeech) && !provides.Contains(ExtensionSlots.SpeechToText))
+            errors.Add(L.T("«languages» es de una extensión con «text-to-speech» o «speech-to-text»."));
         return list;
     }
 

@@ -64,7 +64,7 @@ interface IDesktop
     string ScreenshotsFolder { get; }
     void OpenFolder(string path);
 
-    /// <summary>Por si la app está cerrada a esa hora: algo del sistema la abre con «--recordatorio &lt;id&gt;».</summary>
+    /// <summary>Por si la app está cerrada a esa hora: algo del sistema la abre con «--reminder &lt;id&gt;».</summary>
     void ScheduleReminder(Reminder reminder);
     void CancelReminder(string id);
 }

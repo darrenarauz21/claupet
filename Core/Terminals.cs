@@ -105,20 +105,7 @@ static class Terminals
     /// <summary>Corre un programa y devuelve su código de salida y lo que escribió; -1 si no está o tardó más de 3 s.</summary>
     static (int Exit, string Output) Run(string program, params string[] args)
     {
-        try
-        {
-            var start = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-            foreach (var arg in args) start.ArgumentList.Add(arg);
-            using var process = Process.Start(start);
-            if (process is null) return (-1, "");
-            var output = process.StandardOutput.ReadToEndAsync();
-            if (!process.WaitForExit(3000))
-            {
-                try { process.Kill(); } catch (Exception) { }
-                return (-1, "");
-            }
-            return (process.ExitCode, output.Result);
-        }
+        try { return ProcessRun.Run(program, args, TimeSpan.FromSeconds(3)) is { TimedOut: false } result ? (result.Code, result.Output) : (-1, ""); }
         catch (Exception) { return (-1, ""); }
     }
 

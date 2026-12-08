@@ -97,17 +97,7 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
     public ProcessStartInfo? Start(AgentOptions options)
     {
         if (Find() is not { } codex) return null;
-        var start = new ProcessStartInfo
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            StandardInputEncoding = new UTF8Encoding(false),
-        };
+        var start = ProcessRun.Piped();
         if (codex.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || codex.EndsWith(".bat", StringComparison.OrdinalIgnoreCase))
         {
             // Instalado con npm: codex.cmd va por cmd.exe.

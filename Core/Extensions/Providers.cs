@@ -120,13 +120,15 @@ static class ExtensionProviders
     static bool OpenAiFormat(InstalledExtension ext) =>
         ext.Manifest.Runtime is { Type: RuntimeSpec.Http } runtime && runtime.Format != RuntimeSpec.ClaupetRpc;
 
-    public static ISpeechToText? SpeechToText(ExtensionManager manager) =>
-        manager.ProviderFor(ExtensionSlots.SpeechToText) is { } ext
+    /// <summary>La extensión que entiende ese idioma (VoiceRouting); null: Whisper.</summary>
+    public static ISpeechToText? SpeechToText(ExtensionManager manager, string language) =>
+        manager.ListenerFor(language) is { } ext
             ? OpenAiFormat(ext) ? new OpenAiTranscription(manager, ext) : new RpcSpeechToText(manager, ext)
             : null;
 
-    public static ITextToSpeech? TextToSpeech(ExtensionManager manager) =>
-        manager.ProviderFor(ExtensionSlots.TextToSpeech) is { } ext
+    /// <summary>La extensión que dice ese idioma (VoiceRouting); null: la voz de Claupet o la del sistema.</summary>
+    public static ITextToSpeech? TextToSpeech(ExtensionManager manager, string language) =>
+        manager.SpeakerFor(language) is { } ext
             ? OpenAiFormat(ext) ? new OpenAiSpeech(manager, ext) : new RpcTextToSpeech(manager, ext)
             : null;
 
@@ -428,12 +430,7 @@ sealed class TextCliBrain(ExtensionManager manager, InstalledExtension ext) : IA
         var args = runtime.Args.Select(a => a.Replace("{package}", ext.Folder).Replace("{data}", ext.DataFolder).Replace("{output}", output).Replace("{model}", model))
             .ToList();
 
-        var start = new ProcessStartInfo
-        {
-            WorkingDirectory = ext.DataFolder, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, StandardInputEncoding = new UTF8Encoding(false),
-        };
+        var start = ProcessRun.Piped(ext.DataFolder);
         if (OperatingSystem.IsWindows() && (file.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)))
         {
             start.FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";

@@ -333,7 +333,7 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
         {
             var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
             start.ArgumentList.Add(ConsoleLink.Flag);
-            if (section is not null) start.ArgumentList.Add("--seccion=" + section);
+            if (section is not null) start.ArgumentList.Add(ConsoleLink.SectionFlag + section);
             Process.Start(start)?.Dispose();
             return null;
         }

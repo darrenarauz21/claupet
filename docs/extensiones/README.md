@@ -29,8 +29,8 @@ Hay ejemplos en [`ejemplos/`](ejemplos): [Python](ejemplos/python), [Node.js](ej
 
 | Ranura (`provides`) | Exclusiva | Reemplaza a | Necesita `runtime` |
 |---|---|---|---|
-| `speech-to-text` | Sí | Whisper | Sí |
-| `text-to-speech` | Sí | La voz de Claupet (Supertonic) y la de Windows | Sí |
+| `speech-to-text` | Sí | Whisper, en los idiomas que declara (`languages`) | Sí |
+| `text-to-speech` | Sí | La voz de Claupet (Supertonic) y la de Windows, en los idiomas que declara (`languages`) | Sí |
 | `assistant` | Sí | Claude Code (`claude -p`) en la mascota y la isla | Sí |
 | `skill` | No | — | Sí |
 | `pet` | No (se elige una mascota) | El chibi, si la persona elige la del paquete | No |
@@ -135,6 +135,7 @@ más nueva que la instalada, la revisión dice eso en vez de una lista de cosas 
 | `requires` | No | Los métodos de la API (sección 8) sin los que no funciona, hasta 64. Cada uno con su permiso en `permissions`. Si esta versión de Claupet no tiene alguno, no se instala y la revisión dice cuál falta ([Compatibilidad](#compatibilidad-capacidades-y-requires)) |
 | `settings` | No | Hasta 32 ajustes (abajo) |
 | `voices` | Con `voice-style` | Sección 10 |
+| `languages` | No | Solo con `text-to-speech` o `speech-to-text`: los idiomas que dice o entiende, por su código ISO 639-1 (`"es"`, `"zh"`; `"pt-BR"` cuenta como `"pt"`), hasta 64. Sin él, todos ([Varios motores de voz](#varios-motores-de-voz)) |
 | `pet` | Con `pet` | Sección 10 |
 | `sounds` | Con `sounds` | Sección 10 |
 | `mcp` | Con `mcp` | Sección 11 |
@@ -219,7 +220,7 @@ stderr.
 ```
 
 Claupet **no** carga la biblioteca en su proceso: arranca otra vez su propio ejecutable con
-`--anfitrion-extension <dll>`, que la carga y la traduce a JSON-RPC. Si la DLL se cuelga o revienta, cae ese
+`--extension-host <dll>`, que la carga y la traduce a JSON-RPC. Si la DLL se cuelga o revienta, cae ese
 proceso y Claupet sigue. Por eso la DLL debe ser **de la misma arquitectura que Claupet** (x64 o arm64):
 una DLL x86 se rechaza con un mensaje que lo dice.
 
@@ -550,6 +551,31 @@ apagan.
 `text-to-speech` de una extensión ocupando la ranura, la voz la elige esa extensión. Con `openai-speech`,
 `voice-style` puede ir junto a `text-to-speech`.
 
+### Varios motores de voz
+
+Una extensión de `text-to-speech` o `speech-to-text` puede decir qué idiomas maneja:
+
+```json
+{
+  "provides": ["text-to-speech", "speech-to-text"],
+  "languages": ["zh"],
+  "runtime": { "type": "process", "program": "python", "args": ["{package}/voz.py"] }
+}
+```
+
+Claupet reparte cada frase por su idioma:
+
+- **Para hablar**: primero la extensión elegida en la ranura, si dice ese idioma. Si no, la voz de Claupet
+  (Supertonic) si lo habla. Si tampoco, otra extensión encendida que lo declare en `languages`, en el orden en
+  que se instalaron. Al final, la voz del sistema.
+- **Para escuchar**: la extensión elegida, si entiende ese idioma. Si no, Whisper, que entiende todos.
+- Una extensión **sin** `languages` dice o entiende todos: ocupa la ranura entera, como antes.
+
+Así, una voz para chino puede convivir con la de Claupet: el chino lo dice la extensión y el español sigue con
+Supertonic. Los idiomas que declaran las extensiones de texto a voz encendidas se suman a `capabilities.languages`
+y a `voice/voices`, y `voice/speak` los acepta. Una versión de Claupet anterior a esto no lee `languages`: usa la
+extensión en todos los idiomas.
+
 ### Sonidos
 
 ```json
@@ -661,8 +687,8 @@ Las herramientas vienen en la misma app. Es de ventanas, así que su salida se v
 $env:CLAUPET_KEY_PASSWORD = "…"
 Claupet.exe --extension-keygen C:\claves\mi-clave.pem | more
 
-# Empaquetar (sin --clave, queda sin firma)
-Claupet.exe --extension-pack .\mi-extension .\mi-extension.claupet --clave C:\claves\mi-clave.pem --firmante "Su nombre" | more
+# Empaquetar (sin --key, queda sin firma)
+Claupet.exe --extension-pack .\mi-extension .\mi-extension.claupet --key C:\claves\mi-clave.pem --signer "Su nombre" | more
 
 # Qué es, si sirve y quién lo firmó
 Claupet.exe --extension-verify .\mi-extension.claupet | more
@@ -692,8 +718,11 @@ volver a una lista más vieja. La app la verifica y la aplica; su descarga autom
 se publique la dirección de la lista oficial.
 
 ```powershell
-Claupet.exe --extension-revocations C:\claves\oficial.pem 2 revocaciones.json --clave-revocada <keyId> --version-revocada autor.nombre=1.2.0 | more
+Claupet.exe --extension-revocations C:\claves\oficial.pem 2 revocaciones.json --revoked-key <keyId> --revoked-version autor.nombre=1.2.0 | more
 ```
+
+Los nombres de antes de estas opciones (`--clave`, `--firmante`, `--clave-revocada` y `--version-revocada`) siguen
+valiendo, para que los scripts que ya los usan no se rompan.
 
 ---
 
