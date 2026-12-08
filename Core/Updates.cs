@@ -609,10 +609,7 @@ static class UpdateInstaller
     {
         try
         {
-            var start = new ProcessStartInfo(program) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
-            foreach (var a in args) start.ArgumentList.Add(a);
-            using var process = Process.Start(start);
-            process?.WaitForExit(30_000);
+            if (ProcessRun.Run(program, args, TimeSpan.FromSeconds(30)) is null) ErrorLog.Write(new IOException($"No se pudo correr {program}."));
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { ErrorLog.Write(ex); }
     }

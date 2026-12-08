@@ -82,17 +82,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     public ProcessStartInfo? Start(AgentOptions options)
     {
         if (Find(kind) is not { } path) return null;
-        var start = new ProcessStartInfo
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            StandardInputEncoding = new UTF8Encoding(false),
-        };
+        var start = ProcessRun.Piped();
         Launch(start, path);
         // El proxy de Windows, que ninguno mira por su cuenta; Gemini y Copilot corren en Node.
         SystemProxy.AddTo(start.Environment, node: kind != AgentKinds.OpenCode);

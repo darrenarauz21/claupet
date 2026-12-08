@@ -25,34 +25,10 @@ static class GitRepo
     {
         try
         {
-            var start = new ProcessStartInfo("git")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = System.Text.Encoding.UTF8,
-            };
-            start.ArgumentList.Add("-C");
-            start.ArgumentList.Add(folder);
-            // Rutas con acentos tal cual, sin comillas ni \303\241.
-            start.ArgumentList.Add("-c");
-            start.ArgumentList.Add("core.quotepath=false");
-            foreach (var arg in args) start.ArgumentList.Add(arg);
-            start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
-            start.Environment["GIT_TERMINAL_PROMPT"] = "0";
-            using var process = Process.Start(start);
-            if (process is null) return null;
-            var output = process.StandardOutput.ReadToEndAsync();
-            _ = process.StandardError.ReadToEndAsync();
-            using var timeout = new CancellationTokenSource(limit);
-            try { await process.WaitForExitAsync(timeout.Token); }
-            catch (OperationCanceledException)
-            {
-                Assistant.Kill(process);
-                return null;
-            }
-            return process.ExitCode == 0 ? await output : null;
+            // Rutas con acentos tal cual, sin comillas ni \303\241; sin candados opcionales y sin pedir nada en la consola.
+            var result = await ProcessRun.RunAsync("git", ["-C", folder, "-c", "core.quotepath=false", .. args], limit, encoding: System.Text.Encoding.UTF8,
+                environment: new Dictionary<string, string> { ["GIT_OPTIONAL_LOCKS"] = "0", ["GIT_TERMINAL_PROMPT"] = "0" });
+            return result is { Ok: true } ? result.Output : null;
         }
         catch (Exception) { return null; }
     }

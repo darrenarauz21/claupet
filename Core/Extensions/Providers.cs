@@ -428,12 +428,7 @@ sealed class TextCliBrain(ExtensionManager manager, InstalledExtension ext) : IA
         var args = runtime.Args.Select(a => a.Replace("{package}", ext.Folder).Replace("{data}", ext.DataFolder).Replace("{output}", output).Replace("{model}", model))
             .ToList();
 
-        var start = new ProcessStartInfo
-        {
-            WorkingDirectory = ext.DataFolder, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, StandardInputEncoding = new UTF8Encoding(false),
-        };
+        var start = ProcessRun.Piped(ext.DataFolder);
         if (OperatingSystem.IsWindows() && (file.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)))
         {
             start.FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
