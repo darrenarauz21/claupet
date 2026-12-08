@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/capturas/mascotas.png" alt="Chibi, Dokki, Gemma y Ciel bailando juntas" width="664">
+<img src="docs/capturas/icono.png" alt="Claupet" width="96">
 
 # Claupet
 
@@ -16,6 +16,8 @@
 
 [Descargar](#descargar) · [Las mascotas](#conozca-a-las-mascotas) · [Instalar](#instalar) · [Manual de uso](docs/manual/README.md) · [Para desarrolladores](#para-desarrolladores)
 
+<img src="docs/capturas/mascotas.png" alt="Chibi, Dokki, Gemma y Ciel bailando juntas" width="664">
+
 </div>
 
 ---
@@ -26,41 +28,92 @@ Claupet los sigue a ellos también.
 
 ## Qué hace
 
-- 📊 **Su uso, de un vistazo.** La sesión de 5 horas y la semana de cada cuenta, con la hora en
-  que se reinician, y seis meses de uso en un calendario. El ícono de la bandeja muestra el
-  porcentaje de su sesión.
-- 🧭 **Sesiones en vivo.** Qué sesiones de Claude Code están trabajando, esperándole o terminadas,
-  y una sesión nueva con la cuenta, la carpeta y el modelo que usted elija.
-- 🎬 **Actividad.** Cada sesión paso a paso, en vivo. Todo sale de archivos locales: no gasta
-  tokens.
-- 🤖 **También Codex, Gemini, Copilot y OpenCode.** Si usa además Codex CLI, Gemini CLI, GitHub Copilot CLI u OpenCode,
-  sus sesiones salen en Uso y Actividad (con los límites de Codex y los tokens de Gemini y OpenCode), leídas de sus
-  propios archivos.
-- 🔔 **Avisos amables.** Un mensajito, con sonido, cuando una sesión termina, pregunta algo,
-  necesita permiso, falla o se acerca a un límite.
-- 🐾 **Mascotas con personalidad.** Chibi, Dokki, Gemma o Ciel (o la criaturita clásica) leen,
-  buscan, teclean y construyen al ritmo de sus sesiones, cada una con sus gestos, su voz y su forma
-  de hablar. Si quiere, una por agente: [conózcalas abajo](#conozca-a-las-mascotas).
-- 💬 **Hable con Claupet** *(Windows)*. Pregúntele a la mascota, o a la isla de arriba de la
-  pantalla, por escrito o de viva voz, y escuche la respuesta con la voz propia de Claupet. Suéltele
-  un archivo y se lo resume. También cambia el fondo, el tema, el volumen o la música, y le encarga
-  a Claude Code lo que sea más grande.
-- 🧰 **Una mano con Windows** *(Windows)*. Captura o recorta la pantalla (y la mira, si usted quiere),
-  agenda en su calendario, guarda notas, le recuerda cosas aunque la app esté cerrada y se encarga de
-  ventanas, brillo, portapapeles, carpetas y del equipo. Cada cosa pide permiso la primera vez.
-- 📶 **Hecha para redes reales.** Sigue el proxy de Windows, renueva sola las sesiones vencidas y,
-  sin internet, igual saluda y le dice la hora.
-- 🎨 **A su gusto.** Paletas de color, temas propios creados con un prompt, mascotas, animaciones y
-  estilos de sonido.
-- 🌎 **En siete idiomas.** Español, inglés, portugués de Brasil, francés, alemán, japonés y chino
-  simplificado. Arranca en el idioma de su sistema y se cambia cuando quiera en **Ajustes › Sistema**.
+<table>
+<tr>
+<td width="45%" valign="middle">
+
+### Claupet Terminal
+
+Claude Code, Codex, Gemini, Copilot u OpenCode en pestañas agrupadas por proyecto, con la rama y lo que falta subir. Cada paso se ve en vivo: qué leyó, qué buscó y cada edición, línea por línea. Las sesiones quietas se pausan y siguen donde quedaron.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/es/terminal.png" alt="Una sesión de Claude Code en Claupet Terminal, con lo que editó" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Canvas
+
+Un documento vivo que comparte con sus agentes: texto, código, tablas, gráficos y diagramas Mermaid. Ellos lo escriben mientras trabajan, usted comenta y cada versión queda guardada.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/es/canvas.png" alt="Un canvas con un resumen, un diagrama de flujo y una tabla" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Proyectos y planes
+
+Planes guardados como archivos en su repositorio, dibujados como resumen, tablero, cronograma y diagrama. Cada tarea dice qué agente la lleva, y el plan se actualiza solo mientras avanzan.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/es/proyectos-tablero.png" alt="El tablero de un proyecto con las tareas por estado y el agente de cada una" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Especialistas
+
+Agentes con su propio rol, instrucciones, modelo y herramientas. Ábralos en una pestaña o deje que una sesión les encargue un trabajo.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/es/especialistas.png" alt="Un especialista revisor de PR con sus instrucciones, modelo y herramientas" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Extensiones
+
+Voces, dictado, asistentes, habilidades y mascotas desde un catálogo oficial firmado, o desde un archivo .claupet.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/es/extensiones.png" alt="El catálogo de extensiones" width="100%"></td>
+</tr>
+<tr>
+<td width="45%" valign="middle">
+
+### Su uso, de un vistazo
+
+La sesión de 5 horas y la semana de cada cuenta, con la hora en que se reinician, y también Codex y los otros agentes. El ícono de la bandeja muestra el porcentaje de su sesión, y seis meses de uso le esperan en un calendario.
+
+</td>
+<td width="55%"><img src="docs/capturas/readme/es/uso.png" alt="El uso junto al reloj: sesión, semana y otros agentes" width="100%"></td>
+</tr>
+</table>
+
+**Y además**
+
+- **Mascotas con personalidad.** Chibi, Dokki, Gemma o Ciel leen, buscan, teclean y construyen al ritmo de sus
+  sesiones, cada una con sus gestos, su voz y su forma de hablar. Si quiere, una por agente:
+  [conózcalas abajo](#conozca-a-las-mascotas).
+- **Hable con Claupet** *(Windows)*. Pregúntele a la mascota, o a la isla de arriba de la pantalla, por escrito o de
+  viva voz, y escuche la respuesta con la voz propia de Claupet. Suéltele un archivo y se lo resume.
+- **Una mano con Windows** *(Windows)*. Capturas de pantalla, eventos del calendario, notas, recordatorios aunque la
+  app esté cerrada, ventanas, brillo, portapapeles y carpetas. Cada cosa pide permiso la primera vez.
+- **Avisos amables.** Un mensajito, con sonido, cuando una sesión termina, pregunta algo, necesita permiso, falla o se
+  acerca a un límite.
+- **Hecha para redes reales.** Sigue el proxy de Windows, renueva sola las sesiones vencidas y, sin internet, igual
+  saluda y le dice la hora.
+- **A su gusto.** Paletas de color, temas propios creados con un prompt, mascotas, animaciones y estilos de sonido.
+- **En siete idiomas.** Español, inglés, portugués de Brasil, francés, alemán, japonés y chino simplificado. Arranca en
+  el idioma de su sistema y se cambia cuando quiera en **Ajustes › Sistema**.
 
 <p align="center">
   <img src="docs/capturas/isla-chat.png" alt="La isla con una respuesta" width="48%">
   <img src="docs/capturas/caja.png" alt="La mascota lleva un archivo en una caja hasta la isla, que lo resume" width="48%">
 </p>
 
-📖 **[Manual de uso](docs/manual/README.md):** cada función, paso a paso, con capturas.
+**[Manual de uso](docs/manual/README.md):** cada función, paso a paso, con capturas.
 
 ## Conozca a las mascotas
 
@@ -153,6 +206,14 @@ cd claupet
 dotnet run --project Claupet.Avalonia              # Windows, Linux y macOS
 dotnet test Claupet.Tests                          # pruebas (en Windows)
 python herramientas/empaquetar.py                  # paquetes autocontenidos en paquetes/
+```
+
+Las capturas de este README salen de la app con datos de ejemplo, en inglés y en español. Para volver a sacarlas
+después de un cambio de diseño:
+
+```powershell
+$env:CLAUPET_README_SHOTS = "$PWD\docs\capturas\readme"
+dotnet test Claupet.Tests --filter CapturasReadme
 ```
 
 ### Estructura
