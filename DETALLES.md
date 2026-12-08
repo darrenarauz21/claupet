@@ -20,15 +20,18 @@ un sistema va con `OperatingSystem.IsWindows()` y compañía.
 
 ## Idiomas
 
-Español e inglés (`Core/Language.cs`). El texto en español del código es la clave: `L.T("Actualizar")`
-da su traducción del idioma elegido (`Core/Idiomas/en.json`, dentro del ejecutable) o el mismo texto si
-es español o falta; con valores, `L.T("Reinicia en {0}", x)`, como `string.Format`. El idioma sale de
-`Language` en `settings.json` o, sin elegir, del sistema (español si está en español; si no, inglés), y
-se fija al abrir la app: al cambiarlo en **Ajustes › Sistema**, la app se reinicia (`--reiniciar`). El
-idioma también decide la cultura (fechas y horas), lo que se le pide a Claude, el micrófono (Whisper),
-la voz de Claupet (Supertonic, `<es>`/`<en>`) y la voz de Windows. Los nombres de las acciones de la
-mascota (`[ACCION]`) son del protocolo y van siempre en español. Para otro idioma: un
-`Core/Idiomas/<código>.json` con las mismas claves y una entrada en `L.Choices`.
+Español, inglés, portugués de Brasil, francés, alemán, japonés y chino simplificado (`Core/Language.cs`,
+por su código ISO 639-1: `es`, `en`, `pt`, `fr`, `de`, `ja`, `zh`). El texto en español del código es la
+clave: `L.T("Actualizar")` da su traducción del idioma elegido (`Core/Idiomas/<código>.json`, dentro del
+ejecutable) o el mismo texto si es español o falta; con valores, `L.T("Reinicia en {0}", x)`, como
+`string.Format`. El idioma sale de `Language` en `settings.json` o, sin elegir, del sistema (el suyo si la
+app lo tiene; si no, inglés), y se fija al abrir la app: al cambiarlo en **Ajustes › Sistema**, la app se
+reinicia (`--reiniciar`). El idioma también decide la cultura (fechas y horas), el micrófono (Whisper), la
+voz de Claupet (Supertonic, `<código>`) y la voz de Windows. Lo que se le pide a Claude, las respuestas sin
+IA y los términos solo están en español e inglés: los otros idiomas usan el inglés. Los nombres de las
+acciones de la mascota (`[ACCION]`) son del protocolo y van siempre en español. Para otro idioma: un
+`Core/Idiomas/<código>.json` con las mismas claves que `en.json` (lo revisa `LanguageTests`), una entrada
+en `L.Choices` y su formato en `L.Cultures`.
 
 ## Dónde se guarda cada cosa
 

@@ -52,8 +52,8 @@ Claupet los sigue a ellos también.
   sin internet, igual saluda y le dice la hora.
 - 🎨 **A su gusto.** Paletas de color, temas propios creados con un prompt, mascotas, animaciones y
   estilos de sonido.
-- 🌎 **En español e inglés.** Arranca en el idioma de su sistema y se cambia cuando quiera en
-  **Ajustes › Sistema**.
+- 🌎 **En siete idiomas.** Español, inglés, portugués de Brasil, francés, alemán, japonés y chino
+  simplificado. Arranca en el idioma de su sistema y se cambia cuando quiera en **Ajustes › Sistema**.
 
 <p align="center">
   <img src="docs/capturas/isla-chat.png" alt="La isla con una respuesta" width="48%">

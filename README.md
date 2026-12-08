@@ -50,8 +50,8 @@ Copilot or OpenCode too? Claupet follows them as well.
   and, offline, still says hi and tells you the time.
 - 🎨 **Make it yours.** Color palettes, your own themes made from a prompt, pets, animations and
   sound packs.
-- 🌎 **English and Spanish.** It starts in your system's language; switch it any time in
-  **Settings › System**.
+- 🌎 **In seven languages.** English, Spanish, Brazilian Portuguese, French, German, Japanese and
+  Simplified Chinese. It starts in your system's language; switch it any time in **Settings › System**.
 
 <p align="center">
   <img src="docs/capturas/isla-chat.png" alt="The island with an answer" width="48%">
