@@ -36,6 +36,7 @@ coding agents and shells in tabs and shows each thing in its own block:
    |---|---|
    | **Project** | At the top: where it opens. Tap **Change** to choose another: linked projects, recent ones, **Browse for a folder…** or **Browse for a file in the project…** (opens the root of its git repository or, without one, its folder). |
    | **Open with** | Claude Code, another installed agent (Codex, Gemini CLI, Copilot CLI, OpenCode) or one of your computer's terminals. |
+   | **Own worktree** | *(With an agent or a specialist, in a git repository)* The session starts in its own folder and branch, without touching the project's. **From** shows the branch it starts from: the last one chosen in that project or, the first time, the main branch; tap **Change** to choose another (local ones and those on `origin`). See [Session worktrees](#session-worktrees). |
    | **With the account** | *(Claude Code)* This tab's account; the green dot means it's signed in. |
    | **Model and effort** | *(Claude Code)* `haiku`, `sonnet`, `opus`, `fable` or "default", with the version each one points to, and the effort: low, medium, high, very high or max. If a model is newer than its alias (for example, Fable 5.2 while `fable` is still on 5.1), it shows up too. Claude Code provides the list: Claupet takes it from each session, so a new model appears on its own. Older models and `opusplan` are chosen inside the session. |
 
@@ -225,11 +226,51 @@ session in its folder.
 - **Collapsed:** how many tabs it has and a dot for each one.
 - **Collapse all projects** / **Expand all projects**: the button at the top of the list.
 - **The "⋯" menu** on each project: **New terminal here** (the default terminal), **Open an agent or another
-  tab here…** (the new tab menu, in that folder), **Open the folder** and **Unlink**.
+  tab here…** (the new tab menu, in that folder), **Open the folder**, **Worktree setup…** and **Clean up
+  worktrees…** (in a git repository; see [Session worktrees](#session-worktrees)) and **Unlink**.
 
 > [!NOTE]
 > Unlinking only removes the project from the list: it doesn't delete the folder. If it had open sessions,
 > it closes them.
+
+### Session worktrees
+
+With **Own worktree**, each session works in a sibling folder of the project ("project-sesion-date") with its
+own branch ("sesion/date"), which starts from the branch chosen in **From**, up to date with `origin`. That way
+several sessions work at the same time without stepping on each other.
+
+- **Local files.** git doesn't bring what isn't in the repository. When it creates the worktree, Claupet copies
+  from the project folder, without overwriting anything or following links (symlinks or junctions):
+  - Whatever the `.worktreeinclude` file at the root lists: one path per line (a file or a folder), relative to
+    the root; lines starting with `#` are comments. Only what git ignores is copied. Wildcards (`*`, `?`), `!`,
+    absolute paths and `..` aren't accepted. Limit: 2 GB and 50,000 files per worktree; anything that doesn't fit
+    is reported in the session.
+  - `.claude/settings.local.json`, if it exists and git ignores it.
+  - Files marked with `git update-index --skip-worktree` (local values on top of a file in the repository): the
+    local version is copied and they're marked the same way in the worktree, so they never show up as changes
+    or go into a commit.
+- **Setup.** In **⋯ › Worktree setup…** you write what runs in each new worktree before the agent opens (for
+  example, installing dependencies). It runs with the default terminal and each line is a step:
+  - In PowerShell (Windows PowerShell 5.1 too) it stops at the first line that raises an error or whose program
+    ends with a code other than 0. Each step goes on a single line: a multi-line block (an `if` with its brace on
+    another line) isn't supported.
+  - In bash and zsh it runs with `set -e`: it stops at the first command that fails, except inside a pipeline,
+    where only the last one counts.
+
+  The tab opens right away and the agent starts when it's done; if it fails, you see the output and choose
+  **Open the agent anyway** or **Close the tab**. Anything the setup leaves running in the background is stopped
+  when it ends, and everything stops if you close the tab or the Console. It's saved on this computer, not in
+  the repository, and has a 10-minute limit.
+- **When you close the session,** if it left nothing behind (no changes or commits of its own), its folder and
+  branch are deleted.
+- **Clean up worktrees.** **⋯ › Clean up worktrees…** first shows what gets deleted and what stays, and why. Only
+  worktrees Claupet created are offered, never the project's own, one on the main branch or one whose branch is
+  the base of another. It deletes the ones with no changes or untracked files, whose branch is already fully in
+  its source branch, with no session working there and no local files that would be lost: a file git ignores
+  that is also in the project folder or listed in `.worktreeinclude`, or a skip-worktree file, whose content
+  changed (identical copies don't count; whole ignored folders such as `bin`, `obj` or `node_modules` can be
+  regenerated and don't count either). Each one is checked again right before it's deleted. Nothing is forced:
+  if git won't delete a folder or a branch, it stays and you're told why.
 
 Drag the edge of the list to widen it, and the button at the top switches it to **Icons only**. There:
 

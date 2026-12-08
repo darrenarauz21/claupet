@@ -68,8 +68,13 @@ sealed partial class TerminalPane
             : recents.Folders.FirstOrDefault(Directory.Exists) ?? global::Claupet.Account.Home;
         // Desde una pestaña en su propio worktree, la sesión nueva es del mismo proyecto.
         where = SessionWorktrees.ProjectOf(where);
-        // Con un agente o un especialista, la sesión empieza en su propio worktree, desde la rama principal al día.
+        // Con un agente o un especialista, la sesión empieza en su propio worktree, desde la rama de origen al día.
         var ownWorktree = true;
+        // La rama de origen: la última elegida en ese proyecto, si sigue estando; si no, la principal.
+        string SourceOf(string project) =>
+            _projects.WorktreeOf(project)?.SourceBranch is { } last && SessionWorktrees.HasBranch(project, last) ? last
+                : SessionWorktrees.Default(project) ?? GitBranch.Of(project) ?? "main";
+        var source = SourceOf(where);
         var accounts = Accounts();
         var shells = Shells.Available();
         var kinds = new List<(string Id, string Mark, string Name, string? Note, bool Accent)> { ("agente:" + AgentKinds.Claude, "✻", "Claude Code", null, true) };
@@ -111,8 +116,8 @@ sealed partial class TerminalPane
         void PaintPlace()
         {
             var name = FolderName(where);
-            // El proyecto, con su rama principal; sin worktree propio, con la rama en que está su carpeta.
-            var branch = Isolated() ? SessionWorktrees.Default(where) ?? GitBranch.Of(where) : GitBranch.Of(where);
+            // El proyecto, con la rama de la que sale el worktree; sin worktree propio, con la rama en que está su carpeta.
+            var branch = Isolated() ? source : GitBranch.Of(where);
             placeName.Text = branch is not null ? $"{name} · {branch}" : name;
             placePath.Text = Isolated() ? SessionWorktrees.NewName(SessionWorktrees.Locate(where)!.MainRoot ?? where, DateTime.Now).Path : where;
             ToolTip.SetTip(placePath, placePath.Text);
@@ -152,8 +157,30 @@ sealed partial class TerminalPane
         var isolateSwitch = new Border { VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(isolateSwitch, 2);
         isolateRow.Children.Add(isolateSwitch);
-        ToolTip.SetTip(isolateRow, L.T("Empezar desde la rama principal, en una carpeta y una rama propias"));
+        ToolTip.SetTip(isolateRow, L.T("Empezar en una carpeta y una rama propias, desde la rama de origen"));
         isolate.Children.Add(isolateRow);
+        // Desde qué rama sale: se cambia tocándola (las ramas locales y las de origin).
+        var sourceRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        var sourceLabel = Ui.Text(L.T("Desde"), 12, _ink.Tertiary);
+        sourceLabel.VerticalAlignment = VerticalAlignment.Center;
+        sourceLabel.Margin = new Thickness(0, 0, 8, 0);
+        sourceRow.Children.Add(sourceLabel);
+        var sourceName = Ui.Text("", 12.5, _ink.Text, family: Mono);
+        sourceName.VerticalAlignment = VerticalAlignment.Center;
+        sourceName.TextTrimming = TextTrimming.CharacterEllipsis;
+        Grid.SetColumn(sourceName, 1);
+        sourceRow.Children.Add(sourceName);
+        var sourceChange = Ui.Text(L.T("Cambiar"), 12, _ink.Accent);
+        sourceChange.VerticalAlignment = VerticalAlignment.Center;
+        sourceChange.Margin = new Thickness(10, 0, 2, 0);
+        Grid.SetColumn(sourceChange, 2);
+        sourceRow.Children.Add(sourceChange);
+        var sourceButton = Ui.Press(sourceRow, () => ShowSources(), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Elegir la rama de origen"));
+        sourceButton.Padding = new Thickness(8, 4);
+        sourceButton.Margin = new Thickness(26, 2, 0, 0);
+        sourceButton.CornerRadius = new CornerRadius(8);
+        ToolTip.SetTip(sourceButton, L.T("La rama desde la que empieza el worktree"));
+        isolate.Children.Add(sourceButton);
         var isolateNote = Ui.Text("", 11.5, _ink.Tertiary);
         isolateNote.TextWrapping = TextWrapping.Wrap;
         isolateNote.Margin = new Thickness(34, 2, 6, 4);
@@ -168,8 +195,11 @@ sealed partial class TerminalPane
                 Paint();
             });
             var main = SessionWorktrees.Default(where) ?? "main";
+            sourceButton.IsVisible = ownWorktree;
+            sourceName.Text = source;
+            var prepared = _projects.WorktreeOf(where)?.Setup is { Length: > 0 } ? " " + L.T("Antes de abrir el agente corre la preparación del proyecto.") : "";
             isolateNote.Text = ownWorktree
-                ? L.T("Empieza desde {0} al día, en su propia rama. La carpeta del proyecto no se toca.", main)
+                ? L.T("Empieza desde {0} al día, en su propia rama. La carpeta del proyecto no se toca.", source) + prepared
                 : GitBranch.Of(where) is { } now && now != main
                     ? L.T("Abre en la carpeta del proyecto tal como está: en la rama {0}.", now)
                     : L.T("Abre en la carpeta del proyecto.");
@@ -384,8 +414,73 @@ sealed partial class TerminalPane
         void Chosen(string folder)
         {
             where = SessionWorktrees.ProjectOf(folder);
+            source = SourceOf(where);
             Paint();
             ShowMain();
+        }
+
+        // La rama de origen va dentro de este mismo menú, como los proyectos: un buscador y las ramas (la principal primero).
+        void ShowSources()
+        {
+            choosing = true;
+            var page = new StackPanel { Spacing = 1 };
+            var backRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            backRow.Children.Add(Icon("M15,6 L9,12 L15,18", _ink.Secondary, 13, 2));
+            backRow.Children.Add(Ui.Text(L.T("Rama de origen"), 13, _ink.Text, FontWeight.SemiBold));
+            var back = Ui.Press(backRow, ShowMain, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Volver"));
+            back.Padding = new Thickness(10, 7);
+            back.CornerRadius = new CornerRadius(8);
+            page.Children.Add(back);
+            var filter = new TextBox { Watermark = L.T("Buscar una rama"), MinHeight = 0, FontSize = 12.5, Margin = new Thickness(6, 2, 6, 4) };
+            page.Children.Add(filter);
+            var rows = new StackPanel { Spacing = 1 };
+            page.Children.Add(rows);
+            var main = SessionWorktrees.Default(where);
+            var at = where;
+            IReadOnlyList<string>? all = null;
+            var shown = new List<string>();
+            void Pick(string name)
+            {
+                source = name;
+                Paint();
+                ShowMain();
+            }
+            void Fill()
+            {
+                rows.Children.Clear();
+                shown.Clear();
+                if (all is null)
+                {
+                    rows.Children.Add(MenuNote(L.T("Leyendo las ramas…")));
+                    return;
+                }
+                var text = filter.Text?.Trim() ?? "";
+                // La principal y la elegida arriba; después las demás, la más reciente primero.
+                var ordered = new[] { main, source }.OfType<string>().Where(all.Contains).Concat(all).Distinct(StringComparer.Ordinal);
+                shown.AddRange(ordered.Where(b => text.Length == 0 || b.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(40));
+                if (shown.Count == 0) rows.Children.Add(MenuNote(all.Count == 0 ? L.T("No se pudieron leer las ramas.") : L.T("Ninguna rama coincide.")));
+                foreach (var name in shown) rows.Children.Add(SourceRow(name, name == source, name == main, () => Pick(name)));
+            }
+            filter.TextChanged += (_, _) => Fill();
+            filter.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter || shown.Count == 0) return;
+                e.Handled = true;
+                Pick(shown[0]);
+            };
+            Fill();
+            _ = Task.Run(async () =>
+            {
+                var found = await SessionWorktrees.SourceBranchesAsync(at);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (at != where) return;
+                    all = found;
+                    Fill();
+                });
+            });
+            scroller.Content = page;
+            filter.Focus();
         }
 
         void ShowProjects()
@@ -441,19 +536,20 @@ sealed partial class TerminalPane
                 return;
             }
             var picked = choice;
-            void Open(string folder)
+            Tab? Open(string folder, bool start)
             {
                 if (picked.StartsWith("agente:", StringComparison.Ordinal))
-                    OpenAgent(picked["agente:".Length..], folder, account, model, effort);
-                else if (specialists.FirstOrDefault(s => "especialista:" + s.Id == picked) is { } chosen)
-                    OpenSpecialist(chosen, folder);
+                    return OpenAgent(picked["agente:".Length..], folder, account, model, effort, start);
+                if (specialists.FirstOrDefault(s => "especialista:" + s.Id == picked) is { } chosen)
+                    return OpenSpecialist(chosen, folder, start);
+                return null;
             }
             if (!Isolated())
             {
-                Open(where);
+                Open(where, true);
                 return;
             }
-            _ = OpenIsolatedAsync(where, Open);
+            _ = OpenIsolatedAsync(where, source, Open);
         }
 
         Paint();
@@ -472,17 +568,74 @@ sealed partial class TerminalPane
     }
 
     /// <summary>
-    /// Crea el worktree de la sesión (desde la rama principal al día) y la abre ahí. Mientras git trabaja se ve un aviso;
-    /// si no se puede, lo dice y abre en la carpeta del proyecto.
+    /// Crea el worktree de la sesión (desde source al día, con los archivos locales que git no trae) y la abre ahí. Si el
+    /// proyecto tiene preparación, la pestaña se abre enseguida pero el agente arranca al terminarla (PrepareAsync). Si el
+    /// worktree no se puede crear, lo dice y abre en la carpeta del proyecto. open: abre la pestaña (start: si arranca ya).
     /// </summary>
-    async Task OpenIsolatedAsync(string folder, Action<string> open)
+    async Task OpenIsolatedAsync(string folder, string source, Func<string, bool, Tab?> open)
     {
-        var (path, error) = await SessionWorktrees.CreateAsync(folder, DateTime.Now);
-        Dispatcher.UIThread.Post(() =>
+        var setup = _projects.WorktreeOf(folder)?.Setup is { Length: > 0 } command && command.Trim() is { Length: > 0 } trimmed ? trimmed : null;
+        var notes = new List<string>();
+        var (path, error) = await Task.Run(() => SessionWorktrees.CreateAsync(folder, DateTime.Now, source, notes));
+        if (path is null)
         {
-            open(path ?? folder);
-            if (error is not null) _current?.Agent.Transcript.Notice(error + " " + L.T("Se abrió en la carpeta del proyecto."));
-        });
+            open(folder, true)?.Agent.Announce(error + " " + L.T("Se abrió en la carpeta del proyecto."));
+            return;
+        }
+        // Salió bien: esta rama es la que se ofrece la próxima vez en este proyecto.
+        _projects.WorktreeFor(folder).SourceBranch = source;
+        _projects.Save();
+        if (open(path, setup is null) is not { } tab)
+        {
+            // No se pudo abrir la pestaña: el worktree recién hecho no queda suelto.
+            _ = Task.Run(() => SessionWorktrees.RemoveIfUnusedAsync(path));
+            return;
+        }
+        foreach (var note in notes) tab.Agent.Announce(note);
+        if (setup is not null) await PrepareAsync(tab, path, setup);
+    }
+
+    /// <summary>Una preparación en curso: cómo cortarla y la tarea que la corre (al cerrar la pestaña se espera a que termine de cortarse).</summary>
+    sealed record Preparing(CancellationTokenSource Cancel, Task Run);
+
+    /// <summary>Las pestañas cuyo worktree se está preparando: al cerrarlas (o al cerrar la Console), la preparación se corta.</summary>
+    readonly Dictionary<Tab, Preparing> _preparing = [];
+
+    /// <summary>
+    /// Corre la preparación del proyecto en el worktree nuevo (en el shell por defecto de la Terminal) y después abre el
+    /// agente. Si falla o pasa el tope de tiempo, se ve la salida y se elige abrir el agente igual o cerrar la pestaña.
+    /// </summary>
+    async Task PrepareAsync(Tab tab, string path, string command)
+    {
+        if (DefaultShell is not { } shell)
+        {
+            tab.Agent.Announce(L.T("No hay un shell para correr la preparación: el agente abre sin ella."));
+            tab.Agent.Start();
+            return;
+        }
+        using var cancel = new CancellationTokenSource();
+        tab.Agent.Announce(L.T("Preparando el worktree con {0}: {1}", shell.Label, command));
+        var run = Task.Run(() => WorktreeSetup.RunAsync(shell, path, command, WorktreeSetup.Limit, cancel.Token));
+        _preparing[tab] = new Preparing(cancel, run);
+        var result = await run;
+        _preparing.Remove(tab);
+        if (!_tabs.Contains(tab) || cancel.IsCancellationRequested) return; // se cerró mientras tanto
+        if (result.Ok)
+        {
+            tab.Agent.Announce(L.T("Preparación lista."));
+            tab.Agent.Start();
+            return;
+        }
+        var why = result.TimedOut ? L.T("Pasó de {0} minutos y se cortó.", (int)WorktreeSetup.Limit.TotalMinutes)
+            : result.ExitCode is { } code ? L.T("Terminó con el código {0}.", code)
+            : L.T("No se pudo correr.");
+        var output = result.Output.Length > 0 ? result.Output : L.T("(no escribió nada)");
+        tab.Agent.Announce(L.T("La preparación falló. {0}", why) + "\n" + output);
+        var open = await ConfirmCard.Ask(this, _ink, L.T("La preparación falló"),
+            why + "\n\n" + (output.Length > 1500 ? "…" + output[^1500..] : output), L.T("Abrir el agente igual"), L.T("Cerrar la pestaña"));
+        if (!_tabs.Contains(tab)) return;
+        if (open) tab.Agent.Start();
+        else CloseTab(tab);
     }
 
     /// <summary>El diálogo del sistema para buscar una carpeta o un archivo (las pruebas ponen otro).</summary>
@@ -556,8 +709,11 @@ sealed partial class TerminalPane
     internal static AgentOptions NewClaudeOptions(string folder, string? configDir, string? model, string? effort) =>
         new(folder, configDir, model, effort);
 
-    /// <summary>Abre un agente en bloques (Claude Code con su cuenta, su modelo y su esfuerzo; los otros, con lo suyo). Null si la carpeta no existe.</summary>
-    Tab? OpenAgent(string kind, string folder, Account? account, string? model, string? effort)
+    /// <summary>
+    /// Abre un agente en bloques (Claude Code con su cuenta, su modelo y su esfuerzo; los otros, con lo suyo). Null si la
+    /// carpeta no existe. start false: la pestaña queda lista y el agente lo abre después quien la pidió (tab.Agent.Start).
+    /// </summary>
+    Tab? OpenAgent(string kind, string folder, Account? account, string? model, string? effort, bool start = true)
     {
         if (!Directory.Exists(folder)) return null;
         var claude = kind == AgentKinds.Claude;
@@ -571,16 +727,16 @@ sealed partial class TerminalPane
         var tab = new Tab(agent, claude ? account?.Label ?? L.T("cuenta por defecto") : AgentKinds.Label(kind));
         agent.Changed += changed => OnChanged(tab, changed);
         Add(tab);
-        agent.Start();
+        if (start) agent.Start();
         _input.Focus();
         return tab;
     }
 
     /// <summary>
     /// Abre un especialista: su agente con sus instrucciones y solo sus herramientas, en folder, en su carpeta o en la del
-    /// proyecto que se está usando. Con Claude Code, en la última cuenta elegida.
+    /// proyecto que se está usando. Con Claude Code, en la última cuenta elegida. start: como en OpenAgent.
     /// </summary>
-    internal void OpenSpecialist(Specialist specialist, string? folder = null)
+    internal Tab OpenSpecialist(Specialist specialist, string? folder = null, bool start = true)
     {
         var last = TerminalRecents.Load();
         var where = folder is not null && Directory.Exists(folder) ? folder
@@ -595,8 +751,9 @@ sealed partial class TerminalPane
         var tab = new Tab(agent, specialist.Name);
         agent.Changed += changed => OnChanged(tab, changed);
         Add(tab);
-        agent.Start();
+        if (start) agent.Start();
         _input.Focus();
+        return tab;
     }
 
     /// <summary>
@@ -661,6 +818,44 @@ sealed partial class TerminalPane
     }
 
     Border MenuRule() => new() { Height = 1, Background = _ink.Hairline, Margin = new Thickness(6, 4) };
+
+    /// <summary>Una línea suelta del menú (leyendo, nada coincide…).</summary>
+    TextBlock MenuNote(string text)
+    {
+        var note = Ui.Text(text, 12.5, _ink.Tertiary);
+        note.Margin = new Thickness(10, 6);
+        return note;
+    }
+
+    /// <summary>Una rama de la lista de origen: su nombre, «principal» si lo es y un visto en la elegida.</summary>
+    Border SourceRow(string name, bool selected, bool main, Action onClick)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
+        var label = Ui.Text(name, 12.5, _ink.Text, selected ? FontWeight.SemiBold : FontWeight.Normal, Mono);
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(label);
+        if (main)
+        {
+            var tag = Ui.Text(L.T("principal"), 11.5, _ink.Tertiary);
+            tag.Margin = new Thickness(8, 0, 0, 0);
+            tag.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(tag, 1);
+            row.Children.Add(tag);
+        }
+        if (selected)
+        {
+            var check = Icon(CheckIcon, _ink.Accent, 14, 2.2);
+            check.Margin = new Thickness(10, 0, 0, 0);
+            Grid.SetColumn(check, 2);
+            row.Children.Add(check);
+        }
+        var item = Ui.Press(row, onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
+        item.Padding = new Thickness(10, 6);
+        item.CornerRadius = new CornerRadius(8);
+        ToolTip.SetTip(item, name);
+        return item;
+    }
 
     static WrapPanel MenuChips() => new() { Margin = new Thickness(6, 0, 6, 4) };
 

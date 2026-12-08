@@ -223,9 +223,14 @@ sealed partial class TerminalPane : Grid
         else if (!_creating) _input.Focus();
     }
 
-    /// <summary>Al cerrar la Console: las pestañas se anotan para la próxima vez y ningún Claude Code queda corriendo.</summary>
+    /// <summary>
+    /// Al cerrar la Console: las pestañas se anotan para la próxima vez y ningún Claude Code queda corriendo, ni una
+    /// preparación de worktree (cancelarla detiene su árbol de procesos en el momento).
+    /// </summary>
     public void CloseAll()
     {
+        foreach (var prep in _preparing.Values) prep.Cancel.Cancel();
+        _preparing.Clear();
         SaveOpen();
         foreach (var tab in _tabs)
         {
@@ -369,6 +374,13 @@ sealed partial class TerminalPane : Grid
 
     void CloseTab(Tab tab)
     {
+        // La preparación de su worktree, si seguía: se corta (con todo lo que abrió) y se espera a que termine de cortarse.
+        Task? preparing = null;
+        if (_preparing.Remove(tab, out var prep))
+        {
+            prep.Cancel.Cancel();
+            preparing = prep.Run;
+        }
         tab.Agent.Dispose();
         tab.Shell?.Dispose();
         // Su worktree de sesión, si no dejó nada y ninguna otra pestaña lo usa, se borra (con lo hecho, queda).
@@ -376,6 +388,7 @@ sealed partial class TerminalPane : Grid
         if (tab.OwnWorktree && !_tabs.Any(t => t != tab && string.Equals(t.Agent.Options.Folder, folder, StringComparison.OrdinalIgnoreCase)))
             _ = Task.Run(async () =>
             {
+                if (preparing is not null) await Task.WhenAny(preparing, Task.Delay(TimeSpan.FromSeconds(15)));
                 await Task.Delay(1500); // que el agente suelte la carpeta
                 await SessionWorktrees.RemoveIfUnusedAsync(folder);
             });

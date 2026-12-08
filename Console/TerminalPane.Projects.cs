@@ -10,7 +10,8 @@ using Avalonia.Threading;
 /// <summary>
 /// La lista de proyectos de la Terminal: las carpetas vinculadas con sus pestañas, que se pliegan y despliegan (plegado:
 /// cuántas pestañas y un punto por cada una; desplegado: la rama y cómo está el repositorio, «↑2 · 3 sin commit»). Su
-/// menú «⋯» abre una sesión ahí, abre la carpeta o lo desvincula (solo lo quita de la lista).
+/// menú «⋯» abre una sesión ahí, abre la carpeta, edita la preparación de sus worktrees de sesión, limpia los worktrees
+/// que ya cumplieron o lo desvincula (solo lo quita de la lista).
 /// </summary>
 sealed partial class TerminalPane
 {
@@ -186,6 +187,13 @@ sealed partial class TerminalPane
         if (shell is not null) entries.Add(new("terminal", L.T("Nueva terminal aquí ({0})", shell.Label), Action: true));
         entries.Add(new("nueva", L.T("Abrir un agente u otra pestaña aquí…"), Action: true));
         entries.Add(new("carpeta", L.T("Abrir la carpeta"), Action: true));
+        // Con git: la preparación de los worktrees de sesión y la limpieza de los que ya cumplieron.
+        var git = SessionWorktrees.Locate(folder) is not null;
+        if (git)
+        {
+            entries.Add(new("preparar", L.T("Preparación de worktrees…"), Action: true));
+            entries.Add(new("limpiar", L.T("Limpiar worktrees…"), Action: true));
+        }
         entries.Add(new("desvincular", sessions > 0 ? L.T("Desvincular (cierra sus {0} pestañas)", sessions) : L.T("Desvincular el proyecto"), Danger: true));
         DropList.Show(anchor, _ink, entries, picked =>
         {
@@ -194,9 +202,79 @@ sealed partial class TerminalPane
                 case "terminal" when shell is not null: OpenShell(shell, folder); break;
                 case "nueva": ShowNew(folder, anchor); break;
                 case "carpeta": _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder)); break;
+                case "preparar": _ = EditSetupAsync(folder); break;
+                case "limpiar": _ = CleanWorktreesAsync(folder); break;
                 case "desvincular": Unlink(folder); break;
             }
         });
+    }
+
+    /// <summary>El comando de preparación del proyecto: corre en cada worktree de sesión nuevo antes de abrir el agente.</summary>
+    internal async Task EditSetupAsync(string folder)
+    {
+        var shell = DefaultShell?.Label ?? L.T("la terminal por defecto");
+        var value = await ConfirmCard.AskText(this, _ink, L.T("Preparación de worktrees"),
+            L.T("Lo que corre en cada worktree de sesión nuevo de este proyecto, antes de abrir el agente (por ejemplo, instalar dependencias). Corre con {0}; cada línea es un paso y se corta en el primero que falle. Lo que deje corriendo se detiene al terminar. Se guarda en este equipo, no en el repositorio. Vacío: sin preparación.", shell),
+            _projects.WorktreeOf(folder)?.Setup ?? "", L.T("Un comando por línea"), L.T("Guardar"), L.T("Cancelar"), multiline: true);
+        if (value is null) return;
+        _projects.WorktreeFor(folder).Setup = value.Trim() is { Length: > 0 } command ? command : null;
+        _projects.Save();
+    }
+
+    /// <summary>
+    /// Limpiar worktrees: primero la vista previa (lo que se borra y lo que se deja, con el porqué); si se confirma, se borran
+    /// sin forzar nada y al final se dice cómo salió.
+    /// </summary>
+    internal async Task CleanWorktreesAsync(string folder)
+    {
+        IReadOnlyList<CleanupCandidate> preview;
+        var dirs = Accounts().Select(a => a.ConfigDir).Append(global::Claupet.Account.DefaultDir).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // Las pestañas se miran en el hilo de la interfaz, en el momento en que se pregunta (también justo antes de borrar).
+        bool InUse(string path) => Dispatcher.UIThread.CheckAccess()
+            ? _tabs.Any(t => Inside(t.Agent.Options.Folder, path))
+            : Dispatcher.UIThread.Invoke(() => _tabs.Any(t => Inside(t.Agent.Options.Folder, path)));
+        using (ConfirmCard.Busy(this, _ink, L.T("Revisando los worktrees…")))
+            preview = await Task.Run(() => WorktreeCleanup.PreviewAsync(folder, InUse, dirs));
+        var removable = preview.Where(c => c.Removable).ToList();
+        var skipped = preview.Where(c => !c.Removable).ToList();
+        if (removable.Count == 0)
+        {
+            await ConfirmCard.Tell(this, _ink, L.T("No hay worktrees para limpiar"),
+                preview.Count == 0 ? L.T("Este proyecto no tiene otros worktrees.") : L.T("Se quedan todos:") + "\n" + Lines(skipped, withReason: true), L.T("Entendido"));
+            return;
+        }
+        var text = L.T("Se borran la carpeta y la rama de estos, que ya están en su rama de origen:") + "\n" + Lines(removable, withReason: false);
+        if (skipped.Count > 0) text += "\n\n" + L.T("Se quedan:") + "\n" + Lines(skipped, withReason: true);
+        if (!await ConfirmCard.Ask(this, _ink, L.T("Limpiar worktrees"), text,
+            removable.Count == 1 ? L.T("Borrar 1 worktree") : L.T("Borrar {0} worktrees", removable.Count), L.T("Cancelar"))) return;
+        // Cada uno se vuelve a revisar entero justo antes de borrarlo (pestañas, otras sesiones, cambios, archivos locales).
+        CleanupReport report;
+        using (ConfirmCard.Busy(this, _ink, L.T("Borrando los worktrees…")))
+            report = await Task.Run(() => WorktreeCleanup.RunAsync(folder, removable, InUse, dirs));
+        var done = report.Removed.Count == 1 ? L.T("Se borró 1 worktree.") : L.T("Se borraron {0} worktrees.", report.Removed.Count);
+        if (report.Failed.Count > 0)
+            done += "\n\n" + L.T("No se pudieron borrar:") + "\n" + string.Join("\n", report.Failed.Select(f => "• " + Label(f.Item) + ": " + f.Why));
+        if (report.KeptBranches.Count > 0)
+            done += "\n\n" + L.T("Ramas que quedaron:") + "\n" + string.Join("\n", report.KeptBranches.Select(k => "• " + k.Branch + ": " + k.Why));
+        RefreshGit(folder, force: true);
+        await ConfirmCard.Tell(this, _ink, L.T("Limpieza lista"), done, L.T("Entendido"));
+
+        static string Label(CleanupCandidate c) => (c.Branch ?? "?") + " · " + Path.GetFileName(Path.TrimEndingDirectorySeparator(c.Path));
+        static string Lines(IEnumerable<CleanupCandidate> list, bool withReason) =>
+            string.Join("\n", list.Select(c => "• " + Label(c) + (withReason && c.Skip is { } why ? ": " + why : "")));
+    }
+
+    /// <summary>Si la carpeta de una pestaña es esa o está dentro. Una carpeta vacía o inválida no está en ninguna.</summary>
+    internal static bool Inside(string folder, string root)
+    {
+        if (string.IsNullOrWhiteSpace(folder) || string.IsNullOrWhiteSpace(root)) return false;
+        try
+        {
+            var a = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            var b = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase) || a.StartsWith(b + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
     }
 
     /// <summary>Lo quita de la lista (y cierra sus sesiones). La carpeta no se toca.</summary>
