@@ -81,6 +81,44 @@ static class Ui
     public static IBrush Translucent(IBrush brush, double opacity) =>
         brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
 
+    /// <summary>
+    /// Un botón con texto en forma de píldora: el único de la Console; cada vista le pasa su medida. size: la letra;
+    /// height y padding: el alto y el margen a los lados; fade: la opacidad al pasar el mouse (null: no cambia).
+    /// </summary>
+    public static Border Pill(string text, IBrush background, IBrush foreground, Action onClick, double size = 13, double height = 32,
+        double padding = 14, double? fade = null)
+    {
+        var pill = Press(Text(text, size, foreground, FontWeight.SemiBold), onClick, fade is { } opacity ? (b, on) => b.Opacity = on ? opacity : 1 : null, text);
+        pill.Background = background;
+        pill.Height = height;
+        pill.Padding = new Thickness(padding, 0);
+        pill.CornerRadius = new CornerRadius(999);
+        return pill;
+    }
+
+    /// <summary>
+    /// Lo que se ve de un aviso breve (Canvas, Proyectos): una píldora oscura con su ícono, el texto y, si la hay, una
+    /// acción subrayada («Deshacer»). Cada vista decide dónde va, cuándo aparece y cuándo se va.
+    /// </summary>
+    public static Border ToastBody(Ink ink, string text, string icon, (string Label, Action Run)? action = null)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(Icon(icon, ink.Window, 14));
+        var message = Text(text, 13, ink.Window);
+        message.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(message);
+        if (action is { } act)
+        {
+            var label = Text(act.Label, 13, ink.Window, FontWeight.SemiBold);
+            label.TextDecorations = TextDecorations.Underline;
+            var button = Press(label, act.Run, (b, on) => b.Opacity = on ? 0.8 : 1, act.Label);
+            button.Padding = new Thickness(6, 0, 0, 0);
+            button.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(button);
+        }
+        return new Border { Background = ink.Text, CornerRadius = new CornerRadius(999), Padding = new Thickness(14, 8), Child = row, MaxWidth = 520 };
+    }
+
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal, FontFamily? family = null) => new()
     {
         Text = text,

@@ -820,12 +820,12 @@ sealed partial class EditorPane : Grid
     void AskChanged(EditorDoc doc, DiskCheck check, bool saving, Action? saved)
     {
         AskAbout(doc, L.T("«{0}» cambió fuera del editor.", doc.Title));
-        _confirm.Children.Add(Pill(L.T("Recargar"), _ink.Pill, _ink.Text, () =>
+        _confirm.Children.Add(Ui.Pill(L.T("Recargar"), _ink.Pill, _ink.Text, () =>
         {
             EndConfirm(run: false);
             Reload(doc, check);
         }));
-        _confirm.Children.Add(Pill(saving ? L.T("Sobrescribir") : L.T("Conservar lo mío"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), async () =>
+        _confirm.Children.Add(Ui.Pill(saving ? L.T("Sobrescribir") : L.T("Conservar lo mío"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), async () =>
         {
             EndConfirm(run: false);
             doc.Disk = check.State;
@@ -837,12 +837,12 @@ sealed partial class EditorPane : Grid
     void AskMissing(EditorDoc doc)
     {
         AskAbout(doc, L.T("«{0}» ya no está en el disco.", doc.Title));
-        _confirm.Children.Add(Pill(doc.Dirty ? L.T("Cerrar sin guardar") : L.T("Cerrar"), _ink.Pill, _ink.Text, () =>
+        _confirm.Children.Add(Ui.Pill(doc.Dirty ? L.T("Cerrar sin guardar") : L.T("Cerrar"), _ink.Pill, _ink.Text, () =>
         {
             EndConfirm(run: false);
             Remove(doc);
         }));
-        _confirm.Children.Add(Pill(L.T("Conservar"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), () =>
+        _confirm.Children.Add(Ui.Pill(L.T("Conservar"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), () =>
         {
             EndConfirm(run: false);
             doc.Disk = null;
@@ -874,9 +874,9 @@ sealed partial class EditorPane : Grid
         question.MaxWidth = 340;
         question.TextTrimming = TextTrimming.CharacterEllipsis;
         _confirm.Children.Add(question);
-        _confirm.Children.Add(Pill(L.T("Cancelar"), _ink.Pill, _ink.Text, () => EndConfirm(run: false)));
-        _confirm.Children.Add(Pill(L.T("No guardar"), _ink.Pill, _ink.Text, () => EndConfirm(run: true)));
-        _confirm.Children.Add(Pill(L.T("Guardar"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), async () =>
+        _confirm.Children.Add(Ui.Pill(L.T("Cancelar"), _ink.Pill, _ink.Text, () => EndConfirm(run: false)));
+        _confirm.Children.Add(Ui.Pill(L.T("No guardar"), _ink.Pill, _ink.Text, () => EndConfirm(run: true)));
+        _confirm.Children.Add(Ui.Pill(L.T("Guardar"), _ink.Accent, new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)), async () =>
         {
             if (await SaveAsync(doc, saved: then)) EndConfirm(run: true);
         }));
@@ -989,21 +989,7 @@ sealed partial class EditorPane : Grid
     /// <summary>Un botón redondo de la pantalla de inicio: el ícono, y lo que hace al pasar el puntero.</summary>
     static Border StartButton(string path, string name, IBrush background, IBrush foreground, Action onClick)
     {
-        var icon = new Viewbox
-        {
-            Width = 20,
-            Height = 20,
-            Child = new Avalonia.Controls.Shapes.Path
-            {
-                Data = Geometry.Parse(path),
-                Stroke = foreground,
-                StrokeThickness = 1.8,
-                StrokeLineCap = PenLineCap.Round,
-                StrokeJoin = PenLineJoin.Round,
-                Width = 24,
-                Height = 24,
-            },
-        };
+        var icon = Ui.Icon(path, foreground, 20, 1.8);
         var button = Ui.Press(icon, onClick, (b, on) => b.Opacity = on ? 0.86 : 1, name);
         button.Background = background;
         button.Width = 44;
@@ -1011,16 +997,6 @@ sealed partial class EditorPane : Grid
         button.CornerRadius = new CornerRadius(999);
         ToolTip.SetTip(button, name);
         return button;
-    }
-
-    Border Pill(string text, IBrush background, IBrush foreground, Action onClick)
-    {
-        var pill = Ui.Press(Ui.Text(text, 13, foreground, FontWeight.SemiBold), onClick, null, text);
-        pill.Background = background;
-        pill.Height = 32;
-        pill.Padding = new Thickness(14, 0);
-        pill.CornerRadius = new CornerRadius(999);
-        return pill;
     }
 
     /// <summary>Una tarjeta flotante (buscar, ir a la línea, la lista de un grupo), como las listas de la Console.</summary>
@@ -1073,7 +1049,7 @@ sealed partial class EditorPane : Grid
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             ((TextBlock)content).VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(content);
-            var button = Pill(L.T("Deshacer"), _ink.Pill, _ink.Text, () =>
+            var button = Ui.Pill(L.T("Deshacer"), _ink.Pill, _ink.Text, () =>
             {
                 _stage.Children.Remove(toast!);
                 try { undo(); }

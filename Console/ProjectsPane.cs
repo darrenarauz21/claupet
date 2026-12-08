@@ -1425,8 +1425,7 @@ sealed class ProjectsPane : Panel
 
     void Toast(string text, string icon)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ui.Icon(icon, _ink.Window, 14, 1.9), Ui.Text(text, 13, _ink.Window) } };
-        _toast.Child = new Border { Background = _ink.Text, CornerRadius = new CornerRadius(999), Padding = new Thickness(14, 8), Child = row, MaxWidth = 520 };
+        _toast.Child = Ui.ToastBody(_ink, text, icon);
         _toast.IsVisible = true;
         _toastTimer.Stop();
         _toastTimer.Start();

@@ -67,14 +67,6 @@ static class ConfirmCard
         return done.Task;
     }
 
-    static Border Button(string text, IBrush background, IBrush foreground, Action onClick)
-    {
-        var label = Ui.Text(text, 13, foreground, FontWeight.SemiBold);
-        var button = Ui.Press(label, onClick, (b, on) => b.Opacity = on ? 0.88 : 1, text);
-        button.Background = background;
-        button.Height = 34;
-        button.Padding = new Thickness(14, 0);
-        button.CornerRadius = new CornerRadius(999);
-        return button;
-    }
+    static Border Button(string text, IBrush background, IBrush foreground, Action onClick) =>
+        Ui.Pill(text, background, foreground, onClick, 13, 34, 14, 0.88);
 }
