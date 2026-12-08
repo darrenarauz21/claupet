@@ -2576,5 +2576,19 @@
   "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "“{0}”不是文本文件：编辑器无法显示。",
   "Mostrar los abiertos": "显示已打开的文件",
   "Ocultar los abiertos": "隐藏已打开的文件",
-  "No se pudo mostrar «{0}».": "无法显示“{0}”。"
+  "No se pudo mostrar «{0}».": "无法显示“{0}”。",
+  "Sesiones": "会话",
+  "Pausar las sesiones quietas": "暂停闲置的会话",
+  "Cierra el agente de una pestaña sin uso y la retoma al volver": "关闭未使用标签页的代理，返回时再恢复",
+  "Pausar después de": "之后暂停",
+  "Sin trabajar, sin verse y sin que nadie le escriba": "未在工作、未显示且没有人给它发消息",
+  "Seguir al reiniciarse el límite": "限额重置时继续",
+  "Si un turno se cortó por el límite de uso, le pide que siga a esa hora": "如果某一轮因使用限额被中断，则在该时间请求其继续",
+  "Se pausó tras {0} sin uso, para liberar memoria. Se retoma al volver a esta pestaña.": "未使用 {0} 后已暂停以释放内存。返回此标签页时恢复。",
+  "En pausa por estar quieta: se retoma al abrirla.": "因闲置而暂停：打开时恢复。",
+  "Se cortó por el límite de uso. A las {0:t} se reinicia y le pedirá que siga.": "因使用限额被中断。{0:t} 重置，届时会请求其继续。",
+  "Si le escribe antes, ya no se lo pide. Se apaga en Ajustes › Terminal.": "如果您先发消息，就不再请求。可在 设置 › 终端 中关闭。",
+  "{0} h": "{0} 小时",
+  "Ya se reinició el límite de uso. No se le pidió que siga porque hay texto sin enviar en la caja.": "使用限额已重置。由于输入框中有未发送的文本，因此没有请求其继续。",
+  "Quitar el aviso": "关闭提示"
 }

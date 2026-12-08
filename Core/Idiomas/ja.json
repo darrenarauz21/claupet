@@ -2576,5 +2576,19 @@
   "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "「{0}」はテキスト ファイルではないため、エディターで表示できません。",
   "Mostrar los abiertos": "開いているファイルを表示",
   "Ocultar los abiertos": "開いているファイルを隠す",
-  "No se pudo mostrar «{0}».": "「{0}」を表示できませんでした。"
+  "No se pudo mostrar «{0}».": "「{0}」を表示できませんでした。",
+  "Sesiones": "セッション",
+  "Pausar las sesiones quietas": "待機中のセッションを一時停止",
+  "Cierra el agente de una pestaña sin uso y la retoma al volver": "未使用のタブのエージェントを閉じ、戻ったときに再開する",
+  "Pausar después de": "次の時間後に一時停止",
+  "Sin trabajar, sin verse y sin que nadie le escriba": "作業せず、表示されず、誰からも書き込みがない状態",
+  "Seguir al reiniciarse el límite": "上限のリセット時に再開",
+  "Si un turno se cortó por el límite de uso, le pide que siga a esa hora": "利用上限で中断されたターンを、そのリセット時刻に続けるよう依頼する",
+  "Se pausó tras {0} sin uso, para liberar memoria. Se retoma al volver a esta pestaña.": "未使用が {0} 続いたため、メモリを解放するために一時停止しました。このタブに戻ると再開します。",
+  "En pausa por estar quieta: se retoma al abrirla.": "待機中のため一時停止中: 開くと再開します。",
+  "Se cortó por el límite de uso. A las {0:t} se reinicia y le pedirá que siga.": "利用上限で中断されました。{0:t} にリセットされ、続行を依頼します。",
+  "Si le escribe antes, ya no se lo pide. Se apaga en Ajustes › Terminal.": "先に書き込んだ場合は依頼しません。設定 › ターミナルでオフにできます。",
+  "{0} h": "{0} 時間",
+  "Ya se reinició el límite de uso. No se le pidió que siga porque hay texto sin enviar en la caja.": "利用上限はリセットされました。入力欄に未送信のテキストがあるため、続行は依頼しませんでした。",
+  "Quitar el aviso": "通知を閉じる"
 }

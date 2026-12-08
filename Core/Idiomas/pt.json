@@ -2576,5 +2576,19 @@
   "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "“{0}” não é um arquivo de texto: o editor não pode mostrá-lo.",
   "Mostrar los abiertos": "Mostrar os abertos",
   "Ocultar los abiertos": "Ocultar os abertos",
-  "No se pudo mostrar «{0}».": "Não foi possível mostrar “{0}”."
+  "No se pudo mostrar «{0}».": "Não foi possível mostrar “{0}”.",
+  "Sesiones": "Sessões",
+  "Pausar las sesiones quietas": "Pausar as sessões paradas",
+  "Cierra el agente de una pestaña sin uso y la retoma al volver": "Fecha o agente de uma aba sem uso e o retoma ao voltar",
+  "Pausar después de": "Pausar após",
+  "Sin trabajar, sin verse y sin que nadie le escriba": "Sem trabalhar, sem ser visível e sem que ninguém escreva para ele",
+  "Seguir al reiniciarse el límite": "Continuar quando o limite reiniciar",
+  "Si un turno se cortó por el límite de uso, le pide que siga a esa hora": "Se um turno foi interrompido pelo limite de uso, pede que continue nesse horário",
+  "Se pausó tras {0} sin uso, para liberar memoria. Se retoma al volver a esta pestaña.": "Pausado após {0} sem uso, para liberar memória. É retomado ao voltar a esta aba.",
+  "En pausa por estar quieta: se retoma al abrirla.": "Em pausa por estar parado: é retomado ao abri-lo.",
+  "Se cortó por el límite de uso. A las {0:t} se reinicia y le pedirá que siga.": "Interrompido pelo limite de uso. Às {0:t} reinicia e pedirá que continue.",
+  "Si le escribe antes, ya no se lo pide. Se apaga en Ajustes › Terminal.": "Se você escrever antes, ele não pedirá mais. Desative em Configurações › Terminal.",
+  "{0} h": "{0} h",
+  "Ya se reinició el límite de uso. No se le pidió que siga porque hay texto sin enviar en la caja.": "O limite de uso já reiniciou. Não foi pedido que continuasse porque há texto não enviado na caixa.",
+  "Quitar el aviso": "Remover o aviso"
 }

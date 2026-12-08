@@ -2576,5 +2576,19 @@
   "«{0}» no es un archivo de texto: el editor no lo puede mostrar.": "« {0} » n'est pas un fichier texte : l'éditeur ne peut pas l'afficher.",
   "Mostrar los abiertos": "Afficher les fichiers ouverts",
   "Ocultar los abiertos": "Masquer les fichiers ouverts",
-  "No se pudo mostrar «{0}».": "Impossible d'afficher « {0} »."
+  "No se pudo mostrar «{0}».": "Impossible d'afficher « {0} ».",
+  "Sesiones": "Sessions",
+  "Pausar las sesiones quietas": "Mettre en pause les sessions inactives",
+  "Cierra el agente de una pestaña sin uso y la retoma al volver": "Ferme l'agent d'un onglet inutilisé et le reprend à son retour",
+  "Pausar después de": "Mettre en pause après",
+  "Sin trabajar, sin verse y sin que nadie le escriba": "Sans travail, sans être visible et sans que personne ne lui écrive",
+  "Seguir al reiniciarse el límite": "Continuer à la réinitialisation de la limite",
+  "Si un turno se cortó por el límite de uso, le pide que siga a esa hora": "Si un tour a été coupé par la limite d'utilisation, lui demande de continuer à cette heure",
+  "Se pausó tras {0} sin uso, para liberar memoria. Se retoma al volver a esta pestaña.": "Mis en pause après {0} sans utilisation, pour libérer de la mémoire. Il reprend à votre retour sur cet onglet.",
+  "En pausa por estar quieta: se retoma al abrirla.": "En pause car inactive : elle reprend à son ouverture.",
+  "Se cortó por el límite de uso. A las {0:t} se reinicia y le pedirá que siga.": "Coupé par la limite d'utilisation. À {0:t} elle se réinitialise et il lui demandera de continuer.",
+  "Si le escribe antes, ya no se lo pide. Se apaga en Ajustes › Terminal.": "Si vous lui écrivez avant, elle ne le lui demandera plus. Désactivable dans Réglages › Terminal.",
+  "{0} h": "{0} h",
+  "Ya se reinició el límite de uso. No se le pidió que siga porque hay texto sin enviar en la caja.": "La limite d'utilisation a été réinitialisée. Il ne lui a pas été demandé de continuer car il y a du texte non envoyé dans la zone de saisie.",
+  "Quitar el aviso": "Masquer l'avis"
 }
