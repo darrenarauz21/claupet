@@ -61,6 +61,32 @@ public sealed class LanguageTests
         }
     }
 
+    public static TheoryData<string> All() => new(L.Choices.Select(c => c.Id));
+
+    [Theory]
+    [MemberData(nameof(All))]
+    public void CadaIdiomaTraeSusTerminosConLasMismasSecciones(string id)
+    {
+        static string[] Sections(string text) =>
+            text.Split('\n').Select(l => l.Trim()).Where(l => Regex.IsMatch(l, @"^\d+\. ")).Select(l => l.Split('.')[0]).ToArray();
+        var text = Terms.Read(id);
+        Assert.False(string.IsNullOrWhiteSpace(text), $"faltan los términos en {id}");
+        Assert.Equal(Sections(Terms.Read("es")!), Sections(text!));
+        Assert.Contains("github.com/darrenarauz21/claupet", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("es", "es")]
+    [InlineData("en", "en")]
+    [InlineData("pt", "pt-BR")]
+    [InlineData("fr", "fr")]
+    [InlineData("de", "de")]
+    [InlineData("ja", "ja")]
+    [InlineData("zh", "zh-CN")]
+    [InlineData("ko", "en")] // uno que ipwho.is no tiene
+    public void LaCiudadSePideEnElIdiomaQueIpwhoTiene(string language, string expected) =>
+        Assert.Equal(expected, WeatherService.IpWhoLanguage(language));
+
     [Theory]
     [InlineData(null, "es-PA", "es")]
     [InlineData(null, "pt-BR", "pt")]

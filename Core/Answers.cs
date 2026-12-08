@@ -605,12 +605,23 @@ static class WeatherService
         return place;
     }
 
+    /// <summary>
+    /// El idioma para ipwho.is: acepta en, ru, de, es, pt-BR, fr, zh-CN y ja (su documentación); el portugués y el chino
+    /// van con su región y otro idioma, en inglés.
+    /// </summary>
+    internal static string IpWhoLanguage(string language) => language switch
+    {
+        "pt" => "pt-BR",
+        "zh" => "zh-CN",
+        "es" or "en" or "de" or "fr" or "ja" or "ru" => language,
+        _ => "en",
+    };
+
     static async Task<Place?> ByIpAsync(CancellationToken cancel)
     {
         try
         {
-            var lang = L.IsSpanish ? "es" : "en";
-            var json = await GetAsync($"https://ipwho.is/?fields=success,city,latitude,longitude,timezone&lang={lang}", cancel);
+            var json = await GetAsync($"https://ipwho.is/?fields=success,city,latitude,longitude,timezone&lang={IpWhoLanguage(L.Language)}", cancel);
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             if (!r.TryGetProperty("success", out var ok) || ok.ValueKind != JsonValueKind.True) return null;
@@ -631,9 +642,9 @@ static class WeatherService
         if (Geocoded.TryGetValue(name, out var known)) return known;
         try
         {
-            var lang = L.IsSpanish ? "es" : "en";
+            // Open-Meteo traduce el nombre si lo tiene en ese idioma (el código en minúsculas); si no, lo da en inglés o el local.
             var json = await GetAsync(
-                $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name)}&count=1&language={lang}&format=json", cancel);
+                $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name)}&count=1&language={L.Language}&format=json", cancel);
             using var doc = JsonDocument.Parse(json);
             Place? place = null;
             if (doc.RootElement.TryGetProperty("results", out var results) && results.GetArrayLength() > 0)
