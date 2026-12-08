@@ -10,7 +10,7 @@ namespace Claupet.Tests;
 
 /// <summary>
 /// Las sesiones de la Terminal comparten contexto y conversan: la tarjeta de cada una, el buzón, las herramientas MCP
-/// (sesiones, leer_sesion, escribir_a_sesion, pizarra, anotar) y, en la Terminal, #sesión, «Enviar a…» y el tope de
+/// (session_list, session_read, session_send, board_read, board_add) y, en la Terminal, #sesión, «Enviar a…» y el tope de
 /// mensajes que entran solos.
 /// </summary>
 [Collection("Sesiones compartidas")] // cambian la carpeta de las tarjetas, que es de todos
@@ -106,16 +106,16 @@ public sealed class SessionShareTests : IDisposable
         SessionShare.Publish(Card("cccc3333dddd4444", "Pagos", ("Revisa pagos", "Revisado: falta el webhook.")));
         var login = new CanvasMcp.Server(new CanvasStore(_dir["canvas"]), "Claude Code", _dir.Path, "aaaa1111bbbb2222");
 
-        var list = Call(login, "sesiones", new { });
+        var list = Call(login, "session_list", new { });
         Assert.Contains("Pagos (id cccc3333dddd4444)", list);
         Assert.DoesNotContain("Login (id", list); // no se lista a sí misma
-        Assert.Contains("falta el webhook", Call(login, "leer_sesion", new { id = "cccc3333dddd4444" }));
-        Assert.Contains("Message left for «Pagos»", Call(login, "escribir_a_sesion", new { id = "cccc3333dddd4444", mensaje = "¿Lo hago yo?" }));
+        Assert.Contains("falta el webhook", Call(login, "session_read", new { id = "cccc3333dddd4444" }));
+        Assert.Contains("Message left for «Pagos»", Call(login, "session_send", new { id = "cccc3333dddd4444", message = "¿Lo hago yo?" }));
         var message = Assert.Single(SessionShare.Take("cccc3333dddd4444"));
         Assert.Equal(("aaaa1111bbbb2222", "Login", "¿Lo hago yo?"), (message.From, message.FromTitle, message.Text));
 
-        Call(login, "escribir_a_sesion", new { id = "aaaa1111bbbb2222", mensaje = "a mí" }, error: true);
-        Call(login, "leer_sesion", new { id = "ffff0000ffff0000" }, error: true);
+        Call(login, "session_send", new { id = "aaaa1111bbbb2222", message = "a mí" }, error: true);
+        Call(login, "session_read", new { id = "ffff0000ffff0000" }, error: true);
     }
 
     [Fact]
@@ -125,10 +125,10 @@ public sealed class SessionShareTests : IDisposable
         var project = _dir["proyecto"];
         Directory.CreateDirectory(project);
         var codex = new CanvasMcp.Server(store, "Codex", project, "aaaa1111bbbb2222");
-        Assert.Contains("Pizarra · proyecto", Call(codex, "pizarra", new { }));
-        Call(codex, "anotar", new { texto = "Usamos JWT con 15 minutos." });
+        Assert.Contains("Pizarra · proyecto", Call(codex, "board_read", new { }));
+        Call(codex, "board_add", new { text = "Usamos JWT con 15 minutos." });
         var claude = new CanvasMcp.Server(store, "Claude Code", project, "cccc3333dddd4444");
-        Call(claude, "anotar", new { texto = "El webhook queda para mañana." });
+        Call(claude, "board_add", new { text = "El webhook queda para mañana." });
 
         var boards = store.List().Where(c => c.Title == "Pizarra · proyecto").ToList();
         var board = store.Load(Assert.Single(boards).Id)!; // la misma para las dos sesiones
@@ -136,7 +136,7 @@ public sealed class SessionShareTests : IDisposable
         Assert.Contains("**Codex**", notes);
         Assert.Contains("Usamos JWT con 15 minutos.", notes);
         Assert.Contains("**Claude Code**", notes);
-        Assert.Contains("El webhook queda para mañana.", Call(claude, "pizarra", new { }));
+        Assert.Contains("El webhook queda para mañana.", Call(claude, "board_read", new { }));
     }
 
     [Fact]

@@ -381,7 +381,7 @@ sealed class LinuxDesktop : UnixDesktop
     static string Unit(string id) => $"claupet-recordatorio-{id}";
 
     /// <summary>
-    /// Un temporizador de systemd del usuario que abre Claupet a esa hora con «--recordatorio &lt;id&gt;» (si ya está
+    /// Un temporizador de systemd del usuario que abre Claupet a esa hora con «--reminder &lt;id&gt;» (si ya está
     /// abierta, la nueva se cierra enseguida y avisa la que estaba). Es transitorio: no queda si se reinicia antes; ahí
     /// avisa la app al abrirse.
     /// </summary>
@@ -389,7 +389,7 @@ sealed class LinuxDesktop : UnixDesktop
     {
         var (code, _) = Run("systemd-run", "--user", $"--unit={Unit(reminder.Id)}",
             $"--on-calendar={reminder.At.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}",
-            "--timer-property=AccuracySec=1s", Environment.ProcessPath ?? "", "--recordatorio", reminder.Id);
+            "--timer-property=AccuracySec=1s", Environment.ProcessPath ?? "", Reminder.Flag, reminder.Id);
         if (code != 0) throw new InvalidOperationException("systemd-run");
     }
 

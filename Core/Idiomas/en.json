@@ -783,7 +783,7 @@
   "Clave privada: {0} (guárdela fuera de cualquier repositorio)": "Private key: {0} (keep it out of any repository)",
   "Clave pública: {0}": "Public key: {0}",
   "Aviso: la clave privada quedó sin contraseña (CLAUPET_KEY_PASSWORD).": "Warning: the private key has no password (CLAUPET_KEY_PASSWORD).",
-  "Falta --firmante <nombre>.": "Missing --firmante <name>.",
+  "Falta --signer <nombre>.": "Missing --signer <name>.",
   "Paquete: {0}": "Package: {0}",
   "Sin firma.": "Unsigned.",
   "Firmado por {0} (clave {1}).": "Signed by {0} (key {1}).",

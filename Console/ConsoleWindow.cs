@@ -337,7 +337,7 @@ sealed partial class ConsoleWindow : Window
             _canvas.Close();
             _client.Dispose();
             _shut = true;
-            // Se cerró para actualizarse: la nueva espera a que este proceso termine (--reiniciar) y abre donde estaba.
+            // Se cerró para actualizarse: la nueva espera a que este proceso termine (--restart) y abre donde estaba.
             if (_reopen) ConsoleApp.Reopen(_mode == Mode.Settings ? _sectionParent ?? _section : null);
         };
     }

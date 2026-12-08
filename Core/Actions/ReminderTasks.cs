@@ -7,7 +7,7 @@ namespace Claupet;
 /// <summary>
 /// Por si la app está cerrada cuando llega un recordatorio: una tarea del Programador de tareas de Windows
 /// («\Claupet\Recordatorio &lt;id&gt;», del usuario y sin administrador) la abre a esa hora con
-/// «--recordatorio &lt;id&gt;». Si la app ya está abierta, la que se abre se cierra enseguida (hay otra) y
+/// «--reminder &lt;id&gt;». Si la app ya está abierta, la que se abre se cierra enseguida (hay otra) y
 /// avisa la que estaba. Con el equipo apagado a esa hora, corre al encenderlo («StartWhenAvailable»). La
 /// tarea se borra al avisar o cancelar el recordatorio y, si no, sola un día después.
 /// </summary>
@@ -41,11 +41,11 @@ static class ReminderTasks
                 <Enabled>true</Enabled>
               </Settings>
               <Actions Context="Author">
-                <Exec><Command>{SecurityElement.Escape(exe)}</Command><Arguments>--recordatorio {reminder.Id}</Arguments></Exec>
+                <Exec><Command>{SecurityElement.Escape(exe)}</Command><Arguments>{Reminder.Flag} {reminder.Id}</Arguments></Exec>
               </Actions>
             </Task>
             """;
-        var file = Path.Combine(Path.GetTempPath(), $"claupet-recordatorio-{reminder.Id}.xml");
+        var file = Path.Combine(Path.GetTempPath(), $"claupet-reminder-{reminder.Id}.xml");
         File.WriteAllText(file, xml, Encoding.Unicode);
         try { Run("/Create", "/TN", Name(reminder.Id), "/XML", file, "/F"); }
         finally { try { File.Delete(file); } catch (IOException) { } }

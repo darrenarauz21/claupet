@@ -26,7 +26,7 @@ clave: `L.T("Actualizar")` da su traducción del idioma elegido (`Core/Idiomas/<
 ejecutable) o el mismo texto si es español o falta; con valores, `L.T("Reinicia en {0}", x)`, como
 `string.Format`. El idioma sale de `Language` en `settings.json` o, sin elegir, del sistema (el suyo si la
 app lo tiene; si no, inglés), y se fija al abrir la app: al cambiarlo en **Ajustes › Sistema**, la app se
-reinicia (`--reiniciar`). El idioma también decide la cultura (fechas y horas), el micrófono (Whisper), la
+reinicia (`--restart`). El idioma también decide la cultura (fechas y horas), el micrófono (Whisper), la
 voz de Claupet (Supertonic, `<código>`) y la voz de Windows. Lo que se le pide a Claude, las respuestas sin
 IA y los términos solo están en español e inglés: los otros idiomas usan el inglés. Los nombres de las
 acciones de la mascota (`[ACCION]`) son del protocolo y van siempre en español. Para otro idioma: un
@@ -300,7 +300,7 @@ que solo abre el mismo usuario de Windows (`PipeOptions.CurrentUserOnly`), con u
 Lo que todavía abre una ventana de la bandeja (grabar una tecla, escribir la ciudad, el hook) se abre desde
 Claupet, al frente. Si Claupet no está abierto, la Console lo dice y ofrece abrirlo.
 `Claupet.exe --console` abre en el chat (también la entrada «Claupet Console» del menú del ícono) y
-`Claupet.exe --console --seccion=<id>`, en esa sección de Ajustes (`general`, `avisos`, `apariencia`, `mascota`,
+`Claupet.exe --console --section=<id>`, en esa sección de Ajustes (`general`, `avisos`, `apariencia`, `mascota`,
 `asistente`, `respuestas`, `extensiones`, `isla`, `cuentas` o `sistema`) o en una página de adentro (`ext:<id>`, el
 detalle de una extensión).
 
@@ -478,7 +478,7 @@ la tarjeta no lleva `over` y solo dos motivos, uno de cada uno y quietos en la c
 pausa con la ventana minimizada u oculta (`Console/SceneLayer.cs`); las vistas previas usan la misma escena con un
 píxel más chico. La isla, las burbujas y la mascota solo toman los colores.
 
-Para probar sin ventanas: `Claupet.exe --tema "<prompt>"` crea el tema, lo guarda e imprime el JSON validado (no lo
+Para probar sin ventanas: `Claupet.exe --theme "<prompt>"` crea el tema, lo guarda e imprime el JSON validado (no lo
 elige).
 
 ## Actividad
@@ -636,7 +636,7 @@ carpeta, no las demás capturas.
 **Recordatorios.** Quedan en `recordatorios.json`; la app los mira cada 15 s y, a su hora, muestra un aviso
 que se queda hasta cerrarlo (con su sonido, la mascota saluda y lo dice y, con la voz encendida, lo lee).
 Por si la app está cerrada, cada uno crea una tarea del Programador de tareas, `\Claupet\Recordatorio
-<id>`, del usuario y sin administrador (`schtasks /Create /XML`), que abre la app con `--recordatorio
+<id>`, del usuario y sin administrador (`schtasks /Create /XML`), que abre la app con `--reminder
 <id>` a esa hora; si el equipo estaba apagado, al encenderlo («StartWhenAvailable»). Si la app ya estaba
 abierta, la nueva se cierra enseguida y avisa la otra. Los que pasaron con la app cerrada se avisan al
 abrirla («se le pasó»). La tarea se borra al avisar o cancelar y, si no, sola un día después.
@@ -671,7 +671,7 @@ respuesta, lo que se lee no se mueve.
 `PermissionRequest`, con un respaldo `settings.json.respaldo-<fecha>` del archivo anterior:
 
 ```json
-{ "hooks": { "PermissionRequest": [ { "hooks": [ { "type": "command", "command": "\"<ruta de la app>\" --hook --permiso", "timeout": 120 } ] } ] } }
+{ "hooks": { "PermissionRequest": [ { "hooks": [ { "type": "command", "command": "\"<ruta de la app>\" --hook --permission", "timeout": 120 } ] } ] } }
 ```
 
 El hook le pasa el pedido a la app por un pipe con nombre (solo del usuario) y espera hasta 110 s.
@@ -732,7 +732,7 @@ como el asistente de una extensión.
 |---|---|
 | Modelos | Qwen3.5 0.8B (533 MB), 2B (1,3 GB, el propuesto) o 4B (2,7 GB), Apache 2.0, en GGUF Q4_K_M de Unsloth fijado a un commit de Hugging Face y con su SHA-256 (`LocalModel.Choices`, `LocalModel` en `settings.json`) |
 | Programa | `llama-server` de llama.cpp b11913 con Vulkan para x64 (37 MB, MIT), de su Release de GitHub y con su SHA-256; del zip se sacan solo el servidor, sus DLL y las de ggml (Vulkan y cada CPU). Trae también el motor del procesador: sirve sin tarjeta gráfica. Quien ya tenía la versión para CPU (24 MB) la sigue usando hasta bajar esta; las dos quedan (otra copia de la app, de antes, puede usar la vieja) |
-| Tarjeta gráfica | **Ajustes › Respuestas › Tarjeta gráfica** (`LocalGpu`): Automático (de entrada; si con la gráfica no arranca, sigue con el procesador), Siempre o Nunca. Con la gráfica carga todas las capas en ella (`-ngl 99`); sin, `--device none`. Sirve con cualquier marca, dedicada o integrada; cuál usa lo dice `llama-server --list-devices` (una vez por sesión), y se ve en la fila. Medido en una AMD Radeon integrada (Ryzen 7 5700U) con el 2B y 762 tokens: lee a 215 tokens/s contra 124–135 con el procesador y escribe a 21,6 contra 15–17; arranca 0,3 s más lento. En una integrada la memoria es la misma RAM: gana velocidad y deja libre el procesador, no memoria. `Claupet --modelo-local <id> <pregunta> --gpu` (o `--cpu`) lo prueba sin ventanas |
+| Tarjeta gráfica | **Ajustes › Respuestas › Tarjeta gráfica** (`LocalGpu`): Automático (de entrada; si con la gráfica no arranca, sigue con el procesador), Siempre o Nunca. Con la gráfica carga todas las capas en ella (`-ngl 99`); sin, `--device none`. Sirve con cualquier marca, dedicada o integrada; cuál usa lo dice `llama-server --list-devices` (una vez por sesión), y se ve en la fila. Medido en una AMD Radeon integrada (Ryzen 7 5700U) con el 2B y 762 tokens: lee a 215 tokens/s contra 124–135 con el procesador y escribe a 21,6 contra 15–17; arranca 0,3 s más lento. En una integrada la memoria es la misma RAM: gana velocidad y deja libre el procesador, no memoria. `Claupet --local-model <id> <pregunta> --gpu` (o `--cpu`) lo prueba sin ventanas |
 | Descarga | a pedido, en `…\Claupet\modelo-local`, retomando como la de Whisper; al terminar se borran los otros modelos. **Ajustes › Respuestas › Motores** muestra el avance, cancela o borra |
 | Arranque | la primera pregunta lo arranca en `127.0.0.1`, en un puerto libre y con una clave nueva en cada arranque (`--api-key`): otro programa del equipo no puede usarlo. Va en un Job que lo cierra si Claupet termina; tras los minutos sin uso de «Liberar la memoria tras» (5 por defecto) suelta la memoria (`--sleep-idle-seconds`) |
 | Respuestas | por `/v1/chat/completions` con stream, como una extensión `openai-chat`; sin razonamiento (`--reasoning-budget 0`), contexto de 4.096 y una conversación a la vez |
@@ -886,7 +886,7 @@ permiso que pregunta el sistema no la congela. Si falta un programa, la respuest
 | carpeta | las de siempre en la carpeta de usuario | las de `xdg-user-dirs` («Descargas», «Imágenes»…) |
 
 Mientras se captura, la mascota, las nubecitas, los avisos y la isla se vuelven transparentes. En Linux con Wayland no
-hay «ventana»: Wayland no deja que una app mueva las de otras. `Claupet --accion <acción> <valor>` las prueba sin abrir
+hay «ventana»: Wayland no deja que una app mueva las de otras. `Claupet --action <acción> <valor>` las prueba sin abrir
 ventanas (sin recorte y, en Linux y macOS, sin portapapeles de texto, que necesitan la app abierta).
 
 En Windows, las acciones van con `Core/Actions/WindowsDesktop.cs` y sin interfaz: la captura con BitBlt en los pixeles
@@ -928,13 +928,13 @@ Se descarga un solo `Claupet-windows-x64.exe`; al abrirlo, el asistente de confi
 |---|---|
 | Términos | el texto de `Core/Terminos/<idioma>.txt` (dentro del ejecutable, `Terms`); sin aceptarlo no se pasa al paso siguiente, y cerrar el asistente cierra la app. Se guarda la versión aceptada (`TermsAccepted`): al subir `Terms.Version`, la app vuelve a preguntar al abrirse |
 | Instalación | la carpeta por defecto es `%LOCALAPPDATA%\Programs\Claupet`; con «Cambiar…», si la elegida no se llama `Claupet`, se usa una `Claupet` dentro. Tiene que ser de este equipo, sin `%` y con permiso de escritura sin administrador (las versiones nuevas cambian el .exe ahí): si no, no se pasa al paso siguiente. Si esta copia ya es la instalada, el paso solo lo dice |
-| «Aplicar» | copia el .exe a la carpeta como `Claupet.exe` (sin la marca de «descargado de internet»; si había otra versión, la cambia como una actualización), la registra en `HKCU\…\Uninstall\Claupet` y apunta ahí los hooks (también el de permisos en la isla), el inicio con Windows y los accesos directos; luego abre la instalada (`--reiniciar`, y `--descargar-modelos` si quedaron modelos por bajar) y se cierra |
+| «Aplicar» | copia el .exe a la carpeta como `Claupet.exe` (sin la marca de «descargado de internet»; si había otra versión, la cambia como una actualización), la registra en `HKCU\…\Uninstall\Claupet` y apunta ahí los hooks (también el de permisos en la isla), el inicio con Windows y los accesos directos; luego abre la instalada (`--restart`, y `--download-models` si quedaron modelos por bajar) y se cierra |
 
 Al abrirse, la copia instalada pone al día la versión y el tamaño de su entrada (`Installation.Refresh`). Abrir otra
 vez el archivo descargado, si es el mismo que se instaló (mismo tamaño y fecha), abre la instalada; otro .exe (otra
 versión o compilación) abre el asistente, que ofrece reemplazarla.
 
-**Desinstalar** (`Claupet.exe --desinstalar`, desde Configuración › Aplicaciones): pregunta; cierra los Claupet que
+**Desinstalar** (`Claupet.exe --uninstall`, desde Configuración › Aplicaciones): pregunta; cierra los Claupet que
 corren desde la carpeta instalada; quita los hooks (con respaldo), el inicio con Windows, los accesos directos, las
 tareas de los recordatorios pendientes y la entrada; si la persona quiere, borra también la carpeta de datos. El .exe
 no puede borrarse a sí mismo: después del último mensaje, `cmd` espera unos segundos y borra solo lo que puso la
@@ -959,7 +959,7 @@ no busca.
 La firma de las Releases es la de los paquetes de extensiones (ES256, `ExtensionSigner`/`ExtensionKeys`) sobre el
 nombre del archivo, la versión, el tamaño y el SHA-256 (`ReleaseSignature`): una firma vieja no sirve para otra versión.
 La clave se crea con `Claupet --extension-keygen <clave.pem>` y su privada nunca va en el repositorio; la pública (el
-`.pub.pem` sin las líneas BEGIN y END) va en `Updates.ReleaseKey`. `empaquetar.py --clave <clave.pem>` firma cada
+`.pub.pem` sin las líneas BEGIN y END) va en `Updates.ReleaseKey`. `empaquetar.py --key <clave.pem>` firma cada
 paquete (`Claupet --release-sign <clave.pem> <versión> <archivo>…`, que deja `<archivo>.firma`): las firmas se suben a la
 Release junto a los paquetes.
 
@@ -1016,58 +1016,63 @@ y unos 680 MB después).
 dotnet build Claupet.Avalonia -c Release                # la app, para Windows, Linux y macOS
 dotnet test Claupet.Tests                               # las pruebas (en Windows)
 python herramientas/empaquetar.py                       # los paquetes de los tres sistemas en paquetes/
-python herramientas/empaquetar.py --clave <clave.pem>   # y la firma de cada uno (<paquete>.firma), ver Versiones nuevas
+python herramientas/empaquetar.py --key <clave.pem>   # y la firma de cada uno (<paquete>.firma), ver Versiones nuevas
 ```
 
 `empaquetar.py` (solo biblioteca estándar) genera en `paquetes/` `Claupet-windows-x64.exe`,
 `Claupet-linux-x64.tar.gz` y `Claupet-macos-{arm64,x64}.zip`, con los permisos de ejecución
 y el ícono de cada sistema. Todos son autocontenidos: no piden instalar .NET. Los nombres no llevan
 versión porque el README enlaza a `releases/latest/download/<archivo>`: en cada versión se crea una
-Release en GitHub (etiqueta `vX.Y.Z`) y se adjuntan esos cuatro archivos con el mismo nombre (y, con `--clave`, sus
+Release en GitHub (etiqueta `vX.Y.Z`) y se adjuntan esos cuatro archivos con el mismo nombre (y, con `--key`, sus
 cuatro `.firma`, que la app necesita para instalarse sola).
 En Linux la app lleva su propia ICU (no todas las distribuciones la traen). En macOS no se puede
 firmar desde Windows: `preparar-mac.sh` la firma solo para ese equipo (`codesign --sign -`) y le
 quita la cuarentena.
 
-Opciones de línea de comandos (los modos de prueba sin ventanas están en `DevCommands.cs`; `--modelo-local`, por ahora,
+Opciones de línea de comandos (los modos de prueba sin ventanas están en `DevCommands.cs`; `--local-model`, por ahora,
 solo en Windows):
 
 - `--show`: abre la ventana al arrancar; `--preview`: igual, aunque haya otra instancia.
 - `--sessions`, `--activity`: abre en esa vista. `--setup`: con `--preview`, muestra el asistente.
 - `--demo`: un aviso de cada tipo.
-- `--mascota <chibi|dokki|gemma|ciel>`: ese personaje solo en esta ejecución (en el escritorio, los avisos, la isla y
+- `--pet <chibi|dokki|gemma|ciel>`: ese personaje solo en esta ejecución (en el escritorio, los avisos, la isla y
   el ícono), sin tocar los ajustes: para verlos con `--preview`.
 - `--hook`: modo hook de Claude Code; lee el evento por la entrada estándar y lo guarda.
-  `--hook --permiso`: el hook de permisos y preguntas de la isla (Windows).
+  `--hook --permission`: el hook de permisos y preguntas de la isla (Windows).
 - `--diag`: el diagnóstico (lo mismo que **Copiar diagnóstico**). `--dump`: una consulta completa.
+
+Los nombres de antes siguen valiendo donde algo ya pudo quedar guardado con ellos: `--recordatorio` (tareas y
+temporizadores de recordatorios), `--desinstalar` (la entrada de Aplicaciones), `--hook --permiso` (el settings.json de
+Claude Code: cuenta como instalado), `--reiniciar` y `--seccion=` (una versión anterior abre la nueva con ellos al
+actualizarse) y, para autores de extensiones, `--clave`, `--firmante`, `--clave-revocada` y `--version-revocada`.
 
 Solo en Windows, para probar el asistente:
 
 - `--settings`: abre en **Ajustes**, en la última pestaña usada.
-- `--soltar <archivo>`: como si se soltara ese archivo sobre la mascota (la caja, la isla y el resumen).
-- `--hablar <archivo.wav>`: la voz entera con ese audio (16 kHz, mono, 16 bits) en vez del
+- `--drop <archivo>`: como si se soltara ese archivo sobre la mascota (la caja, la isla y el resumen).
+- `--talk <archivo.wav>`: la voz entera con ese audio (16 kHz, mono, 16 bits) en vez del
   micrófono, como si se mantuviera la tecla mientras suena. Necesita «Micrófono» encendido.
-- `--transcribir <archivo.wav>`: solo lo pasa a texto, como el micrófono, y escribe qué entendió y en
+- `--transcribe <archivo.wav>`: solo lo pasa a texto, como el micrófono, y escribe qué entendió y en
   cuánto. Sirve para comprobar que el paquete de un solo archivo encuentra las DLL de Whisper.
-- `--accion <acción> <valor> [pregunta]`: hace esa acción de la mascota sin pasar por Claude ni pedir
-  permiso (por ejemplo, `--accion volumen 30`) y escribe «listo», lo que falló, lo que diría o los datos
+- `--action <acción> <valor> [pregunta]`: hace esa acción de la mascota sin pasar por Claude ni pedir
+  permiso (por ejemplo, `--action volumen 30`) y escribe «listo», lo que falló, lo que diría o los datos
   que le devolvería a Claude. Con una pregunta, una captura o una imagen copiada se la pasa a Claude
-  para que la mire (`--accion portapapeles leer "¿qué dice?"`).
-- `--preguntar <texto>`: se lo pregunta a la mascota (con su cuenta y su modelo) y escribe la
-  respuesta y la acción o la tarea que pediría. Con `--hacer`, además hace la acción (sin pedir
+  para que la mire (`--action portapapeles leer "¿qué dice?"`).
+- `--ask <texto>`: se lo pregunta a la mascota (con su cuenta y su modelo) y escribe la
+  respuesta y la acción o la tarea que pediría. Con `--do`, además hace la acción (sin pedir
   permiso) y, si trajo datos, le vuelve a preguntar con ellos, como el chat. Con `HTTPS_PROXY`
-  apuntando a un puerto cerrado sirve para probar las respuestas sin internet. Con `--modelo <id>`
+  apuntando a un puerto cerrado sirve para probar las respuestas sin internet. Con `--model <id>`
   usa ese modelo (`auto` para ver qué elige el modo automático) y escribe cuál respondió.
-- `--idioma <es|en>`: ese idioma solo en esta ejecución, sin tocar los ajustes (para probar las
-  traducciones con `--accion` o `--preguntar`).
-- `--recordatorio <id>`: la usa la tarea programada de un recordatorio para abrir la app.
-- `--descargar-voz`: baja la voz de Claupet como desde **Ajustes**, con el avance.
-- `--decir <F4|M1> <texto>`: lo dice con esa voz, frase por frase, y escribe cuánto tardó cada una.
-- `--responder <pregunta>`: la reparte como la mascota (Ajustes › Respuestas) y dice quién respondió, en
+- `--lang <es|en>`: ese idioma solo en esta ejecución, sin tocar los ajustes (para probar las
+  traducciones con `--action` o `--ask`).
+- `--reminder <id>`: la usa la tarea programada de un recordatorio para abrir la app.
+- `--download-voice`: baja la voz de Claupet como desde **Ajustes**, con el avance.
+- `--say <F4|M1> <texto>`: lo dice con esa voz, frase por frase, y escribe cuánto tardó cada una.
+- `--answer <pregunta>`: la reparte como la mascota (Ajustes › Respuestas) y dice quién respondió, en
   cuánto tiempo y qué (la acción no se hace). Usa el modelo local si está descargado.
 - `--settings --pestana <Avisos|Apariencia|Asistente|Isla|Sistema>`: abre Ajustes en esa pestaña
   sin cambiar la guardada (con `--preview`, para revisarla junto a la que está abierta).
-- `--modelo-local <id> [pregunta]`: baja ese modelo local (`qwen3.5-0.8b`, `qwen3.5-2b` o `qwen3.5-4b`) y
+- `--local-model <id> [pregunta]`: baja ese modelo local (`qwen3.5-0.8b`, `qwen3.5-2b` o `qwen3.5-4b`) y
   llama-server como desde **Ajustes**, con el avance; con una pregunta, se la hace como la mascota y
   escribe cuánto tardó en arrancar y en responder.
 
@@ -1110,7 +1115,7 @@ registradas y vivas, y el hook. Lo habitual:
 - Gemini CLI no anota cuánto queda de su cuota diaria: se ven las respuestas y los tokens de hoy, no un porcentaje.
   Desde el 18 de junio de 2026, las cuentas gratuitas y de Google One usan Antigravity CLI en su lugar, que Claupet
   todavía no lee.
-- Las acciones de Linux se probaron con `--accion` en WSL (Ubuntu, sin escritorio): estado, rechazos y avisos de
+- Las acciones de Linux se probaron con `--action` en WSL (Ubuntu, sin escritorio): estado, rechazos y avisos de
   programas que faltan. Con un escritorio real (GNOME, Plasma) y en macOS, sin probar todavía.
 - En Linux con Wayland, la isla y la tecla para hablar solo ven el cursor y el teclado mientras están sobre una app
   de X11 (X11 no ve las demás): puede que la isla no asome al acercar el cursor y que la tecla no responda. Se sigue
@@ -1145,8 +1150,8 @@ Lo que no se pudo probar sin una Mac. Para quien la pruebe por primera vez:
    la tecla no responde, dar a Claupet el permiso de **Monitoreo de entrada** en Privacidad y seguridad.
 10. Con «Leer las respuestas en voz alta» y la voz de Claupet descargada, la respuesta suena; con «La del
     sistema», la lee `say`.
-11. Acciones, desde la terminal y sin abrir la app: `Claupet.app/Contents/MacOS/Claupet --accion estado todo`
-    (batería, disco y memoria), `--accion volumen 30`, `--accion tema oscuro` (macOS pregunta por la
-    Automatización de System Events la primera vez) y `--accion captura recorte` (pide Grabación de pantalla).
+11. Acciones, desde la terminal y sin abrir la app: `Claupet.app/Contents/MacOS/Claupet --action estado todo`
+    (batería, disco y memoria), `--action volumen 30`, `--action tema oscuro` (macOS pregunta por la
+    Automatización de System Events la primera vez) y `--action captura recorte` (pide Grabación de pantalla).
 12. Con la app abierta, «recuérdame en 2 minutos tomar agua» avisa a los 2 minutos; cerrando la app antes, el
     LaunchAgent la abre y avisa.
