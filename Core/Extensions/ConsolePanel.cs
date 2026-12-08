@@ -164,7 +164,7 @@ sealed class ExtensionsPanel(IExtensionsHost host, IConsoleSurface console)
         var rows = new List<SettingsRow>();
         var slots = ExtensionSlots.Exclusive.Where(s => Manager.Installed.Any(e => e.Manifest.Provides.Contains(s))).ToList();
         rows.Add(SettingsPages.Caption(L.T("Ranuras")));
-        rows.Add(SettingsPages.Note(L.T("Una extensión en una ranura apaga lo que trae Claupet en ella, para que no choquen.")));
+        rows.Add(SettingsPages.Note(L.T("Una extensión en una ranura reemplaza lo que trae Claupet en ella. En la voz y el micrófono, solo en los idiomas que declara: en los demás sigue lo integrado.")));
         if (slots.Count == 0) rows.Add(SettingsPages.Note(L.T("Ninguna extensión instalada puede ocupar una ranura."), RowTone.Muted));
         foreach (var slot in slots)
             rows.Add(SettingsPages.Choice(ExtensionSlots.Label(slot), Prefix + "slot:" + slot, SlotLabel(slot)));
@@ -260,6 +260,21 @@ sealed class ExtensionsPanel(IExtensionsHost host, IConsoleSurface console)
         ? L.T("{0} KB", Math.Max(1, bytes / 1024))
         : L.T("{0} MB", (bytes / (1024.0 * 1024)).ToString("0.#", CultureInfo.CurrentCulture));
 
+    /// <summary>
+    /// Los idiomas que dice o entiende una extensión de voz, cada uno con su nombre en su idioma («español, 中文»); «Todos»
+    /// si no declara ninguno. null: no es de voz.
+    /// </summary>
+    internal static string? VoiceLanguages(ExtensionManifest m)
+    {
+        if (!m.Provides.Contains(ExtensionSlots.TextToSpeech) && !m.Provides.Contains(ExtensionSlots.SpeechToText)) return null;
+        if (m.Languages.Count == 0) return L.T("Todos");
+        return string.Join(", ", m.Languages.Select(code =>
+        {
+            try { return CultureInfo.GetCultureInfo(code).NativeName; }
+            catch (CultureNotFoundException) { return code; }
+        }));
+    }
+
     SettingsPage Detail(InstalledExtension ext)
     {
         var m = ext.Manifest;
@@ -283,6 +298,7 @@ sealed class ExtensionsPanel(IExtensionsHost host, IConsoleSurface console)
         if (m.Author is { Length: > 0 } author) rows.Add(SettingsPages.Info(L.T("Autor"), author));
         rows.Add(SettingsPages.Info(L.T("Firma"), SignatureLabel(ext.Record)));
         rows.Add(SettingsPages.Info(L.T("Qué trae"), Provides(m)));
+        if (VoiceLanguages(m) is { } spoken) rows.Add(SettingsPages.Info(L.T("Idiomas de la voz"), spoken));
         rows.Add(SettingsPages.Info(L.T("Estado"), StatusOf(ext)));
         if (m.Commands.Count > 0) rows.Add(SettingsPages.Info(L.T("Comandos en el chat"), string.Join(", ", m.Commands.Select(c => "/" + c.Name))));
         if (m.Events.Count > 0) rows.Add(SettingsPages.Info(L.T("Se entera de"), string.Join(", ", m.Events.Select(EventLabel))));
@@ -354,6 +370,7 @@ sealed class ExtensionsPanel(IExtensionsHost host, IConsoleSurface console)
         if (review.IsReinstall) rows.Add(SettingsPages.Note(L.T("Ya está instalada esta versión: se vuelve a instalar.")));
         if (m.Author is { Length: > 0 } author) rows.Add(SettingsPages.Info(L.T("Autor"), author));
         rows.Add(SettingsPages.Info(L.T("Qué trae"), Provides(m)));
+        if (VoiceLanguages(m) is { } spoken) rows.Add(SettingsPages.Info(L.T("Idiomas de la voz"), spoken));
         if (m.Commands.Count > 0) rows.Add(SettingsPages.Info(L.T("Comandos en el chat"), string.Join(", ", m.Commands.Select(c => "/" + c.Name))));
         if (m.Events.Count > 0) rows.Add(SettingsPages.Info(L.T("Se entera de"), string.Join(", ", m.Events.Select(EventLabel))));
         if (m.Mcp.Count > 0) rows.Add(SettingsPages.Info(L.T("Herramientas para los agentes"), McpLabel(m)));

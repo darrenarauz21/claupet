@@ -34,7 +34,7 @@ sealed partial class TrayController
         };
     }
 
-    /// <summary>--soltar: como si soltaran ese archivo sobre la mascota (para probar la coreografía).</summary>
+    /// <summary>--drop: como si soltaran ese archivo sobre la mascota (para probar la coreografía).</summary>
     async Task DemoDropAsync(string file)
     {
         await Task.Delay(2500);

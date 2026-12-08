@@ -14,12 +14,12 @@ static class Program
     {
         Args = args;
         if (args.Contains(ConsoleLink.TrialFlag)) UseTrialData();
-        // --idioma <es|en>: ese idioma solo en esta ejecución (para probar las traducciones sin tocar los ajustes).
-        L.Use(Array.IndexOf(args, "--idioma") is var li and >= 0 && li + 1 < args.Length ? args[li + 1] : SettingsStore.Load().Language);
+        // --lang <código>: ese idioma solo en esta ejecución (para probar las traducciones sin tocar los ajustes).
+        L.Use(Array.IndexOf(args, "--lang") is var li and >= 0 && li + 1 < args.Length ? args[li + 1] : SettingsStore.Load().Language);
 
-        // --desinstalar (Windows): lo abre Configuración › Aplicaciones › Claupet › Desinstalar (Installation). Todavía sin
-        // Avalonia: los mensajes son los de Windows.
-        if (OperatingSystem.IsWindows() && args.Contains(Installation.UninstallFlag))
+        // --uninstall (Windows): lo abre Configuración › Aplicaciones › Claupet › Desinstalar (Installation). Todavía sin
+        // Avalonia: los mensajes son los de Windows. Las instalaciones de antes lo registraron como --desinstalar.
+        if (OperatingSystem.IsWindows() && (args.Contains(Installation.UninstallFlag) || args.Contains(Installation.LegacyUninstallFlag)))
             return Installation.RunUninstaller(
                 text => NativeMessage(text, MbYesNo | MbIconQuestion | MbDefButton2) == IdYes,
                 text => NativeMessage(text, MbOk | MbIconInformation));
@@ -31,7 +31,7 @@ static class Program
         if (ExtensionCli.TryRun(args) is { } extensionCode) return extensionCode;
         // Mismos modos de línea de comandos que la app de Windows.
         if (args.Contains("--dump")) return Dump.Run();
-        if (args.Contains("--hook")) return args.Contains("--permiso") ? Approvals.RunHook() : NoticeDetector.RunHook();
+        if (args.Contains(HookInstaller.HookFlag)) return HookInstaller.IsApprovals(args) ? Approvals.RunHook() : NoticeDetector.RunHook();
         if (args.Contains("--diag"))
         {
             var settings = SettingsStore.Load();
@@ -39,7 +39,7 @@ static class Program
             Console.Write(Diagnostics.Report(settings, new SessionMonitor().Scan(settings.Accounts), 0));
             return 0;
         }
-        // Los de prueba sin ventanas (--accion, --preguntar, --responder, --decir, --transcribir…): DevCommands.
+        // Los de prueba sin ventanas (--action, --ask, --answer, --say, --transcribe…): DevCommands.
         if (DevCommands.TryRun(args) is { } devCode) return devCode;
 
         if (OperatingSystem.IsLinux() && MissingLinuxLibraries() is { Length: > 0 } missing)
@@ -61,8 +61,8 @@ static class Program
         // --preview: abre la ventana aunque ya haya otra instancia (para probar cambios).
         var preview = args.Contains("--preview");
         using var mutex = new Mutex(true, ConsoleLink.TrayMutex, out var created);
-        // --reiniciar: la abrió la anterior al cambiar el idioma; espera a que termine de cerrarse.
-        if (!created && args.Contains("--reiniciar")) created = WaitFor(mutex);
+        // --restart: la abrió la anterior al cambiar el idioma o al actualizarse; espera a que termine de cerrarse.
+        if (!created && ConsoleApp.IsRestart(args)) created = WaitFor(mutex);
         if (!created && !preview)
         {
             if (args.Length > 0) return 0;
@@ -85,7 +85,7 @@ static class Program
 
     /// <summary>Espera el mutex de la instancia que se cierra; si se cerró sin soltarlo, igual queda tomado.</summary>
     /// <summary>
-    /// --prueba: los datos van a %TEMP%\claupet-prueba, con una copia de los ajustes y de los proyectos de verdad (la
+    /// --trial: los datos van a %TEMP%\claupet-prueba, con una copia de los ajustes y de los proyectos de verdad (la
     /// primera vez), así se prueba con lo de siempre sin tocarlo.
     /// </summary>
     static void UseTrialData()

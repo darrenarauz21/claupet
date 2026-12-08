@@ -74,16 +74,16 @@ public sealed class SpecialistToolsTests : IDisposable
     {
         var reply = JsonNode.Parse(Server().Handle("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""")!)!;
         var names = reply["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ToList();
-        Assert.Contains("especialistas", names);
-        Assert.Contains("pedir_a_especialista", names);
-        Assert.Contains("ver_corrida", names);
+        Assert.Contains("specialist_list", names);
+        Assert.Contains("specialist_ask", names);
+        Assert.Contains("specialist_status", names);
         Assert.All(SpecialistTools.Names, n => Assert.Contains(n, CanvasMcp.SafeTools));
     }
 
     [Fact]
     public void LaListaDiceCuandoUsarCadaUno()
     {
-        var text = Call(Server(), "especialistas", new { });
+        var text = Call(Server(), "specialist_list", new { });
         Assert.Contains("Revisor de PRs (id aaaaaaaa1111): Cuando haya que revisar un diff", text);
         Assert.Contains("Tester (id bbbbbbbb2222): Escribe pruebas", text); // sin «cuándo usarlo», el rol
         Assert.Contains("edits files", text);
@@ -93,7 +93,7 @@ public sealed class SpecialistToolsTests : IDisposable
     public void DelegarDevuelveElResultadoConLaCarpetaYLaCuentaDeLaSesion()
     {
         Answers("Revisado: sin problemas.", TimeSpan.FromMilliseconds(50));
-        var text = Call(Server(), "pedir_a_especialista", new { especialista = "revisor", tarea = "Revisa el diff de app.cs" });
+        var text = Call(Server(), "specialist_ask", new { specialist = "revisor", task = "Revisa el diff de app.cs" });
 
         Assert.Contains("Revisor de PRs finished", text);
         Assert.Contains("Revisado: sin problemas.", text);
@@ -107,12 +107,12 @@ public sealed class SpecialistToolsTests : IDisposable
         SpecialistTools.Wait = TimeSpan.FromMilliseconds(200);
         Answers("Listo, tardé.", TimeSpan.FromMilliseconds(900));
         var server = Server();
-        var first = Call(server, "pedir_a_especialista", new { especialista = "Revisor de PRs", tarea = "Algo largo" });
+        var first = Call(server, "specialist_ask", new { specialist = "Revisor de PRs", task = "Algo largo" });
         Assert.Contains("still working", first);
         var id = System.Text.RegularExpressions.Regex.Match(first, @"Run id: ([\w-]+)").Groups[1].Value;
 
         SpecialistTools.Wait = TimeSpan.FromSeconds(5);
-        var later = Call(server, "ver_corrida", new { id });
+        var later = Call(server, "specialist_status", new { id });
         Assert.Contains("finished", later);
         Assert.Contains("Listo, tardé.", later);
     }
@@ -121,9 +121,9 @@ public sealed class SpecialistToolsTests : IDisposable
     public void UnEspecialistaQueNoExisteOSinTareaEsUnErrorParaElModelo()
     {
         var reply = JsonNode.Parse(Server().Handle(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method = "tools/call",
-            @params = new { name = "pedir_a_especialista", arguments = new { especialista = "nadie", tarea = "x" } } }))!)!;
+            @params = new { name = "specialist_ask", arguments = new { specialist = "nadie", task = "x" } } }))!)!;
         Assert.True(reply["result"]!["isError"]!.GetValue<bool>());
-        Assert.Contains("especialistas", reply["result"]!["content"]![0]!["text"]!.GetValue<string>());
+        Assert.Contains("specialist_list", reply["result"]!["content"]![0]!["text"]!.GetValue<string>());
     }
 
     [Fact]
@@ -138,14 +138,14 @@ public sealed class SpecialistToolsTests : IDisposable
         }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
         var reviewer = Server("clave-del-revisor");
 
-        Assert.DoesNotContain("Revisor de PRs", Call(reviewer, "especialistas", new { })); // no se ve a sí mismo
+        Assert.DoesNotContain("Revisor de PRs", Call(reviewer, "specialist_list", new { })); // no se ve a sí mismo
         var self = JsonNode.Parse(reviewer.Handle(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method = "tools/call",
-            @params = new { name = "pedir_a_especialista", arguments = new { especialista = "revisor", tarea = "x" } } }))!)!;
+            @params = new { name = "specialist_ask", arguments = new { specialist = "revisor", task = "x" } } }))!)!;
         Assert.True(self["result"]!["isError"]!.GetValue<bool>());
 
         // Puede delegar al tester (profundidad 2), pero el tester ya no delega: la corrida lo dice.
         Answers("ok", TimeSpan.FromMilliseconds(10));
-        Assert.Contains("finished", Call(reviewer, "pedir_a_especialista", new { especialista = "tester", tarea = "Escribe una prueba" }));
+        Assert.Contains("finished", Call(reviewer, "specialist_ask", new { specialist = "tester", task = "Escribe una prueba" }));
         var run = Directory.GetFiles(SpecialistRunner.Folder, "*.json").Select(f => SpecialistRunner.Read(Path.GetFileNameWithoutExtension(f))).Single(r => r?.Name == "Tester");
         Assert.Equal(2, run!.Depth);
     }
@@ -160,7 +160,7 @@ public sealed class SpecialistToolsTests : IDisposable
         Assert.Equal("revisor", mentions[0].Token);
 
         var note = SpecialistTools.Directive(mentions)!;
-        Assert.Contains("pedir_a_especialista", note);
+        Assert.Contains("specialist_ask", note);
         Assert.Contains("«Revisor de PRs»", note);
         Assert.Equal(text, Workspace.Strip(text + note)); // en el historial y los títulos, lo que escribió la persona
         Assert.Null(SpecialistTools.Directive(SpecialistTools.Mentions("sin menciones", all)));
@@ -205,12 +205,12 @@ public sealed class SpecialistToolsTests : IDisposable
         // El revisor es subagente de la sesión: va a él. El tester (Codex) no lo es: se delega aparte.
         Assert.Contains("your subagent \"revisor-de-prs\"", note);
         Assert.Contains("«Tester» (@tester, id bbbbbbbb2222)", note);
-        Assert.Contains("pedir_a_especialista", note);
+        Assert.Contains("specialist_ask", note);
         Assert.Equal(text, Workspace.Strip(text + note));
 
         var only = SpecialistTools.Directive(SpecialistTools.Mentions("@revisor mira", all), subagents)!;
-        Assert.DoesNotContain("pedir_a_especialista", only);
-        Assert.Contains("pedir_a_especialista", SpecialistTools.SubagentsNote(subagents)); // prefiera sus subagentes a delegar aparte
+        Assert.DoesNotContain("specialist_ask", only);
+        Assert.Contains("specialist_ask", SpecialistTools.SubagentsNote(subagents)); // prefiera sus subagentes a delegar aparte
         Assert.Null(SpecialistTools.SubagentsNote([]));
     }
 

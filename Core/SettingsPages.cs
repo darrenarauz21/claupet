@@ -69,6 +69,8 @@ sealed record SettingsState
     public bool AnalyzeDrops { get; init; }
     public bool Mic { get; init; }
     public string MicKey { get; init; } = "";
+    /// <summary>La espera al callar, dicha para Ajustes (VoicePauses.Label).</summary>
+    public string VoicePause { get; init; } = "";
     public string ChatKey { get; init; } = "";
     public bool CopilotKey { get; init; }
     /// <summary>El modelo de voz: lo que dice la fila y su enlace (descargar, el avance o listo).</summary>
@@ -373,6 +375,7 @@ static class SettingsPages
         if (s.Mic && s.Has(PlatformFeatures.Mic))
         {
             rows.Add(Full(Choice(L.T("Tecla para hablar"), "mickey", s.MicKey)));
+            rows.Add(Full(Choice(L.T("Espera al callar"), "voicepause", s.VoicePause)));
             // Mientras falta el modelo de voz (o baja), también en los rápidos: al encender el micrófono se ve que descarga.
             var voice = Link(s.VoiceStatus, s.VoiceAction, "voice");
             rows.Add(s.VoiceAction.Length > 0 ? voice : Full(voice));
