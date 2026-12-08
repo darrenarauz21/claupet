@@ -1055,6 +1055,7 @@
   "Voces, modelos de voz y asistentes de terceros en paquetes firmados.": "Third-party voices, voice models and assistants in signed packages.",
   "Incluida": "Included",
   "Terracota": "Terracotta",
+  "Arena": "Sand",
   "Pide permiso para usar Bash": "Asks for permission to use Bash",
   "Pide permiso para usar {0}": "Asks for permission to use {0}",
   "Descarga {0} ({1} MB) y usa unos {2} de RAM al responder.": "Downloads {0} ({1} MB) and uses about {2} of RAM while answering.",

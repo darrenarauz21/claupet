@@ -4,8 +4,8 @@ using Microsoft.Win32;
 namespace Claupet;
 
 /// <summary>
-/// Colores de Claude Desktop: marfil y gris cálido, con el acento de la paleta elegida en Ajustes
-/// (la arcilla de Claude por defecto). El acento pinta barras, interruptores, enlaces y la mascota.
+/// Marfil y gris cálido, con el acento de la paleta elegida en Ajustes (Arena, el color de Claupet, por defecto).
+/// El acento pinta barras, interruptores, enlaces y la mascota.
 /// </summary>
 sealed record Theme
 {
@@ -28,7 +28,7 @@ sealed record Theme
         Dark = false,
         Background = Hex(0xFAF9F5), Raised = Hex(0xFFFFFF), Hover = Hex(0xF0EEE6), Border = Hex(0xE3E0D6),
         Text = Hex(0x1F1E1D), Secondary = Hex(0x5E5D59), Tertiary = Hex(0x8F8D86), Track = Hex(0xEAE7DE),
-        Accent = Hex(0xD97757), Danger = Hex(0xC6473B), Success = Hex(0x5E7A3A), Warn = Hex(0xB7791F),
+        Accent = Hex(0xA86F55), Danger = Hex(0xC6473B), Success = Hex(0x5E7A3A), Warn = Hex(0xB7791F),
     };
 
     public static readonly Theme DarkTheme = new()
@@ -36,12 +36,14 @@ sealed record Theme
         Dark = true,
         Background = Hex(0x262624), Raised = Hex(0x343432), Hover = Hex(0x2E2E2C), Border = Hex(0x3D3D3A),
         Text = Hex(0xF5F4EF), Secondary = Hex(0xBFBDB5), Tertiary = Hex(0x8C8A83), Track = Hex(0x3A3936),
-        Accent = Hex(0xD97757), Danger = Hex(0xE0695C), Success = Hex(0x8FA46C), Warn = Hex(0xE0A84B),
+        Accent = Hex(0xBA8165), Danger = Hex(0xE0695C), Success = Hex(0x8FA46C), Warn = Hex(0xE0A84B),
     };
 
     /// <summary>Paletas del acento, cada una con su tono para el modo claro y para el oscuro.</summary>
     public static readonly (string Id, string Label, Color Light, Color Dark)[] Palettes =
     [
+        ("arena", L.T("Arena"), Hex(0xA86F55), Hex(0xBA8165)),
+        ("atardecer", L.T("Atardecer"), Hex(0xB35E78), Hex(0xD96C86)),
         ("terracota", L.T("Terracota"), Hex(0xD97757), Hex(0xD97757)),
         ("oceano", L.T("Océano"), Hex(0x2F7FC1), Hex(0x5BA3E0)),
         ("bosque", L.T("Bosque"), Hex(0x3F8A57), Hex(0x6DB283)),
@@ -51,7 +53,7 @@ sealed record Theme
     ];
 
     /// <summary>La paleta elegida (Id de Palettes); si no existe, la primera.</summary>
-    public static string SelectedPalette { get; set; } = "terracota";
+    public static string SelectedPalette { get; set; } = "arena";
 
     /// <summary>El tema propio elegido (su id en temas/); null: ninguno, y manda la paleta.</summary>
     public static string? SelectedCustom { get; set; }
