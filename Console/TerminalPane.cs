@@ -829,15 +829,8 @@ sealed partial class TerminalPane : Grid
 
     Border Round(string path, string name, Action onClick) => Ui.IconButton(_ink, path, name, onClick, 30, 14, 1.8);
 
-    Border Pill(string text, IBrush background, IBrush foreground, Action onClick)
-    {
-        var pill = Ui.Press(Ui.Text(text, 12.5, foreground, FontWeight.SemiBold), onClick, (b, on) => b.Opacity = on ? 0.86 : 1, text);
-        pill.Background = background;
-        pill.Height = 28;
-        pill.Padding = new Thickness(12, 0);
-        pill.CornerRadius = new CornerRadius(999);
-        return pill;
-    }
+    Border Pill(string text, IBrush background, IBrush foreground, Action onClick) =>
+        Ui.Pill(text, background, foreground, onClick, 12.5, 28, 12, 0.86);
 
 }
 

@@ -251,10 +251,10 @@ sealed class ChatPane : Grid
         _question = Ui.Text(L.T("¿Borrar esta conversación? No se puede deshacer."), 13, _ink.Secondary);
         _question.Margin = new Thickness(0, 0, 4, 0);
         _confirm.Children.Add(_question);
-        _confirm.Children.Add(Pill(L.T("Cancelar"), _ink.Pill, _ink.Text, () => AskDelete(false)));
+        _confirm.Children.Add(Ui.Pill(L.T("Cancelar"), _ink.Pill, _ink.Text, () => AskDelete(false)));
         // En oscuro el rojo es claro: la letra va oscura, como en los botones de acento.
         IBrush onDanger = _ink.Dark ? new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)) : Brushes.White;
-        _confirm.Children.Add(Pill(L.T("Borrar"), _ink.Danger, onDanger, () =>
+        _confirm.Children.Add(Ui.Pill(L.T("Borrar"), _ink.Danger, onDanger, () =>
         {
             AskDelete(false);
             // La rápida no se borra (siempre está): se vacía.
@@ -782,16 +782,6 @@ sealed class ChatPane : Grid
             button.Focusable = false;
         }
         return button;
-    }
-
-    Border Pill(string text, IBrush background, IBrush foreground, Action onClick)
-    {
-        var pill = Ui.Press(Ui.Text(text, 13, foreground, FontWeight.SemiBold), onClick, null, text);
-        pill.Background = background;
-        pill.Height = 32;
-        pill.Padding = new Thickness(14, 0);
-        pill.CornerRadius = new CornerRadius(999);
-        return pill;
     }
 
 }
