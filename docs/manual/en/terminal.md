@@ -239,7 +239,7 @@ Drag the edge of the list to widen it, and the button at the top switches it to 
   agent's mark; a terminal, `>_`; a specialist, its icon and color.
 - **Amber with "!"**: waiting for your answer (a permission or a question). **A spinning ring**: working. **A dot**:
   finished and you haven't seen it (it goes away when you open it), or red if the last turn failed. **Dimmed**: closed.
-- The open one has an accent bar on its left. Hovering shows its request, the project and branch, how it runs and its
+- The open one has a soft background. Hovering shows its request, the project and branch, how it runs and its
   status.
 
 ## The Branches, Changes and Processes panel
