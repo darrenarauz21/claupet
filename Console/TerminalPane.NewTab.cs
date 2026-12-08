@@ -425,7 +425,7 @@ sealed partial class TerminalPane
             choosing = true;
             var page = new StackPanel { Spacing = 1 };
             var backRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            backRow.Children.Add(Icon("M15,6 L9,12 L15,18", _ink.Secondary, 13, 2));
+            backRow.Children.Add(Ui.Icon("M15,6 L9,12 L15,18", _ink.Secondary, 13, 2));
             backRow.Children.Add(Ui.Text(L.T("Rama de origen"), 13, _ink.Text, FontWeight.SemiBold));
             var back = Ui.Press(backRow, ShowMain, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Volver"));
             back.Padding = new Thickness(10, 7);
@@ -845,7 +845,7 @@ sealed partial class TerminalPane
         }
         if (selected)
         {
-            var check = Icon(CheckIcon, _ink.Accent, 14, 2.2);
+            var check = Ui.Icon(Icons.Check, _ink.Accent, 14, 2.2);
             check.Margin = new Thickness(10, 0, 0, 0);
             Grid.SetColumn(check, 2);
             row.Children.Add(check);
