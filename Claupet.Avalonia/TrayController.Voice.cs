@@ -87,6 +87,7 @@ sealed partial class TrayController
         {
             // Fuera de Windows no se graban combinaciones: una grabada vuelve a Ctrl derecho.
             current.Key = MicKeys.IsHold(_settings.MicKey) ? _settings.MicKey : MicKeys.Choices[0].Id;
+            current.PauseMs = VoicePauses.Ms(_settings.VoicePause);
             // Una combinación grabada la vigila KeyHook; una copia de prueba (--preview) en Windows no mira la tecla: la
             // mira la app de siempre, con los mismos ajustes.
             current.WatchKey = !(OperatingSystem.IsWindows() && Program.Args.Contains("--preview")) && !TalkIsCombo && !_locked;
@@ -106,6 +107,8 @@ sealed partial class TrayController
     {
         if (_voice is not { } voice) return;
         _readAloud?.Stop();
+        // Mientras habla, la voz de Claupet se carga: la respuesta no espera a que se cargue el modelo.
+        if (_settings.ReadAloud) (_readAloud ??= new ReadAloud()).Warm(_settings.ReadAloudVoice);
         // Lo pidió el chat de la Console: lo oído vuelve a su caja (ni la isla ni la nubecita se abren).
         _voiceToConsole = _micForConsole;
         _micForConsole = null;
@@ -148,6 +151,7 @@ sealed partial class TrayController
         if (_voiceToConsole is { } chat)
         {
             _voiceToConsole = null;
+            VoiceTimings.Cancel(); // lo oído va a la caja del chat: se envía cuando la persona quiera
             ConsoleHost.Voice(chat, ConsoleLink.VoiceHeard, text);
             return;
         }
@@ -222,10 +226,61 @@ sealed partial class TrayController
         if (!_settings.ReadAloud || text.Length == 0)
         {
             show?.Invoke();
+            VoiceTimings.End();
             return;
         }
-        Action? started = show is null ? null : () => Dispatcher.UIThread.Post(show);
-        (_readAloud ??= new ReadAloud()).Say(text, _settings.ReadAloudVoice, started);
+        (_readAloud ??= new ReadAloud()).Say(text, _settings.ReadAloudVoice, () =>
+        {
+            VoiceTimings.Mark(VoiceTimings.Voice);
+            VoiceTimings.End();
+            if (show is not null) Dispatcher.UIThread.Post(show);
+        });
+    }
+
+    /// <summary>
+    /// La respuesta que se lee mientras llega: SpeechFeed la corta en frases y ReadAloud.SayLive las dice una tras otra.
+    /// Si trae una marca ([TAREA], [ACCION]) o no llegó nada por partes, Finish da false y se lee al terminar, como
+    /// siempre.
+    /// </summary>
+    sealed class LiveAnswer(ReadAloud.Live live)
+    {
+        readonly SpeechFeed _feed = new();
+
+        public bool Spoke => _feed.Spoke;
+
+        /// <summary>Un pedazo de la respuesta, como se lee (con risas y la marca, si la trae). Llega en orden.</summary>
+        public void Push(string piece)
+        {
+            foreach (var sentence in _feed.Push(piece)) live.Add(sentence);
+        }
+
+        /// <summary>Terminó la respuesta: dice lo que queda. true si se leyó mientras llegaba.</summary>
+        public bool Finish()
+        {
+            foreach (var sentence in _feed.Flush()) live.Add(sentence);
+            live.End();
+            return _feed.Spoke;
+        }
+    }
+
+    /// <summary>
+    /// Con la voz encendida y la de Claupet: empieza a leer la respuesta antes de que termine. onVoice corre en el hilo de
+    /// la interfaz cuando suena la primera frase (para mostrar el texto con ella). null: se lee al terminar.
+    /// </summary>
+    LiveAnswer? StartLiveAnswer(Action onVoice)
+    {
+        if (!_settings.ReadAloud) return null;
+        var readAloud = _readAloud ??= new ReadAloud();
+        if (!readAloud.CanSpeakLive(_settings.ReadAloudVoice)) return null;
+        LiveAnswer? answer = null;
+        var live = readAloud.SayLive(_settings.ReadAloudVoice, started: () =>
+        {
+            if (answer?.Spoke != true) return; // se cerró sin frases: la respuesta se lee al terminar
+            VoiceTimings.Mark(VoiceTimings.Voice);
+            VoiceTimings.End();
+            Dispatcher.UIThread.Post(onVoice);
+        });
+        return answer = new LiveAnswer(live);
     }
 
     /// <summary>Lee lo que se mostró: si es la respuesta de Claude, con sus risas o suspiros (Spoken); si no, tal cual.</summary>
