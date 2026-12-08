@@ -626,6 +626,7 @@ sealed partial class TrayController
             (_settings.DesktopMascotX, _settings.DesktopMascotY) = (at.X, at.Y);
             SettingsStore.Save(_settings);
         };
+        if (StartupTrace.Enabled) _mascotWindow.Opened += (_, _) => StartupTrace.Mark("mascot");
         _mascotWindow.Show();
         _ = ScanSessionsAsync(); // para que empiece haciendo lo que corresponde
         UpdateAgentPets(); // las de los otros agentes, a su lado
