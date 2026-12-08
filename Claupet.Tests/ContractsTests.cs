@@ -129,6 +129,7 @@ public class ContractsTests : IDisposable
         var docs = ContractStore.LoadBuiltIn();
         Assert.Contains(docs, d => d.Id == "estilo.escritura");
         Assert.Contains(docs, d => d.Id == "mapa.navegacion");
+        Assert.Contains(docs, d => d.Id == "calidad.codigo");
         Assert.All(docs, d => Assert.Empty(d.Issues));
         // Los paquetes cumplen sus propias reglas: sin emojis ni guion largo.
         Assert.All(docs, d => Assert.DoesNotContain('—', d.Body));
