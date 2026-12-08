@@ -14,22 +14,6 @@ using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
-/// <summary>Los íconos de la mesa de diseño.</summary>
-static class DeskIcons
-{
-    public const string Desk = "M3.5,5.5 H11 V12 H3.5 Z M13,5.5 H20.5 V9.5 H13 Z M13,11.5 H20.5 V18.5 H13 Z M3.5,14 H11 V18.5 H3.5 Z";
-    public const string Back = "M15,18 L9,12 L15,6";
-    public const string Desktop = "M3,4.5 H21 V16.5 H3 Z M8,20 H16 M12,16.5 V20";
-    public const string Tablet = "M5,3 H19 V21 H5 Z M11,18 H13";
-    public const string Phone = "M7,3 H17 V21 H7 Z M11,18 H13";
-    public const string Minus = "M6,12 H18";
-    public const string Split = "M3.5,4.5 H20.5 V19.5 H3.5 Z M14,4.5 V19.5";
-    public const string Pointer = "M5,4 L11.5,20 L13.8,13.8 L20,11.5 Z";
-    public const string Chat = "M20,11.5 A8,8 0 0 1 8.3,18.6 L4,20 L5.4,15.8 A8,8 0 1 1 20,11.5 Z";
-    public const string Chevron = "M6,9 L12,15 L18,9";
-    public const string Arc = "M12,4 A8,8 0 0 1 20,12";
-}
-
 /// <summary>
 /// La mesa de diseño: las pantallas del canvas (sus secciones HTML y SVG) en una mesa que se mueve y se acerca
 /// (CanvasDesk, en una CanvasLivePage que ocupa todo), y encima, flotando sin mover nada, el chat con la sesión ligada:
@@ -265,8 +249,8 @@ sealed partial class CanvasPane
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,*,Auto"), Height = 56, Margin = new Thickness(12, 0, 14, 0) };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(IconButton(DeskIcons.Back, L.T("Volver al documento"), LeaveMesa));
-        left.Children.Add(IconButton(CanvasIcons.Side, L.T("Pantallas"), () =>
+        left.Children.Add(IconButton(Icons.Back, L.T("Volver al documento"), LeaveMesa));
+        left.Children.Add(IconButton(Icons.Side, L.T("Pantallas"), () =>
         {
             _rail = !_rail;
             PostDesk(new { t = "rail", on = _rail });
@@ -293,14 +277,14 @@ sealed partial class CanvasPane
         var center = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         var device = Array.IndexOf(CanvasDesk.Widths, _deskWidth);
         center.Children.Add(Pills(
-            [(DeskIcons.Desktop, L.T("Escritorio")), (DeskIcons.Tablet, L.T("Tableta")), (DeskIcons.Phone, L.T("Móvil"))], device, i =>
+            [(Icons.Desktop, L.T("Escritorio")), (Icons.Tablet, L.T("Tableta")), (Icons.Phone, L.T("Móvil"))], device, i =>
             {
                 _deskWidth = CanvasDesk.Widths[i];
                 PostDesk(new { t = "device", w = _deskWidth });
             }));
         center.Children.Add(new Border { Width = 1, Height = 20, Background = _ink.Hairline, Margin = new Thickness(2, 0) });
         var zoom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
-        zoom.Children.Add(IconButton(DeskIcons.Minus, L.T("Alejar"), () => PostDesk(new { t = "zoom", f = 0.8 }), size: 30, glyph: 15));
+        zoom.Children.Add(IconButton(Icons.Minus, L.T("Alejar"), () => PostDesk(new { t = "zoom", f = 0.8 }), size: 30, glyph: 15));
         _zoomText = Ui.Text(FormattableString.Invariant($"{Math.Round(_deskZoom * 100)}%"), 12.5, _ink.Secondary);
         _zoomText.HorizontalAlignment = HorizontalAlignment.Center;
         var fit = Ui.Press(_zoomText, () => PostDesk(new { t = "fit" }), (b, hover) => b.Background = hover ? _ink.Pill : Brushes.Transparent, L.T("Ajustar todo") + " · Shift+1");
@@ -309,25 +293,25 @@ sealed partial class CanvasPane
         fit.CornerRadius = new CornerRadius(7);
         ToolTip.SetTip(fit, L.T("Ajustar todo") + " · Shift+1");
         zoom.Children.Add(fit);
-        zoom.Children.Add(IconButton(CanvasIcons.Plus, L.T("Acercar"), () => PostDesk(new { t = "zoom", f = 1.25 }), size: 30, glyph: 15));
+        zoom.Children.Add(IconButton(Icons.Plus, L.T("Acercar"), () => PostDesk(new { t = "zoom", f = 1.25 }), size: 30, glyph: 15));
         center.Children.Add(zoom);
         Grid.SetColumn(center, 2);
         bar.Children.Add(center);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         string[] views = ["desk", "split", "code"];
-        right.Children.Add(Pills([(CanvasIcons.Eye, L.T("Mesa")), (DeskIcons.Split, L.T("Mesa y código")), (CanvasIcons.Code, L.T("Código"))],
+        right.Children.Add(Pills([(Icons.Eye, L.T("Mesa")), (Icons.Split, L.T("Mesa y código")), (Icons.Code, L.T("Código"))],
             Array.IndexOf(views, _deskView), i =>
             {
                 _deskView = views[i];
                 PostDesk(new { t = "view", v = _deskView });
             }));
         right.Children.Add(new Border { Width = 6 });
-        right.Children.Add(IconButton(CanvasIcons.Play, L.T("Ver en el navegador"), () => Preview(doc, _deskSel is { } id ? doc.Section(id) : null)));
+        right.Children.Add(IconButton(Icons.Play, L.T("Ver en el navegador"), () => Preview(doc, _deskSel is { } id ? doc.Section(id) : null)));
         Border? export = null;
-        export = IconButton(CanvasIcons.Export, L.T("Exportar"), () => ExportPopup(export!));
+        export = IconButton(Icons.Export, L.T("Exportar"), () => ExportPopup(export!));
         right.Children.Add(export);
-        right.Children.Add(IconButton(DeskIcons.Chat, L.T("Chat con la sesión") + " · Ctrl+J", ToggleChat, on: _chatOpen));
+        right.Children.Add(IconButton(Icons.Chat, L.T("Chat con la sesión") + " · Ctrl+J", ToggleChat, on: _chatOpen));
         Grid.SetColumn(right, 4);
         bar.Children.Add(right);
         PaintBarLine();
@@ -357,7 +341,7 @@ sealed partial class CanvasPane
         for (var i = 0; i < items.Count; i++)
         {
             var index = i;
-            var glyph = Glyph(items[i].Icon, i == current ? _ink.Text : _ink.Tertiary, 15);
+            var glyph = Ui.Icon(items[i].Icon, i == current ? _ink.Text : _ink.Tertiary, 15);
             glyphs.Add(glyph);
             var button = Ui.Press(glyph, () =>
             {
@@ -489,7 +473,7 @@ sealed partial class CanvasPane
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(12, 10, 8, 10) };
         if (session is null)
         {
-            var spark = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(10), Background = _ink.Pill, Child = Glyph(CanvasIcons.Spark, _ink.Tertiary, 15) };
+            var spark = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(10), Background = _ink.Pill, Child = Ui.Icon(Icons.Spark, _ink.Tertiary, 15) };
             row.Children.Add(spark);
             var none = Ui.Text(L.T("Sin sesión ligada"), 13.5, _ink.Secondary, FontWeight.SemiBold);
             none.VerticalAlignment = VerticalAlignment.Center;
@@ -515,7 +499,7 @@ sealed partial class CanvasPane
             var text = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
             var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             name.Children.Add(Ui.Text(session.Name, 13.5, _ink.Text, FontWeight.SemiBold));
-            name.Children.Add(Glyph(DeskIcons.Chevron, _ink.Tertiary, 12));
+            name.Children.Add(Ui.Icon(Icons.Unfolded, _ink.Tertiary, 12));
             text.Children.Add(name);
             var where = System.IO.Path.GetFileName(session.Folder.TrimEnd('\\', '/'));
             var sub = Ui.Text(L.T("ligada") + " · " + where + " · " + session.Title.ReplaceLineEndings(" "), 11.5, _ink.Tertiary);
@@ -529,11 +513,11 @@ sealed partial class CanvasPane
             ToolTip.SetTip(who, L.T("Cambiar de sesión"));
             Grid.SetColumn(who, 1);
             row.Children.Add(who);
-            var terminal = IconButton(CanvasIcons.Folder, L.T("Ver en la Terminal"), () => _sessions?.Reveal(session.Agent), size: 30, glyph: 15);
+            var terminal = IconButton(Icons.Folder, L.T("Ver en la Terminal"), () => _sessions?.Reveal(session.Agent), size: 30, glyph: 15);
             Grid.SetColumn(terminal, 2);
             row.Children.Add(terminal);
         }
-        var close = IconButton(CanvasIcons.Close, L.T("Ocultar el chat"), ToggleChat, size: 30, glyph: 14);
+        var close = IconButton(Icons.Close, L.T("Ocultar el chat"), ToggleChat, size: 30, glyph: 14);
         Grid.SetColumn(close, 3);
         row.Children.Add(close);
         var box = new StackPanel();
@@ -562,7 +546,7 @@ sealed partial class CanvasPane
             row.Children.Add(text);
             if (current?.Agent == session.Agent)
             {
-                var check = Glyph(CanvasIcons.Check, _ink.Accent, 15);
+                var check = Ui.Icon(Icons.Check, _ink.Accent, 15);
                 Grid.SetColumn(check, 2);
                 row.Children.Add(check);
             }
@@ -579,7 +563,7 @@ sealed partial class CanvasPane
         }
         if (list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = _ink.Hairline, Margin = new Thickness(8, 4) });
         var plus = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        plus.Children.Add(new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(8), Background = _ink.Pill, Child = Glyph(CanvasIcons.Plus, _ink.Accent, 14) });
+        plus.Children.Add(new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(8), Background = _ink.Pill, Child = Ui.Icon(Icons.Plus, _ink.Accent, 14) });
         plus.Children.Add(Ui.Text(L.T("Nueva sesión para este canvas"), 13, _ink.Text));
         var add = Ui.Press(plus, () => { ClosePopover(); NewSession(doc); }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Nueva sesión para este canvas"));
         add.Padding = new Thickness(8, 7);
@@ -592,7 +576,7 @@ sealed partial class CanvasPane
     {
         if (_sessions?.Open(doc.Folder) is not { } session)
         {
-            Toast(L.T("No se pudo abrir la sesión"), CanvasIcons.Warn);
+            Toast(L.T("No se pudo abrir la sesión"), Icons.Warn);
             return null;
         }
         _linkedSession[doc.Id] = session.Agent;
@@ -613,11 +597,11 @@ sealed partial class CanvasPane
         if (_picked is { } picked)
         {
             var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            chip.Children.Add(Glyph(DeskIcons.Pointer, _ink.Accent, 12));
+            chip.Children.Add(Ui.Icon(Icons.Pointer, _ink.Accent, 12));
             var label = new TextBlock { Text = picked.Element, FontFamily = Ink.Mono, FontSize = 11.5, Foreground = _ink.Accent, MaxWidth = 230, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             ToolTip.SetTip(label, picked.Path);
             chip.Children.Add(label);
-            var x = Ui.Press(Glyph(CanvasIcons.Close, _ink.Accent, 10), () => { _picked = null; RenderChat(); }, null, L.T("Quitar"));
+            var x = Ui.Press(Ui.Icon(Icons.Close, _ink.Accent, 10), () => { _picked = null; RenderChat(); }, null, L.T("Quitar"));
             x.Padding = new Thickness(2);
             chip.Children.Add(x);
             var holder = new Border { Background = WithAlpha(_ink.Accent, 0x22), CornerRadius = new CornerRadius(7), Padding = new Thickness(7, 3), HorizontalAlignment = HorizontalAlignment.Left, Child = chip };
@@ -633,14 +617,14 @@ sealed partial class CanvasPane
         Plain(_chatInput, _ink.Pill);
         stack.Children.Add(_chatInput);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var pick = IconButton(DeskIcons.Pointer, L.T("Señalar un elemento") + " · E", () =>
+        var pick = IconButton(Icons.Pointer, L.T("Señalar un elemento") + " · E", () =>
         {
             _picking = !_picking;
             PostDesk(new { t = "pick", on = _picking });
             RenderChat();
         }, size: 30, glyph: 15, on: _picking);
         row.Children.Add(pick);
-        var send = Ui.Press(Glyph(CanvasIcons.Send, Brushes.White, 15, 2), SendFromChat, null, L.T("Enviar") + " · Enter");
+        var send = Ui.Press(Ui.Icon(Icons.Send, Brushes.White, 15, 2), SendFromChat, null, L.T("Enviar") + " · Enter");
         send.Width = 32;
         send.Height = 32;
         send.CornerRadius = new CornerRadius(10);
@@ -703,7 +687,7 @@ sealed partial class CanvasPane
     Control ChatEmpty()
     {
         var stack = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 60, 0, 0) };
-        var icon = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(16), Background = WithAlpha(_ink.Accent, 0x22), HorizontalAlignment = HorizontalAlignment.Center, Child = Glyph(CanvasIcons.Spark, _ink.Accent, 22) };
+        var icon = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(16), Background = WithAlpha(_ink.Accent, 0x22), HorizontalAlignment = HorizontalAlignment.Center, Child = Ui.Icon(Icons.Spark, _ink.Accent, 22) };
         Enter(icon, 0, scale: true);
         stack.Children.Add(icon);
         var text = Ui.Text(_sessions is null ? L.T("Las sesiones están en la Terminal") : L.T("Ninguna sesión está ligada a este canvas"), 13, _ink.Secondary);
@@ -714,7 +698,7 @@ sealed partial class CanvasPane
         if (_sessions is not null && _doc is { } doc)
         {
             var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            label.Children.Add(Glyph(CanvasIcons.Plus, Brushes.White, 13, 2));
+            label.Children.Add(Ui.Icon(Icons.Plus, Brushes.White, 13, 2));
             label.Children.Add(Ui.Text(L.T("Abrir una sesión"), 13, Brushes.White, FontWeight.SemiBold));
             var open = Ui.Press(label, () => NewSession(doc), null, L.T("Abrir una sesión"));
             open.Background = _ink.Accent;
@@ -741,7 +725,7 @@ sealed partial class CanvasPane
                 if (screen is not null || element is not null)
                 {
                     var tag = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-                    tag.Children.Add(Glyph(element is null ? DeskIcons.Desk : DeskIcons.Pointer, _ink.Accent, 11));
+                    tag.Children.Add(Ui.Icon(element is null ? Icons.Desk : Icons.Pointer, _ink.Accent, 11));
                     tag.Children.Add(new TextBlock { Text = element ?? screen, FontFamily = element is null ? FontFamily.Default : Ink.Mono, FontSize = 11.5, Foreground = _ink.Accent, MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis });
                     stack.Children.Add(new Border { Background = WithAlpha(_ink.Accent, 0x1E), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 2), HorizontalAlignment = HorizontalAlignment.Left, Child = tag });
                 }
@@ -771,9 +755,9 @@ sealed partial class CanvasPane
                 Control state = block.State switch
                 {
                     StepState.Running => Spinner(),
-                    StepState.Done => Glyph(CanvasIcons.Check, new SolidColorBrush(Color.Parse("#4CB782")), 13, 2),
-                    StepState.Waiting => Glyph(CanvasIcons.Warn, _ink.Accent, 13),
-                    _ => Glyph(CanvasIcons.Close, _ink.Danger, 12, 2),
+                    StepState.Done => Ui.Icon(Icons.Check, new SolidColorBrush(Color.Parse("#4CB782")), 13, 2),
+                    StepState.Waiting => Ui.Icon(Icons.Warn, _ink.Accent, 13),
+                    _ => Ui.Icon(Icons.Close, _ink.Danger, 12, 2),
                 };
                 row.Children.Add(state);
                 var tool = Ui.Text(StepName(block), 12, _ink.Secondary, FontWeight.SemiBold);
@@ -791,7 +775,7 @@ sealed partial class CanvasPane
             {
                 var row = new StackPanel { Spacing = 8 };
                 var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                head.Children.Add(Glyph(CanvasIcons.Warn, _ink.Accent, 15));
+                head.Children.Add(Ui.Icon(Icons.Warn, _ink.Accent, 15));
                 head.Children.Add(Ui.Text(L.T("Necesita su permiso"), 13, _ink.Text, FontWeight.SemiBold));
                 row.Children.Add(head);
                 var what = Ui.Text(block.Text.ReplaceLineEndings(" "), 12, _ink.Secondary);
@@ -820,7 +804,7 @@ sealed partial class CanvasPane
                 if (_doc is not { } doc) return null;
                 if (!latest) return null;
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
-                row.Children.Add(Glyph(CanvasIcons.Check, new SolidColorBrush(Color.Parse("#4CB782")), 14, 2));
+                row.Children.Add(Ui.Icon(Icons.Check, new SolidColorBrush(Color.Parse("#4CB782")), 14, 2));
                 var label = Ui.Text(L.T("Listo") + (block.Duration > TimeSpan.Zero ? FormattableString.Invariant($" · {Math.Max(1, (int)block.Duration.TotalSeconds)} s") : ""), 12.5, _ink.Secondary);
                 label.Margin = new Thickness(8, 0);
                 label.VerticalAlignment = VerticalAlignment.Center;
@@ -829,7 +813,7 @@ sealed partial class CanvasPane
                 var version = new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(999), Padding = new Thickness(7, 0), VerticalAlignment = VerticalAlignment.Center, Child = Ui.Text("v" + doc.Version, 11, _ink.Accent) };
                 Grid.SetColumn(version, 2);
                 row.Children.Add(version);
-                var look = IconButton(CanvasIcons.Search, L.T("Ver la pantalla"), () => { if (_deskSel is { } id) PostDesk(new { t = "focus", id }); }, size: 26, glyph: 13);
+                var look = IconButton(Icons.Search, L.T("Ver la pantalla"), () => { if (_deskSel is { } id) PostDesk(new { t = "focus", id }); }, size: 26, glyph: 13);
                 look.Margin = new Thickness(4, 0, 0, 0);
                 Grid.SetColumn(look, 3);
                 row.Children.Add(look);
@@ -851,7 +835,7 @@ sealed partial class CanvasPane
     /// <summary>Un arco que gira (un paso que corre).</summary>
     Control Spinner()
     {
-        var arc = Glyph(DeskIcons.Arc, _ink.Accent, 13, 2.4);
+        var arc = Ui.Icon(Icons.Arc, _ink.Accent, 13, 2.4);
         var turn = new RotateTransform();
         arc.RenderTransformOrigin = RelativePoint.Center;
         arc.RenderTransform = turn;

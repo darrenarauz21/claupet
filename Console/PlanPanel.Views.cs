@@ -40,24 +40,20 @@ sealed partial class PlanPanel
     /// <summary>Las vistas de la sección, en orden.</summary>
     internal static (string Id, string Icon, string Name)[] Views() =>
     [
-        ("resumen", OverviewIcon, L.T("Resumen")), ("tablero", BoardIcon, L.T("Tablero")), ("cronograma", TimelineIcon, L.T("Cronograma")),
-        ("diagrama", GraphIcon, L.T("Diagrama")), ("metricas", MetricsIcon, L.T("Métricas")), ("actividad", ActivityIcon, L.T("Actividad")),
+        ("resumen", OverviewIcon, L.T("Resumen")), ("tablero", Icons.PlanBoard, L.T("Tablero")), ("cronograma", Icons.PlanTimeline, L.T("Cronograma")),
+        ("diagrama", GraphIcon, L.T("Diagrama")), ("metricas", MetricsIcon, L.T("Métricas")), ("actividad", Icons.History, L.T("Actividad")),
     ];
 
     internal const string OverviewIcon = "M12,3.5 A8.5,8.5 0 1 0 20.5,12 H12 Z M15,3.5 A6,6 0 0 1 20.5,9 H15 Z";
-    internal const string BoardIcon = "M4,5 H8 V19 H4 Z M10,5 H14 V14 H10 Z M16,5 H20 V10 H16 Z";
-    internal const string TimelineIcon = "M4,7 H11 M8,12 H16 M13,17 H20";
     internal const string MetricsIcon = "M4,20 H20 M4,16 L9,10 L13,14 L20,5 M15.5,5 H20 V9.5";
-    internal const string ActivityIcon = "M3.5,12 A8.5,8.5 0 1 0 6,6 M3.5,4 V8 H7.5 M12,7.5 V12 L15,14";
-    const string ArrowRightIcon = "M5,12 H19 M13,6 L19,12 L13,18";
 
     /// <summary>El ícono y el color de un estado; una tarea por hacer que ya se puede empezar lleva el ▶.</summary>
     internal (string Icon, IBrush Tint, string Name) StateLook(Plan plan, PlanTask task) => task.State switch
     {
-        PlanState.Done => (CheckIcon, Added, L.T("Hecho")),
+        PlanState.Done => (Icons.Check, Added, L.T("Hecho")),
         PlanState.Doing => (PlanClockIcon, _ink.Accent, L.T("En curso")),
         PlanState.Review => (ReviewIcon, _ink.Secondary, L.T("Revisión")),
-        PlanState.Blocked => (BlockedIcon, _ink.Warn, L.T("Bloqueado")),
+        PlanState.Blocked => (Icons.Blocked, _ink.Warn, L.T("Bloqueado")),
         _ when PlanGraph.Ready(plan, task) => (PlanPlayIcon, Added, L.T("Se puede empezar")),
         _ => (WaitIcon, _ink.Tertiary, L.T("Por hacer")),
     };
@@ -96,7 +92,7 @@ sealed partial class PlanPanel
         if ((plan.Milestones.FirstOrDefault(m => m.Date >= today) ?? plan.Milestones.LastOrDefault()) is { } next)
         {
             var tint = next.Date < today ? _ink.Danger : _ink.Accent;
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { Icon(PlanFlagIcon, tint, 13, 2), Ui.Text($"{next.Title} · {Until(next.Date, today)}", 12.5, tint, FontWeight.Medium) } };
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { Ui.Icon(PlanFlagIcon, tint, 13, 2), Ui.Text($"{next.Title} · {Until(next.Date, today)}", 12.5, tint, FontWeight.Medium) } };
             words.Children.Add(new Border { Background = Translucent(tint, 0.13), CornerRadius = new CornerRadius(999), Padding = new Thickness(10, 4), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = line });
         }
         Grid.SetColumn(words, 1);
@@ -112,7 +108,7 @@ sealed partial class PlanPanel
         var estimated = plan.Tasks.Sum(t => t.Hours ?? 0);
         var tiles = new WrapPanel { Margin = new Thickness(0, 0, -10, -10) };
         tiles.Children.Add(StatTile(PlanAlertIcon, _ink.Danger, late.ToString(CultureInfo.CurrentCulture), L.T("Atrasadas"), "late"));
-        tiles.Children.Add(StatTile(BlockedIcon, _ink.Warn, blocked.ToString(CultureInfo.CurrentCulture), L.T("Bloqueadas"), "blocked"));
+        tiles.Children.Add(StatTile(Icons.Blocked, _ink.Warn, blocked.ToString(CultureInfo.CurrentCulture), L.T("Bloqueadas"), "blocked"));
         tiles.Children.Add(StatTile(PlanClockIcon, _ink.Accent, doing.ToString(CultureInfo.CurrentCulture), L.T("En curso"), "doing"));
         tiles.Children.Add(StatTile(PlanPlayIcon, Added, ready.ToString(CultureInfo.CurrentCulture), L.T("Listas"), "ready"));
         if (estimated > 0 || spent > 0)
@@ -136,14 +132,14 @@ sealed partial class PlanPanel
 
     Control SectionTitle(string icon, string text)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4), Children = { Icon(icon, _ink.Tertiary, 13, 2), Ui.Text(text, 12, _ink.Tertiary, FontWeight.SemiBold) } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4), Children = { Ui.Icon(icon, _ink.Tertiary, 13, 2), Ui.Text(text, 12, _ink.Tertiary, FontWeight.SemiBold) } };
         return row;
     }
 
     /// <summary>Una ficha: un ícono en su círculo, una cifra y de qué se trata. Con filter, tocarla filtra por eso.</summary>
     Control StatTile(string icon, IBrush tint, string value, string label, string? filter)
     {
-        var mark = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(999), Background = Translucent(tint, 0.15), Child = Icon(icon, tint, 15, 1.8) };
+        var mark = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(999), Background = Translucent(tint, 0.15), Child = Ui.Icon(icon, tint, 15, 1.8) };
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11, 0, 0, 0), Children = { Ui.Text(value, 18, _ink.Text, FontWeight.SemiBold, Ink.Display), Ui.Text(label, 11.5, _ink.Tertiary) } };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, words } };
         Border tile = filter is not null && FilterPicked is { } picked
@@ -165,7 +161,7 @@ sealed partial class PlanPanel
     {
         var (icon, tint, name) = StateLook(plan, task);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), Height = 30 };
-        var state = Icon(icon, tint, 15, 2);
+        var state = Ui.Icon(icon, tint, 15, 2);
         ToolTip.SetTip(state, name);
         row.Children.Add(state);
         var title = Ui.Text(task.Title, 13.5, _ink.Text, FontWeight.Medium);
@@ -184,7 +180,7 @@ sealed partial class PlanPanel
         row.Children.Add(days);
         if (TaskWork is { } work && task.State != PlanState.Review)
         {
-            var go = Ui.Press(Icon(PlanPlayIcon, Ink.On(_ink.Accent), 13, 2), () => work(task), (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Trabajar en esto"));
+            var go = Ui.Press(Ui.Icon(PlanPlayIcon, Ink.On(_ink.Accent), 13, 2), () => work(task), (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Trabajar en esto"));
             go.Width = 30;
             go.Height = 30;
             go.CornerRadius = new CornerRadius(999);
@@ -203,7 +199,7 @@ sealed partial class PlanPanel
     Control StageMeters(Plan plan)
     {
         var stack = new StackPanel { Spacing = 0 };
-        stack.Children.Add(SectionTitle(BoardIcon, L.T("Etapas")));
+        stack.Children.Add(SectionTitle(Icons.PlanBoard, L.T("Etapas")));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         foreach (var stage in plan.Stages)
         {
@@ -241,9 +237,9 @@ sealed partial class PlanPanel
         var columns = new List<(PlanState State, string Icon, IBrush Tint, string Name)>
         {
             (PlanState.Pending, WaitIcon, _ink.Tertiary, L.T("Por hacer")), (PlanState.Doing, PlanClockIcon, _ink.Accent, L.T("En curso")),
-            (PlanState.Review, ReviewIcon, _ink.Secondary, L.T("Revisión")), (PlanState.Done, CheckIcon, Added, L.T("Hecho")),
+            (PlanState.Review, ReviewIcon, _ink.Secondary, L.T("Revisión")), (PlanState.Done, Icons.Check, Added, L.T("Hecho")),
         };
-        if (plan.Tasks.Any(t => t.State == PlanState.Blocked)) columns.Insert(1, (PlanState.Blocked, BlockedIcon, _ink.Warn, L.T("Bloqueado")));
+        if (plan.Tasks.Any(t => t.State == PlanState.Blocked)) columns.Insert(1, (PlanState.Blocked, Icons.Blocked, _ink.Warn, L.T("Bloqueado")));
 
         var grid = new Grid { Margin = new Thickness(16, 16, 16, PageBottom) };
         var boxes = new List<(Border Box, PlanState State)>();
@@ -254,7 +250,7 @@ sealed partial class PlanPanel
             var tasks = plan.Tasks.Where(t => t.State == state).ToList();
             var stack = new StackPanel { Spacing = 7 };
             var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(4, 2, 4, 4) };
-            head.Children.Add(Icon(icon, tint, 14, 2));
+            head.Children.Add(Ui.Icon(icon, tint, 14, 2));
             var label = Ui.Text(name, 12.5, _ink.Secondary, FontWeight.SemiBold);
             label.Margin = new Thickness(7, 0, 0, 0);
             Grid.SetColumn(label, 1);
@@ -431,7 +427,7 @@ sealed partial class PlanPanel
         var spent = plan.Tasks.Sum(t => t.HoursSpent ?? 0);
         var estimated = plan.Tasks.Sum(t => t.Hours ?? 0);
         var tiles = new WrapPanel { Margin = new Thickness(0, 0, -10, -10) };
-        tiles.Children.Add(StatTile(CheckIcon, Added, $"{plan.Tasks.Count(t => t.State == PlanState.Done)}/{plan.Tasks.Count}", L.T("Tareas"), null));
+        tiles.Children.Add(StatTile(Icons.Check, Added, $"{plan.Tasks.Count(t => t.State == PlanState.Done)}/{plan.Tasks.Count}", L.T("Tareas"), null));
         var finished = plan.Tasks.Where(t => t.State == PlanState.Done && t.Hours > 0 && t.HoursSpent is not null).ToList();
         if (finished.Count > 0)
         {
@@ -558,7 +554,7 @@ sealed partial class PlanPanel
         }
         if (feed.Children.Count == 0)
         {
-            var none = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 90, 0, 0), Children = { Icon(ActivityIcon, _ink.Tertiary, 30, 1.4), Ui.Text(L.T("Sin actividad todavía"), 13.5, _ink.Tertiary) } };
+            var none = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 90, 0, 0), Children = { Ui.Icon(Icons.History, _ink.Tertiary, 30, 1.4), Ui.Text(L.T("Sin actividad todavía"), 13.5, _ink.Tertiary) } };
             return new ScrollViewer { Content = none };
         }
         return new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = feed };
