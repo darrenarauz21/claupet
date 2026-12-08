@@ -36,6 +36,7 @@ agentes de código y shells en pestañas y muestra cada cosa en su bloque:
    |---|---|
    | **Proyecto** | Arriba: dónde se abre. Toque **Cambiar** para elegir otro: los proyectos vinculados, los recientes, **Buscar una carpeta…** o **Buscar un archivo del proyecto…** (se abre la raíz de su repositorio de git o, sin repositorio, su carpeta). |
    | **Abrir con** | Claude Code, otro agente instalado (Codex, Gemini CLI, Copilot CLI, OpenCode) o una de las terminales de su equipo. |
+   | **Worktree propio** | *(Con un agente o un especialista, en un repositorio de git)* La sesión empieza en su propia carpeta y su propia rama, sin tocar la del proyecto. **Desde** dice de qué rama sale: la última elegida en ese proyecto o, la primera vez, la principal; toque **Cambiar** para elegir otra (las locales y las de `origin`). Ver [Worktrees de sesión](#worktrees-de-sesión). |
    | **Con la cuenta** | *(Claude Code)* La cuenta de esta pestaña; el punto verde dice que tiene la sesión iniciada. |
    | **Modelo y esfuerzo** | *(Claude Code)* `haiku`, `sonnet`, `opus`, `fable` o «por defecto», con la versión a la que va cada uno, y el esfuerzo: bajo, medio, alto, muy alto o máximo. Si sale un modelo más nuevo que su alias (por ejemplo, Fable 5.2 mientras `fable` siga en la 5.1), aparece también. La lista la da Claude Code: Claupet la toma de cada sesión, así que un modelo nuevo aparece solo. Los modelos anteriores y `opusplan` se eligen dentro de la sesión. |
 
@@ -226,11 +227,50 @@ una sesión en su carpeta.
 - **Plegado:** cuántas pestañas tiene y un punto por cada una.
 - **Plegar todos los proyectos** / **Desplegar todos los proyectos**: el botón de arriba de la lista.
 - **El menú «⋯»** de cada proyecto: **Nueva terminal aquí** (la terminal por defecto), **Abrir un agente u
-  otra pestaña aquí…** (el menú de la pestaña nueva, en esa carpeta), **Abrir la carpeta** y **Desvincular**.
+  otra pestaña aquí…** (el menú de la pestaña nueva, en esa carpeta), **Abrir la carpeta**, **Preparación de
+  worktrees…** y **Limpiar worktrees…** (en un repositorio de git; ver [Worktrees de sesión](#worktrees-de-sesión)) y
+  **Desvincular**.
 
 > [!NOTE]
 > Desvincular solo quita el proyecto de la lista: no borra la carpeta. Si tenía sesiones abiertas, las
 > cierra.
+
+### Worktrees de sesión
+
+Con **Worktree propio**, cada sesión trabaja en una carpeta hermana del proyecto («proyecto-sesion-fecha») con
+su rama («sesion/fecha»), que sale de la rama elegida en **Desde**, al día con `origin`. Así varias sesiones
+trabajan a la vez sin pisarse.
+
+- **Archivos locales.** git no trae lo que no está en el repositorio. Al crear el worktree, Claupet copia desde
+  la carpeta del proyecto, sin pisar nada ni seguir enlaces (symlinks o junctions):
+  - Lo que diga el archivo `.worktreeinclude` de la raíz: una ruta por línea (archivo o carpeta), relativa a la
+    raíz; las líneas con `#` son comentarios. Solo se copia lo que git ignora. No acepta comodines (`*`, `?`),
+    `!`, rutas absolutas ni `..`. Tope: 2 GB y 50 000 archivos por worktree; lo que no entra se avisa en la sesión.
+  - `.claude/settings.local.json`, si existe y git lo ignora.
+  - Los archivos marcados con `git update-index --skip-worktree` (valores locales sobre un archivo del
+    repositorio): se copia la versión local y quedan marcados igual en el worktree, así nunca salen como cambios
+    ni se suben en un commit.
+- **Preparación.** En **⋯ › Preparación de worktrees…** se escribe lo que corre en cada worktree nuevo antes de
+  abrir el agente (por ejemplo, instalar dependencias). Corre con la terminal por defecto y cada línea es un paso:
+  - En PowerShell (también Windows PowerShell 5.1) se corta en la primera línea que dé un error o cuyo programa
+    termine con un código distinto de 0. Cada paso va en una sola línea: un bloque de varias líneas (un `if` con
+    la llave en otra línea) no se admite.
+  - En bash y zsh corre con `set -e`: se corta en el primer comando que falle, salvo dentro de una tubería, donde
+    solo cuenta el último.
+
+  La pestaña se abre enseguida y el agente arranca al terminar; si falla, se ve la salida y se elige **Abrir el
+  agente igual** o **Cerrar la pestaña**. Lo que la preparación deje corriendo en segundo plano se detiene al
+  terminar, y todo se detiene si se cierra la pestaña o la Console. Se guarda en este equipo, no en el
+  repositorio, y tiene un tope de 10 minutos.
+- **Al cerrar la sesión,** si no dejó nada (sin cambios ni commits propios), se borran su carpeta y su rama.
+- **Limpiar worktrees.** **⋯ › Limpiar worktrees…** muestra primero qué se borra y qué se deja, con el porqué.
+  Solo se ofrecen los worktrees que creó Claupet, nunca el del proyecto, uno en la rama principal ni uno cuya rama
+  sea la base de otra. Se borran los que no tienen cambios ni archivos sin seguimiento, cuya rama ya está entera
+  en su rama de origen, sin una sesión trabajando ahí y sin archivos locales que se perderían: un archivo
+  ignorado por git que también está en la carpeta del proyecto o que pide `.worktreeinclude`, o uno con
+  skip-worktree, cuyo contenido cambió (las copias iguales no cuentan; las carpetas enteras ignoradas, como `bin`,
+  `obj` o `node_modules`, se pueden regenerar y tampoco). Justo antes de borrar cada uno se vuelve a revisar.
+  Nada se fuerza: si git no quiere borrar una carpeta o una rama, queda y se dice por qué.
 
 El borde de la lista se arrastra para ensancharla, y el botón de arriba la cambia a **Solo íconos**. Ahí:
 
