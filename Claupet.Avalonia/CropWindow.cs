@@ -90,7 +90,7 @@ sealed class CropWindow : Window
         using (var buffer = _image.Lock())
             for (var y = 0; y < shot.Height; y++)
                 Marshal.Copy(shot.Bgra, y * shot.Width * 4, buffer.Address + y * buffer.RowBytes, shot.Width * 4);
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         Topmost = true;
         ShowInTaskbar = false;
         CanResize = false;

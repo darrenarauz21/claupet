@@ -48,10 +48,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
-    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.3.0" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <!-- SQLite (Core/Db.cs) con la biblioteca que ya trae cada sistema (winsqlite3, libsqlite3): sin binarios nativos en
          el paquete. Hoy lee la base de OpenCode; luego, métricas e índices de Claupet. -->
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.14" />

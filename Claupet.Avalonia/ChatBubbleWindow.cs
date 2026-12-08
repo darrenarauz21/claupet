@@ -92,7 +92,7 @@ sealed class ChatBubbleWindow : Window
     public ChatBubbleWindow()
     {
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -113,7 +113,7 @@ sealed class ChatBubbleWindow : Window
             MinHeight = 0,
             TextWrapping = TextWrapping.Wrap,
             AcceptsReturn = true, // Mayús+Intro: otra línea; Intro solo envía (OnBoxKey)
-            Watermark = L.T("Pregúntame algo o pídeme una tarea…"),
+            PlaceholderText = L.T("Pregúntame algo o pídeme una tarea…"),
             Width = TextWidth,
         };
         // Sin los colores del tema al pasar el mouse o con el foco: es parte de la nube.

@@ -54,7 +54,7 @@ public sealed class TerminalModelMenuTests
         Dispatcher.UIThread.RunJobs();
         Headless.Frame(window);
 
-        var search = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Watermark == L.T("Buscar modelo"));
+        var search = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == L.T("Buscar modelo"));
         var card = search.GetVisualAncestors().OfType<Border>().First(b => b.Child is DockPanel);
         var cardRect = In(card, window);
         var anchorRect = In(anchor, window);
@@ -115,7 +115,7 @@ public sealed class TerminalModelMenuTests
         Assert.NotNull(Find(window, "Opus 5.5"));
         Assert.NotNull(Find(window, "Fable 5.1"));
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("(1M)") == true);
-        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), t => t.Watermark == L.T("Buscar modelo"));
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), t => t.PlaceholderText == L.T("Buscar modelo"));
         Close(pane, window);
     });
 

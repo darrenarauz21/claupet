@@ -1040,7 +1040,7 @@ sealed partial class EditorPane : Grid
     {
         var box = new TextBox
         {
-            Watermark = hint,
+            PlaceholderText = hint,
             FontSize = 13,
             FontFamily = Ink.Sans,
             Foreground = _ink.Text,

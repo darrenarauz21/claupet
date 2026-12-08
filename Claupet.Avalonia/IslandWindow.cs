@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -129,7 +130,7 @@ sealed partial class IslandWindow : Window
     public IslandWindow()
     {
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -954,7 +955,7 @@ sealed partial class IslandWindow : Window
         _box.Height = _inputBounds.Height;
         var cue = asking ? _choiceInput!
             : _asking ? L.T("Respondiendo… (clic en el botón para cancelar)") : L.T("Pregunte algo o suelte un archivo aquí…");
-        if (_box.Watermark != cue) _box.Watermark = cue;
+        if (_box.PlaceholderText != cue) _box.PlaceholderText = cue;
         _box.IsVisible = true;
         if (_focusPending)
         {
@@ -1174,9 +1175,7 @@ sealed partial class IslandWindow : Window
     }
 
     static string[] FilesOf(DragEventArgs e) =>
-#pragma warning disable CS0618 // DataTransfer recién llega en 11.3 y todavía no la usa el resto de la app
-        e.Data.GetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
-#pragma warning restore CS0618
+        e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
 
     void OnDragEnter(object? sender, DragEventArgs e)
     {

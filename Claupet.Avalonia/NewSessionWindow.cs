@@ -93,7 +93,7 @@ sealed class NewSessionWindow : Window
 
         _model = new AutoCompleteBox
         {
-            ItemsSource = SessionLauncher.Models, Text = initial.Model ?? "", Watermark = Default,
+            ItemsSource = SessionLauncher.Models, Text = initial.Model ?? "", PlaceholderText = Default,
             FilterMode = AutoCompleteFilterMode.StartsWith, MinimumPrefixLength = 0, HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         Row(L.T("Modelo"), _model);

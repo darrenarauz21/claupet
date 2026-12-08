@@ -111,7 +111,7 @@ sealed partial class EditorFiles
     {
         var box = new TextBox
         {
-            Watermark = hint,
+            PlaceholderText = hint,
             FontSize = 13,
             FontFamily = Ink.Sans,
             BorderThickness = new Thickness(0),

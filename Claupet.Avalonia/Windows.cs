@@ -30,7 +30,7 @@ sealed class PopupWindow : Window
     public PopupWindow()
     {
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         Topmost = true;
@@ -114,7 +114,7 @@ sealed class ToastWindow : Window
                 ? new AnswerWatch(session, request.Tool, request.InputJson)
                 : new AnswerWatch(session, notice.Kind == NoticeKind.Question ? "AskUserQuestion" : null);
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;

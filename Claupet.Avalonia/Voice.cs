@@ -589,7 +589,7 @@ sealed class ReadAloud : IDisposable
     /// una extensión de texto a voz. Con otra voz se lee al terminar, como siempre.
     /// </summary>
     public bool CanSpeakLive(string voice) =>
-        External?.Invoke() is null && ClaupetVoiceModel.Ready && HostVoice.Languages.Contains(L.Language)
+        External?.Invoke(L.Language) is null && ClaupetVoiceModel.Ready && HostVoice.Languages.Contains(L.Language)
         && (ClaupetVoices.IsClaupet(voice) || voice.StartsWith(ExtensionManager.PackPrefix, StringComparison.Ordinal) && PackVoice is not null);
 
     /// <summary>
@@ -632,7 +632,7 @@ sealed class ReadAloud : IDisposable
     /// </summary>
     public void Warm(string voice)
     {
-        if (!ClaupetVoiceModel.Ready || !ClaupetVoices.IsClaupet(voice) || External?.Invoke() is not null
+        if (!ClaupetVoiceModel.Ready || !ClaupetVoices.IsClaupet(voice) || External?.Invoke(L.Language) is not null
             || !HostVoice.Languages.Contains(L.Language)) return;
         _ = Task.Run(() =>
         {

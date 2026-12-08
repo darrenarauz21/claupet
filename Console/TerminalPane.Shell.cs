@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -231,7 +232,7 @@ sealed partial class TerminalPane
         _input.MaxHeight = 180;
         Plain(_input);
         _input.FontSize = _look.Size;
-        _input.Watermark = shell.Transcript.Busy ? BusyHint : L.T("Escriba un comando");
+        _input.PlaceholderText = shell.Transcript.Busy ? BusyHint : L.T("Escriba un comando");
         Ui.AutomationName(_input, L.T("Comando para {0}", shell.Shell.Label));
 
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
@@ -408,7 +409,7 @@ sealed partial class TerminalPane
         }
         PaintShellStatus(shell);
         if (before.Busy != state.Busy)
-            _input.Watermark = shell.Transcript.Busy ? BusyHint : L.T("Escriba un comando");
+            _input.PlaceholderText = shell.Transcript.Busy ? BusyHint : L.T("Escriba un comando");
         if (listChanged) RenderList();
         if (atEnd) Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
     }

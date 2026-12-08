@@ -5,6 +5,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -456,7 +457,7 @@ sealed class RowView
         var box = new TextBox
         {
             Text = row.Secret ? "" : row.Value,
-            Watermark = row.Placeholder,
+            PlaceholderText = row.Placeholder,
             PasswordChar = row.Secret ? '•' : default,
             FontFamily = Ink.Sans,
             FontSize = 13.5,
@@ -589,7 +590,7 @@ sealed class RowView
         }
         if (_box is not null)
         {
-            _box.Watermark = row.Placeholder;
+            _box.PlaceholderText = row.Placeholder;
             // Lo que se está escribiendo no se pisa: solo cambia si llegó otro valor y el cuadro no tiene el foco.
             if (!row.Secret && !_box.IsFocused && row.Value != before.Value) _box.Text = row.Value;
         }

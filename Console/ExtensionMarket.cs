@@ -57,7 +57,7 @@ sealed class ExtensionMarket : StackPanel
         _act = act;
         _navigate = navigate;
         Margin = new Thickness(0, 24, 0, 0);
-        _search.Watermark = L.T("Buscar extensiones");
+        _search.PlaceholderText = L.T("Buscar extensiones");
         AutomationName(_search, L.T("Buscar extensiones"));
         _search.TextChanged += (_, _) => Fill();
         _tabsBox.Child = _tabs;

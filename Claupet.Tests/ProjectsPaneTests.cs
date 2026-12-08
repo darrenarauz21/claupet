@@ -576,7 +576,7 @@ public sealed class ProjectsPaneTests
                     Thread.Sleep(60);
                     Headless.Frame(scene.Window);
                 }
-                scene.Window.CaptureRenderedFrame()?.Save($"{shot}.{id}.{round}.png");
+                scene.Window.CaptureRenderedFrame()?.Save($"{shot}.{id}.{round}.png", Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             }
             if (round == "oscuro")
             {

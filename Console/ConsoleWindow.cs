@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -135,7 +136,7 @@ sealed partial class ConsoleWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         // La barra de Windows se cambia por la propia; los bordes y las esquinas redondeadas siguen siendo los del sistema.
         ExtendClientAreaToDecorationsHint = true;
-        ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
+        WindowDrawnDecorations.SetTitleBarDecorations(this, TitleBarDecorations.None);
         ExtendClientAreaTitleBarHeightHint = -1;
         _ink = Ink.For(IsDark());
 

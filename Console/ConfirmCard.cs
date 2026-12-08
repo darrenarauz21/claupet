@@ -67,7 +67,7 @@ static class ConfirmCard
         var box = new TextBox
         {
             Text = value,
-            Watermark = hint,
+            PlaceholderText = hint,
             AcceptsReturn = multiline,
             TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
             MinHeight = multiline ? 76 : 0,

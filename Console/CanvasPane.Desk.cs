@@ -611,7 +611,7 @@ sealed partial class CanvasPane
         if (_chatInput.Parent is Panel old) old.Children.Remove(_chatInput);
         else if (_chatInput.Parent is Decorator d) d.Child = null;
         var screen = _deskSel is { } id && doc.Section(id) is { } s ? CanvasDesk.Name(doc, s) : doc.Title;
-        _chatInput.Watermark = _picked is not null ? L.T("¿Qué le cambio?") : L.T("Pedir un ajuste en {0}…", screen);
+        _chatInput.PlaceholderText = _picked is not null ? L.T("¿Qué le cambio?") : L.T("Pedir un ajuste en {0}…", screen);
         _chatInput.Foreground = _ink.Text;
         _chatInput.CaretBrush = _ink.Accent;
         Plain(_chatInput, _ink.Pill);
