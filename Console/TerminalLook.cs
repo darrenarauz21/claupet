@@ -249,4 +249,29 @@ sealed class TerminalProjects
         Folded.RemoveAll(f => Same(f, folder));
         if (folded) Folded.Add(folder);
     }
+
+    /// <summary>Lo de cada proyecto para sus worktrees de sesión (la rama de origen y la preparación). Queda aunque se desvincule.</summary>
+    public List<ProjectWorktree> Worktrees { get; set; } = [];
+
+    public ProjectWorktree? WorktreeOf(string folder) => Worktrees.FirstOrDefault(w => Same(w.Folder, folder));
+
+    /// <summary>Lo de ese proyecto, creado si todavía no estaba.</summary>
+    public ProjectWorktree WorktreeFor(string folder)
+    {
+        if (WorktreeOf(folder) is { } found) return found;
+        var added = new ProjectWorktree { Folder = folder };
+        Worktrees.Add(added);
+        return added;
+    }
+}
+
+/// <summary>
+/// Los worktrees de sesión de un proyecto: la rama de la que salió el último (la que se ofrece la próxima vez) y el comando
+/// de preparación, que corre en cada worktree nuevo antes de abrir el agente. Es de este equipo: no viene del repositorio.
+/// </summary>
+sealed class ProjectWorktree
+{
+    public string Folder { get; set; } = "";
+    public string? SourceBranch { get; set; }
+    public string? Setup { get; set; }
 }

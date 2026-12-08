@@ -27,10 +27,12 @@ ejecutable) o el mismo texto si es español o falta; con valores, `L.T("Reinicia
 `string.Format`. El idioma sale de `Language` en `settings.json` o, sin elegir, del sistema (el suyo si la
 app lo tiene; si no, inglés), y se fija al abrir la app: al cambiarlo en **Ajustes › Sistema**, la app se
 reinicia (`--restart`). El idioma también decide la cultura (fechas y horas), el micrófono (Whisper), la
-voz de Claupet (Supertonic, `<código>`) y la voz de Windows. Lo que se le pide a Claude, las respuestas sin
-IA y los términos solo están en español e inglés: los otros idiomas usan el inglés. Los nombres de las
-acciones de la mascota (`[ACCION]`) son del protocolo y van siempre en español. Para otro idioma: un
-`Core/Idiomas/<código>.json` con las mismas claves que `en.json` (lo revisa `LanguageTests`), una entrada
+voz de Claupet (Supertonic, `<código>`; no tiene chino), la voz de Windows, los términos
+(`Core/Terminos/<código>.txt`) y en qué idioma se piden los nombres de ciudades (ipwho.is y Open-Meteo). Las
+frases que entienden las respuestas sin IA (`AnswerRules`) están en español e inglés: en los otros idiomas,
+lo que no entienden pasa al modelo local o a la nube. Los nombres de las acciones de la mascota
+(`[ACCION]`) son del protocolo y van siempre en español. Para otro idioma: un
+`Core/Idiomas/<código>.json` con las mismas claves que `en.json` y sus términos (lo revisa `LanguageTests`), una entrada
 en `L.Choices` y su formato en `L.Cultures`.
 
 ## Dónde se guarda cada cosa

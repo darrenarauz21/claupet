@@ -89,7 +89,7 @@ sealed partial class PlanPanel(Ink ink)
         Grid.SetColumn(percent, 1);
         total.Children.Add(percent);
         var count = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        count.Children.Add(Icon(CheckIcon, _ink.Tertiary, 13, 2));
+        count.Children.Add(Ui.Icon(Icons.Check, _ink.Tertiary, 13, 2));
         count.Children.Add(Ui.Text($"{done}/{plan.Tasks.Count}", 12.5, _ink.Tertiary));
         ToolTip.SetTip(count, L.T("{0} de {1} tareas", done, plan.Tasks.Count));
         Grid.SetColumn(count, 2);
@@ -106,7 +106,7 @@ sealed partial class PlanPanel(Ink ink)
                 Height = 30,
                 CornerRadius = new CornerRadius(999),
                 Background = Translucent(tint, 0.15),
-                Child = Icon(icon, tint, 15, 1.8),
+                Child = Ui.Icon(icon, tint, 15, 1.8),
                 VerticalAlignment = VerticalAlignment.Center,
             };
             var text = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
@@ -140,13 +140,13 @@ sealed partial class PlanPanel(Ink ink)
         if ((plan.Milestones.FirstOrDefault(m => m.Date >= today) ?? plan.Milestones.LastOrDefault()) is { } next)
             Tile(PlanFlagIcon, next.Date < today ? _ink.Danger : _ink.Accent, Until(next.Date, today), next.Title, $"{next.Title} · {Day(next.Date)}");
         var late = plan.Tasks.Where(t => t.LateOn(today)).ToList();
-        if (late.Count == 0) Tile(CheckIcon, Added, "0", L.T("Atrasadas"), L.T("Atrasadas") + ": " + L.T("Ninguna"));
+        if (late.Count == 0) Tile(Icons.Check, Added, "0", L.T("Atrasadas"), L.T("Atrasadas") + ": " + L.T("Ninguna"));
         else Tile(PlanAlertIcon, _ink.Danger, late.Count.ToString(CultureInfo.CurrentCulture), late[0].Title,
             Listed(L.T("Atrasadas"), late.Select(t => L.T("{0} ({1})", t.Title, Until(t.End.AddDays(-1), today)))));
         var doing = plan.Tasks.Where(t => t.State == PlanState.Doing).ToList();
         if (doing.Count > 0) Tile(PlanPlayIcon, _ink.Accent, doing.Count.ToString(CultureInfo.CurrentCulture), doing[0].Title, Listed(L.T("En curso"), doing.Select(t => t.Title)));
         var blocked = plan.Tasks.Where(t => t.State == PlanState.Blocked).ToList();
-        if (blocked.Count > 0) Tile(BlockedIcon, _ink.Warn, blocked.Count.ToString(CultureInfo.CurrentCulture), blocked[0].Title, Listed(L.T("Bloqueadas"), blocked.Select(t => t.Title)));
+        if (blocked.Count > 0) Tile(Icons.Blocked, _ink.Warn, blocked.Count.ToString(CultureInfo.CurrentCulture), blocked[0].Title, Listed(L.T("Bloqueadas"), blocked.Select(t => t.Title)));
         var estimated = plan.Tasks.Sum(t => t.Hours ?? 0);
         var spent = plan.Tasks.Sum(t => t.HoursSpent ?? 0);
         if (estimated > 0 || spent > 0)
@@ -198,7 +198,7 @@ sealed partial class PlanPanel(Ink ink)
             foreach (var warning in plan.Warnings)
             {
                 var line = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-                var mark = Icon(PlanAlertIcon, _ink.Warn, 13, 1.8);
+                var mark = Ui.Icon(PlanAlertIcon, _ink.Warn, 13, 1.8);
                 mark.Margin = new Thickness(0, 1, 7, 0);
                 mark.VerticalAlignment = VerticalAlignment.Top;
                 line.Children.Add(mark);
@@ -393,7 +393,7 @@ sealed partial class PlanPanel(Ink ink)
                 if (Spacious)
                 {
                     var (stateIcon, stateTint, stateName) = StateLook(plan, task);
-                    var mark = Icon(stateIcon, stateTint, 14, 2);
+                    var mark = Ui.Icon(stateIcon, stateTint, 14, 2);
                     mark.Opacity = name.Opacity;
                     ToolTip.SetTip(mark, stateName);
                     Place(labels, mark, 12, y + PlanRow / 2 - 7);
@@ -700,31 +700,11 @@ sealed partial class PlanPanel(Ink ink)
 
     // ── Piezas comunes ──────────────────────────────────────────────────────────────────────
 
-    internal const string CheckIcon = "M5,12.5 L10,17.5 L19,7";
-    internal const string BlockedIcon = "M12,3 A9,9 0 1 0 12.01,3 Z M5.6,5.6 L18.4,18.4";
 
     internal IBrush Added => _ink.Dark ? new SolidColorBrush(Color.FromRgb(0xA8, 0xC7, 0xA0)) : new SolidColorBrush(Color.FromRgb(0x3F, 0x6B, 0x3A));
 
     internal static IBrush Translucent(IBrush brush, double opacity) =>
         brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
-
-    internal static Viewbox Icon(string path, IBrush brush, double size, double thickness) => new()
-    {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = thickness,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
 
     /// <summary>Repite una animación mientras el control está en pantalla.</summary>
     static void Loop(Control control, Animation animation)

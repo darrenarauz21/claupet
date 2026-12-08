@@ -18,68 +18,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Path = Avalonia.Controls.Shapes.Path;
 
-/// <summary>Los íconos de Canvas, en un cuadro de 24 (como los del resto de la Console).</summary>
-static class CanvasIcons
-{
-    public const string Canvas = "M4,4 H20 A1,1 0 0 1 21,5 V19 A1,1 0 0 1 20,20 H4 A1,1 0 0 1 3,19 V5 A1,1 0 0 1 4,4 Z M3,9 H21 M10,9 V20";
-    public const string Plus = "M12,5 V19 M5,12 H19";
-    public const string Side = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M9,4.5 V19.5";
-    public const string Search = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20";
-    public const string History = "M3.5,12 A8.5,8.5 0 1 0 6,6 M3.5,4 V8 H7.5 M12,7.5 V12 L15,14";
-    public const string Export = "M12,4 V15 M7.5,8.5 L12,4 L16.5,8.5 M5,14 V19 A1,1 0 0 0 6,20 H18 A1,1 0 0 0 19,19 V14";
-    public const string Play = "M8,5.5 V18.5 L18.5,12 Z";
-    public const string More = "M3.4,12 A1.6,1.6 0 1 0 6.6,12 A1.6,1.6 0 1 0 3.4,12 Z M10.4,12 A1.6,1.6 0 1 0 13.6,12 A1.6,1.6 0 1 0 10.4,12 Z M17.4,12 A1.6,1.6 0 1 0 20.6,12 A1.6,1.6 0 1 0 17.4,12 Z";
-    public const string Grip = "M9,6 H9.01 M15,6 H15.01 M9,12 H9.01 M15,12 H15.01 M9,18 H9.01 M15,18 H15.01";
-    public const string Pen = "M4,20 H8 L19,9 L15,5 L4,16 Z M13,7 L17,11";
-    public const string Comment = "M5,5 H19 A1,1 0 0 1 20,6 V15 A1,1 0 0 1 19,16 H10 L5,20 V6 A1,1 0 0 1 6,5 Z";
-    public const string Spark = "M12,3 L13.8,9.2 L20,11 L13.8,12.8 L12,19 L10.2,12.8 L4,11 L10.2,9.2 Z M19,3 V6 M17.5,4.5 H20.5";
-    public const string Copy = "M9,9 H19 A1,1 0 0 1 20,10 V19 A1,1 0 0 1 19,20 H10 A1,1 0 0 1 9,19 Z M15,9 V5 A1,1 0 0 0 14,4 H5 A1,1 0 0 0 4,5 V14 A1,1 0 0 0 5,15 H9";
-    public const string Trash = "M4.5,7 H19.5 M9.5,7 V4.5 H14.5 V7 M6.5,7 L7.5,20 H16.5 L17.5,7 M10.5,11 V16 M13.5,11 V16";
-    public const string Text = "M5,6 H19 M12,6 V19 M9,19 H15";
-    public const string Code = "M8.5,7 L3.5,12 L8.5,17 M15.5,7 L20.5,12 L15.5,17 M13.5,5 L10.5,19";
-    public const string Html = "M3.5,5 H20.5 V19 H3.5 Z M3.5,9 H20.5 M6,7 H6.01 M8,7 H8.01";
-    public const string Diagram = "M4,4 H10 V9 H4 Z M14,15 H20 V20 H14 Z M7,9 V17.5 H14 M17,15 V7 H10";
-    public const string Svg = "M5,19 C7,8 17,16 19,5 M3.5,17.5 H6.5 V20.5 H3.5 Z M17.5,3.5 H20.5 V6.5 H17.5 Z";
-    public const string Table = "M3.5,5 H20.5 V19 H3.5 Z M3.5,10 H20.5 M3.5,14.5 H20.5 M10,5 V19";
-    public const string Chart = "M4,20 H20 M7,16 V11 M12,16 V6 M17,16 V13";
-    public const string Image = "M4,5 H20 V19 H4 Z M4,16 L9,11 L13,15 L15.5,12.5 L20,17 M15.5,9 H15.51";
-    public const string PlanSummary = "M5,20 V12 M12,20 V5 M19,20 V15";
-    public const string PlanBoard = "M4,5 H8 V19 H4 Z M10,5 H14 V14 H10 Z M16,5 H20 V10 H16 Z";
-    public const string PlanTimeline = "M4,7 H11 M8,12 H16 M13,17 H20";
-    public const string PlanGraph = PlanPanel.GraphIcon;
-    public const string Eye = "M2.5,12 C5,7 8.5,5 12,5 C15.5,5 19,7 21.5,12 C19,17 15.5,19 12,19 C8.5,19 5,17 2.5,12 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z";
-    public const string Undo = "M9,14 L4,9 L9,4 M4,9 H14 A6,6 0 0 1 14,21 H11";
-    public const string Close = "M6,6 L18,18 M18,6 L6,18";
-    public const string Send = "M12,19 V5 M6,11 L12,5 L18,11";
-    public const string Check = "M5,12.5 L10,17.5 L19,7";
-    public const string Up = "M12,19 V5 M6,11 L12,5 L18,11";
-    public const string Down = "M12,5 V19 M6,13 L12,19 L18,13";
-    public const string Link = "M10,14 A4,4 0 0 0 15.7,14 L18.5,11.2 A4,4 0 0 0 12.8,5.5 L11.5,6.8 M14,10 A4,4 0 0 0 8.3,10 L5.5,12.8 A4,4 0 0 0 11.2,18.5 L12.5,17.2";
-    public const string Folder = "M3.5,7 A1.5,1.5 0 0 1 5,5.5 H9.5 L11.5,7.5 H19 A1.5,1.5 0 0 1 20.5,9 V17.5 A1.5,1.5 0 0 1 19,19 H5 A1.5,1.5 0 0 1 3.5,17.5 Z";
-    /// <summary>La flecha de un grupo de la lista: abierto (hacia abajo) y plegado (hacia la derecha).</summary>
-    public const string Unfolded = "M6,9 L12,15 L18,9";
-    public const string Folded = "M9,6 L15,12 L9,18";
-    public const string Warn = "M12,4 L21,19.5 H3 Z M12,10 V14 M12,17 H12.01";
-    /// <summary>Una hoja con la esquina doblada y una línea gruesa (PDF).</summary>
-    public const string Pdf = "M14,3 H6.5 V21 H17.5 V6.5 Z M14,3 V6.5 H17.5 M9,12 H15 M9,15.5 H13";
-    /// <summary>Una hoja con renglones (Word).</summary>
-    public const string Docx = "M14,3 H6.5 V21 H17.5 V6.5 Z M14,3 V6.5 H17.5 M9,11 H15 M9,14 H15 M9,17 H12.5";
-    public const string Json = "M8,4 C6,4 6,6 6,8 C6,10 5,11 4,12 C5,13 6,14 6,16 C6,18 6,20 8,20 M16,4 C18,4 18,6 18,8 C18,10 19,11 20,12 C19,13 18,14 18,16 C18,18 18,20 16,20";
-
-    public static string Of(string kind) => kind switch
-    {
-        CanvasKinds.Markdown => Text,
-        CanvasKinds.Code => Code,
-        CanvasKinds.Html => Html,
-        CanvasKinds.Diagram => Diagram,
-        CanvasKinds.Svg => Svg,
-        CanvasKinds.Data => Table,
-        CanvasKinds.Image => Image,
-        CanvasKinds.Plan => PlanTimeline,
-        _ => Text,
-    };
-}
-
 sealed partial class CanvasPane
 {
     const double Column = 760;
@@ -216,7 +154,7 @@ sealed partial class CanvasPane
             Transitions = [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(260), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }],
         };
         Border? plus = null;
-        plus = IconButton(CanvasIcons.Plus, L.T("Insertar"), () => KindsPopup(plus!, after), size: 24, glyph: 13, accent: true);
+        plus = IconButton(Icons.Plus, L.T("Insertar"), () => KindsPopup(plus!, after), size: 24, glyph: 13, accent: true);
         plus.Background = _ink.Raised;
         plus.Tag = "solid";
         plus.BorderBrush = _ink.Hairline;
@@ -271,7 +209,7 @@ sealed partial class CanvasPane
 
         // A la izquierda: el tipo y el asa; arriba a la derecha: las herramientas. Aparecen al pasar el mouse.
         var gutter = new StackPanel { Spacing = 2, Margin = new Thickness(-42, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-        var kind = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = _ink.Pill, Child = Glyph(CanvasIcons.Of(section.Kind), _ink.Tertiary, 14) };
+        var kind = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = _ink.Pill, Child = Ui.Icon(Icons.Of(section.Kind), _ink.Tertiary, 14) };
         ToolTip.SetTip(kind, CanvasKinds.Label(section.Kind) + (section.Language is { } lang && section.Kind != CanvasKinds.Markdown ? " · " + lang : ""));
         gutter.Children.Add(kind);
         if (!readOnly) gutter.Children.Add(GripHandle(section));
@@ -283,12 +221,12 @@ sealed partial class CanvasPane
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 1 };
             if (section.Kind is CanvasKinds.Markdown or CanvasKinds.Code or CanvasKinds.Data or CanvasKinds.Image or CanvasKinds.Html or CanvasKinds.Svg or CanvasKinds.Diagram or CanvasKinds.Plan)
                 row.Children.Add(editing
-                    ? IconButton(CanvasIcons.Check, L.T("Guardar") + " · Ctrl+Enter", SaveEditing, size: 28, glyph: 14, accent: true)
-                    : IconButton(CanvasIcons.Pen, L.T("Editar"), () => Current(section, (_, s) => StartEditing(s)), size: 28, glyph: 14));
+                    ? IconButton(Icons.Check, L.T("Guardar") + " · Ctrl+Enter", SaveEditing, size: 28, glyph: 14, accent: true)
+                    : IconButton(Icons.Pen, L.T("Editar"), () => Current(section, (_, s) => StartEditing(s)), size: 28, glyph: 14));
             Border? ask = null, comment = null, menu = null;
-            ask = IconButton(CanvasIcons.Spark, L.T("Pedir a la IA"), () => Current(section, (_, s) => AskPopup(ask!, s)), size: 28, glyph: 14);
-            comment = IconButton(CanvasIcons.Comment, L.T("Comentar"), () => Current(section, (_, s) => ThreadPopup(comment!, s)), size: 28, glyph: 14);
-            menu = IconButton(CanvasIcons.More, L.T("Más"), () => Current(section, (d, s) => SectionMenu(menu!, d, s)), size: 28, glyph: 14, fill: true);
+            ask = IconButton(Icons.Spark, L.T("Pedir a la IA"), () => Current(section, (_, s) => AskPopup(ask!, s)), size: 28, glyph: 14);
+            comment = IconButton(Icons.Comment, L.T("Comentar"), () => Current(section, (_, s) => ThreadPopup(comment!, s)), size: 28, glyph: 14);
+            menu = IconButton(Icons.More, L.T("Más"), () => Current(section, (d, s) => SectionMenu(menu!, d, s)), size: 28, glyph: 14, fill: true);
             row.Children.Add(ask);
             row.Children.Add(comment);
             row.Children.Add(menu);
@@ -421,14 +359,14 @@ sealed partial class CanvasPane
 
     static string ViewIcon(string view) => view switch
     {
-        "stage" or "render" => CanvasIcons.Eye,
-        "table" => CanvasIcons.Table,
-        "chart" => CanvasIcons.Chart,
-        "summary" => CanvasIcons.PlanSummary,
-        "board" => CanvasIcons.PlanBoard,
-        "timeline" => CanvasIcons.PlanTimeline,
-        "graph" => CanvasIcons.PlanGraph,
-        _ => CanvasIcons.Code,
+        "stage" or "render" => Icons.Eye,
+        "table" => Icons.Table,
+        "chart" => Icons.Chart,
+        "summary" => Icons.PlanSummary,
+        "board" => Icons.PlanBoard,
+        "timeline" => Icons.PlanTimeline,
+        "graph" => Icons.PlanGraph,
+        _ => Icons.Code,
     };
 
     static string ViewName(string view) => view switch
@@ -464,7 +402,7 @@ sealed partial class CanvasPane
             var view = views[i];
             var index = i;
             var on = view == current;
-            var button = Ui.Press(Glyph(ViewIcon(view), on ? _ink.Text : _ink.Tertiary, 14), () =>
+            var button = Ui.Press(Ui.Icon(ViewIcon(view), on ? _ink.Text : _ink.Tertiary, 14), () =>
             {
                 knob.RenderTransform = TransformOperations.Parse($"translateX({index * W}px)");
                 _views[sectionId] = view;
@@ -631,7 +569,7 @@ sealed partial class CanvasPane
         var title = Regex.Match(section.Content, @"<title>(.*?)</title>|<h1[^>]*>(.*?)</h1>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         var name = section.Title ?? (title.Success ? Regex.Replace(title.Groups[1].Success && title.Groups[1].Length > 0 ? title.Groups[1].Value : title.Groups[2].Value, "<.*?>", "") : CanvasKinds.Label(section.Kind));
         var center = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var play = IconButton(CanvasIcons.Play, L.T("Ver en el navegador"), () => Preview(doc, section), size: 52, glyph: 22);
+        var play = IconButton(Icons.Play, L.T("Ver en el navegador"), () => Preview(doc, section), size: 52, glyph: 22);
         play.Background = _ink.Accent;
         play.Tag = "solid";
         ((Path)((Viewbox)play.Child!).Child!).Stroke = Ink.On(_ink.Accent);
@@ -742,12 +680,12 @@ sealed partial class CanvasPane
         var frame = new Grid { Height = 120 };
         frame.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = _ink.Pill });
         var center = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        center.Children.Add(Glyph(CanvasIcons.Image, _ink.Tertiary, 26));
+        center.Children.Add(Ui.Icon(Icons.Image, _ink.Tertiary, 26));
         center.Children.Add(new TextBlock { Text = source, FontSize = 11.5, Foreground = _ink.Tertiary, MaxWidth = 460, TextTrimming = TextTrimming.CharacterEllipsis });
         frame.Children.Add(center);
         if (source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            var open = IconButton(CanvasIcons.Link, L.T("Abrir"), () => Shell.Open(source), size: 30, glyph: 14);
+            var open = IconButton(Icons.Link, L.T("Abrir"), () => Shell.Open(source), size: 30, glyph: 14);
             open.HorizontalAlignment = HorizontalAlignment.Right;
             open.VerticalAlignment = VerticalAlignment.Top;
             open.Margin = new Thickness(8);
@@ -914,7 +852,7 @@ sealed partial class CanvasPane
 
     Control GripHandle(CanvasSection section)
     {
-        var grip = new Border { Width = 28, Height = 22, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeAll), Child = Glyph(CanvasIcons.Grip, _ink.Tertiary, 14, 2.6) };
+        var grip = new Border { Width = 28, Height = 22, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeAll), Child = Ui.Icon(Icons.Grip, _ink.Tertiary, 14, 2.6) };
         ToolTip.SetTip(grip, L.T("Arrastrar para mover"));
         grip.PointerEntered += (_, _) => grip.Background = _ink.Pill;
         grip.PointerExited += (_, _) => grip.Background = Brushes.Transparent;
@@ -1008,7 +946,7 @@ sealed partial class CanvasPane
         var user = author is null or CanvasJson.User;
         var color = AuthorColor(author);
         Control content = user
-            ? Glyph(CanvasIcons.Pen, Brushes.White, size * 0.5)
+            ? Ui.Icon(Icons.Pen, Brushes.White, size * 0.5)
             : new TextBlock { Text = Initial(author!), FontSize = size * 0.42, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = color, Child = content };
     }
@@ -1098,48 +1036,17 @@ sealed partial class CanvasPane
         return new SolidColorBrush(Color.FromArgb((byte)(c.A * alpha / 255), c.R, c.G, c.B));
     }
 
-    static Viewbox Glyph(string path, IBrush brush, double size, double stroke = 1.7) => new()
-    {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = stroke,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
-
     /// <summary>Un botón redondo de solo ícono, con su nombre al pasar el mouse.</summary>
     Border IconButton(string path, string name, Action onClick, bool fill = false, double size = 34, double glyph = 17, bool on = false, bool accent = false)
     {
-        var brush = on || accent ? _ink.Accent : _ink.Secondary;
-        var icon = Glyph(path, brush, glyph);
-        var shape = (Path)icon.Child!;
-        if (fill) { shape.Fill = brush; shape.Stroke = null; }
-        var idle = on ? WithAlpha(_ink.Accent, 0x22) : (IBrush)Brushes.Transparent;
-        // Con Tag «solid» (un fondo de color puesto después: el ▶, el ✦, el +) el fondo no cambia al pasar el mouse.
-        var button = Ui.Press(icon, onClick, (b, hover) =>
-        {
-            if (b.Tag is "solid") return;
-            b.Background = hover ? _ink.Pill : idle;
-        }, name);
-        button.Width = size;
-        button.Height = size;
-        button.CornerRadius = new CornerRadius(size / 2);
-        button.Background = idle;
+        // Con Tag «solid» (un fondo de color puesto después: el ▶, el ✦, el +) el fondo no cambia al pasar el mouse (Ui.IconButton).
+        var button = Ui.IconButton(_ink, path, name, onClick, size, glyph, fill: fill, color: on || accent ? _ink.Accent : _ink.Secondary,
+            background: on ? WithAlpha(_ink.Accent, 0x22) : null);
         button.RenderTransformOrigin = RelativePoint.Center;
         button.Transitions = [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(120) }];
         button.AddHandler(PointerPressedEvent, (_, _) => button.RenderTransform = TransformOperations.Parse("scale(0.9)"), Avalonia.Interactivity.RoutingStrategies.Tunnel);
         button.AddHandler(PointerReleasedEvent, (_, _) => button.RenderTransform = TransformOperations.Parse("scale(1)"), Avalonia.Interactivity.RoutingStrategies.Tunnel);
         button.PointerExited += (_, _) => button.RenderTransform = TransformOperations.Parse("scale(1)");
-        ToolTip.SetTip(button, name);
         return button;
     }
 }

@@ -16,12 +16,10 @@ using Avalonia.Threading;
 sealed partial class TerminalPane
 {
     const string PanelIcon = "M4,5 H20 V19 H4 Z M15,5 V19";
-    const string RamasIcon = "M6,3.8 A2.2,2.2 0 1 0 6.01,3.8 Z M6,15.8 A2.2,2.2 0 1 0 6.01,15.8 Z M18,5.8 A2.2,2.2 0 1 0 18.01,5.8 Z M6,8.2 V15.8 M18,10.2 C18,14.2 12,13.2 7,16.2";
     const string CambiosIcon = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M12.5,9 V15 M9.5,12 H15.5 M9.5,18 H15.5";
     const string ProcesosIcon = "M8,8 H16 V16 H8 Z M5,5 H19 V19 H5 Z M9,2 V5 M15,2 V5 M9,19 V22 M15,19 V22 M2,9 H5 M2,15 H5 M19,9 H22 M19,15 H22";
     const string StopSquare = "M8,8 H16 V16 H8 Z";
     const string HistoryIcon = "M12,3.5 A8.5,8.5 0 1 0 12.01,3.5 Z M12,7.5 V12 L15,14";
-    const string SearchIcon = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20";
 
     /// <summary>
     /// Lo de la vista elegida. Se crea uno nuevo con cada panel: el de antes sigue dentro de su ScrollViewer aunque ya
@@ -67,7 +65,7 @@ sealed partial class TerminalPane
         // Un archivo fijado que ya no está en la lista (se quitó) no se muestra.
         if (tab.SideFile is { } stale && !tab.Docked.Contains(stale)) tab.SideFile = null;
         var file = tab.SideFile;
-        foreach (var (id, icon, name) in new[] { ("ramas", RamasIcon, L.T("Ramas")), ("cambios", CambiosIcon, L.T("Cambios")), ("procesos", ProcesosIcon, L.T("Procesos")), ("historial", HistoryIcon, L.T("Historial")) })
+        foreach (var (id, icon, name) in new[] { ("ramas", Icons.Branch, L.T("Ramas")), ("cambios", CambiosIcon, L.T("Cambios")), ("procesos", ProcesosIcon, L.T("Procesos")), ("historial", HistoryIcon, L.T("Historial")) })
             tabs.Children.Add(SideTab(icon, name, file is null && _projects.PanelTab == id, () =>
             {
                 tab.SideFile = null;
@@ -77,7 +75,7 @@ sealed partial class TerminalPane
             }));
         // Los archivos fijados, cada uno con su ícono (al costado, su nombre).
         foreach (var docked in tab.Docked)
-            tabs.Children.Add(SideTab(IsImage(docked) ? ImageFileIcon : FileIcon, Path.GetFileName(docked), file == docked, () =>
+            tabs.Children.Add(SideTab(IsImage(docked) ? ImageFileIcon : Icons.File, Path.GetFileName(docked), file == docked, () =>
             {
                 tab.SideFile = docked;
                 Build();
@@ -94,7 +92,7 @@ sealed partial class TerminalPane
             name.VerticalAlignment = VerticalAlignment.Center;
             ToolTip.SetTip(name, file);
             row.Children.Add(name);
-            var remove = Round(CloseIcon, L.T("Quitar del panel"), () => Undock(tab, file));
+            var remove = Round(Icons.Cross, L.T("Quitar del panel"), () => Undock(tab, file));
             remove.Width = 24;
             remove.Height = 24;
             row.Children.Add(remove);
@@ -138,7 +136,7 @@ sealed partial class TerminalPane
     /// <summary>Un ícono de la franja del panel (una vista o un archivo fijado), resaltado si es el que se ve.</summary>
     Border SideTab(string icon, string name, bool selected, Action onClick, IBrush? brush = null)
     {
-        var button = Ui.Press(Icon(icon, brush ?? (selected ? _ink.Text : _ink.Tertiary), 15, 1.7), onClick,
+        var button = Ui.Press(Ui.Icon(icon, brush ?? (selected ? _ink.Text : _ink.Tertiary), 15, 1.7), onClick,
             selected ? null : (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
         button.Width = 30;
         button.Height = 28;
@@ -526,7 +524,7 @@ sealed partial class TerminalPane
         var field = new Panel { Margin = new Thickness(0, 2, 0, 6) };
         field.Children.Add(new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(9) });
         field.Children.Add(box);
-        var lens = Icon(SearchIcon, _ink.Tertiary, 13, 1.8);
+        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 13, 1.8);
         lens.HorizontalAlignment = HorizontalAlignment.Left;
         lens.VerticalAlignment = VerticalAlignment.Center;
         lens.Margin = new Thickness(10, 0, 0, 0);
@@ -618,7 +616,7 @@ sealed partial class TerminalPane
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(Ui.Text(L.T("Historial"), 12.5, _ink.Secondary));
-        row.Children.Add(Icon(ChevronDownIcon, _ink.Tertiary, 9, 2));
+        row.Children.Add(Ui.Icon(Icons.Unfolded, _ink.Tertiary, 9, 2));
         Border? title = null;
         title = Ui.Press(row, () => DropList.Show(title!, _ink,
             [_historyClearable
@@ -901,7 +899,7 @@ sealed partial class TerminalPane
         mb.Margin = new Thickness(8, 0, 6, 0);
         Grid.SetColumn(mb, 1);
         row.Children.Add(mb);
-        var button = Ui.Press(Icon(StopSquare, _ink.Danger, 11, 2), stop, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, stopName);
+        var button = Ui.Press(Ui.Icon(StopSquare, _ink.Danger, 11, 2), stop, (b, on) => b.Background = on ? _ink.Track : Brushes.Transparent, stopName);
         button.Width = 24;
         button.Height = 24;
         button.CornerRadius = new CornerRadius(999);

@@ -16,7 +16,6 @@ sealed partial class TerminalPane
 {
     const string ListIcon = "M9,6 H20 M9,12 H20 M9,18 H20 M4.5,6 H5 M4.5,12 H5 M4.5,18 H5";
     const string UnlinkIcon = "M15,7 H17 A5,5 0 0 1 17,17 H15 M9,17 H7 A5,5 0 0 1 7,7 H9";
-    const string GridIcon ="M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z";
 
     /// <summary>La página de Ajustes › Terminal que se muestra ahora (al cambiar algo, se rehace en su lugar).</summary>
     Border? _settingsPage;
@@ -52,7 +51,7 @@ sealed partial class TerminalPane
             HorizontalAlignment = icons ? HorizontalAlignment.Center : HorizontalAlignment.Right,
         };
         if (!icons && Projects().Count > 1)
-            panel.Children.Add(Small(Round(AllFolded ? UnfoldAllIcon : FoldAllIcon, AllFolded ? L.T("Desplegar todos los proyectos") : L.T("Plegar todos los proyectos"), FoldAll)));
+            panel.Children.Add(Small(Round(AllFolded ? Icons.UpDown : FoldAllIcon, AllFolded ? L.T("Desplegar todos los proyectos") : L.T("Plegar todos los proyectos"), FoldAll)));
         panel.Children.Add(Small(Round(icons ? ListIcon : PanelIcon, icons ? L.T("Lista con descripción") : L.T("Solo íconos"),
             () => ChangeLook(l => l.IconsOnly = !l.IconsOnly))));
         // Los ajustes de la Terminal están en Ajustes › Terminal, con los demás.
@@ -386,7 +385,7 @@ sealed partial class TerminalPane
         var size = _look.Size;
         var lines = new StackPanel { Spacing = 2 };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var sign = Icon(CheckIcon, Added, 12, 2.2);
+        var sign = Ui.Icon(Icons.Check, Added, 12, 2.2);
         sign.Margin = new Thickness(0, 0, 10, 0);
         head.Children.Add(sign);
         var command = Ui.Text("git log --oneline -2", size, _ink.Text, FontWeight.SemiBold, Mono);

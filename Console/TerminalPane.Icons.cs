@@ -11,7 +11,8 @@ using Avalonia.Styling;
 /// La lista de «Solo íconos». Cada pestaña muestra su cara (las dos primeras letras de su título, con el sello chico de su
 /// agente), y cada proyecto empieza con una ficha de sus iniciales en un color fijo. El estado se ve de lejos: lo que le
 /// necesita a la persona va entero en ámbar, lo que trabaja lleva un anillo que gira, y la que terminó sin que la viera,
-/// un punto. La abierta lleva una barra de acento a la izquierda, y al pasar el cursor sale una tarjeta con todo.
+/// un punto. La abierta se marca con un fondo suave (nunca con una franja de color), y al pasar el cursor sale una tarjeta
+/// con todo.
 /// </summary>
 sealed partial class TerminalPane
 {
@@ -150,7 +151,7 @@ sealed partial class TerminalPane
         return item;
     }
 
-    /// <summary>Una pestaña en la lista de íconos: su cara, su estado y, si es la abierta, la barra de acento.</summary>
+    /// <summary>Una pestaña en la lista de íconos: su cara, su estado y, si es la abierta, su fondo suave.</summary>
     Control TabIcon(Tab tab)
     {
         var current = tab == _current && !_creating;
@@ -170,7 +171,7 @@ sealed partial class TerminalPane
             badge = new Border
             {
                 Background = Translucent(color, 0.22),
-                Child = Icon(SpecialistsPane.Glyphs.TryGetValue(specialist.Glyph, out var glyph) ? glyph : SpecialistsPane.Icon, color, 15, 1.9),
+                Child = Ui.Icon(SpecialistsPane.Glyphs.TryGetValue(specialist.Glyph, out var glyph) ? glyph : SpecialistsPane.Icon, color, 15, 1.9),
             };
         }
         else
@@ -217,22 +218,12 @@ sealed partial class TerminalPane
             case TabMood.Closed: badge.Opacity = 0.42; break;
         }
 
-        var row = new Panel();
-        // La abierta: una barra de acento a la izquierda, como la de la barra de la Console.
-        if (current)
-            row.Children.Add(new Border
-            {
-                Width = 3,
-                Height = 22,
-                CornerRadius = new CornerRadius(1.5),
-                Background = _ink.Accent,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
         cell.HorizontalAlignment = HorizontalAlignment.Center;
-        row.Children.Add(cell);
-        var item = Ui.Press(row, () => Select(tab), (b, on) => b.Opacity = on ? 0.85 : 1, Title(tab));
+        // La abierta: un fondo suave, como el resto de la Console (nada de franjas de color para marcar lo activo).
+        var item = Ui.Press(cell, () => Select(tab), current ? null : (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, Title(tab));
         item.Margin = new Thickness(4, 0);
+        item.CornerRadius = new CornerRadius(10);
+        item.Background = current ? _ink.Pill : Brushes.Transparent;
         ToolTip.SetTip(item, TabCard(tab, mood));
         return item;
     }
