@@ -178,6 +178,47 @@ body.asking .excalidraw .scroll-back-to-content { bottom: calc(var(--cp-ask-h, 6
   white-space: pre-wrap; user-select: text;
 }
 .cp-dot { width: 8px; height: 8px; margin: 0 2px 0 4px; border-radius: 50%; flex: none; }
+
+/* El micrófono: escuchando, del acento y latiendo; arriba de la barra, lo que va entendiendo o un aviso. */
+.cp-icon.cp-mic.on { background: var(--cp-accent); color: var(--cp-on-accent) !important; animation: cp-listen 1.4s ease-out infinite; }
+.cp-note {
+  align-self: center; max-width: 100%; padding: 5px 12px; border-radius: 999px; box-sizing: border-box;
+  background: var(--cp-raised); border: 1px solid var(--cp-line); color: var(--cp-sec); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 8px 22px rgba(0, 0, 0, .2);
+}
+.cp-note.on { color: var(--cp-accent); }
+
+/* Deshacer lo que hizo una sesión, junto a su respuesta. */
+.cp-undo {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 0; border-radius: 999px;
+  background: var(--cp-pill); color: var(--cp-sec) !important; font-size: 12px !important;
+}
+.cp-undo:hover { color: var(--cp-text) !important; }
+.cp-undo svg { width: 12px; height: 12px; }
+
+/* Un aviso arriba al centro (lo que pasó al deshacer, o la pregunta). */
+.cp-toast {
+  position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 14; display: flex; align-items: center; gap: 10px;
+  max-width: min(560px, calc(100% - 32px)); padding: 8px 8px 8px 14px; box-sizing: border-box; border-radius: 14px;
+  background: var(--cp-raised); border: 1px solid var(--cp-line); color: var(--cp-text); font: 13px/18px var(--cp-font);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 14px 34px rgba(0, 0, 0, .28); animation: cp-drop .22s cubic-bezier(.2, .8, .2, 1);
+}
+.cp-toast > span { padding: 4px 0; }
+.cp-toast-actions { display: flex; gap: 4px; flex: none; }
+.cp-toast button {
+  height: 28px; padding: 0 11px; border: 0; border-radius: 999px; background: var(--cp-pill); color: var(--cp-text);
+  font: 500 12.5px var(--cp-font); cursor: pointer; white-space: nowrap;
+}
+.cp-toast button.accent { background: var(--cp-accent); color: var(--cp-on-accent); font-weight: 600; }
+.cp-toast button:disabled { opacity: .4; cursor: default; }
+.cp-toast button:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+body.full .cp-toast { top: 64px; }
+@keyframes cp-drop { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes cp-listen {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cp-accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .cp-icon.cp-mic.on, .cp-toast { animation: none; } }
 .cp-who-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* A quién se le pide. */

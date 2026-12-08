@@ -53,7 +53,16 @@ try {
   await photo("completa.png");
   await photo("completa-angosta.png", 900, 700);
   await run(`board.api.updateScene({ appState: { selectedElementIds: {} } })`);
-  await run(`[...document.querySelectorAll(".cp-composer .cp-icon")].at(-1).click()`);
+
+  // Hablando por el micrófono, con la respuesta de otra sesión (y su «Deshacer») y la pregunta de deshacer arriba.
+  await host({ t: "ask", visible: true, placeholder: "Pídale algo a Claude", chosen: [claude], all: [{ ...claude, on: true, sub: "pagos" }],
+    sessions: [{ ...claude, status: "done", reply: "Listo: dibujé la pantalla de error y la uní con el pago." }] });
+  await host({ t: "mic", state: 2, text: "ahora agrega un botón para reintentar" });
+  await host({ t: "undo", state: "confirm", by: "Claude", count: 3, conflicts: 1 });
+  await photo("voz-y-deshacer.png");
+  await host({ t: "mic", state: 0 });
+  await run(`[...document.querySelectorAll(".cp-toast button")].find((b) => b.textContent === "Cancelar")?.click()`);
+  await run(`document.querySelector('.cp-composer [aria-label^="Señalar"]').click()`);
   await run(`document.querySelector(".cp-pointing").setPointerCapture = () => {}`);
   for (const [type, x, y] of [["pointerdown", 760, 120], ["pointermove", 1000, 300], ["pointerup", 1000, 300]])
     await run(`document.querySelector(".cp-pointing").dispatchEvent(new PointerEvent("${type}", { bubbles: true, clientX: ${x}, clientY: ${y}, pointerId: 1 }))`);

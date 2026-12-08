@@ -336,7 +336,7 @@ test("la barra para pedir, señalar, lo seleccionado y las capturas", async (t) 
 
     await t.test("señalar una zona: queda marcada y va con el pedido, en unidades de la pizarra", async () => {
       await run(`board.api.updateScene({ appState: { scrollX: 0, scrollY: 0, zoom: { value: 1 } } })`);
-      await run(`[...document.querySelectorAll(".cp-composer .cp-icon")].at(-1).click()`);
+      await run(`document.querySelector('.cp-composer [aria-label^="Señalar"]').click()`);
       assert.ok(await until(`!!document.querySelector(".cp-pointing")`));
       await run(`document.querySelector(".cp-pointing").setPointerCapture = () => {}`);
       await pointer("pointerdown", 300, 200);

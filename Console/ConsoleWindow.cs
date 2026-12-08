@@ -164,6 +164,13 @@ sealed partial class ConsoleWindow : Window
         }, sessions: sessions);
         // Las capturas de pizarra que piden los agentes (board_screenshot).
         _canvas.ServeShots();
+        // El micrófono y la voz de la pizarra son de la bandeja; sin ella, la página usa la voz del sistema.
+        _canvas.ToTray = message =>
+        {
+            if (!_client.IsConnected) return false;
+            _client.Send(message);
+            return true;
+        };
         _projects = new ProjectsPane(_terminal.ProjectFolders, _terminal.WorkingIn,
             ask: (text, folder) => { if (!_terminal.AskInFolder(text, folder)) SetMode(Mode.Terminal); },
             work: (text, folder) => { _terminal.WorkOn(text, folder); SetMode(Mode.Terminal); });
@@ -463,8 +470,14 @@ sealed partial class ConsoleWindow : Window
             case ConsoleLink.Chat when message.Chat is { } chat && chat.Id == _chatId:
                 _chat.Show(chat);
                 break;
+            case ConsoleLink.ChatVoice when message.Key == ConsoleLink.BoardVoice:
+                _canvas.Voice(message);
+                break;
             case ConsoleLink.ChatVoice:
                 _chat.Voice(message);
+                break;
+            case ConsoleLink.Said when message.Key is { Length: > 0 } said:
+                _canvas.Said(said);
                 break;
             case ConsoleLink.SessionTitle when message.Key is { Length: > 0 } session:
                 _terminal.TitleArrived(session, message.Value);

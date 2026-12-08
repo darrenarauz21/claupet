@@ -1,7 +1,19 @@
 // El modo explicar: la pizarra contada por pasos (los arma un agente con board_present). Cada paso ilumina sus elementos,
 // lleva la vista hacia ellos y muestra su subtítulo arriba; abajo, el reproductor (anterior, siguiente, pausa, voz y
-// Salir). La voz es la del sistema, sin internet (solo voces locales); si no hay, el botón de la voz no aparece.
+// Salir). La voz es la de Claupet (la elegida en Ajustes): la página le pide a la Console {t:"say", id, text} y espera
+// {t:"said", id, ok}; con ok false (sin la bandeja) usa la voz del sistema, solo si es local (no sale a internet).
 import React from "react";
+
+/** Lo que espera que la Console termine de decir, por id. */
+const waiting = new Map();
+let saying = 0;
+/** La Console terminó de decirlo (ok) o no tiene la voz de Claupet (ok false). */
+export function said(message) {
+  const done = waiting.get(message.id);
+  if (!done) return;
+  waiting.delete(message.id);
+  done(message.ok === true);
+}
 
 const h = React.createElement;
 
@@ -107,7 +119,9 @@ const lengthOf = (text) => Math.min(12000, Math.max(3000, 1200 + text.length * 5
  * El reproductor. steps: la explicación; start: desde qué paso; lang: "es" o "en"; onExit: al salir (la vista vuelve a
  * como estaba).
  */
-export function Player({ api, steps, start, lang, text, onExit }) {
+export function Player({ api, steps, start, lang, text, post, onExit }) {
+  // Con la Console al otro lado se puede pedir la voz de Claupet; si no, la del sistema (si hay una local).
+  const bridge = !!window.chrome?.webview;
   const [index, setIndex] = React.useState(Math.min(start ?? 0, steps.length - 1));
   const [playing, setPlaying] = React.useState(true);
   const [ended, setEnded] = React.useState(false);
@@ -158,20 +172,41 @@ export function Player({ api, steps, start, lang, text, onExit }) {
     if (!playing) return undefined;
     const total = lengthOf(step.text);
     const t0 = performance.now() - progress.current * total;
-    const speaking = sound && voice;
-    let said = !speaking;
-    if (speaking) {
+    // Cómo se cuenta: con la voz de Claupet, con la del sistema o solo por tiempo. (Las voces del sistema que llegan
+    // después no rehacen el paso: se miran al empezarlo.)
+    let mode = !sound ? "time" : bridge ? "app" : voiceFor(lang) ? "local" : "time";
+    let spoken = false;
+    let stopped = false;
+    let id = null;
+    const local = () => {
+      const v = voiceFor(lang);
+      if (!v) {
+        mode = "time";
+        return;
+      }
+      mode = "local";
       const utterance = new SpeechSynthesisUtterance(step.text);
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-      utterance.onend = utterance.onerror = () => { said = true; };
+      utterance.voice = v;
+      utterance.lang = v.lang;
+      utterance.onend = utterance.onerror = () => { spoken = true; };
       speechSynthesis.cancel();
       speechSynthesis.speak(utterance);
-    }
+    };
+    if (mode === "app") {
+      id = `paso-${++saying}`;
+      waiting.set(id, (ok) => {
+        if (stopped) return;
+        if (ok) spoken = true;
+        else local();
+      });
+      post({ t: "say", id, text: step.text });
+    } else if (mode === "local") local();
+    // Si la voz nunca avisa que terminó, el paso no se queda para siempre.
+    const limit = total * 3 + 5000;
     let frame = 0;
     const run = (now) => {
       const p = (now - t0) / total;
-      const done = speaking ? said && now - t0 > 1200 : p >= 1;
+      const done = mode === "time" ? p >= 1 : (spoken && now - t0 > 1200) || now - t0 > limit;
       if (done) {
         progress.current = 0;
         if (index < steps.length - 1) setIndex(index + 1);
@@ -182,16 +217,21 @@ export function Player({ api, steps, start, lang, text, onExit }) {
         }
         return;
       }
-      progress.current = Math.min(p, speaking ? 0.97 : 1);
+      progress.current = Math.min(p, mode === "time" ? 1 : 0.97);
       if (fill.current) fill.current.style.width = `${progress.current * 100}%`;
       frame = requestAnimationFrame(run);
     };
     frame = requestAnimationFrame(run);
     return () => {
+      stopped = true;
       cancelAnimationFrame(frame);
-      if (speaking) speechSynthesis.cancel();
+      if (id) {
+        waiting.delete(id);
+        if (!spoken) post({ t: "say-stop" });
+      }
+      if (mode === "local" && "speechSynthesis" in window) speechSynthesis.cancel();
     };
-  }, [playing, index, sound, voice]);
+  }, [playing, index, sound]);
 
   const toggle = React.useCallback(() => {
     if (ended) {
@@ -243,7 +283,7 @@ export function Player({ api, steps, start, lang, text, onExit }) {
       h("button", { className: "cp-pbtn", title: text.next, "aria-label": text.next, disabled: index === steps.length - 1, onClick: () => go(index + 1) }, icon("next")),
       h("button", { className: "cp-pplay", title: ended ? text.replay : playing ? text.pause : text.play, "aria-label": ended ? text.replay : playing ? text.pause : text.play, onClick: toggle },
         icon(ended ? "replay" : playing ? "pause" : "play")),
-      voice ? h("button", {
+      bridge || voice ? h("button", {
         className: sound ? "cp-pbtn" : "cp-pbtn off", title: sound ? text.mute : text.unmute, "aria-label": sound ? text.mute : text.unmute, "aria-pressed": sound,
         onClick: () => { saveSound(!sound); setSound(!sound); },
       }, icon(sound ? "sound" : "mute")) : null,

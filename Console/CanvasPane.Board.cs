@@ -147,6 +147,26 @@ sealed partial class CanvasPane
             case "shot" when Str("id") is { } shot:
                 AnswerShot(shot, Str("png"));
                 break;
+            case "ask-mic" when key == FullKey:
+                Listen();
+                break;
+            case "say":
+                Say(key, Str("id"), Str("text"));
+                break;
+            case "say-stop":
+                StopSaying();
+                break;
+            case "ask-undo" when key == FullKey:
+                UndoAgent(key, SessionOf(Str("id"))?.Name, null);
+                break;
+            case "ai-undo":
+                UndoAgent(key, null, null);
+                break;
+            case "undo-confirm" when _undoPending is { } pending && pending.Key == key:
+                _undoPending = null;
+                if (m.TryGetProperty("all", out var all) && all.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    UndoAgent(key, pending.Author, all.ValueKind == JsonValueKind.True, pending.Since);
+                break;
             case "editing":
                 if (m.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True) _boardDrawing.Add(key);
                 else _boardDrawing.Remove(key);

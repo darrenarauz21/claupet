@@ -207,6 +207,44 @@ public sealed class CanvasBoardSceneTests : IDisposable
     }
 
     [Fact]
+    public void DeshacerLoDeLaIANoPisaLoQueLaPersonaTocoDespuesSinConfirmar()
+    {
+        var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
+        // La persona dibuja lo suyo; el agente dibuja dos piezas y le mueve la suya; después, la persona mueve una del agente.
+        _store.UpdateBoard(doc.Id, null, c => CanvasBoardScene.Draw(c, [new("rectangle", Id: "mio", X: 0, Y: 0)], CanvasJson.User).Content, CanvasJson.User);
+        using (var draw = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","elements":[{"type":"rectangle","id":"uno","text":"Uno"},{"type":"rectangle","id":"dos"}]}"""))
+            BoardTools.Run("board_draw", draw.RootElement, _store, "Claude Code", null);
+        using (var move = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","changes":[{"id":"mio","x":500}]}"""))
+            BoardTools.Run("board_edit", move.RootElement, _store, "Claude Code", null);
+        _store.UpdateBoard(doc.Id, null, c => CanvasBoardScene.Edit(c, [new("dos", Y: 900)], CanvasJson.User).Content, CanvasJson.User);
+
+        var work = _store.LastAgentWork(doc.Id, "s1", null);
+        Assert.NotNull(work);
+        Assert.Equal("Claude Code", work.Value.Author);
+        Assert.Equal(2, work.Value.Steps.Count); // dibujar y mover: un solo pedido
+        var current = _store.Load(doc.Id)!.Sections[0].Content;
+        var (_, undone, conflicts) = CanvasBoardScene.Undo(current, work.Value.Steps, force: false);
+        Assert.Equal(["mio", "uno"], undone.Order()); // la etiqueta de «uno» va con su forma
+        Assert.Equal(["dos"], conflicts);
+
+        // Sin confirmar: lo que la persona tocó después queda.
+        _store.UpdateBoard(doc.Id, null, c => CanvasBoardScene.Undo(c, work.Value.Steps, force: false).Content, CanvasJson.User);
+        var safe = _store.Load(doc.Id)!.Sections[0].Content;
+        Assert.True(Element(safe, "uno")["isDeleted"]!.GetValue<bool>());
+        Assert.Equal(0, Element(safe, "mio")["x"]!.GetValue<double>()); // volvió a su lugar
+        Assert.False(Element(safe, "dos")["isDeleted"]?.GetValue<bool>() ?? false);
+        // Lo deshecho gana al unir con lo que la página tenía (sube de versión).
+        Assert.True(Element(safe, "mio")["version"]!.GetValue<long>() > Element(current, "mio")["version"]!.GetValue<long>());
+
+        // Confirmado: también lo que se tocó después.
+        _store.UpdateBoard(doc.Id, null, c => CanvasBoardScene.Undo(c, work.Value.Steps, force: true).Content, CanvasJson.User);
+        Assert.True(Element(_store.Load(doc.Id)!.Sections[0].Content, "dos")["isDeleted"]!.GetValue<bool>());
+        // Sin nada de un agente, no hay qué deshacer; y lo pedido después de su trabajo, tampoco.
+        Assert.Null(_store.LastAgentWork(doc.Id, "s1", "Codex"));
+        Assert.Null(_store.LastAgentWork(doc.Id, "s1", "Claude Code", DateTimeOffset.UtcNow.AddMinutes(1)));
+    }
+
+    [Fact]
     public void SinConsoleAbiertaLaCapturaNoEspera()
     {
         var doc = _store.Create("Pizarra", CanvasJson.User, type: CanvasTypes.Board);

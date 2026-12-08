@@ -442,6 +442,64 @@ static class CanvasBoardScene
         return text2;
     }
 
+    // ── Deshacer lo de un agente ─────────────────────────────────────────────────────────
+
+    static Dictionary<string, JsonObject> ById(JsonObject scene) =>
+        Elements(scene).OfType<JsonObject>().Where(e => IdOf(e) is not null).GroupBy(e => IdOf(e)!).ToDictionary(g => g.Key, g => g.Last());
+
+    static bool SameVersion(JsonObject a, JsonObject b) => Num(a, "version") == Num(b, "version") && Num(a, "versionNonce") == Num(b, "versionNonce");
+
+    static bool Label(JsonObject e) => e["containerId"] is JsonValue v && v.TryGetValue<string>(out var c) && c.Length > 0;
+
+    /// <summary>
+    /// Deshace lo que hizo un agente en sus versiones (steps: la pizarra antes y después de cada una, de la más vieja a la
+    /// más nueva). Cada elemento que cambió vuelve a como estaba antes de que lo tocara, o se borra si lo creó él. Si otro
+    /// (la persona u otro agente) lo cambió después, va en Conflicts y solo se deshace con force. Undone y Conflicts no
+    /// cuentan las etiquetas (van con su forma). Lo deshecho sube de versión: al unir, gana sobre lo de antes.
+    /// </summary>
+    public static (string Content, IReadOnlyList<string> Undone, IReadOnlyList<string> Conflicts) Undo(
+        string current, IReadOnlyList<(string Before, string After)> steps, bool force)
+    {
+        var first = new Dictionary<string, JsonObject?>(); // cómo estaba antes de que el agente lo tocara (null: lo creó él)
+        var last = new Dictionary<string, JsonObject>();   // cómo lo dejó
+        foreach (var (before, after) in steps)
+        {
+            var was = ById(Parse(before));
+            foreach (var (id, e) in ById(Parse(after)))
+            {
+                was.TryGetValue(id, out var old);
+                if (old is not null && SameVersion(old, e)) continue;
+                if (!first.ContainsKey(id)) first[id] = old;
+                last[id] = e;
+            }
+        }
+        var scene = Parse(current);
+        var elements = Elements(scene);
+        var undone = new List<string>();
+        var conflicts = new List<string>();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        for (var i = 0; i < elements.Count; i++)
+        {
+            if (elements[i] is not JsonObject cur || IdOf(cur) is not { } id || !last.TryGetValue(id, out var left)) continue;
+            var target = first[id];
+            // Ya está como antes (se deshizo, o lo borró otro y él lo había creado).
+            if (target is null ? Deleted(cur) : SameVersion(cur, target)) continue;
+            if (!SameVersion(cur, left))
+            {
+                if (!Label(cur)) conflicts.Add(id);
+                if (!force) continue;
+            }
+            var back = (JsonObject)(target ?? cur).DeepClone();
+            if (target is null) back["isDeleted"] = true;
+            back["version"] = Num(cur, "version") + 1;
+            back["versionNonce"] = Random.Shared.Next(1, int.MaxValue);
+            back["updated"] = now;
+            elements[i] = back;
+            if (!Label(cur)) undone.Add(id);
+        }
+        return (scene.ToJsonString(Compact), undone, conflicts);
+    }
+
     // ── Explicar por pasos ───────────────────────────────────────────────────────────────
 
     /// <summary>Dónde va la explicación dentro de la escena: Excalidraw no la conoce y la página no la devuelve (Merge la conserva).</summary>

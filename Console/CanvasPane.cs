@@ -400,6 +400,7 @@ sealed partial class CanvasPane : Grid
         _askTimer.Stop();
         WatchAsk([]);
         StopShots();
+        StopSaying();
         ClosePopover();
     }
 

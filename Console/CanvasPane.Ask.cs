@@ -518,6 +518,8 @@ sealed partial class CanvasPane
                 : CanvasDesk.Prompt(doc, screen, _picked?.Element, _picked?.Path,
                     (others.Count > 0 ? L.T("(Trabajan a la vez en esta mesa: {0}. Repártanse las pantallas y no rehagan lo de otro.)", string.Join(", ", others)) + "\n" : "") + text));
             _askDismissed.Remove(session.Agent);
+            // Deshacer lo suyo cubre desde aquí (con un margen: el reloj es el mismo, el servidor MCP es otro proceso).
+            _askedAt[session.Agent] = DateTimeOffset.UtcNow.AddSeconds(-2);
         }
         if (screen is not null)
         {

@@ -26,7 +26,7 @@ import "@excalidraw/excalidraw/index.css";
 import "./claupet.css";
 import { AskLayer, askAbout, askMessage, askNow, onScroll } from "./ask.js";
 import { Rail, SelectionBar, selectionBox } from "./rail.js";
-import { Player, presentScroll, readSteps } from "./present.js";
+import { Player, presentScroll, readSteps, said } from "./present.js";
 
 const cfg = (() => {
   try { return JSON.parse(document.getElementById("cfg")?.textContent ?? "{}"); } catch { return {}; }
@@ -57,6 +57,12 @@ const text = spanish
     placeTip: "Va con el pedido: dónde quiere que dibuje", remove: "Quitar",
     pointTip: "Señalar dónde (clic: un punto; arrastrar: una zona)", pointHint: "Haga clic en un punto o arrastre una zona · Esc para cancelar",
     send: "Enviar · Enter",
+    mic: "Hablar", micStop: "Terminar", listening: "Escuchando…",
+    undo: "Deshacer", undoTip: "Deshacer lo que hizo en este pedido", undoMenu: "Deshacer lo último de la IA", theAi: "la IA",
+    undone: (by, n) => `Se deshizo lo último de ${by}: ${n === 1 ? "1 elemento" : `${n} elementos`}.`,
+    nothingToUndo: "No hay nada de la IA para deshacer aquí.",
+    undoConflict: (by, n, c) => `${by} cambió ${n === 1 ? "1 elemento" : `${n} elementos`} y ${c === 1 ? "uno se volvió" : `${c} se volvieron`} a tocar después. ¿Qué se deshace?`,
+    undoSafe: "Solo lo demás", undoAll: "Todo", cancel: "Cancelar",
   }
   : {
     board: "Whiteboard", open: "Open", openTip: "Full screen", done: "Done", empty: "Empty whiteboard", start: "Double-click to start",
@@ -79,6 +85,12 @@ const text = spanish
     placeTip: "Goes with the request: where you want it drawn", remove: "Remove",
     pointTip: "Point where (click: a point; drag: a zone)", pointHint: "Click a point or drag a zone · Esc to cancel",
     send: "Send · Enter",
+    mic: "Speak", micStop: "Finish", listening: "Listening…",
+    undo: "Undo", undoTip: "Undo what it did for this request", undoMenu: "Undo the AI's last change", theAi: "the AI",
+    undone: (by, n) => `Undid ${by}'s last change: ${n === 1 ? "1 element" : `${n} elements`}.`,
+    nothingToUndo: "Nothing from the AI to undo here.",
+    undoConflict: (by, n, c) => `${by} changed ${n === 1 ? "1 element" : `${n} elements`} and ${c === 1 ? "one was" : `${c} were`} changed again afterwards. What should be undone?`,
+    undoSafe: "Only the rest", undoAll: "All of it", cancel: "Cancel",
   };
 document.body.classList.add(full ? "full" : "inline");
 
@@ -500,6 +512,47 @@ function Chrome({ railed }) {
     full ? h(AskLayer, { text, post, view: viewState, selection: state.count }) : null);
 }
 
+// ── Avisos: lo que pasó al deshacer lo de la IA (y la pregunta, si alguien tocó algo después) ──────────────
+
+let showToast = () => {};
+
+function Toast() {
+  const [toast, setToast] = React.useState(null);
+  const timer = React.useRef(0);
+  showToast = (next) => {
+    clearTimeout(timer.current);
+    setToast(next);
+    // Lo que pregunta espera la respuesta; lo demás se va solo.
+    if (next && !next.actions) timer.current = setTimeout(() => setToast(null), 4500);
+  };
+  if (!toast) return null;
+  return h("div", { className: "cp-toast", role: toast.actions ? "alertdialog" : "status" },
+    h("span", null, toast.text),
+    toast.actions
+      ? h("div", { className: "cp-toast-actions" }, toast.actions.map((a, i) => h("button", {
+        key: i, className: a.accent ? "accent" : "", disabled: a.disabled, onClick: () => { setToast(null); a.run(); },
+      }, a.label)))
+      : null);
+}
+
+/** Lo que responde la Console al deshacer: {t:"undo", state: done|none|confirm, by, count, conflicts}. */
+function onUndo(m) {
+  const by = typeof m.by === "string" && m.by ? m.by : text.theAi;
+  const count = Number(m.count) || 0;
+  const conflicts = Number(m.conflicts) || 0;
+  if (m.state === "done") showToast({ text: text.undone(by, count) });
+  else if (m.state === "confirm") {
+    showToast({
+      text: text.undoConflict(by, count, conflicts),
+      actions: [
+        { label: text.undoSafe, disabled: count <= conflicts, run: () => post({ t: "undo-confirm", all: false }) },
+        { label: text.undoAll, accent: true, run: () => post({ t: "undo-confirm", all: true }) },
+        { label: text.cancel, run: () => post({ t: "undo-confirm", cancel: true }) },
+      ],
+    });
+  } else showToast({ text: text.nothingToUndo });
+}
+
 let setTitleState = () => {};
 
 const play = "M7,4.5 L19,12 L7,19.5 Z";
@@ -568,6 +621,7 @@ function App() {
     h(
       MainMenu,
       null,
+      h(MainMenu.Item, { onSelect: () => post({ t: "ai-undo" }) }, text.undoMenu),
       h(MainMenu.DefaultItems.ClearCanvas),
       h(MainMenu.DefaultItems.ChangeCanvasBackground),
       h(MainMenu.DefaultItems.Help),
@@ -589,8 +643,9 @@ function App() {
       : null,
     viewing && from === null && !isEmpty && editable && !full ? h("div", { className: "cp-hint" }, text.hint) : null,
     full ? explain("cp-explain") : null,
+    h(Toast),
     from !== null && info && board.api
-      ? h(Player, { api: board.api, steps: info.list, start: from, lang: spanish ? "es" : "en", text, onExit: () => setPresentingState(null) })
+      ? h(Player, { api: board.api, steps: info.list, start: from, lang: spanish ? "es" : "en", text, post, onExit: () => setPresentingState(null) })
       : null,
   );
   if (full) return area;
@@ -630,6 +685,8 @@ webview?.addEventListener("message", (e) => {
   if (askMessage(message)) return;
   if (message.t === "scene") board.ready.then(() => load(message));
   else if (message.t === "shot" && typeof message.id === "string") board.ready.then(() => shot(message));
+  else if (message.t === "said" && typeof message.id === "string") said(message);
+  else if (message.t === "undo") onUndo(message);
   // Un clic en el resto de Canvas: se guarda y se vuelve a ver (a pantalla completa, solo se guarda).
   else if (message.t === "done") { if (full) save(); else setEditingState(false); }
   else if (message.t === "flush") save();

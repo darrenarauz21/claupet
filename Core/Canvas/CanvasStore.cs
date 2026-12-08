@@ -151,6 +151,36 @@ sealed class CanvasStore(string root)
         return applied;
     });
 
+    /// <summary>
+    /// Lo último que hizo un agente en una pizarra, para deshacerlo: quién (author, o el último agente que la cambió) y sus
+    /// versiones, cada una con la pizarra de antes y de después. Con since (cuándo se le pidió), las suyas desde entonces;
+    /// sin él, las seguidas hasta una pausa de más de 5 minutos. Null si no hay nada de un agente.
+    /// </summary>
+    public (string Author, IReadOnlyList<(string Before, string After)> Steps)? LastAgentWork(string id, string sectionId, string? author, DateTimeOffset? since = null)
+    {
+        if (Load(id) is not { } doc) return null;
+        var changes = doc.Changes.Where(c => c.Sections.Contains(sectionId)).OrderByDescending(c => c.Version).ToList();
+        if (changes.FirstOrDefault(c => c.Author is { } a && a != CanvasJson.User && (author is null || a == author)) is not { } latest) return null;
+        var who = latest.Author!;
+        var group = new List<CanvasChange>();
+        foreach (var change in changes.SkipWhile(c => c != latest))
+        {
+            if (change.Author != who) continue; // la persona u otro agente trabajaban a la vez
+            if (since is { } asked ? change.Time < asked : group.Count > 0 && group[^1].Time - change.Time > TimeSpan.FromMinutes(5)) break;
+            group.Add(change);
+            if (group.Count == 50) break;
+        }
+        var steps = new List<(string Before, string After)>();
+        foreach (var change in group.OrderBy(c => c.Version))
+        {
+            // Sin su versión en el historial no se sabe qué hizo: se salta.
+            if (LoadVersion(id, change.Version)?.Section(sectionId)?.Content is not { } after) continue;
+            var before = change.Version > 1 ? LoadVersion(id, change.Version - 1)?.Section(sectionId)?.Content ?? CanvasBoard.Empty : CanvasBoard.Empty;
+            steps.Add((before, after));
+        }
+        return steps.Count == 0 ? null : (who, steps);
+    }
+
     /// <summary>Los pedidos de captura de una pizarra: un agente los deja, la Console que la tiene abierta responde con su PNG.</summary>
     public string CapturesPath => Path.Combine(Root, "capturas");
 

@@ -2,15 +2,17 @@
 // sus bordes y su sombra), y «Señalar»: un clic marca un punto y arrastrar, una zona, donde la IA tiene que dibujar.
 //
 // La Console manda {t:"ask", visible, sessions, chosen, all, placeholder} con a quién se le pide y qué hace cada sesión
-// (sessions: {id, name, initial, color, status: busy|waiting|done, step, reply}); la página responde {t:"ask-send",
-// text, place}, {t:"ask-toggle", id}, {t:"ask-new"}, {t:"ask-reveal", id}, {t:"ask-stop", id}, {t:"ask-dismiss", id} y
-// {t:"place", x, y, width, height} (o {t:"place", clear: true}).
+// (sessions: {id, name, initial, color, status: busy|waiting|done, step, reply}) y {t:"mic", state, text, note} con cómo
+// va el micrófono (state: 0 apagado, 1 escuchando, 2 lo que va entendiendo, 3 pasando a texto, 4 lo oído); la página
+// responde {t:"ask-send", text, place}, {t:"ask-toggle", id}, {t:"ask-new"}, {t:"ask-reveal", id}, {t:"ask-stop", id},
+// {t:"ask-dismiss", id}, {t:"ask-undo", id}, {t:"ask-mic"} y {t:"place", x, y, width, height} (o {t:"place", clear: true}).
 import React from "react";
 
 const h = React.createElement;
 
 let setAskState = () => {};
 let setPlaceState = () => {};
+let setMicState = () => {};
 let tick = () => {};
 let focusInput = () => {};
 let sendText = () => {};
@@ -23,6 +25,7 @@ export function askMessage(message) {
   switch (message.t) {
     case "ask": setAskState(message); return true;
     case "ask-focus": focusInput(); return true;
+    case "mic": setMicState(message); return true;
     case "place": if (message.clear) setPlaceState(null); return true;
     default: return false;
   }
@@ -40,6 +43,8 @@ const icons = {
   plus: "M12,5 V19 M5,12 H19",
   warn: "M12,4 L21,19.5 H3 Z M12,10 V14 M12,17 H12.01",
   pin: "M12,21 C12,21 5,14.5 5,9.5 A7,7 0 0 1 19,9.5 C19,14.5 12,21 12,21 Z M12,7.5 A2,2 0 1 0 12,11.5 A2,2 0 1 0 12,7.5 Z",
+  mic: "M12,3.5 A3,3 0 0 1 15,6.5 V11.5 A3,3 0 0 1 9,11.5 V6.5 A3,3 0 0 1 12,3.5 Z M5.5,11 A6.5,6.5 0 0 0 18.5,11 M12,17.5 V20.5",
+  undo: "M9,6.5 L4.5,11 L9,15.5 M4.5,11 H14.5 A5,5 0 0 1 14.5,21 H11",
   select: "M4,8 V5 A1,1 0 0 1 5,4 H8 M16,4 H19 A1,1 0 0 1 20,5 V8 M20,16 V19 A1,1 0 0 1 19,20 H16 M8,20 H5 A1,1 0 0 1 4,19 V16",
 };
 const icon = (name) => h("svg", { viewBox: "0 0 24 24", "aria-hidden": true }, h("path", { d: icons[name] }));
@@ -56,6 +61,7 @@ function Status({ s, text, post }) {
   if (s.status === "done")
     return h("div", { className: "cp-reply-card" },
       h("div", { className: "cp-reply-head" }, h(Avatar, { s }), h("b", null, s.name),
+        h("button", { className: "cp-undo", title: text.undoTip, onClick: () => post({ t: "ask-undo", id: s.id }) }, icon("undo"), text.undo),
         h("button", { className: "cp-icon small", title: text.close, "aria-label": text.close, onClick: () => post({ t: "ask-dismiss", id: s.id }) }, icon("close"))),
       h("div", { className: "cp-reply" }, s.reply));
   if (s.status === "waiting")
@@ -105,10 +111,26 @@ export function AskLayer({ text, post, view, selection }) {
   const [menu, setMenu] = React.useState(false);
   const [draft, setDraft] = React.useState("");
   const [drag, setDrag] = React.useState(null);
+  // El micrófono: si escucha, lo que va entendiendo y un aviso (que se va solo al rato).
+  const [mic, setMic] = React.useState({ on: false, heard: "", note: "" });
   const input = React.useRef(null);
   const bar = React.useRef(null);
+  const noteTimer = React.useRef(0);
   setAskState = setAsk;
   setPlaceState = setPlace;
+  setMicState = (m) => {
+    clearTimeout(noteTimer.current);
+    if (m.state === 4 && typeof m.text === "string" && m.text.trim()) {
+      // Lo oído queda en la caja, para enviarlo con Enter (o cambiarlo antes).
+      setDraft((d) => (d.trim() ? `${d.trimEnd()} ${m.text.trim()}` : m.text.trim()));
+      setMic({ on: false, heard: "", note: "" });
+      setTimeout(() => input.current?.focus(), 0);
+      return;
+    }
+    const on = m.state >= 1 && m.state <= 3;
+    setMic((was) => ({ on, heard: m.state === 2 ? (m.text ?? "") : on ? was.heard : "", note: m.note ?? (on ? was.note : "") }));
+    if (!on && m.note) noteTimer.current = setTimeout(() => setMic((was) => (was.on ? was : { ...was, note: "" })), 6000);
+  };
   tick = () => setTick((n) => n + 1);
   focusInput = () => input.current?.focus();
 
@@ -198,6 +220,9 @@ export function AskLayer({ text, post, view, selection }) {
       replies.map((s) => h(Status, { key: s.id, s, text, post })),
       working.length > 0 ? h("div", { className: "cp-statuses" }, working.map((s) => h(Status, { key: s.id, s, text, post }))) : null,
       menu ? h(Menu, { all: ask.all ?? [], text, post, close: () => setMenu(false) }) : null,
+      mic.on || mic.note
+        ? h("div", { className: mic.on ? "cp-note on" : "cp-note", role: "status" }, mic.heard ? `«${mic.heard}»` : mic.note)
+        : null,
       h("div", { className: "cp-composer" },
         h("button", { className: "cp-who", "aria-expanded": menu, "aria-haspopup": "menu", title: text.whoTip, onClick: () => setMenu(!menu) },
           chosen.length <= 1
@@ -209,7 +234,7 @@ export function AskLayer({ text, post, view, selection }) {
           icon("pin"), place.width > 0 || place.height > 0 ? text.zone : text.point,
           h("button", { className: "cp-tag-x", title: text.remove, "aria-label": text.remove, onClick: () => { setPlace(null); post({ t: "place", clear: true }); } }, icon("close"))) : null,
         h("textarea", {
-          ref: input, rows: 1, value: draft, placeholder: ask.placeholder ?? "",
+          ref: input, rows: 1, value: draft, placeholder: mic.on ? text.listening : ask.placeholder ?? "",
           onChange: (e) => setDraft(e.target.value),
           onKeyDown: (e) => {
             e.stopPropagation(); // las teclas de la barra no son atajos de Excalidraw
@@ -219,6 +244,8 @@ export function AskLayer({ text, post, view, selection }) {
         }),
         h("button", { className: pointing ? "cp-icon on" : "cp-icon", "aria-pressed": pointing, title: text.pointTip, "aria-label": text.pointTip,
           onClick: () => setPointing(!pointing) }, icon("pin")),
+        h("button", { className: mic.on ? "cp-icon cp-mic on" : "cp-icon cp-mic", "aria-pressed": mic.on, title: mic.on ? text.micStop : text.mic,
+          "aria-label": mic.on ? text.micStop : text.mic, onClick: () => post({ t: "ask-mic" }) }, icon("mic")),
         h("button", { className: "cp-send", title: text.send, "aria-label": text.send, disabled: !draft.trim(), onClick: () => { if (send(draft)) setDraft(""); } }, icon("send")))));
   }
   return h(React.Fragment, null, layers);
