@@ -35,6 +35,8 @@ sealed record ConsoleMessage
     /// <summary>Con «estado»: la versión de la bandeja (con su commit) y su ejecutable, para que la Console note que se actualizó.</summary>
     public string? AppVersion { get; init; }
     public string? AppPath { get; init; }
+    /// <summary>Con «estado»: la cápsula de la versión nueva en la barra de arriba; null, ninguna (o se cerró en esta sesión de Claupet).</summary>
+    public UpdateBanner? Update { get; init; }
 }
 
 /// <summary>
@@ -46,6 +48,12 @@ static class ConsoleLink
     public const string State = "estado", Options = "opciones", Show = "mostrar", Action = "accion", Pick = "elegir";
     public const string Chats = "chats", Chat = "chat", ChatOpen = "chat-abrir", ChatNew = "chat-nuevo", ChatSend = "chat-enviar",
         ChatStop = "chat-parar", ChatDelete = "chat-borrar", ChatClear = "chat-limpiar";
+
+    /// <summary>
+    /// Las acciones (Key de «accion») de la cápsula de la versión nueva: su botón hace lo de la fila de Ajustes › Sistema
+    /// (UpdateAct) y la ✕ la cierra hasta que Claupet se inicie de nuevo (UpdateClose).
+    /// </summary>
+    public const string UpdateAct = "update", UpdateClose = "update-close";
 
     /// <summary>
     /// La voz en el chat de la Console: ChatMic (Console → bandeja, Key: la conversación) empieza a escuchar o termina;

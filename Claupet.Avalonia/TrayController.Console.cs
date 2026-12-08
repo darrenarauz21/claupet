@@ -147,6 +147,11 @@ sealed partial class TrayController : IConsoleApp
     /// </summary>
     void IConsoleApp.Act(string key)
     {
+        if (key == ConsoleLink.UpdateClose)
+        {
+            CloseUpdateBanner();
+            return;
+        }
         if (key.StartsWith("grant:", StringComparison.Ordinal))
         {
             ToggleGrant(key["grant:".Length..]);

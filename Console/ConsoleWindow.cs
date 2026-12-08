@@ -430,6 +430,7 @@ sealed partial class ConsoleWindow : Window
                 rebuild |= _pages.Count == 0;
                 _trayPages = message.Pages ?? [];
                 _pages = _text.With(_trayPages);
+                ShowUpdate(message.Update, rebuild);
                 if (rebuild) Render(rebuild: true);
                 else (_stateGuard ??= new PressGuard(_aside, () => Render(false))).Run();
                 break;
@@ -1074,6 +1075,11 @@ sealed partial class ConsoleWindow : Window
         var title = Ui.Text("Claupet Console", 13.5, _ink.Text, FontWeight.SemiBold);
         Grid.SetColumn(title, 1);
         bar.Children.Add(title);
+        if (UpdatePill() is { } update) // la versión nueva, en el espacio libre junto a los botones de la ventana
+        {
+            Grid.SetColumn(update, 2);
+            bar.Children.Add(update);
+        }
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         buttons.Children.Add(Caption("M2,6 L10,6", L.T("Minimizar"), () => WindowState = WindowState.Minimized));
         buttons.Children.Add(Caption("M3,2 L9,2 Q10,2 10,3 L10,9 Q10,10 9,10 L3,10 Q2,10 2,9 L2,3 Q2,2 3,2 Z", L.T("Maximizar"), ToggleMaximized));
