@@ -35,6 +35,8 @@ sealed record ConsoleMessage
     /// <summary>Con «estado»: la versión de la bandeja (con su commit) y su ejecutable, para que la Console note que se actualizó.</summary>
     public string? AppVersion { get; init; }
     public string? AppPath { get; init; }
+    /// <summary>Con «estado»: la cápsula de la versión nueva en la barra de arriba; null, ninguna (o se cerró en esta sesión de Claupet).</summary>
+    public UpdateBanner? Update { get; init; }
 }
 
 /// <summary>
@@ -46,6 +48,12 @@ static class ConsoleLink
     public const string State = "estado", Options = "opciones", Show = "mostrar", Action = "accion", Pick = "elegir";
     public const string Chats = "chats", Chat = "chat", ChatOpen = "chat-abrir", ChatNew = "chat-nuevo", ChatSend = "chat-enviar",
         ChatStop = "chat-parar", ChatDelete = "chat-borrar", ChatClear = "chat-limpiar";
+
+    /// <summary>
+    /// Las acciones (Key de «accion») de la cápsula de la versión nueva: su botón hace lo de la fila de Ajustes › Sistema
+    /// (UpdateAct) y la ✕ la cierra hasta que Claupet se inicie de nuevo (UpdateClose).
+    /// </summary>
+    public const string UpdateAct = "update", UpdateClose = "update-close";
 
     /// <summary>
     /// La voz en el chat de la Console: ChatMic (Console → bandeja, Key: la conversación) empieza a escuchar o termina;
@@ -67,11 +75,22 @@ static class ConsoleLink
     /// <summary>La conversación de la isla y la nubecita, que la Console muestra arriba de las guardadas.</summary>
     public const string QuickChat = "rapida";
 
-    /// <summary>Ajustes › Consumo, para Show y --seccion: es de la Console (no una sección de la bandeja).</summary>
+    /// <summary>Ajustes › Consumo, para Show y --section: es de la Console (no una sección de la bandeja).</summary>
     public const string Usage = "consumo";
 
     /// <summary>Claupet.exe --console: Claupet Console, en su propio proceso.</summary>
     public const string Flag = "--console";
+
+    /// <summary>
+    /// --section=&lt;id&gt;: con qué sección de Ajustes se abre la Console. La de antes (--seccion=) también vale: una Console
+    /// de una versión anterior se reabre con ella al actualizarse, y la que arranca ya es la nueva.
+    /// </summary>
+    public const string SectionFlag = "--section=", LegacySectionFlag = "--seccion=";
+
+    /// <summary>La sección que piden los argumentos (con el nombre de ahora o el de antes); null si no piden ninguna.</summary>
+    public static string? SectionIn(IEnumerable<string> args) =>
+        args.FirstOrDefault(a => a.StartsWith(SectionFlag, StringComparison.Ordinal))?[SectionFlag.Length..]
+        ?? args.FirstOrDefault(a => a.StartsWith(LegacySectionFlag, StringComparison.Ordinal))?[LegacySectionFlag.Length..];
 
     /// <summary>El que toma la bandeja: tomado, Claupet ya está abierto (también la de WinForms de antes de la 2.4).</summary>
     public static readonly string TrayMutex = MutexName("Claupet");
@@ -85,7 +104,19 @@ static class ConsoleLink
     /// «Global\», con el nombre del usuario para que siga siendo uno por persona.
     /// </summary>
     static string MutexName(string name) =>
-        OperatingSystem.IsWindows() ? @"Local\" + name : @"Global\" + name + "." + Environment.UserName;
+        (OperatingSystem.IsWindows() ? @"Local\" + name : @"Global\" + name + "." + Environment.UserName) + Instance;
+
+    /// <summary>
+    /// --trial: una Console aparte para probar una compilación con Claupet abierto. Sus nombres de instancia llevan
+    /// «.prueba» (no despierta a la de siempre ni se conecta con su bandeja) y sus datos van a una carpeta temporal.
+    /// </summary>
+    public const string TrialFlag = "--trial";
+
+    // Se calcula al pedirlo: los nombres de arriba se inicializan antes que cualquier campo que vaya después.
+    public static bool Trial => Environment.GetCommandLineArgs().Contains(TrialFlag);
+
+    /// <summary>Lo que se agrega a los nombres de mutex y tuberías: nada, o «.prueba».</summary>
+    public static string Instance => Trial ? ".prueba" : "";
 
     /// <summary>Si la bandeja está abierta.</summary>
     public static bool TrayRunning()
@@ -96,7 +127,7 @@ static class ConsoleLink
     }
 
     /// <summary>Una tubería por usuario: con otra sesión abierta en el equipo, cada una tiene la suya.</summary>
-    public static string PipeName => "Claupet.Console." + Environment.UserName;
+    public static string PipeName => "Claupet.Console." + Environment.UserName + Instance;
 
     /// <summary>La versión de este ejecutable, con su commit («2.7.1+35814fe…»): dos compilaciones distintas no se confunden.</summary>
     public static string AppVersion { get; } =

@@ -178,7 +178,7 @@ static class Gfx
     static WindowIcon ToIcon(Bitmap bmp)
     {
         var stream = new MemoryStream();
-        bmp.Save(stream);
+        bmp.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         return new WindowIcon(stream);
     }

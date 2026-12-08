@@ -16,7 +16,6 @@ sealed partial class TerminalPane
 {
     const string ListIcon = "M9,6 H20 M9,12 H20 M9,18 H20 M4.5,6 H5 M4.5,12 H5 M4.5,18 H5";
     const string UnlinkIcon = "M15,7 H17 A5,5 0 0 1 17,17 H15 M9,17 H7 A5,5 0 0 1 7,7 H9";
-    const string GridIcon ="M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z";
 
     /// <summary>La página de Ajustes › Terminal que se muestra ahora (al cambiar algo, se rehace en su lugar).</summary>
     Border? _settingsPage;
@@ -52,7 +51,7 @@ sealed partial class TerminalPane
             HorizontalAlignment = icons ? HorizontalAlignment.Center : HorizontalAlignment.Right,
         };
         if (!icons && Projects().Count > 1)
-            panel.Children.Add(Small(Round(AllFolded ? UnfoldAllIcon : FoldAllIcon, AllFolded ? L.T("Desplegar todos los proyectos") : L.T("Plegar todos los proyectos"), FoldAll)));
+            panel.Children.Add(Small(Round(AllFolded ? Icons.UpDown : FoldAllIcon, AllFolded ? L.T("Desplegar todos los proyectos") : L.T("Plegar todos los proyectos"), FoldAll)));
         panel.Children.Add(Small(Round(icons ? ListIcon : PanelIcon, icons ? L.T("Lista con descripción") : L.T("Solo íconos"),
             () => ChangeLook(l => l.IconsOnly = !l.IconsOnly))));
         // Los ajustes de la Terminal están en Ajustes › Terminal, con los demás.
@@ -93,6 +92,7 @@ sealed partial class TerminalPane
             var fresh = new TerminalLook();
             (l.Font, l.Size, l.LineSpacing, l.Text, l.Background, l.Animate, l.IconsOnly, l.Palette, l.Cursor, l.Ligatures, l.DefaultShell, l.Transparency) =
                 (fresh.Font, fresh.Size, fresh.LineSpacing, fresh.Text, fresh.Background, fresh.Animate, fresh.IconsOnly, fresh.Palette, fresh.Cursor, fresh.Ligatures, fresh.DefaultShell, fresh.Transparency);
+            (l.HibernateIdle, l.HibernateMinutes, l.ContinueAfterLimit) = (fresh.HibernateIdle, fresh.HibernateMinutes, fresh.ContinueAfterLimit);
         }));
         Grid.SetColumn(reset, 1);
         head.Children.Add(reset);
@@ -114,6 +114,24 @@ sealed partial class TerminalPane
                         if (picked is not null) ChangeLook(l => l.DefaultShell = picked);
                     }))));
         panel.Children.Add(Section(L.T("Pestañas"), Card(tabs)));
+
+        // Sesiones: pausar las quietas (libera memoria) y seguir cuando se reinicia el límite de uso (TerminalPane.Idle.cs).
+        var sessions = new List<Control>
+        {
+            SettingRow(L.T("Pausar las sesiones quietas"), L.T("Cierra el agente de una pestaña sin uso y la retoma al volver"),
+                Switch(_look.HibernateIdle, on => ChangeLook(l => l.HibernateIdle = on))),
+            SettingRow(L.T("Pausar después de"), L.T("Sin trabajar, sin verse y sin que nadie le escriba"),
+                ValuePick(IdleLabel(_look.HibernateMinutes), anchor => DropList.Show(anchor, _ink,
+                    SessionHibernation.Choices.Select(m => new DropList.Entry(m.ToString(System.Globalization.CultureInfo.InvariantCulture), IdleLabel(m), m == _look.HibernateMinutes)).ToList(),
+                    picked =>
+                    {
+                        if (int.TryParse(picked, System.Globalization.CultureInfo.InvariantCulture, out var minutes))
+                            ChangeLook(l => l.HibernateMinutes = SessionHibernation.Clamp(minutes));
+                    }))),
+            SettingRow(L.T("Seguir al reiniciarse el límite"), L.T("Si un turno se cortó por el límite de uso, le pide que siga a esa hora"),
+                Switch(_look.ContinueAfterLimit, on => ChangeLook(l => l.ContinueAfterLimit = on))),
+        };
+        panel.Children.Add(Section(L.T("Sesiones"), Card(sessions)));
 
         // Apariencia
         var fonts = TerminalLook.InstalledFonts();
@@ -193,12 +211,8 @@ sealed partial class TerminalPane
             var row = rows[i];
             stack.Children.Add(i == 0 ? row : new Border { BorderBrush = _ink.Hairline, BorderThickness = new Thickness(0, 1, 0, 0), Child = row });
         }
-        return new Border
+        return new Card(_ink, 12)
         {
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
             ClipToBounds = true,
             Child = stack,
         };
@@ -241,7 +255,7 @@ sealed partial class TerminalPane
             if (on)
             {
                 button.Background = _ink.Raised;
-                button.BoxShadow = BoxShadows.Parse("0 1 2 0 #29000000");
+                button.BoxShadow = Ink.RaisedShadow;
             }
             row.Children.Add(button);
         }
@@ -386,7 +400,7 @@ sealed partial class TerminalPane
         var size = _look.Size;
         var lines = new StackPanel { Spacing = 2 };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var sign = Icon(CheckIcon, Added, 12, 2.2);
+        var sign = Ui.Icon(Icons.Check, Added, 12, 2.2);
         sign.Margin = new Thickness(0, 0, 10, 0);
         head.Children.Add(sign);
         var command = Ui.Text("git log --oneline -2", size, _ink.Text, FontWeight.SemiBold, Mono);

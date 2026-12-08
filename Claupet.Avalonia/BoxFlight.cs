@@ -19,7 +19,7 @@ sealed class BoxFlightWindow : Window
     public BoxFlightWindow(int unit, double scale)
     {
         _unit = unit / scale;
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;

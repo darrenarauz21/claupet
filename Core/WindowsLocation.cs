@@ -24,26 +24,12 @@ static class WindowsLocation
 
     public static async Task<(double Lat, double Lon)?> GetAsync(CancellationToken cancel)
     {
-        var start = new ProcessStartInfo("powershell.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", Script }) start.ArgumentList.Add(arg);
         try
         {
-            using var process = Process.Start(start);
-            if (process is null) return null;
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            using var kill = timeout.Token.Register(() =>
-            {
-                try { process.Kill(); } catch (InvalidOperationException) { }
-            });
-            var output = await process.StandardOutput.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
+            var result = await ProcessRun.RunAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", Script],
+                TimeSpan.FromSeconds(20), cancel);
+            if (result is not { TimedOut: false } done) return null;
+            var output = done.Output;
             var parts = output.Trim().Split(';');
             return parts.Length == 2
                 && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)

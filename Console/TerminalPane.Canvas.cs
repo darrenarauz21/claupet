@@ -7,8 +7,24 @@ sealed partial class TerminalPane
     internal bool WorkingIn(string folder) =>
         _tabs.Any(t => t.Shell is null && t.Agent.Transcript.Busy && global::Claupet.Account.SamePath(t.Agent.Options.Folder, folder));
 
+    /// <summary>
+    /// La pestaña de la sesión con esa clave de Canvas (CanvasAgentModel, la que lleva su servidor MCP): su título y si sigue
+    /// en su turno. Null si no es una pestaña de esta Console (un agente de afuera, o ya se cerró).
+    /// </summary>
+    internal (string Title, bool Busy)? CanvasSessionOf(string key) =>
+        _tabs.FirstOrDefault(t => t.Shell is null && t.Agent.Driver.CanvasKey == key) is { } tab ? (Title(tab), tab.Agent.Transcript.Busy) : null;
+
     /// <summary>Las carpetas vinculadas, para buscar en ellas los planes.</summary>
     internal IReadOnlyList<string> ProjectFolders() => Projects();
+
+    /// <summary>El proyecto de la pestaña elegida (el Navegador recuerda la última página de cada uno); null sin pestañas.</summary>
+    internal string? CurrentProject => _current?.ProjectFolder;
+
+    /// <summary>
+    /// Los ajustes de la Terminal, los mismos que ella guarda: el Navegador escribe ahí lo suyo (con otra copia, una pisaría
+    /// lo que guardó la otra).
+    /// </summary>
+    internal TerminalProjects ProjectSettings => _projects;
 
     /// <summary>
     /// Un pedido de la sección Proyectos: va a una sesión de esa misma carpeta (nunca a la de otro proyecto). Si no hay, se
@@ -16,8 +32,8 @@ sealed partial class TerminalPane
     /// </summary>
     internal bool AskInFolder(string text, string folder)
     {
-        var tab = _tabs.FirstOrDefault(t => t.Shell is null && t.Agent.Running && global::Claupet.Account.SamePath(t.Agent.Options.Folder, folder));
-        if (tab is not null)
+        var tab = _tabs.FirstOrDefault(t => Usable(t) && global::Claupet.Account.SamePath(t.Agent.Options.Folder, folder));
+        if (tab is not null && Ready(tab))
         {
             tab.Agent.Send(text);
             return true;
@@ -51,10 +67,10 @@ sealed partial class TerminalPane
     /// </summary>
     internal bool AskAgent(string text, string? folder)
     {
-        var agents = _tabs.Where(t => t.Shell is null && t.Agent.Running).ToList();
+        var agents = _tabs.Where(Usable).ToList();
         bool Here(Tab t) => folder is null || SameProject(t.Agent.Options.Folder, folder);
-        var tab = _current is { Shell: null } current && current.Agent.Running && Here(current) ? current : agents.FirstOrDefault(Here);
-        if (tab is not null)
+        var tab = _current is { Shell: null } current && Usable(current) && Here(current) ? current : agents.FirstOrDefault(Here);
+        if (tab is not null && Ready(tab))
         {
             tab.Agent.Send(text);
             return true;
@@ -68,6 +84,19 @@ sealed partial class TerminalPane
         _input.Text = text;
         _input.CaretIndex = text.Length;
         return false;
+    }
+
+    /// <summary>Una pestaña de agente que puede recibir un pedido: corre, o se pausó sola y se retoma (Wake) al mandárselo.</summary>
+    static bool Usable(Tab t) => t.Shell is null && (t.Agent.Running || t.Hibernated);
+
+    /// <summary>
+    /// La retoma si se pausó sola y dice si su agente quedó abierto. Si no abrió, el pedido no puede ir ahí: sigue por
+    /// el camino de abrir una pestaña nueva, para que no se pierda.
+    /// </summary>
+    bool Ready(Tab tab)
+    {
+        Wake(tab);
+        return tab.Agent.Running;
     }
 
     /// <summary>Si dos carpetas son del mismo proyecto (un worktree de sesión cuenta como el repositorio principal).</summary>

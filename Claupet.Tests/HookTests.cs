@@ -36,4 +36,30 @@ public sealed class HookTests
         var answers = doc.RootElement.GetProperty("hookSpecificOutput").GetProperty("decision").GetProperty("updatedInput").GetProperty("answers");
         Assert.Equal("A · Borrar ya", answers.GetProperty("¿Qué hago con el menú del ícono?").GetString());
     }
+
+    [Fact]
+    public void LaLineaDelEventoEsLaMismaQueConElSerializador()
+    {
+        const string notification = """
+            { "hook_event_name": "Notification", "notification_type": "permission_prompt", "session_id": "s1",
+              "cwd": "C:\\repo\\menú", "message": "Claude necesita su permiso para usar \"Bash\" <ahora> & ya" }
+            """;
+        var at = new DateTimeOffset(2026, 12, 8, 13, 5, 0, TimeSpan.FromHours(-5));
+        using var doc = System.Text.Json.JsonDocument.Parse(notification);
+        var r = doc.RootElement;
+        // La de antes: JsonSerializer con un diccionario (los que faltan, como null).
+        var before = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string?>
+        {
+            ["at"] = at.ToString("O"),
+            ["event"] = Json.Str(r, "hook_event_name"),
+            ["notification_type"] = Json.Str(r, "notification_type"),
+            ["message"] = Json.Str(r, "message"),
+            ["session_id"] = Json.Str(r, "session_id"),
+            ["cwd"] = Json.Str(r, "cwd"),
+        }) + "\n";
+        Assert.Equal(before, Encoding.UTF8.GetString(NoticeDetector.EventLine(r, at)));
+
+        using var empty = System.Text.Json.JsonDocument.Parse("{}");
+        Assert.Contains("\"event\":null", Encoding.UTF8.GetString(NoticeDetector.EventLine(empty.RootElement, at)));
+    }
 }

@@ -20,7 +20,6 @@ static class DropList
     /// <summary>Una fila. Action: hace algo en vez de elegir (va separada, abajo); Danger: en rojo.</summary>
     public sealed record Entry(string Id, string Label, bool Selected = false, bool Action = false, bool Danger = false);
 
-    const string CheckIcon = "M5,12.5 L10,17.5 L19,7";
 
     /// <summary>Muestra la lista bajo anchor. reply: el id elegido, o null si se cerró sin elegir.</summary>
     public static void Show(Control anchor, Ink ink, IReadOnlyList<Entry> entries, Action<string?> reply)
@@ -62,7 +61,7 @@ static class DropList
             row.Children.Add(text);
             if (entry.Selected)
             {
-                var check = Icon(CheckIcon, ink.Accent, 15);
+                var check = Ui.Icon(Icons.Check, ink.Accent, 15, 2.2);
                 check.Margin = new Thickness(14, 0, 0, 0);
                 Grid.SetColumn(check, 1);
                 row.Children.Add(check);
@@ -79,15 +78,11 @@ static class DropList
             items.Add(item);
         }
 
-        var card = new Border
+        var card = new Card(ink)
         {
             Child = new ScrollViewer { Content = list, MaxHeight = 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
-            Background = ink.Raised,
-            BorderBrush = ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
             Padding = new Thickness(5),
-            BoxShadow = BoxShadows.Parse(ink.Dark ? "0 12 32 0 #47000000" : "0 12 32 0 #24000000"),
+            BoxShadow = ink.MenuShadow,
             MinWidth = Math.Max(anchor.Bounds.Width, 200),
             MaxWidth = 380,
             Opacity = 0,
@@ -128,20 +123,4 @@ static class DropList
         Dispatcher.UIThread.Post(() => start.Focus(), DispatcherPriority.Loaded);
     }
 
-    static Viewbox Icon(string path, IBrush brush, double size) => new()
-    {
-        Width = size,
-        Height = size,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = 2.2,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
 }

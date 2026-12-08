@@ -67,7 +67,7 @@ sealed class MascotWindow : Window
         AllDesktops = allDesktops;
         _saved = saved;
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -119,9 +119,7 @@ sealed class MascotWindow : Window
 
     /// <summary>Las rutas de lo que se arrastra (solo archivos del equipo), como en la isla.</summary>
     static string[] FilesOf(DragEventArgs e) =>
-#pragma warning disable CS0618 // DataTransfer recién llega en 11.3 y todavía no la usa el resto de la app
-        e.Data.GetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
-#pragma warning restore CS0618
+        e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
 
     /// <summary>Lo que mide cada casilla en pixeles reales (para planear el lanzamiento de la caja).</summary>
     public int PixelUnit => UnitFor(RenderScaling);
@@ -138,8 +136,11 @@ sealed class MascotWindow : Window
     {
         if (!IsVisible) Show();
         if (!_dragging) Position = Fit(_saved ?? Position);
-        Topmost = false;
-        Topmost = true;
+        if (!WinStyles.RaiseTopmost(this)) // en Windows, sin quitarle el «encima» (WinStyles.RaiseTopmost)
+        {
+            Topmost = false;
+            Topmost = true;
+        }
         _view.InvalidateVisual();
     }
 

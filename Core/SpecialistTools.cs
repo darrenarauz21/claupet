@@ -12,7 +12,7 @@ namespace Claupet;
 /// </summary>
 static class SpecialistTools
 {
-    public static readonly string[] Names = ["especialistas", "pedir_a_especialista", "ver_corrida"];
+    public static readonly string[] Names = ["specialist_list", "specialist_ask", "specialist_status"];
 
     /// <summary>
     /// Lo que se espera dentro de una llamada antes de devolver el id de la corrida: por debajo del tope con que los agentes
@@ -22,9 +22,9 @@ static class SpecialistTools
 
     public const string Instructions =
         "\nSpecialists: the user keeps specialists (agents with their own role, instructions, model and tools). When a task " +
-        "matches a specialist's purpose, delegate it with pedir_a_especialista instead of doing it yourself, give it everything " +
-        "it needs in the task (it does not see this conversation) and use its result. Call especialistas to see who is available. " +
-        "Long tasks return a run id: check it later with ver_corrida.";
+        "matches a specialist's purpose, delegate it with specialist_ask instead of doing it yourself, give it everything " +
+        "it needs in the task (it does not see this conversation) and use its result. Call specialist_list to see who is available. " +
+        "Long tasks return a run id: check it later with specialist_status.";
 
     /// <summary>Las corridas de este proceso que siguen: se pueden consultar después de devolver su id.</summary>
     static readonly ConcurrentDictionary<string, Task<SpecialistRun>> Running = new();
@@ -34,23 +34,23 @@ static class SpecialistTools
 
     public static IEnumerable<JsonObjectTool> Tools() =>
     [
-        new("especialistas", "List the user's specialists you can delegate to: name, purpose (when to use it), agent and model.", []),
-        new("pedir_a_especialista",
+        new("specialist_list", "List the user's specialists you can delegate to: name, purpose (when to use it), agent and model.", []),
+        new("specialist_ask",
             "Delegate a task to one of the user's specialists and get its result. It works on its own, with its own agent, model, " +
             "instructions and tools, in the project folder (or its own worktree if it edits files); it does not see this " +
             "conversation, so include all the context it needs. Waits up to about 50 seconds; if it is still working, returns a run " +
-            "id to check with ver_corrida.",
-            [("especialista", "Name or id of the specialist (see especialistas).", true), ("tarea", "The task, with all the context it needs.", true)]),
-        new("ver_corrida", "Check a specialist's run (from pedir_a_especialista): its state, what it did and its result. Waits up to about 50 seconds for it to finish.",
+            "id to check with specialist_status.",
+            [("specialist", "Name or id of the specialist (see specialist_list).", true), ("task", "The task, with all the context it needs.", true)]),
+        new("specialist_status", "Check a specialist's run (from specialist_ask): its state, what it did and its result. Waits up to about 50 seconds for it to finish.",
             [("id", "Run id.", true)]),
     ];
 
     public static string Run(string tool, JsonElement args, Caller caller) => tool switch
     {
-        "especialistas" => List(caller),
-        "pedir_a_especialista" => Ask(Arg(args, "especialista") ?? throw new CanvasException("Missing especialista."),
-            Arg(args, "tarea") ?? throw new CanvasException("Missing tarea."), caller),
-        "ver_corrida" => Check(Arg(args, "id") ?? throw new CanvasException("Missing id.")),
+        "specialist_list" => List(caller),
+        "specialist_ask" => Ask(Arg(args, "specialist") ?? throw new CanvasException("Missing specialist."),
+            Arg(args, "task") ?? throw new CanvasException("Missing task."), caller),
+        "specialist_status" => Check(Arg(args, "id") ?? throw new CanvasException("Missing id.")),
         _ => throw new CanvasException($"Unknown tool: {tool}"),
     };
 
@@ -59,7 +59,7 @@ static class SpecialistTools
         var mine = Mine(caller);
         var all = Specialists.All().Where(s => s.Id != mine?.Specialist).ToList();
         if (all.Count == 0) return "The user has no specialists yet (they are created in Claupet Console › Specialists).";
-        var text = new StringBuilder("Specialists you can delegate to with pedir_a_especialista:\n");
+        var text = new StringBuilder("Specialists you can delegate to with specialist_ask:\n");
         foreach (var s in all)
         {
             text.Append($"- {s.Name} (id {s.Id}): {(s.Purpose.Length > 0 ? s.Purpose : "no purpose written")}");
@@ -71,7 +71,7 @@ static class SpecialistTools
 
     static string Ask(string who, string task, Caller caller)
     {
-        var specialist = Find(who) ?? throw new CanvasException($"No specialist «{who}». Call especialistas to see the list.");
+        var specialist = Find(who) ?? throw new CanvasException($"No specialist «{who}». Call specialist_list to see the list.");
         var mine = Mine(caller);
         if (mine?.Specialist == specialist.Id) throw new CanvasException("A specialist cannot delegate to itself.");
         var request = new SpecialistRequest(specialist, task, caller.Folder, caller.ConfigDir, caller.Session, (mine?.Depth ?? 0) + 1);
@@ -79,7 +79,7 @@ static class SpecialistTools
         var run = Task.Run(() => SpecialistRunner.RunAsync(request, r => started.TrySetResult(r.Id)));
         var id = started.Task.Wait(TimeSpan.FromSeconds(30)) ? started.Task.Result : null;
         if (id is not null) Running[id] = run;
-        if (!run.Wait(Wait)) return $"{specialist.Name} is still working. Run id: {id}. Call ver_corrida with this id to get the result.";
+        if (!run.Wait(Wait)) return $"{specialist.Name} is still working. Run id: {id}. Call specialist_status with this id to get the result.";
         if (id is not null) Running.TryRemove(id, out _);
         return Describe(run.Result);
     }
@@ -111,7 +111,7 @@ static class SpecialistTools
         text.Append($"{run.Name} {state} ({(int)took.TotalMinutes}m{took.Seconds:00}s). Run id: {run.Id}.");
         if (run.Steps.Count > 0) text.Append("\nWhat it did: ").Append(string.Join("; ", run.Steps.TakeLast(8)));
         if (run.Result is { Length: > 0 } result) text.Append(RunStates.Finished(run.State) ? "\n\nResult:\n" : "\n\n").Append(result);
-        else if (!RunStates.Finished(run.State)) text.Append("\nCall ver_corrida again later.");
+        else if (!RunStates.Finished(run.State)) text.Append("\nCall specialist_status again later.");
         return text.ToString();
     }
 
@@ -164,7 +164,7 @@ static class SpecialistTools
     /// <summary>
     /// La nota que acompaña un pedido con @especialista (la persona no la ve). Si la sesión lo tiene como subagente propio
     /// (Claude Code, --agents), que le pase la tarea a ese subagente: el trabajo queda en esta misma sesión. Si no, que se
-    /// la delegue con pedir_a_especialista (otro agente, aparte). En los dos casos, con el contexto de la conversación y
+    /// la delegue con specialist_ask (otro agente, aparte). En los dos casos, con el contexto de la conversación y
     /// contándole el resultado. Null si no menciona a nadie.
     /// </summary>
     public static string? Directive(IReadOnlyList<(Specialist Specialist, string Token)> mentions, IReadOnlyList<(string Name, Specialist Specialist)>? subagents = null)
@@ -185,7 +185,7 @@ static class SpecialistTools
             if (text.Length > 0) text.Append('\n');
             var who = string.Join(", ", away.Select(m => $"«{m.Specialist.Name}» (@{m.Token}, id {m.Specialist.Id})"));
             text.Append($"The user mentions the specialist{(away.Count > 1 ? "s" : "")} {who}. Delegate what they ask of " +
-                $"{(away.Count > 1 ? "each one" : "it")} with the tool pedir_a_especialista (claupet-canvas server), giving it all the context " +
+                $"{(away.Count > 1 ? "each one" : "it")} with the tool specialist_ask (claupet-canvas server), giving it all the context " +
                 "it needs from this conversation (it does not see it), and then tell the user the result.");
         }
         return Note(text.ToString());
@@ -209,12 +209,12 @@ static class SpecialistTools
 
     /// <summary>
     /// La nota del primer pedido de una sesión de Claude Code que recibió los especialistas como subagentes: que los use a
-    /// ellos (el trabajo queda en esta sesión) en vez de pedir_a_especialista. Null si no recibió ninguno.
+    /// ellos (el trabajo queda en esta sesión) en vez de specialist_ask. Null si no recibió ninguno.
     /// </summary>
     public static string? SubagentsNote(IReadOnlyList<(string Name, Specialist Specialist)> subagents) =>
         subagents.Count == 0 ? null
             : Note($"The user's specialists are also your own subagents in this session ({string.Join(", ", subagents.Select(s => $"\"{s.Name}\""))}). " +
-                "When a task matches one of them, use that subagent (the Agent tool) instead of pedir_a_especialista, so the work stays in this session.");
+                "When a task matches one of them, use that subagent (the Agent tool) instead of specialist_ask, so the work stays in this session.");
 
     static string? Note(string text) => text.Length == 0 ? null : $"\n\n<{Workspace.Tag}>\n{text}\n</{Workspace.Tag}>";
 

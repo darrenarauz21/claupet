@@ -11,7 +11,6 @@ using Avalonia.Threading;
 sealed partial class EditorPane
 {
     const string UpIcon = "M6,15 L12,9 L18,15";
-    const string DownIcon = "M6,9 L12,15 L18,9";
     const string ReplaceIcon = "M4,9 H16 L13,6 M20,15 H8 L11,18";
     const string ReplaceOneIcon = "M5,12 H15 M11,8 L15,12 L11,16 M19,6 V18";
     const string ReplaceAllIcon = "M4,8 H14 M10,4.5 L14,8 L10,11.5 M4,16 H14 M10,12.5 L14,16 L10,19.5 M19,4 V20";
@@ -63,13 +62,13 @@ sealed partial class EditorPane
         first.Children.Add(_regexToggle);
         first.Children.Add(_count);
         first.Children.Add(Small(UpIcon, L.T("Anterior · Mayús+F3"), () => FindNext(false)));
-        first.Children.Add(Small(DownIcon, L.T("Siguiente · F3"), () => FindNext(true)));
+        first.Children.Add(Small(Icons.Unfolded, L.T("Siguiente · F3"), () => FindNext(true)));
         first.Children.Add(Small(ReplaceIcon, L.T("Reemplazar · Ctrl+H"), () =>
         {
             _replaceRow.IsVisible = !_replaceRow.IsVisible;
             if (_replaceRow.IsVisible) _replaceBox.Focus();
         }));
-        first.Children.Add(Small(CloseIcon, L.T("Cerrar · Esc"), HideBars));
+        first.Children.Add(Small(Icons.Cross, L.T("Cerrar · Esc"), HideBars));
 
         var (replacePill, replaceBox) = Field(L.T("Reemplazar por"), 220);
         _replaceBox = replaceBox;
@@ -108,7 +107,7 @@ sealed partial class EditorPane
         };
         var goTo = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         goTo.Children.Add(goToPill);
-        goTo.Children.Add(Small(CloseIcon, L.T("Cerrar · Esc"), HideBars));
+        goTo.Children.Add(Small(Icons.Cross, L.T("Cerrar · Esc"), HideBars));
         _goToBar = Card(goTo, 999);
         _goToBar.HorizontalAlignment = HorizontalAlignment.Center;
         _goToBar.VerticalAlignment = VerticalAlignment.Top;
@@ -145,7 +144,7 @@ sealed partial class EditorPane
 
     void ShowFind(bool replace)
     {
-        if (_current is null) return;
+        if (_current is null or { Image: true }) return;
         _goToBar.IsVisible = false;
         // Lo seleccionado (si es una sola línea) es lo que se busca.
         var selected = _editor.SelectedText;
@@ -162,10 +161,10 @@ sealed partial class EditorPane
 
     void ShowGoTo()
     {
-        if (_current is not { } doc) return;
+        if (_current is not { Image: false } doc) return;
         _findBar.IsVisible = false;
         ClearMatches();
-        _goToBox.Watermark = L.T("Ir a la línea (1–{0})", doc.Document.LineCount);
+        _goToBox.PlaceholderText = L.T("Ir a la línea (1–{0})", doc.Document.LineCount);
         _goToBox.Text = "";
         _goToBar.IsVisible = true;
         Dispatcher.UIThread.Post(() => _goToBox.Focus(), DispatcherPriority.Loaded);

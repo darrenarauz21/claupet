@@ -36,6 +36,7 @@ agentes de código y shells en pestañas y muestra cada cosa en su bloque:
    |---|---|
    | **Proyecto** | Arriba: dónde se abre. Toque **Cambiar** para elegir otro: los proyectos vinculados, los recientes, **Buscar una carpeta…** o **Buscar un archivo del proyecto…** (se abre la raíz de su repositorio de git o, sin repositorio, su carpeta). |
    | **Abrir con** | Claude Code, otro agente instalado (Codex, Gemini CLI, Copilot CLI, OpenCode) o una de las terminales de su equipo. |
+   | **Worktree propio** | *(Con un agente o un especialista, en un repositorio de git)* La sesión empieza en su propia carpeta y su propia rama, sin tocar la del proyecto. **Desde** dice de qué rama sale: la última elegida en ese proyecto o, la primera vez, la principal; toque **Cambiar** para elegir otra (las locales y las de `origin`). Ver [Worktrees de sesión](#worktrees-de-sesión). |
    | **Con la cuenta** | *(Claude Code)* La cuenta de esta pestaña; el punto verde dice que tiene la sesión iniciada. |
    | **Modelo y esfuerzo** | *(Claude Code)* `haiku`, `sonnet`, `opus`, `fable` o «por defecto», con la versión a la que va cada uno, y el esfuerzo: bajo, medio, alto, muy alto o máximo. Si sale un modelo más nuevo que su alias (por ejemplo, Fable 5.2 mientras `fable` siga en la 5.1), aparece también. La lista la da Claude Code: Claupet la toma de cada sesión, así que un modelo nuevo aparece solo. Los modelos anteriores y `opusplan` se eligen dentro de la sesión. |
 
@@ -226,13 +227,61 @@ una sesión en su carpeta.
 - **Plegado:** cuántas pestañas tiene y un punto por cada una.
 - **Plegar todos los proyectos** / **Desplegar todos los proyectos**: el botón de arriba de la lista.
 - **El menú «⋯»** de cada proyecto: **Nueva terminal aquí** (la terminal por defecto), **Abrir un agente u
-  otra pestaña aquí…** (el menú de la pestaña nueva, en esa carpeta), **Abrir la carpeta** y **Desvincular**.
+  otra pestaña aquí…** (el menú de la pestaña nueva, en esa carpeta), **Abrir la carpeta**, **Preparación de
+  worktrees…** y **Limpiar worktrees…** (en un repositorio de git; ver [Worktrees de sesión](#worktrees-de-sesión)) y
+  **Desvincular**.
 
 > [!NOTE]
 > Desvincular solo quita el proyecto de la lista: no borra la carpeta. Si tenía sesiones abiertas, las
 > cierra.
 
-El borde de la lista se arrastra para ensancharla, y el botón de arriba la cambia a **Solo íconos**.
+### Worktrees de sesión
+
+Con **Worktree propio**, cada sesión trabaja en una carpeta hermana del proyecto («proyecto-sesion-fecha») con
+su rama («sesion/fecha»), que sale de la rama elegida en **Desde**, al día con `origin`. Así varias sesiones
+trabajan a la vez sin pisarse.
+
+- **Archivos locales.** git no trae lo que no está en el repositorio. Al crear el worktree, Claupet copia desde
+  la carpeta del proyecto, sin pisar nada ni seguir enlaces (symlinks o junctions):
+  - Lo que diga el archivo `.worktreeinclude` de la raíz: una ruta por línea (archivo o carpeta), relativa a la
+    raíz; las líneas con `#` son comentarios. Solo se copia lo que git ignora. No acepta comodines (`*`, `?`),
+    `!`, rutas absolutas ni `..`. Tope: 2 GB y 50 000 archivos por worktree; lo que no entra se avisa en la sesión.
+  - `.claude/settings.local.json`, si existe y git lo ignora.
+  - Los archivos marcados con `git update-index --skip-worktree` (valores locales sobre un archivo del
+    repositorio): se copia la versión local y quedan marcados igual en el worktree, así nunca salen como cambios
+    ni se suben en un commit.
+- **Preparación.** En **⋯ › Preparación de worktrees…** se escribe lo que corre en cada worktree nuevo antes de
+  abrir el agente (por ejemplo, instalar dependencias). Corre con la terminal por defecto y cada línea es un paso:
+  - En PowerShell (también Windows PowerShell 5.1) se corta en la primera línea que dé un error o cuyo programa
+    termine con un código distinto de 0. Cada paso va en una sola línea: un bloque de varias líneas (un `if` con
+    la llave en otra línea) no se admite.
+  - En bash y zsh corre con `set -e`: se corta en el primer comando que falle, salvo dentro de una tubería, donde
+    solo cuenta el último.
+
+  La pestaña se abre enseguida y el agente arranca al terminar; si falla, se ve la salida y se elige **Abrir el
+  agente igual** o **Cerrar la pestaña**. Lo que la preparación deje corriendo en segundo plano se detiene al
+  terminar, y todo se detiene si se cierra la pestaña o la Console. Se guarda en este equipo, no en el
+  repositorio, y tiene un tope de 10 minutos.
+- **Al cerrar la sesión,** si no dejó nada (sin cambios ni commits propios), se borran su carpeta y su rama.
+- **Limpiar worktrees.** **⋯ › Limpiar worktrees…** muestra primero qué se borra y qué se deja, con el porqué.
+  Solo se ofrecen los worktrees que creó Claupet, nunca el del proyecto, uno en la rama principal ni uno cuya rama
+  sea la base de otra. Se borran los que no tienen cambios ni archivos sin seguimiento, cuya rama ya está entera
+  en su rama de origen, sin una sesión trabajando ahí y sin archivos locales que se perderían: un archivo
+  ignorado por git que también está en la carpeta del proyecto o que pide `.worktreeinclude`, o uno con
+  skip-worktree, cuyo contenido cambió (las copias iguales no cuentan; las carpetas enteras ignoradas, como `bin`,
+  `obj` o `node_modules`, se pueden regenerar y tampoco). Justo antes de borrar cada uno se vuelve a revisar.
+  Nada se fuerza: si git no quiere borrar una carpeta o una rama, queda y se dice por qué.
+
+El borde de la lista se arrastra para ensancharla, y el botón de arriba la cambia a **Solo íconos**. Ahí:
+
+- Cada proyecto empieza con una ficha de sus iniciales en un color propio (siempre el mismo para esa carpeta); un clic
+  lo pliega o lo despliega. Plegado, la ficha lleva un punto si adentro hay una sesión que le necesita o que terminó.
+- Cada pestaña muestra las dos primeras letras de su pedido, con el sello chico de su agente. Una recién abierta muestra
+  la marca del agente; una terminal, `>_`; un especialista, su ícono y su color.
+- **Ámbar con «!»**: espera su respuesta (un permiso o una pregunta). **Un anillo que gira**: está trabajando. **Un
+  punto**: terminó y no la ha visto (se apaga al abrirla), o rojo si el último turno falló. **Atenuada**: está cerrada.
+- La abierta se marca con un fondo suave. Al pasar el cursor se ve su pedido, el proyecto y la rama, cómo
+  corre y su estado.
 
 ## El panel Ramas, Cambios y Procesos
 
@@ -254,13 +303,13 @@ El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a l
 
 ## Ajustes › Terminal
 
-Cómo se ven las sesiones. Se abre desde **Ajustes › Terminal** en la Console. Se guarda en este equipo y vale para todas las pestañas.
+Cómo se ven las sesiones y qué hacen cuando quedan quietas. Se abre desde **Ajustes › Terminal** en la Console. Se guarda en este equipo y vale para todas las pestañas.
 
 <p align="center">
   <img src="../../capturas/manual/terminal-ajustes.png" alt="Los ajustes de la Terminal con su vista previa" width="720">
 </p>
 
-En tres grupos:
+En cuatro grupos:
 
 **Pestañas**
 
@@ -268,6 +317,14 @@ En tres grupos:
 |---|---|
 | **Lista de pestañas** | Con descripción o Solo íconos (también con el botón de arriba de la lista). |
 | **Terminal por defecto** | La que abre **Nueva terminal aquí**, en el menú de cada proyecto. |
+
+**Sesiones**
+
+| Opción | Valores |
+|---|---|
+| **Pausar las sesiones quietas** | Encendida de entrada. Cierra el Claude Code de una pestaña que no se usa, para liberar memoria; al volver a ella se retoma solo, con su conversación y lo escrito en la caja. |
+| **Pausar después de** | De 1 minuto a 24 horas (de entrada, 30 minutos) sin trabajar, sin verse y sin que nadie le escriba. |
+| **Seguir al reiniciarse el límite** | Encendida de entrada. Si un turno se cortó por el límite de uso de la cuenta, a la hora del reinicio le pide al agente que siga. |
 
 **Apariencia** (arriba, una vista previa que cambia al elegir)
 
@@ -290,6 +347,8 @@ arriba, vuelve a los valores de entrada.
 
 - **Cerrar Claupet Console cierra todas las sesiones** de la Terminal: ningún agente queda corriendo. Si alguna pestaña sigue trabajando (también con tareas en segundo plano), primero pregunta; lo mismo al cerrar esa pestaña o desvincular su proyecto.
 - **Si una sesión termina**, una franja sobre la caja lo dice y ofrece retomarla (o abrirla de nuevo). Lo que haya escrito se conserva y no se envía solo.
+- **Una sesión quieta se pausa sola** (si está encendido en Ajustes › Terminal): solo las de Claude Code, cuando terminaron su turno, no se ven (otra pestaña, otra sección de la Console o la ventana minimizada) y no dejaron nada corriendo: un permiso o una pregunta sin responder, tareas en segundo plano, especialistas, mensajes de otras sesiones por entregar, tareas programadas (CronCreate, también las de `/loop`), un `ScheduleWakeup` en su último turno o un `Monitor` sin detener. Lo programado se reconoce por los pasos de la conversación: lo que se programó fuera de ella no se ve. En la lista se ve como quieta, no como cerrada. Se retoma al volver a verla, o sola si le llega un mensaje de otra sesión o un pedido de Proyectos.
+- **Si un turno se corta por el límite de uso**, una franja sobre la caja dice a qué hora se reinicia: a esa hora se le pide que siga («Continue where you left off.»). No pasa si le escribe antes, si toca **Cancelar** o si faltan 24 horas o más. Si a esa hora hay algo escrito sin enviar en su caja, no se le pide y la franja lo dice. Funciona con Claude Code y Codex, mientras la Console esté abierta.
 - Los otros agentes tienen que estar instalados y con la sesión iniciada.
 
 ---

@@ -7,10 +7,10 @@ Claupet-macos-x64.zip.
 
     python herramientas/empaquetar.py            los tres sistemas
     python herramientas/empaquetar.py linux mac  solo los indicados
-    python herramientas/empaquetar.py --clave <ruta/clave.pem>
+    python herramientas/empaquetar.py --key <ruta/clave.pem>
                                                  además, firma cada paquete (paquete.firma)
 
-Con --clave, junto a cada paquete queda su firma (<paquete>.firma), que se sube a la Release con él: la app
+Con --key (antes --clave, que sigue valiendo), junto a cada paquete queda su firma (<paquete>.firma), que se sube a la Release con él: la app
 la comprueba antes de instalar una versión nueva. Firma la misma app («Claupet --release-sign», ES256 como
 los paquetes de extensiones); la contraseña de la clave, si tiene, va en CLAUPET_KEY_PASSWORD. La clave
 privada nunca va en el repositorio: la app solo lleva la pública (Updates.ReleaseKey en Core/Updates.cs).
@@ -32,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "paquetes")
 WORK = os.path.join(OUT, "_trabajo")
 AVALONIA = os.path.join(ROOT, "Claupet.Avalonia", "Claupet.Avalonia.csproj")
-VERSION = "2.7.7"
+VERSION = "2.8.0"
 
 # ── Íconos: el de Claupet, el mismo de app.ico y de Core/ClaupetLogo.cs, en pixeles ───────────
 
@@ -76,9 +76,13 @@ def icns():
 # ── Compilación ──────────────────────────────────────────────────────────────────────────────
 
 def publish(project, rid, output, single_file):
-    args = ["dotnet", "publish", project, "-c", "Release", "-r", rid, "--self-contained", "true", "-o", output, "-nologo", "-v", "q"]
+    # ReadyToRun: el código ya va compilado, sin esperar al JIT al abrir. Sin comprimir: si no, se descomprime todo en
+    # cada inicio. Medido en Windows (herramientas/medir_arranque.py): la bandeja y la Console quedan listas en 0,8 s
+    # en vez de 1,8 s, cada hook tarda 200 ms en vez de 300 y usa menos RAM; el .exe pasa de 56 a 173 MB.
+    args = ["dotnet", "publish", project, "-c", "Release", "-r", rid, "--self-contained", "true", "-o", output, "-nologo", "-v", "q",
+            "-p:PublishReadyToRun=true"]
     if single_file:
-        args += ["-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true"]
+        args += ["-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true"]
     print(f"  compilando {rid}…")
     subprocess.run(args, check=True)
     for pdb in [f for f in os.listdir(output) if f.endswith(".pdb")]:
@@ -175,10 +179,12 @@ def sign(key, files):
 if __name__ == "__main__":
     args = sys.argv[1:]
     key = None
-    if "--clave" in args:
-        at = args.index("--clave")
+    # --clave es el nombre de antes: sigue valiendo.
+    flag = next((f for f in ("--key", "--clave") if f in args), None)
+    if flag:
+        at = args.index(flag)
         if at + 1 >= len(args):
-            sys.exit("Falta la ruta de la clave: --clave <ruta/clave.pem>")
+            sys.exit("Falta la ruta de la clave: --key <ruta/clave.pem>")
         key = args[at + 1]
         del args[at:at + 2]
         if not os.path.isfile(key):

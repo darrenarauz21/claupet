@@ -16,11 +16,11 @@ sealed record EditorInk(IBrush Keyword, IBrush String, IBrush Function, IBrush N
 {
     public static EditorInk For(Ink ink) => ink.Dark
         ? new(B("#E8987C"), B("#A8C7A0"), B("#9DBBE0"), B("#E0C58A"), ink.Tertiary, B("#6E6C66"), B("#77756E"), B("#8C8A82"),
-            B("#477896C8"), B("#247896C8"), B("#1AD97757"),
-            B("#47D97757"), B("#9CD97757"), B("#3D7896C8"), B("#0AFFFFFF"), ink.Text)
+            B("#477896C8"), B("#247896C8"), A(ink.Accent, 0x1A),
+            A(ink.Accent, 0x47), A(ink.Accent, 0x9C), B("#3D7896C8"), B("#0AFFFFFF"), ink.Text)
         : new(B("#B4532F"), B("#3F6B3A"), B("#2F5B8C"), B("#8A5A12"), ink.Tertiary, B("#9C9A92"), B("#A3A097"), B("#7A7871"),
-            B("#335A82C8"), B("#1F5A82C8"), B("#1AD97757"),
-            B("#40D97757"), B("#85D97757"), B("#335A82C8"), B("#09000000"), ink.Text);
+            B("#335A82C8"), B("#1F5A82C8"), A(ink.Accent, 0x1A),
+            A(ink.Accent, 0x40), A(ink.Accent, 0x85), B("#335A82C8"), B("#09000000"), ink.Text);
 
     /// <summary>Los colores de los grupos de pestañas: los mismos tonos, más claros en oscuro y más hondos en claro.</summary>
     public static Color[] GroupColors(bool dark) => (dark
@@ -28,6 +28,10 @@ sealed record EditorInk(IBrush Keyword, IBrush String, IBrush Function, IBrush N
         : new[] { "#2F5B8C", "#3F6B3A", "#8A5A12", "#B4532F", "#7A4E9A", "#2B7A70", "#6B6963" }).Select(Color.Parse).ToArray();
 
     static ImmutableSolidColorBrush B(string hex) => new(Color.Parse(hex));
+
+    /// <summary>El acento de la paleta con esa transparencia: las sugerencias y lo encontrado siguen el color elegido.</summary>
+    static IBrush A(IBrush accent, byte alpha) =>
+        accent is ISolidColorBrush solid ? new ImmutableSolidColorBrush(Color.FromArgb(alpha, solid.Color.R, solid.Color.G, solid.Color.B)) : accent;
 }
 
 /// <summary>

@@ -77,14 +77,14 @@
     },
     {
       "id": "t4",
-      "titulo": "Herramientas MCP en todos los agentes: especialistas, pedir_a_especialista, ver_corrida",
+      "titulo": "Herramientas MCP en todos los agentes: specialist_list, specialist_ask, specialist_status",
       "etapa": "e1",
       "estado": "hecho",
       "dias": 2,
       "depende": [
         "t3"
       ],
-      "notas": "Core/SpecialistTools.cs: especialistas, pedir_a_especialista (espera hasta 50 s y si no devuelve el id), ver_corrida. En todas las sesiones y sin preguntar. Probado con sesiones de mentira.",
+      "notas": "Core/SpecialistTools.cs: specialist_list, specialist_ask (espera hasta 50 s y si no devuelve el id), specialist_status. En todas las sesiones y sin preguntar. Probado con sesiones de mentira.",
       "por": "Claude Code"
     },
     {
@@ -187,7 +187,7 @@
     },
     {
       "id": "t14",
-      "titulo": "Herramientas MCP sesiones, leer_sesion y escribir_a_sesion (en todos los agentes)",
+      "titulo": "Herramientas MCP session_list, session_read y session_send (en todos los agentes)",
       "etapa": "e5",
       "estado": "hecho",
       "dias": 2,
@@ -195,7 +195,7 @@
         "t4"
       ],
       "por": "Claude Code",
-      "notas": "Core/SessionShare.cs (tarjeta de cada sesión y buzón, entre procesos) y Core/SessionTools.cs: sesiones, leer_sesion, escribir_a_sesion, en todos los agentes y sin preguntar."
+      "notas": "Core/SessionShare.cs (tarjeta de cada sesión y buzón, entre procesos) y Core/SessionTools.cs: session_list, session_read, session_send, en todos los agentes y sin preguntar."
     },
     {
       "id": "t15",
@@ -220,7 +220,7 @@
         "t14"
       ],
       "por": "Claude Code",
-      "notas": "pizarra y anotar: un canvas «Pizarra · <proyecto>» por proyecto (también desde un worktree), cada nota con quién y cuándo. Se ve en Canvas; no en un panel propio de la Terminal."
+      "notas": "board_read y board_add: un canvas «Pizarra · <proyecto>» por proyecto (también desde un worktree), cada nota con quién y cuándo. Se ve en Canvas; no en un panel propio de la Terminal."
     },
     {
       "id": "t17",

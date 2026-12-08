@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -34,8 +35,8 @@ sealed partial class IslandWindow : Window
         Line = Hex(0x33322F), Edge = Hex(0x3D3D3A), Ink = Hex(0xF5F4EF), Soft = Hex(0xD6D4CC), Dim = Hex(0xA8A69E),
         Faint = Hex(0x8C8A83), Good = Hex(0x8FA46C), Warn = Hex(0xE0A84B), Bad = Hex(0xE0695C);
 
-    // Los mismos tamaños que en Windows (9,75, 8,75, 7,75 y 8,5 puntos).
-    static readonly UiFont Body = Gfx.Body, BodyStrong = Gfx.BodyStrong, Small = Gfx.Small, Tiny = Gfx.Tiny;
+    // Los mismos tamaños que en Windows (9,75, 8,75 y 8,5 puntos).
+    static readonly UiFont Body = Gfx.Body, BodyStrong = Gfx.BodyStrong, Small = Gfx.Small;
     static readonly UiFont SmallStrong = new(Gfx.BodyStrong.Typeface, Gfx.Small.Size);
     static readonly UiFont Mono = new(new Typeface("Cascadia Mono, Consolas, Menlo, SF Mono, DejaVu Sans Mono, Liberation Mono, monospace"), 11.3);
     static readonly UiFont Spinner = new(Gfx.Spinner.Typeface, 14);
@@ -71,7 +72,7 @@ sealed partial class IslandWindow : Window
     readonly TextBox _box;
     readonly List<(Rect Bounds, string Key, object? Tag)> _hits = new();
     readonly Flows.Arrivals _arrivals = new();
-    SD.Color _accent = Hex(0xD97757);
+    SD.Color _accent = Hex(0xA86F55);
     Shape _shape = Shape.Hidden;
     Page _page = Page.Home;
     Screen? _screen;
@@ -129,7 +130,7 @@ sealed partial class IslandWindow : Window
     public IslandWindow()
     {
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -954,7 +955,7 @@ sealed partial class IslandWindow : Window
         _box.Height = _inputBounds.Height;
         var cue = asking ? _choiceInput!
             : _asking ? L.T("Respondiendo… (clic en el botón para cancelar)") : L.T("Pregunte algo o suelte un archivo aquí…");
-        if (_box.Watermark != cue) _box.Watermark = cue;
+        if (_box.PlaceholderText != cue) _box.PlaceholderText = cue;
         _box.IsVisible = true;
         if (_focusPending)
         {
@@ -1174,9 +1175,7 @@ sealed partial class IslandWindow : Window
     }
 
     static string[] FilesOf(DragEventArgs e) =>
-#pragma warning disable CS0618 // DataTransfer recién llega en 11.3 y todavía no la usa el resto de la app
-        e.Data.GetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
-#pragma warning restore CS0618
+        e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
 
     void OnDragEnter(object? sender, DragEventArgs e)
     {

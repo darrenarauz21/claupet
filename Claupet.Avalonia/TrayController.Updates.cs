@@ -11,6 +11,20 @@ sealed partial class TrayController
     Updates? _updates;
     /// <summary>El aviso de la versión nueva: un clic lleva a Ajustes › Sistema de Claupet Console.</summary>
     Notice? _updateNotice;
+    /// <summary>
+    /// En qué iba la versión nueva cuando se cerró su cápsula en Claupet Console: no vuelve a salir hasta que Claupet se
+    /// inicie de nuevo, salvo que avance (bajándola o lista). No se guarda en disco.
+    /// </summary>
+    UpdateStep? _bannerClosed;
+
+    UpdateBanner? IConsoleApp.UpdateBanner => _updates?.Banner() is { } banner && banner.Step != _bannerClosed ? banner : null;
+
+    /// <summary>La ✕ de la cápsula.</summary>
+    void CloseUpdateBanner()
+    {
+        _bannerClosed = _updates?.Banner()?.Step;
+        PushSettings();
+    }
 
     void StartUpdates()
     {

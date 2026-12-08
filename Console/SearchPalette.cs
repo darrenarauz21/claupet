@@ -22,7 +22,6 @@ sealed record SearchPick(string Icon, string Name, string Where, Action Go, stri
 sealed class SearchPalette : Border
 {
     const int Max = 14;
-    internal const string Lens = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20";
 
     readonly TextBox _query = new() { MinHeight = 0, BorderThickness = new Thickness(0), Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center };
     readonly StackPanel _results = new() { Spacing = 1, Margin = new Thickness(6) };
@@ -134,7 +133,7 @@ sealed class SearchPalette : Border
         for (var i = 0; i < _shown.Count; i++)
         {
             var pick = _shown[i];
-            var mark = PlanPanel.Icon(pick.Icon, _ink.Secondary, 15, 1.8);
+            var mark = Ui.Icon(pick.Icon, _ink.Secondary, 15, 1.8);
             var label = Ui.Text(pick.Name, 14, _ink.Text);
             label.Margin = new Thickness(12, 0);
             label.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -175,7 +174,7 @@ sealed class SearchPalette : Border
             _card.HorizontalAlignment = HorizontalAlignment.Left;
             _card.Width = Math.Max(field.Bounds.Width + 12, 460);
             _card.Margin = new Thickness(Math.Max(0, at.X - 6), Math.Max(0, at.Y - 6), 20, 20);
-            Background = PlanPanel.Translucent(Brushes.Black, 0.08);
+            Background = Ui.Translucent(Brushes.Black, 0.08);
             return;
         }
         _card.HorizontalAlignment = HorizontalAlignment.Center;
@@ -185,13 +184,13 @@ sealed class SearchPalette : Border
 
     void Paint(string placeholder)
     {
-        _query.Watermark = placeholder;
+        _query.PlaceholderText = placeholder;
         _query.FontSize = 15;
         _query.FontFamily = Ink.Sans;
         _query.Foreground = _ink.Text;
         _query.CaretBrush = _ink.Accent;
         _query.Background = Brushes.Transparent;
-        _query.SelectionBrush = PlanPanel.Translucent(_ink.Accent, 0.35);
+        _query.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
             _query.Resources[key] = Brushes.Transparent;
         _query.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
@@ -202,7 +201,7 @@ sealed class SearchPalette : Border
             _query.Resources[key] = _ink.Tertiary;
         Ui.AutomationName(_query, placeholder);
 
-        var lens = PlanPanel.Icon(Lens, _ink.Tertiary, 17, 1.9);
+        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17, 1.9);
         lens.Margin = new Thickness(0, 0, 10, 0);
         if (_query.Parent is Panel old) old.Children.Remove(_query);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 13), Children = { lens } };
@@ -213,13 +212,13 @@ sealed class SearchPalette : Border
         _card.MaxWidth = 600;
         _card.CornerRadius = new CornerRadius(16);
         _card.Background = _ink.Raised;
-        _card.BoxShadow = BoxShadows.Parse("0 20 60 0 #47000000");
+        _card.BoxShadow = Ink.PaletteShadow;
         _card.VerticalAlignment = VerticalAlignment.Top;
         _card.HorizontalAlignment = HorizontalAlignment.Center;
         _card.Margin = new Thickness(20, 90, 20, 20);
         _card.ClipToBounds = true;
         _card.Child = new StackPanel { Children = { head, new Border { Height = 1, Background = _ink.Hairline }, _scroll } };
-        Background = PlanPanel.Translucent(Brushes.Black, 0.2);
+        Background = Ui.Translucent(Brushes.Black, 0.2);
         Child = _card;
     }
 }

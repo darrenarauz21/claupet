@@ -27,9 +27,16 @@ static class ConsoleApp
 
     /// <summary>
     /// Por aquí una Console que se abre con otra ya abierta le pide venir al frente (y le pasa sus archivos, uno por
-    /// línea). Una tubería con nombre, porque los eventos con nombre solo existen en Windows.
+    /// línea). Una tubería con nombre, porque los eventos con nombre solo existen en Windows. La copia de prueba tiene
+    /// la suya (PreviewSuffix).
     /// </summary>
-    static string WakePipe => "Claupet.ConsoleWake." + Environment.UserName;
+    static string WakePipe => "Claupet.ConsoleWake." + Environment.UserName + ConsoleLink.Instance + (_preview ? PreviewSuffix : "");
+
+    /// <summary>
+    /// Una copia de prueba (--preview) es una sola ventana aparte: con su propio candado y su propia tubería se abre al
+    /// lado de la Console de siempre, en vez de traerla al frente y cerrarse.
+    /// </summary>
+    const string PreviewSuffix = ".prueba";
 
     /// <summary>
     /// El ejecutable de esta Console, tomado al abrir: al actualizarse, el archivo se reemplaza, y en Linux la ruta del
@@ -43,15 +50,24 @@ static class ConsoleApp
     static bool _preview;
 
     /// <summary>La abre la Console que se reinicia: espera a que esa termine de cerrarse (como la bandeja).</summary>
-    public const string RestartFlag = "--reiniciar";
+    public const string RestartFlag = "--restart";
+
+    /// <summary>
+    /// El nombre de antes de --restart. Se sigue aceptando: al actualizarse, la bandeja o la Console de la versión anterior
+    /// abren la nueva con él.
+    /// </summary>
+    public const string LegacyRestartFlag = "--reiniciar";
+
+    /// <summary>La abrió otra instancia que se reinicia (con el nombre de ahora o el de antes).</summary>
+    public static bool IsRestart(string[] args) => args.Contains(RestartFlag) || args.Contains(LegacyRestartFlag);
 
     public static int Run(string[] args)
     {
         ExePath = Environment.ProcessPath;
-        Restarted = args.Contains(RestartFlag);
+        Restarted = IsRestart(args);
         _preview = args.Contains(PreviewFlag);
-        // --seccion=<id>: con qué sección de Ajustes se abre (la manda la bandeja).
-        Section = args.FirstOrDefault(a => a.StartsWith("--seccion=", StringComparison.Ordinal))?["--seccion=".Length..];
+        // --section=<id>: con qué sección de Ajustes se abre (la manda la bandeja).
+        Section = ConsoleLink.SectionIn(args);
         Files = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal) && File.Exists(a)).Select(Path.GetFullPath).ToList();
         var settings = SettingsStore.Load(); // solo se lee: los cambios los guarda la bandeja
         L.Use(settings.Language);
@@ -59,7 +75,7 @@ static class ConsoleApp
 
         // Una sola ventana: si ya hay una abierta, se le pide que venga al frente (con los archivos) y esta se cierra. La
         // que se reinicia, en cambio, espera a que la anterior termine de cerrarse.
-        using var mutex = new Mutex(true, ConsoleLink.ConsoleMutex, out var created);
+        using var mutex = new Mutex(true, ConsoleLink.ConsoleMutex + (_preview ? PreviewSuffix : ""), out var created);
         if (!created && Restarted) created = WaitFor(mutex);
         if (!created)
         {
@@ -68,7 +84,7 @@ static class ConsoleApp
             return 0;
         }
         _ = Task.Run(ListenAsync);
-        StartTrayIfClosed(args.Contains(PreviewFlag));
+        if (!ConsoleLink.Trial) StartTrayIfClosed(args.Contains(PreviewFlag));
 
         return AppBuilder.Configure<ConsoleApplication>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
     }
@@ -82,7 +98,7 @@ static class ConsoleApp
 
     /// <summary>
     /// Abre otra Console con el ejecutable de ahora (el nuevo, después de actualizar), que espera a que esta termine
-    /// (--reiniciar). section: la sección de Ajustes en que estaba, si estaba en una.
+    /// (--restart). section: la sección de Ajustes en que estaba, si estaba en una.
     /// </summary>
     public static void Reopen(string? section)
     {
@@ -91,7 +107,7 @@ static class ConsoleApp
         start.ArgumentList.Add(Flag);
         start.ArgumentList.Add(RestartFlag);
         if (_preview) start.ArgumentList.Add(PreviewFlag);
-        if (section is not null) start.ArgumentList.Add("--seccion=" + section);
+        if (section is not null) start.ArgumentList.Add(ConsoleLink.SectionFlag + section);
         try { Process.Start(start)?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { ErrorLog.Write(ex); }
     }
@@ -180,6 +196,7 @@ sealed class ConsoleApplication : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        StartupTrace.Mark("framework");
         ClipboardPaste.Install();
         // Un error al dibujar una sección queda en el registro de errores y no cierra la ventana.
         Dispatcher.UIThread.UnhandledException += (_, e) =>
@@ -189,6 +206,11 @@ sealed class ConsoleApplication : Application
         };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = Window = new ConsoleWindow(ConsoleApp.Section);
+        if (StartupTrace.Enabled && Window is { } window)
+        {
+            window.Opened += (_, _) => StartupTrace.Mark("console");
+            Dispatcher.UIThread.Post(() => StartupTrace.Mark("idle"), DispatcherPriority.ApplicationIdle);
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }

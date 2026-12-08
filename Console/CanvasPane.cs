@@ -6,6 +6,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -25,8 +26,11 @@ sealed partial class CanvasPane : Grid
 {
     /// <summary>Cambió la lista de canvas (uno nuevo, otro título, otra versión): la columna de la izquierda se redibuja.</summary>
     public event Action? ListChanged;
-    /// <summary>Un agente pidió mostrar un canvas: la Console pasa a Canvas.</summary>
-    public event Action? OpenRequested;
+    /// <summary>
+    /// Un agente pidió mostrar un canvas (el pedido y el título del canvas): la Console lo avisa, sin abrirlo. Antes pasaba
+    /// a Canvas sola y sacaba a la persona de lo que estaba haciendo.
+    /// </summary>
+    public event Action<CanvasOpenRequest, string>? Offered;
     /// <summary>Se pidió mostrar u ocultar la lista de canvas.</summary>
     public event Action? ListToggled;
     /// <summary>Se pidió ver en Proyectos el plan ligado.</summary>
@@ -230,13 +234,16 @@ sealed partial class CanvasPane : Grid
         Render(keepScroll: true);
     }
 
-    /// <summary>Un canvas que un agente pidió mostrar (al abrirse la Console o mientras está abierta).</summary>
+    /// <summary>Los canvas que los agentes pidieron mostrar (al abrirse la Console o mientras está abierta): se avisan.</summary>
     public void CheckOpenRequest()
     {
-        if (_store.TakeOpenRequest() is not { } id) return;
-        if (!EnsureLoaded(id)) Reload();
-        Select(id);
-        OpenRequested?.Invoke();
+        foreach (var request in _store.TakeOpenRequests())
+        {
+            CanvasDoc? doc = null;
+            try { doc = _store.Load(request.Id); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { ErrorLog.Write(ex); }
+            if (doc is not null) Offered?.Invoke(request, doc.Title.Length > 0 ? doc.Title : L.T("Sin título"));
+        }
     }
 
     /// <summary>Muestra un canvas que puede ser nuevo (lo creó Proyectos): primero vuelve a leer la lista.</summary>
@@ -281,7 +288,7 @@ sealed partial class CanvasPane : Grid
             Render();
             ListChanged?.Invoke();
         }
-        catch (CanvasException ex) { Toast(ex.Message, CanvasIcons.Warn); }
+        catch (CanvasException ex) { Toast(ex.Message, Icons.Warn); }
     }
 
     /// <summary>Los atajos mientras se ve Canvas: Ctrl+K (comandos), Ctrl+N (nuevo), Ctrl+J (pedir a la IA).</summary>
@@ -341,7 +348,7 @@ sealed partial class CanvasPane : Grid
                     if (change.Author is { } author) _busy[author] = DateTime.UtcNow;
                 }
                 if (_editing is { } editing && fresh.Section(editing) is { } s && s.Updated > _editingSince && s.Author != CanvasJson.User)
-                    Toast(L.T("{0} también cambió esta sección", CanvasJson.AuthorLabel(s.Author)), CanvasIcons.Warn);
+                    Toast(L.T("{0} también cambió esta sección", CanvasJson.AuthorLabel(s.Author)), Icons.Warn);
                 _doc = fresh;
                 Render(keepScroll: true);
                 ScheduleCalm();
@@ -416,7 +423,7 @@ sealed partial class CanvasPane : Grid
         }
         catch (CanvasException ex)
         {
-            Toast(ex.Message, CanvasIcons.Warn);
+            Toast(ex.Message, Icons.Warn);
             return false;
         }
     }
@@ -441,7 +448,7 @@ sealed partial class CanvasPane : Grid
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
-            Watermark = section.Kind switch
+            PlaceholderText = section.Kind switch
             {
                 CanvasKinds.Markdown => L.T("Escriba…"),
                 CanvasKinds.Image => "https://… · C:\\… · data:image/…",
@@ -494,7 +501,7 @@ sealed partial class CanvasPane : Grid
         for (Visual? v = visual; v is not null; v = v.GetVisualParent())
             if (v is Control { Tag: string tag } && tag == "blk:" + sectionId) return true;
         // Lo que está en una ventana emergente (un menú) no cuenta como «afuera».
-        return visual.GetVisualRoot() is PopupRoot;
+        return TopLevel.GetTopLevel(visual) is PopupRoot;
     }
 
     /// <summary>Un plan de partida: una etapa y dos tareas, para ver el resumen, el tablero y el cronograma de una vez.</summary>
@@ -537,7 +544,7 @@ sealed partial class CanvasPane : Grid
         var where = section is null ? "" : L.T(", sección {0}", section.Id);
         var text = L.T("En el canvas «{0}» (id {1}){2}: {3}. Usa canvas_read y canvas_edit de claupet-canvas.", doc.Title, doc.Id, where, request.Trim());
         if (_askAgent is null) return;
-        Toast(_askAgent(text, doc.Folder) ? L.T("Enviado al agente") : L.T("Listo en la Terminal"), CanvasIcons.Spark);
+        Toast(_askAgent(text, doc.Folder) ? L.T("Enviado al agente") : L.T("Listo en la Terminal"), Icons.Spark);
     }
 
     // ── Dibujo ──────────────────────────────────────────────────────────────────────────
@@ -580,7 +587,7 @@ sealed partial class CanvasPane : Grid
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 56, Margin = new Thickness(12, 0, 14, 0) };
         if (_mesa && _doc is { } desk) return MesaBar(desk);
-        var toggle = IconButton(CanvasIcons.Side, L.T("Lista"), () => ListToggled?.Invoke());
+        var toggle = IconButton(Icons.Side, L.T("Lista"), () => ListToggled?.Invoke());
         toggle.VerticalAlignment = VerticalAlignment.Center;
         bar.Children.Add(toggle);
         if (_doc is not { } doc) return bar;
@@ -639,18 +646,18 @@ sealed partial class CanvasPane : Grid
         Border? ask = null, export = null, more = null, link = null;
         if (_past is null)
         {
-            link = IconButton(CanvasIcons.Link, doc.Plan is null ? L.T("Ligar a un plan") : L.T("Cambiar el plan ligado"), () => _ = LinkMenuAsync(link!), on: doc.Plan is not null);
+            link = IconButton(Icons.Link, doc.Plan is null ? L.T("Ligar a un plan") : L.T("Cambiar el plan ligado"), () => _ = LinkMenuAsync(link!), on: doc.Plan is not null);
             right.Children.Add(link);
         }
         if (_past is null && !_liveOff && DeskAvailable && CanvasDesk.HasScreens(doc))
-            right.Children.Add(IconButton(DeskIcons.Desk, L.T("Mesa de diseño"), EnterMesa, accent: true));
-        ask = IconButton(CanvasIcons.Spark, L.T("Pedir a la IA") + " · Ctrl+J", () => AskPopup(ask!, null));
+            right.Children.Add(IconButton(Icons.Desk, L.T("Mesa de diseño"), EnterMesa, accent: true));
+        ask = IconButton(Icons.Spark, L.T("Pedir a la IA") + " · Ctrl+J", () => AskPopup(ask!, null));
         right.Children.Add(ask);
-        right.Children.Add(IconButton(CanvasIcons.History, L.T("Versiones"), ToggleHistory, on: _history));
-        right.Children.Add(IconButton(CanvasIcons.Play, L.T("Ver en el navegador"), () => Preview(doc, null)));
-        export = IconButton(CanvasIcons.Export, L.T("Exportar"), () => ExportPopup(export!));
+        right.Children.Add(IconButton(Icons.History, L.T("Versiones"), ToggleHistory, on: _history));
+        right.Children.Add(IconButton(Icons.Play, L.T("Ver en el navegador"), () => Preview(doc, null)));
+        export = IconButton(Icons.Export, L.T("Exportar"), () => ExportPopup(export!));
         right.Children.Add(export);
-        more = IconButton(CanvasIcons.More, L.T("Más"), () => MoreMenu(more!), fill: true);
+        more = IconButton(Icons.More, L.T("Más"), () => MoreMenu(more!), fill: true);
         right.Children.Add(more);
         Grid.SetColumn(right, 2);
         bar.Children.Add(right);
@@ -699,17 +706,17 @@ sealed partial class CanvasPane : Grid
     Control Empty()
     {
         var panel = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 110, 24, 24) };
-        var mark = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(18), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Center, Child = Glyph(CanvasIcons.Canvas, _ink.Accent, 28) };
+        var mark = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(18), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Center, Child = Ui.Icon(Icons.Canvas, _ink.Accent, 28) };
         panel.Children.Add(mark);
         panel.Children.Add(new TextBlock { Text = "Canvas", FontFamily = Ink.Display, FontSize = 22, FontWeight = FontWeight.SemiBold, Foreground = _ink.Text, HorizontalAlignment = HorizontalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = L.T("Usted y cualquier IA, en el mismo documento."), Foreground = _ink.Secondary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-        var create = IconButton(CanvasIcons.Plus, L.T("Canvas nuevo") + " · Ctrl+N", New, size: 44, glyph: 20);
+        var create = IconButton(Icons.Plus, L.T("Canvas nuevo") + " · Ctrl+N", New, size: 44, glyph: 20);
         create.Background = _ink.Accent;
         create.Tag = "solid";
         ((Avalonia.Controls.Shapes.Path)((Viewbox)create.Child!).Child!).Stroke = Ink.On(_ink.Accent);
         buttons.Children.Add(create);
-        var connect = IconButton(CanvasIcons.Link, L.T("Usar desde otras apps"), CopyConfig, size: 44, glyph: 20);
+        var connect = IconButton(Icons.Link, L.T("Usar desde otras apps"), CopyConfig, size: 44, glyph: 20);
         connect.Background = _ink.Pill;
         connect.Tag = "solid";
         buttons.Children.Add(connect);
@@ -762,9 +769,9 @@ sealed partial class CanvasPane : Grid
         }
         track.Children.Add(dots);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(Glyph(CanvasIcons.History, _ink.Tertiary, 15));
+        row.Children.Add(Ui.Icon(Icons.History, _ink.Tertiary, 15));
         row.Children.Add(track);
-        row.Children.Add(IconButton(CanvasIcons.Close, L.T("Cerrar"), ToggleHistory, size: 28, glyph: 14));
+        row.Children.Add(IconButton(Icons.Close, L.T("Cerrar"), ToggleHistory, size: 28, glyph: 14));
         return Floating(row, new Thickness(14, 6, 6, 6));
     }
 
@@ -779,7 +786,7 @@ sealed partial class CanvasPane : Grid
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(Avatar(author, 20));
         row.Children.Add(Ui.Text($"v{past.Version}", 12.5, _ink.Text, FontWeight.SemiBold));
-        row.Children.Add(IconButton(CanvasIcons.Undo, L.T("Restaurar esta versión"), () =>
+        row.Children.Add(IconButton(Icons.Undo, L.T("Restaurar esta versión"), () =>
         {
             try
             {
@@ -787,12 +794,12 @@ sealed partial class CanvasPane : Grid
                 _past = null;
                 Reload();
                 Render(keepScroll: true);
-                Toast(L.T("Restaurado"), CanvasIcons.Undo);
+                Toast(L.T("Restaurado"), Icons.Undo);
                 ListChanged?.Invoke();
             }
-            catch (CanvasException ex) { Toast(ex.Message, CanvasIcons.Warn); }
+            catch (CanvasException ex) { Toast(ex.Message, Icons.Warn); }
         }, size: 28, glyph: 14));
-        row.Children.Add(IconButton(CanvasIcons.Close, L.T("Volver a la de ahora"), () => { LeavePast(); Render(keepScroll: true); }, size: 28, glyph: 14));
+        row.Children.Add(IconButton(Icons.Close, L.T("Volver a la de ahora"), () => { LeavePast(); Render(keepScroll: true); }, size: 28, glyph: 14));
         _viewing.Child = Floating(row, new Thickness(8, 4, 4, 4));
         _viewing.VerticalAlignment = VerticalAlignment.Top;
         _viewing.Margin = new Thickness(0, 10, 0, 0);
@@ -825,7 +832,7 @@ sealed partial class CanvasPane : Grid
         _listState = state;
         _listView.Children.Clear();
         _agoLabels.Clear();
-        _search.Watermark = L.T("Buscar");
+        _search.PlaceholderText = L.T("Buscar");
         Plain(_search);
         _search.Background = _ink.Pill;
         _search.BorderThickness = new Thickness(0);
@@ -835,7 +842,7 @@ sealed partial class CanvasPane : Grid
         var search = new Panel { Margin = new Thickness(2, 0, 2, 10) };
         if (_search.Parent is Panel previous) previous.Children.Remove(_search);
         search.Children.Add(_search);
-        var lens = Glyph(CanvasIcons.Search, _ink.Tertiary, 14);
+        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 14);
         lens.HorizontalAlignment = HorizontalAlignment.Left;
         lens.Margin = new Thickness(11, 0, 0, 0);
         lens.IsHitTestVisible = false;
@@ -906,7 +913,7 @@ sealed partial class CanvasPane : Grid
     {
         var name = ProjectName(project);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 26 };
-        var chevron = Glyph(folded ? CanvasIcons.Folded : CanvasIcons.Unfolded, _ink.Tertiary, 10, 2);
+        var chevron = Ui.Icon(folded ? Icons.Folded : Icons.Unfolded, _ink.Tertiary, 10, 2);
         chevron.Margin = new Thickness(0, 0, 7, 0);
         row.Children.Add(chevron);
         var label = Ui.Text(name, 12, _ink.Secondary, FontWeight.SemiBold);
@@ -942,7 +949,7 @@ sealed partial class CanvasPane : Grid
                     if (id == "carpeta") Shell.Open(project);
                     if (id != "desvincular") return;
                     hidden.Hide(project);
-                    Toast(L.T("«{0}» ya no se ve en Proyectos ni en Canvas", name), CanvasIcons.Check, (L.T("Deshacer"), () => hidden.Unhide(project)));
+                    Toast(L.T("«{0}» ya no se ve en Proyectos ni en Canvas", name), Icons.Check, (L.T("Deshacer"), () => hidden.Unhide(project)));
                 });
             };
         return head;
@@ -957,10 +964,10 @@ sealed partial class CanvasPane : Grid
         var lines = new StackPanel { Spacing = 3 };
         lines.Children.Add(new Border { Height = 3, Width = 15, CornerRadius = new CornerRadius(2), Background = AuthorColor(summary.LastAuthor), HorizontalAlignment = HorizontalAlignment.Left });
         foreach (var w in new[] { 24.0, 20, 24, 14 }) lines.Children.Add(new Border { Height = 3, Width = w, CornerRadius = new CornerRadius(2), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Left });
-        var sheet = new Border
+        var sheet = new Card(_ink, 7)
         {
-            Width = 34, Height = 40, CornerRadius = new CornerRadius(7), Background = _ink.Raised, BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1), Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
+            Width = 34, Height = 40, 
+            Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
         };
         grid.Children.Add(sheet);
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
@@ -1050,7 +1057,7 @@ sealed partial class CanvasPane : Grid
     void CopyConfig()
     {
         _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(CanvasMcp.ConfigSnippet());
-        Toast(L.T("Configuración MCP copiada"), CanvasIcons.Link);
+        Toast(L.T("Configuración MCP copiada"), Icons.Link);
     }
 
     /// <summary>El canvas (o una sección) como página, en el navegador: el HTML corre ahí, aislado, y los diagramas se dibujan.</summary>
@@ -1067,7 +1074,7 @@ sealed partial class CanvasPane : Grid
             File.WriteAllText(file, CanvasExport.Html(doc, section?.Id), new UTF8Encoding(false));
             Shell.Open(file);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message, CanvasIcons.Warn); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message, Icons.Warn); }
     }
 
     async Task SaveAsAsync(CanvasDoc doc, string format)
@@ -1089,14 +1096,14 @@ sealed partial class CanvasPane : Grid
         if (file?.TryGetLocalPath() is not { } path) return;
         if (!path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) path += extension;
         // El PDF tarda unos segundos (lo imprime el navegador): se hace aparte y se avisa al empezar.
-        if (format == "pdf") Toast(L.T("Creando el PDF…"), CanvasIcons.Pdf);
+        if (format == "pdf") Toast(L.T("Creando el PDF…"), Icons.Pdf);
         var copy = doc.Clone();
         try
         {
             await Task.Run(() => CanvasExport.Save(format, copy, path));
-            Toast(L.T("Exportado"), CanvasIcons.Check);
+            Toast(L.T("Exportado"), Icons.Check);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { Toast(ex.Message, CanvasIcons.Warn); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { Toast(ex.Message, Icons.Warn); }
     }
 
     /// <summary>El tipo de archivo de cada formato, para el diálogo de guardar (Windows, macOS y Linux).</summary>
@@ -1114,26 +1121,13 @@ sealed partial class CanvasPane : Grid
     /// <summary>Un aviso abajo, un momento. Con action lleva un botón (Deshacer) y dura más, para alcanzar a tocarlo.</summary>
     void Toast(string text, string icon, (string Label, Action Run)? action = null)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(Glyph(icon, _ink.Window, 14));
-        var message = Ui.Text(text, 13, _ink.Window);
-        message.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(message);
-        if (action is { } act)
+        // La acción también esconde el aviso.
+        _toast.Child = Ui.ToastBody(_ink, text, icon, action is { } act ? (act.Label, () =>
         {
-            var label = Ui.Text(act.Label, 13, _ink.Window, FontWeight.SemiBold);
-            label.TextDecorations = TextDecorations.Underline;
-            var button = Ui.Press(label, () =>
-            {
-                _toastTimer.Stop();
-                ShowOverlay(_toast, false);
-                act.Run();
-            }, (b, on) => b.Opacity = on ? 0.8 : 1, act.Label);
-            button.Padding = new Thickness(6, 0, 0, 0);
-            button.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(button);
-        }
-        _toast.Child = new Border { Background = _ink.Text, CornerRadius = new CornerRadius(999), Padding = new Thickness(14, 8), Child = row, MaxWidth = 520 };
+            _toastTimer.Stop();
+            ShowOverlay(_toast, false);
+            act.Run();
+        }) : null);
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
         _toast.Margin = new Thickness(0, 0, 0, _history ? 74 : 22);

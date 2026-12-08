@@ -12,15 +12,32 @@ enum LinkKind { Url, File, Folder }
 sealed record TextLink(int Start, int Length, LinkKind Kind, string Target, int? Line = null);
 
 /// <summary>
-/// Los enlaces de lo que escribe un agente o un programa: las URL (http y https), las rutas de archivos que existen
+/// Los enlaces de lo que escribe un agente o un programa: las URL (http y https, y las locales escritas sin http://, como
+/// «localhost:5173»), las rutas de archivos que existen
 /// (absolutas, relativas a la carpeta de la sesión o con «~») y las carpetas con ruta absoluta. Una ruta que no existe no
 /// es enlace: así «2.5.3», «e.g.» o un nombre de ejemplo no se pintan.
 /// </summary>
 static partial class TextLinks
 {
-    /// <summary>Lo que no puede ir dentro de una URL escrita en un texto (espacios, comillas, ángulos, «», `).</summary>
-    [GeneratedRegex(@"https?://[^\s<>""'`«»\[\]{}|\\^]+", RegexOptions.IgnoreCase)]
+    /// <summary>
+    /// Lo que no puede ir dentro de una URL escrita en un texto (espacios, comillas, ángulos, «», `). Los corchetes solo
+    /// van en una IPv6 («http://[::1]:8080/»).
+    /// </summary>
+    [GeneratedRegex(@"https?://(?:\[[0-9A-Fa-f:.]+\][^\s<>""'`«»\[\]{}|\\^]*|[^\s<>""'`«»\[\]{}|\\^]+)", RegexOptions.IgnoreCase)]
     private static partial Regex UrlPattern();
+
+    /// <summary>
+    /// Una dirección de este equipo escrita sin http:// («localhost:5173», «127.0.0.1:3000/api», «[::1]:8080»), como la
+    /// escriben los servidores de desarrollo: solo con su puerto, para que la palabra «localhost» suelta no sea un enlace.
+    /// </summary>
+    [GeneratedRegex(@"(?<![\w@./:\[\]-])(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\]):\d{2,5}(?:/[^\s<>""'`«»\[\]{}|\\^]*)?(?![\w:])", RegexOptions.IgnoreCase)]
+    private static partial Regex LocalPattern();
+
+    /// <summary>
+    /// Los puertos conocidos que no son de una página (SSH, SQL Server, MySQL, PostgreSQL, Redis, MongoDB): en un log, una
+    /// dirección local con uno de ellos es una base de datos o una conexión, no algo que abrir en el Navegador.
+    /// </summary>
+    static readonly HashSet<int> NotWebPorts = [22, 1433, 3306, 5432, 6379, 27017];
 
     /// <summary>
     /// Una ruta: opcionalmente «C:\», «.\», «..\» o «~/», carpetas separadas por / o \, y un nombre con extensión; detrás,
@@ -55,6 +72,15 @@ static partial class TextLinks
         {
             var url = TrimUrl(m.Value);
             if (url.Length > "https://".Length) links.Add(new TextLink(m.Index, url.Length, LinkKind.Url, url));
+        }
+        foreach (Match m in LocalPattern().Matches(text))
+        {
+            if (links.Any(l => m.Index < l.Start + l.Length && l.Start < m.Index + m.Length)) continue;
+            var shown = TrimUrl(m.Value);
+            // Que sea de verdad una dirección (puerto de 1 a 65535, cada número de la IP hasta 255) y de una página.
+            if (BrowserAddress.Parse(shown).Address is not { } address || !BrowserAddress.IsLocal(address.AbsoluteUri)
+                || address.Port is < 1 or > 65535 || NotWebPorts.Contains(address.Port)) continue;
+            links.Add(new TextLink(m.Index, shown.Length, LinkKind.Url, "http://" + shown));
         }
         AddAbsolutes();
         // Primero lo que va entre comillas invertidas (puede tener espacios); después las rutas sueltas.

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -61,8 +62,8 @@ sealed partial class TrayController
         Theme.SelectedCustom = _settings.CustomTheme;
         Mascots.Choose(_settings, Mascots.ChoiceOf(_settings)); // deja en orden lo guardado por versiones anteriores
         Mascots.Selected = _settings.Mascot;
-        // --mascota <id>: ese personaje solo en esta ejecución (para verlo sin tocar los ajustes).
-        if (ArgAfter("--mascota") is { } shown && Mascots.IsCharacter(shown)) Mascots.Selected = shown;
+        // --pet <id>: ese personaje solo en esta ejecución (para verlo sin tocar los ajustes).
+        if (ArgAfter("--pet") is { } shown && Mascots.IsCharacter(shown)) Mascots.Selected = shown;
         _director.Skin = Mascots.Skin;
         _refresh.Style = RefreshSprite.Resolve(Mascots.Selected == _settings.Mascot ? _settings.Animation : RefreshSprite.Mascot, Mascots.Selected);
         ApplyTheme();
@@ -164,14 +165,14 @@ sealed partial class TrayController
             Render();
             if (showOnStart) ShowForm();
             if (demo) ShowSamples();
-            // --settings: abre en Ajustes; --soltar <archivo>: como si se lo soltaran a la mascota; --hablar <wav>: la voz
+            // --settings: abre en Ajustes; --drop <archivo>: como si se lo soltaran a la mascota; --talk <wav>: la voz
             // entera con ese audio en vez del micrófono (con «Micrófono» encendido).
             if (Program.Args.Contains("--settings"))
             {
                 View.ShowSettings();
                 ShowForm();
             }
-            if (ArgAfter("--soltar") is { } drop) _ = DemoDropAsync(drop);
+            if (ArgAfter("--drop") is { } drop) _ = DemoDropAsync(drop);
             StartActions();
             StartLocalModel();
             if (OperatingSystem.IsWindows()) WeatherService.WindowsLocation = WindowsLocation.GetAsync;
@@ -186,9 +187,9 @@ sealed partial class TrayController
             UpdateMascotWindow();
             UpdateIsland();
             UpdateVoice();
-            // --descargar-modelos: la abrió el asistente al reiniciar (idioma o instalación) con modelos por bajar.
+            // --download-models: la abrió el asistente al reiniciar (idioma o instalación) con modelos por bajar.
             if (Program.Args.Contains(DownloadModelsFlag)) DownloadMissingModels();
-            if (ArgAfter("--hablar") is { } wav && _voice is { } voice) _ = Task.Delay(1500).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = voice.DemoAsync(wav)));
+            if (ArgAfter("--talk") is { } wav && _voice is { } voice) _ = Task.Delay(1500).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = voice.DemoAsync(wav)));
             // Si se cerró (sin aceptar los términos) o se reinició (otro idioma, o se abre la instalada), no sigue.
             if (autoSetup && NeedsSetup() && !await ShowSetupAsync()) return;
             await RefreshAsync();
@@ -335,6 +336,7 @@ sealed partial class TrayController
             hash.Add(s.StatusAt);
             hash.Add(s.TurnStartedAt);
             hash.Add(s.TurnEndedAt);
+            hash.Add(s.LastActivityAt);
             hash.Add(s.TodoDone);
             hash.Add(s.TodoTotal);
             hash.Add(s.ErrorAt);
@@ -550,7 +552,7 @@ sealed partial class TrayController
         _ = RefreshAsync(); // muestra de la animación elegida, como la del estilo de sonido
     }
 
-    /// <summary>El argumento que sigue a ese (--soltar archivo); null si no está.</summary>
+    /// <summary>El argumento que sigue a ese (--drop archivo); null si no está.</summary>
     static string? ArgAfter(string flag) => Array.IndexOf(Program.Args, flag) is var i and >= 0 && i + 1 < Program.Args.Length ? Program.Args[i + 1] : null;
 
     /// <summary>Otro tamaño para la mascota del escritorio (MascotSizes).</summary>
@@ -624,6 +626,7 @@ sealed partial class TrayController
             (_settings.DesktopMascotX, _settings.DesktopMascotY) = (at.X, at.Y);
             SettingsStore.Save(_settings);
         };
+        if (StartupTrace.Enabled) _mascotWindow.Opened += (_, _) => StartupTrace.Mark("mascot");
         _mascotWindow.Show();
         _ = ScanSessionsAsync(); // para que empiece haciendo lo que corresponde
         UpdateAgentPets(); // las de los otros agentes, a su lado
@@ -848,8 +851,8 @@ sealed partial class TrayController
         var setup = new SetupWindow(_settings, ExePath, _theme, SetupDirs(), Features)
         {
             InstallPackage = HasExtensions ? InstallPackageAsync : null,
-            SpeechToTextExtension = _extensions?.ProviderFor(ExtensionSlots.SpeechToText)?.Manifest.Name.Text,
-            TextToSpeechExtension = _extensions?.ProviderFor(ExtensionSlots.TextToSpeech)?.Manifest.Name.Text,
+            SpeechToTextExtension = Handling(ExtensionSlots.SpeechToText)?.Manifest.Name.Text,
+            TextToSpeechExtension = Handling(ExtensionSlots.TextToSpeech)?.Manifest.Name.Text,
         };
         setup.Show();
         setup.Activate();
@@ -965,7 +968,7 @@ sealed partial class TrayController
     }
 
     /// <summary>Lo pasa el asistente a la app que se abre al reiniciar, si quedaron modelos por bajar.</summary>
-    const string DownloadModelsFlag = "--descargar-modelos";
+    const string DownloadModelsFlag = "--download-models";
 
     /// <summary>Lo que el asistente encendió y falta bajar, como si se pulsara «Descargar» en Ajustes.</summary>
     void DownloadMissingModels()
@@ -1020,12 +1023,12 @@ sealed partial class TrayController
     }
 
     /// <summary>
-    /// Abre otra instancia, que espera a que esta termine de cerrarse (--reiniciar), y se cierra. exe: otra copia (la recién
+    /// Abre otra instancia, que espera a que esta termine de cerrarse (--restart), y se cierra. exe: otra copia (la recién
     /// instalada); extra: más opciones para la que se abre. Devuelve false si no pudo abrirla (y esta sigue).
     /// </summary>
     bool Restart(string? exe = null, string[]? extra = null)
     {
-        var start = new System.Diagnostics.ProcessStartInfo(exe ?? ExePath) { ArgumentList = { "--reiniciar" }, UseShellExecute = false };
+        var start = new System.Diagnostics.ProcessStartInfo(exe ?? ExePath) { ArgumentList = { ConsoleApp.RestartFlag }, UseShellExecute = false };
         foreach (var arg in extra ?? []) start.ArgumentList.Add(arg);
         try { System.Diagnostics.Process.Start(start)?.Dispose(); }
         catch (Exception ex)

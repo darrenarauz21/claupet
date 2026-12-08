@@ -25,6 +25,97 @@ static class Ui
         _ => null,
     };
 
+    /// <summary>
+    /// Un ícono de trazo: un path de 24×24 al tamaño pedido, con las puntas y las uniones redondeadas. fill: relleno en vez
+    /// de trazo. Es el único de la Console: antes había una copia en cada vista.
+    /// </summary>
+    public static Viewbox Icon(string path, IBrush? brush, double size, double thickness = 1.7, bool fill = false) => new()
+    {
+        Width = size,
+        Height = size,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(path),
+            Stroke = fill ? null : brush,
+            Fill = fill ? brush : null,
+            StrokeThickness = thickness,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Width = 24,
+            Height = 24,
+        },
+    };
+
+    /// <summary>
+    /// Un botón de solo ícono con su nombre al pasar el mouse: el único de la Console; cada vista le pasa su medida y sus
+    /// colores. color: el del ícono (Secondary); background: el fondo quieto (transparente); hover: el fondo al pasar el
+    /// mouse (Pill); fade: al pasar el mouse baja la opacidad en vez de cambiar el fondo; still: no cambia al pasar el
+    /// mouse (un botón ya marcado). Con Tag «solid» (un fondo de color puesto después) el fondo no cambia, y con Tag true
+    /// queda con el de hover.
+    /// </summary>
+    public static Border IconButton(Ink ink, string path, string name, Action onClick, double size = 34, double glyph = 17,
+        double thickness = 1.7, bool fill = false, IBrush? color = null, IBrush? background = null, IBrush? hover = null,
+        double radius = 999, double? height = null, bool fade = false, bool still = false)
+    {
+        var idle = background ?? Brushes.Transparent;
+        var over = hover ?? ink.Pill;
+        Action<Border, bool>? onHover = still ? null
+            : fade ? (b, on) => b.Opacity = on ? 0.85 : 1
+            : (b, on) =>
+            {
+                if (b.Tag is "solid") return;
+                b.Background = on || b.Tag is true ? over : idle;
+            };
+        var button = Press(Icon(path, color ?? ink.Secondary, glyph, thickness, fill), onClick, onHover, name);
+        button.Width = size;
+        button.Height = height ?? size;
+        button.CornerRadius = new CornerRadius(radius);
+        button.Background = idle;
+        ToolTip.SetTip(button, name);
+        return button;
+    }
+
+    /// <summary>El mismo color con otra opacidad (de 0 a 1); un pincel que no es de un color, tal cual.</summary>
+    public static IBrush Translucent(IBrush brush, double opacity) =>
+        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
+
+    /// <summary>
+    /// Un botón con texto en forma de píldora: el único de la Console; cada vista le pasa su medida. size: la letra;
+    /// height y padding: el alto y el margen a los lados; fade: la opacidad al pasar el mouse (null: no cambia).
+    /// </summary>
+    public static Border Pill(string text, IBrush background, IBrush foreground, Action onClick, double size = 13, double height = 32,
+        double padding = 14, double? fade = null)
+    {
+        var pill = Press(Text(text, size, foreground, FontWeight.SemiBold), onClick, fade is { } opacity ? (b, on) => b.Opacity = on ? opacity : 1 : null, text);
+        pill.Background = background;
+        pill.Height = height;
+        pill.Padding = new Thickness(padding, 0);
+        pill.CornerRadius = new CornerRadius(999);
+        return pill;
+    }
+
+    /// <summary>
+    /// Lo que se ve de un aviso breve (Canvas, Proyectos y el editor): una tarjeta redonda del tema con su ícono, si lo
+    /// tiene, el texto y, si hay una acción («Deshacer»), su botón. Cada vista decide dónde va, cuándo aparece y cuándo se va.
+    /// </summary>
+    public static Border ToastBody(Ink ink, string text, string? icon = null, (string Label, Action Run)? action = null)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        if (icon is not null) row.Children.Add(Icon(icon, ink.Secondary, 14));
+        var message = Text(text, 13, ink.Text);
+        message.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(message);
+        if (action is { } act)
+        {
+            var button = Pill(act.Label, ink.Pill, ink.Text, act.Run, height: 26, padding: 12);
+            button.Margin = new Thickness(2, 0, 0, 0);
+            row.Children.Add(button);
+        }
+        return new Card(ink, 999) { Child = row, Padding = action is null ? new Thickness(14, 7) : new Thickness(14, 4, 4, 4), MaxWidth = 520 };
+    }
+
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal, FontFamily? family = null) => new()
     {
         Text = text,
@@ -129,7 +220,7 @@ static class Ui
         using var bmp = new RenderTargetBitmap(new PixelSize(64, 64), new Vector(96, 96));
         using (var dc = bmp.CreateDrawingContext()) PaintLogo(dc, new Rect(0, 0, 64, 64));
         var stream = new MemoryStream();
-        bmp.Save(stream);
+        bmp.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         return new WindowIcon(stream);
     }

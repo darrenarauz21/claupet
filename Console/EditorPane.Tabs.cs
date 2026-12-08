@@ -24,7 +24,7 @@ sealed partial class EditorPane
     const string UngroupIcon = "M6,4 H9 A2,2 0 0 1 11,6 V9 A2,2 0 0 1 9,11 H6 A2,2 0 0 1 4,9 V6 A2,2 0 0 1 6,4 Z "
         + "M15,13 H18 A2,2 0 0 1 20,15 V18 A2,2 0 0 1 18,20 H15 A2,2 0 0 1 13,18 V15 A2,2 0 0 1 15,13 Z";
     const string OutIcon = "M14,5 H19 V19 H14 M10,8 L6,12 L10,16 M6,12 H15";
-    const string DragFormat = "claupet/editor-pestana";
+    static readonly DataFormat<string> DragFormat = DataFormat.CreateStringApplicationFormat("claupet.editor-pestana");
 
     readonly List<EditorGroup> _groups = [];
     Popup? _groupPopup;
@@ -61,6 +61,7 @@ sealed partial class EditorPane
             else CloseGroupList();
         }
         _sessionChanged = true;
+        Files.RenderOpen();
         DocsChanged?.Invoke();
     }
 
@@ -79,7 +80,7 @@ sealed partial class EditorPane
         // El punto de «sin guardar» y la × comparten lugar: al pasar el puntero, la ×.
         var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = _ink.Accent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(dot, L.T("Sin guardar"));
-        var close = Ui.Press(Glyph(CloseIcon, _ink.Secondary, 12), () => Close(doc), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Cerrar · Ctrl+W"));
+        var close = Ui.Press(Ui.Icon(Icons.Cross, _ink.Secondary, 12), () => Close(doc), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Cerrar · Ctrl+W"));
         close.Width = 18;
         close.Height = 18;
         close.CornerRadius = new CornerRadius(999);
@@ -106,6 +107,7 @@ sealed partial class EditorPane
         ToolTip.SetTip(tab, (doc.Path ?? doc.Title) + "\n" + L.T("Clic derecho: agrupar · clic del medio: cerrar"));
         // Clic del medio: cerrar; derecho: los grupos. Arrastrar sobre un grupo: agregarla.
         Point? pressedAt = null;
+        PointerPressedEventArgs? pressed = null;
         tab.AddHandler(PointerPressedEvent, (_, e) =>
         {
             var point = e.GetCurrentPoint(tab);
@@ -119,22 +121,20 @@ sealed partial class EditorPane
                 TabMenu(tab, doc);
                 e.Handled = true;
             }
-            else if (point.Properties.IsLeftButtonPressed) pressedAt = point.Position;
+            else if (point.Properties.IsLeftButtonPressed) (pressedAt, pressed) = (point.Position, e);
         }, RoutingStrategies.Tunnel);
-        tab.AddHandler(PointerReleasedEvent, (_, _) => pressedAt = null, RoutingStrategies.Tunnel);
+        tab.AddHandler(PointerReleasedEvent, (_, _) => (pressedAt, pressed) = (null, null), RoutingStrategies.Tunnel);
         tab.PointerMoved += async (_, e) =>
         {
-            if (pressedAt is not { } from || _groups.Count == 0 || !e.GetCurrentPoint(tab).Properties.IsLeftButtonPressed) return;
+            if (pressedAt is not { } from || pressed is not { } click || _groups.Count == 0 || !e.GetCurrentPoint(tab).Properties.IsLeftButtonPressed) return;
             var now = e.GetPosition(tab);
             if (Math.Abs(now.X - from.X) + Math.Abs(now.Y - from.Y) < 8) return;
-            pressedAt = null;
+            (pressedAt, pressed) = (null, null);
             _dragging = doc;
-#pragma warning disable CS0618 // DataTransfer recién llega en 11.3 y todavía no la usa el resto de la app
-            var data = new DataObject();
-            data.Set(DragFormat, doc.BackupId);
-            try { await DragDrop.DoDragDrop(e, data, DragDropEffects.Move); }
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.Create(DragFormat, doc.BackupId));
+            try { await DragDrop.DoDragDropAsync(click, data, DragDropEffects.Move); }
             finally { _dragging = null; }
-#pragma warning restore CS0618
         };
         return tab;
     }
@@ -194,7 +194,7 @@ sealed partial class EditorPane
             ToolTip.SetTip(dot, L.T("Hay cambios sin guardar"));
             row.Children.Add(dot);
         }
-        var chevron = Glyph(ChevronIcon, _ink.Secondary, 13);
+        var chevron = Ui.Icon(ChevronIcon, _ink.Secondary, 13);
         chevron.RenderTransform = open ? new RotateTransform(180) : null;
         row.Children.Add(chevron);
         Border? pill = null;
@@ -333,7 +333,7 @@ sealed partial class EditorPane
         icons.Children.Add(Small(RenameIcon, L.T("Cambiar el nombre"), () => FillGroup(group, rename: true), 14));
         icons.Children.Add(Small(PaletteIcon, L.T("Color"), () => colors.IsVisible = !colors.IsVisible, 14));
         icons.Children.Add(Small(UngroupIcon, L.T("Desagrupar"), () => Dissolve(group), 14));
-        icons.Children.Add(Small(CloseIcon, L.T("Cerrar el grupo"), () => CloseGroup(group), 14));
+        icons.Children.Add(Small(Icons.Cross, L.T("Cerrar el grupo"), () => CloseGroup(group), 14));
         Grid.SetColumn(icons, 2);
         head.Children.Add(icons);
         stack.Children.Add(head);
@@ -378,7 +378,7 @@ sealed partial class EditorPane
             grid.Children.Add(dot);
         }
         var out_ = Small(OutIcon, L.T("Sacar del grupo"), () => Ungroup(doc), 14);
-        var close = Small(CloseIcon, L.T("Cerrar · Ctrl+W"), () => Close(doc), 13);
+        var close = Small(Icons.Cross, L.T("Cerrar · Ctrl+W"), () => Close(doc), 13);
         out_.Opacity = close.Opacity = 0;
         Grid.SetColumn(out_, 2);
         Grid.SetColumn(close, 3);

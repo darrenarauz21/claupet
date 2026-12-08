@@ -36,10 +36,11 @@ sealed partial class ConsoleWindow
     {
         var picks = new List<SearchPick>
         {
-            new(ChatIcon, L.T("Chat"), L.T("Sección"), () => SetMode(Mode.Chat)),
+            new(Icons.Comment, L.T("Chat"), L.T("Sección"), () => SetMode(Mode.Chat)),
             new(TerminalIcon, L.T("Terminal"), L.T("Sección"), () => SetMode(Mode.Terminal)),
             new(EditorIcon, L.T("Editor"), L.T("Sección"), () => SetMode(Mode.Editor)),
-            new(CanvasIcon, "Canvas", L.T("Sección"), () => SetMode(Mode.Canvas)),
+            new(Icons.Globe, L.T("Navegador"), L.T("Sección"), () => SetMode(Mode.Browser)),
+            new(Icons.CanvasDoc, "Canvas", L.T("Sección"), () => SetMode(Mode.Canvas)),
             new(ProjectsIcon, L.T("Proyectos"), L.T("Sección"), () => SetMode(Mode.Projects)),
             new(SpecialistsPane.Icon, L.T("Especialistas"), L.T("Sección"), () => SetMode(Mode.Specialists)),
             new(SettingsIcon, L.T("Ajustes"), L.T("Sección"), () => SetMode(Mode.Settings)),
@@ -56,7 +57,7 @@ sealed partial class ConsoleWindow
             var id = canvas.Id;
             var where = canvas.Project is { Length: > 0 } project ? $"Canvas · {Path.GetFileName(Path.TrimEndingDirectorySeparator(project))}" : "Canvas";
             // Primero el canvas y después la sección: así se dibuja una sola vez, el pedido.
-            picks.Add(new(CanvasIcon, canvas.Title, where, () => { _canvas.Show(id); SetMode(Mode.Canvas); }));
+            picks.Add(new(Icons.CanvasDoc, canvas.Title, where, () => { _canvas.Show(id); SetMode(Mode.Canvas); }));
         }
         foreach (var plan in plans)
         {
@@ -67,7 +68,7 @@ sealed partial class ConsoleWindow
         foreach (var chat in _chats)
         {
             var id = chat.Id;
-            picks.Add(new(ChatIcon, chat.Title, L.T("Chat"), () => { SetMode(Mode.Chat); OpenChat(id); }, chat.Preview));
+            picks.Add(new(Icons.Comment, chat.Title, L.T("Chat"), () => { SetMode(Mode.Chat); OpenChat(id); }, chat.Preview));
         }
         picks.AddRange(SettingsPicks(global: true));
         foreach (var path in _editor.Recents.Where(p => _editor.Docs.All(d => !string.Equals(d.Path, p, StringComparison.OrdinalIgnoreCase))).Take(20))

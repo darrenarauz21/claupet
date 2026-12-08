@@ -137,7 +137,7 @@ sealed partial class TerminalPane
 
     Control MdQuote(QuoteBlock quote, string folder, int depth) => new Border
     {
-        BorderBrush = Translucent(_ink.Accent, 0.55),
+        BorderBrush = Ui.Translucent(_ink.Accent, 0.55),
         BorderThickness = new Thickness(3, 0, 0, 0),
         Padding = new Thickness(12, 2, 0, 2),
         Opacity = 0.85,

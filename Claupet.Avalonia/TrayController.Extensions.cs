@@ -46,10 +46,12 @@ sealed partial class TrayController : IExtensionsHost
         // Ajustes › Extensiones de Claupet Console las muestra y las maneja.
         ConsoleHost.UseExtensions(this);
 
-        // Las ranuras exclusivas: si una extensión las ocupa, el integrado no corre; si no, todo es como siempre.
+        // Las ranuras exclusivas: si una extensión ocupa la del asistente, el integrado no corre. Las de voz se reparten por
+        // idioma (VoiceRouting): la extensión en los que dice o entiende, lo integrado en los demás.
         Assistant.External = () => ExtensionProviders.Assistant(extensions);
-        VoiceInput.External = () => ExtensionProviders.SpeechToText(extensions);
-        ReadAloud.External = () => ExtensionProviders.TextToSpeech(extensions);
+        VoiceInput.External = language => ExtensionProviders.SpeechToText(extensions, language);
+        ReadAloud.External = language => ExtensionProviders.TextToSpeech(extensions, language);
+        HostVoice.Extra = extensions.SpokenLanguages;
         ReadAloud.PackVoice = (voice, cancel) => extensions.VoiceFileAsync(voice, cancel);
         Sounds.PackFile = (pack, name) => extensions.SoundFile(pack, name);
         // Los servidores MCP de las extensiones se suman al del canvas en cada agente que se abre.
@@ -137,13 +139,24 @@ sealed partial class TrayController : IExtensionsHost
         SetMascot(choice);
     }
 
-    /// <summary>La extensión que ocupa una ranura exclusiva, dicha para Ajustes; null: el integrado.</summary>
-    string? ExternalLabel(string slot) => _extensions?.ProviderFor(slot) is { } ext ? L.T("{0} (extensión)", ext.Manifest.Name.Text) : null;
+    /// <summary>
+    /// La extensión que hace lo de esa ranura en el idioma de la app: la voz y el micrófono se reparten por idioma
+    /// (VoiceRouting); el asistente, la que ocupa la ranura. null: el integrado.
+    /// </summary>
+    InstalledExtension? Handling(string slot) => slot switch
+    {
+        ExtensionSlots.TextToSpeech => _extensions?.SpeakerFor(L.Language),
+        ExtensionSlots.SpeechToText => _extensions?.ListenerFor(L.Language),
+        _ => _extensions?.ProviderFor(slot),
+    };
 
-    /// <summary>Si una extensión ocupa la ranura, abre su página en Claupet Console (lo suyo se elige allí) y devuelve true.</summary>
+    /// <summary>La extensión que hace lo de esa ranura en el idioma de la app, dicha para Ajustes; null: el integrado.</summary>
+    string? ExternalLabel(string slot) => Handling(slot) is { } ext ? L.T("{0} (extensión)", ext.Manifest.Name.Text) : null;
+
+    /// <summary>Si una extensión lo hace en el idioma de la app, abre su página en Claupet Console (lo suyo se elige allí) y devuelve true.</summary>
     bool ExternalIn(string slot)
     {
-        if (_extensions?.ProviderFor(slot) is not { } ext) return false;
+        if (Handling(slot) is not { } ext) return false;
         _ = OpenConsoleAsync(ExtensionsPanel.DetailPage(ext.Id));
         return true;
     }
@@ -427,7 +440,7 @@ sealed partial class TrayController : IExtensionsHost
 
         public async Task<string> TranscribeAsync(string extensionId, short[] pcm, string language, CancellationToken cancel)
         {
-            if (VoiceInput.External?.Invoke() is { } external) return await external.TranscribeAsync(pcm, language, cancel);
+            if (VoiceInput.External?.Invoke(language) is { } external) return await external.TranscribeAsync(pcm, language, cancel);
             if (!VoiceModel.Ready)
                 throw new JsonRpcException(JsonRpcException.InternalError, L.T("Falta el modelo de voz (Whisper): se descarga al encender el micrófono en Ajustes › Asistente."));
             Transcriber transcriber;
@@ -454,8 +467,8 @@ sealed partial class TrayController : IExtensionsHost
         public HostVoices Voices() => new(
             ClaupetVoices.Choices.Concat(app.Extensions.PackVoices()).ToList(),
             app._settings.ReadAloudVoice,
-            Synthesize: ReadAloud.External?.Invoke() is not null || ClaupetVoiceModel.Ready,
-            Listen: VoiceInput.External?.Invoke() is not null || VoiceModel.Ready);
+            Synthesize: ReadAloud.External?.Invoke(L.Language) is not null || ClaupetVoiceModel.Ready,
+            Listen: VoiceInput.External?.Invoke(L.Language) is not null || VoiceModel.Ready);
 
         public async Task PlayAsync(string extensionId, float[] samples, int rate, CancellationToken cancel)
         {
@@ -501,7 +514,7 @@ sealed partial class TrayController : IExtensionsHost
                 var owner = new Avalonia.Controls.Window
                 {
                     Width = 1, Height = 1, Opacity = 0, ShowInTaskbar = false, Topmost = true, CanResize = false,
-                    SystemDecorations = Avalonia.Controls.SystemDecorations.None,
+                    WindowDecorations = Avalonia.Controls.WindowDecorations.None,
                     WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.CenterScreen,
                 };
                 owner.Show();

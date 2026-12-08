@@ -5,7 +5,7 @@
 Claupet's big window: the chat, the Terminal, the editor, Canvas, Projects and every setting, all in one place.
 
 **On this page:** [How to open it](#how-to-open-it) · [The rail](#the-rail) · [Chat](#chat) ·
-[Editor](#editor) · [Canvas](#canvas) · [Projects](#projects) · [Settings](#settings) · [Shortcuts](#shortcuts)
+[Editor](#editor) · [Browser](#browser) · [Canvas](#canvas) · [Projects](#projects) · [Settings](#settings) · [Shortcuts](#shortcuts)
 
 ## How to open it
 
@@ -25,13 +25,14 @@ picked.
 
 ## The rail
 
-On the left, a rail with seven buttons:
+On the left, a rail with eight buttons:
 
 | Button | What for |
 |---|---|
 | 💬 **Chat** | Talk to Claupet and keep your conversations. |
 | ⌨️ **Terminal** | Agent sessions and shells in blocks. It has its own page: [Claupet Terminal](terminal.md). |
 | 📝 **Editor** | Open and write documents and code. |
+| **Browser** | See the page you're building, inside Claupet and next to the Terminal. |
 | 🎨 **Canvas** | Live documents you and any AI edit together. |
 | 📊 **Projects** | Your projects' plans: board, timeline, diagram and metrics. |
 | 🧑‍🔬 **Specialists** | Agents with their role, instructions and tools (experimental). |
@@ -83,7 +84,9 @@ A simple editor for documents and code.
 |---|---|
 | **Text** | Markdown shows without its marks (headings, bold, links, bullets), except on the cursor's line. |
 | **Code** | Line numbers and colors for C#, JavaScript, Python, PowerShell, SQL, HTML, CSS, JSON, XML and more. |
-| **Files** | **Show files** lists the open and recent ones. Tabs get a dot when there are unsaved changes. |
+| **Project files** | The left panel (**Ctrl+B**) shows the project folder as a tree, with each file's git status; what .gitignore ignores shows with the eye. Create files and folders, **F2** renames, **Delete** moves to the Recycle Bin (with **Undo**) and dragging moves. Switch projects at the top. |
+| **Quick open** | **Ctrl+P** finds by name with skipped letters ("edp" finds EditorPane); "file:40" opens at line 40. |
+| **Search in files** | **Ctrl+Shift+F**, with match case, whole word, regular expression and "Only in" ("Console/*.cs"). A click opens at that line. |
 | **Outside changes** | If an agent or another program changes an open file, it reloads on its own (Ctrl+Z brings it back). If you have unsaved changes, it asks what to keep; saving doesn't overwrite anything without asking either. |
 
 | Key | What it does |
@@ -93,8 +96,36 @@ A simple editor for documents and code.
 | Ctrl+S | Save |
 | Ctrl+Shift+S | Save as… |
 | Ctrl+W | Close |
+| Ctrl+P | Quick open |
+| Ctrl+Shift+F | Search in files |
+| Ctrl+B | Show or hide the project files |
 
-It saves in UTF-8 and, if you close a file with changes, asks first.
+It saves in UTF-8 and, if you close a file with changes, asks first. Tabs get a dot when there are unsaved changes.
+
+## Browser
+
+To see the page you're building without leaving Claupet. It uses the system's web engine: WebView2 on Windows, WebKit
+on macOS and WPE WebKit or WebKitGTK 4.1 on Linux.
+
+- **How it opens.** With the rail button, full width. When you click a local address in the Terminal (localhost,
+  127.0.0.1, [::1] or 0.0.0.0, also written without http:// like "localhost:5173"), it opens next to the Terminal; other
+  addresses still open in your browser.
+- **The bar.** Back, forward, reload (stop while loading) and the address with the page title. What you type without
+  http:// gets http:// if it's local and https:// if it's a domain; anything that doesn't look like an address isn't sent
+  to a search engine: you get a notice. On the right: developer tools (on Windows; on macOS and Linux, right-click ›
+  Inspect Element), open in the system browser, and show it next to the Terminal or full size. Next to the Terminal, drag
+  its edge to change the width; the **×** closes it.
+- **A hidden page keeps running.** When you close it next to the Terminal or switch sections, the page isn't closed:
+  its audio, videos and timers keep going until you close Claupet Console.
+- **Each project remembers its last page** (only pages on this computer, without what comes after "?" or "#"): with no
+  page open, the Browser offers it.
+- **If it doesn't load**, it says why (for example, that nothing is responding on that port) and offers **Retry**.
+- **It has its own profile**, in Claupet's data folder (`Navegador`), apart from Canvas's. New windows open in the same
+  Browser. A web page can't open files on your computer: a file opens if you type it in the bar. Links to other apps
+  (mailto:, app protocols) don't open.
+- **Permissions and downloads.** On Windows it denies permissions (camera, microphone, location, notifications) and
+  doesn't download files: it tells you and, if it's a web address, offers to get the file with your browser. On macOS and
+  Linux, permissions and downloads follow what the system's engine does.
 
 ## Canvas
 
@@ -111,7 +142,9 @@ Live documents you and any AI edit together, canvas style. A canvas is a list of
 
 **With agents.** Ask an agent in the [Terminal](terminal.md) to "do it in a canvas": Claude Code, Codex, Gemini CLI and
 Copilot get Claupet Canvas when they start (it's an MCP server), whatever model they use. The canvas shows up in the
-Console and updates while the agent edits it; what just changed is highlighted for a moment. The agent doesn't rewrite
+Canvas list and updates while the agent edits it; what just changed is highlighted for a moment. The Console doesn't
+switch views on its own: when the session ends its turn, a notice at the bottom right says which session finished which
+canvas, with **View canvas** and **Close**. The agent doesn't rewrite
 everything: it changes the piece it needs, so you can keep writing in another section. What you ask from the canvas
 (Ctrl+J or the design desk's chat) goes to a session of the canvas's project, never to another project's; if there is
 none, one opens in its folder.

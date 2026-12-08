@@ -47,7 +47,7 @@ sealed record ReleaseInfo(SemVersion Version, string Page, IReadOnlyList<Release
 /// La firma de un archivo de una Release (va junto a él, con «.firma» al final): ES256 como la de los paquetes de
 /// extensiones (ExtensionSigner, ExtensionKeys), sobre su nombre, la versión, su tamaño y su SHA-256. No sirve para otro
 /// archivo ni para otra versión: una firma vieja no puede hacer pasar una versión vieja por nueva. La crea
-/// «Claupet --release-sign» (empaquetar.py --clave); la app solo tiene la clave pública (Updates.ReleaseKey).
+/// «Claupet --release-sign» (empaquetar.py --key); la app solo tiene la clave pública (Updates.ReleaseKey).
 /// </summary>
 sealed record ReleaseSignature(string File, SemVersion Version, long Size, string Sha256, string KeyId, string Signature)
 {
@@ -135,6 +135,12 @@ enum UpdateStep { None, Checking, Available, Downloading, Ready, Failed }
 enum UpdateRequest { None, AskToInstall, OpenPage, Restart }
 
 /// <summary>
+/// La cápsula de la versión nueva en la barra de Claupet Console: en qué va (Available, Downloading o Ready), la
+/// versión, el botón y, al bajarla, el porcentaje. El botón hace lo mismo que la fila de Ajustes › Sistema.
+/// </summary>
+sealed record UpdateBanner(UpdateStep Step, string Version, string Action, int Percent = 0);
+
+/// <summary>
 /// Las versiones nuevas de Claupet, desde las Releases de GitHub: una vez al día (con «Buscar actualizaciones»
 /// encendido) mira la última, sin sesión, y si es más nueva avisa. Con la clave de las Releases (ReleaseKey) y el
 /// permiso de la persona, baja el archivo de este sistema, comprueba su firma y su SHA-256, lo deja listo y lo cambia al
@@ -149,7 +155,7 @@ sealed class Updates : IDisposable
     /// <summary>
     /// La clave pública con que se firman las Releases: SubjectPublicKeyInfo en base64, la del «.pub.pem» que crea
     /// «Claupet --extension-keygen», sin las líneas BEGIN y END. La privada nunca va en el repositorio: la usa
-    /// empaquetar.py (--clave). Vacía: todavía no hay clave, y la app solo avisa y abre la página de la Release.
+    /// empaquetar.py (--key). Vacía: todavía no hay clave, y la app solo avisa y abre la página de la Release.
     /// </summary>
     public const string ReleaseKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2oZ9yQnv2+jIp6/Ho8QK6SE9v6HSIVe2HOb+jlo7BC7CXYjRVR8iQfPQJpiTx4FWWzws9tI2M/fQ82s7gmnGIg==";
 
@@ -336,6 +342,15 @@ sealed class Updates : IDisposable
         UpdateStep.Ready => (L.T("Claupet {0} está lista: se instala al reiniciar", Latest!.Version), L.T("Reiniciar ahora")),
         UpdateStep.Failed => (L.T("No se pudo instalar ({0})", Problem ?? ""), L.T("Ver la versión nueva")),
         _ => (Answer ?? "", ""),
+    };
+
+    /// <summary>La cápsula de Claupet Console: con una versión nueva, bajándola o lista para instalar; null, nada que mostrar.</summary>
+    public UpdateBanner? Banner() => Step switch
+    {
+        UpdateStep.Available => new(Step, Latest!.Version.ToString(), CanInstall ? L.T("Descargar") : L.T("Ver la versión nueva")),
+        UpdateStep.Downloading => new(Step, Latest!.Version.ToString(), L.T("Cancelar"), Percent),
+        UpdateStep.Ready => new(Step, Latest!.Version.ToString(), L.T("Reiniciar ahora")),
+        _ => null,
     };
 
     /// <summary>
@@ -594,10 +609,7 @@ static class UpdateInstaller
     {
         try
         {
-            var start = new ProcessStartInfo(program) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
-            foreach (var a in args) start.ArgumentList.Add(a);
-            using var process = Process.Start(start);
-            process?.WaitForExit(30_000);
+            if (ProcessRun.Run(program, args, TimeSpan.FromSeconds(30)) is null) ErrorLog.Write(new IOException($"No se pudo correr {program}."));
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { ErrorLog.Write(ex); }
     }

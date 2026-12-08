@@ -89,7 +89,7 @@ sealed partial class PlanPanel(Ink ink)
         Grid.SetColumn(percent, 1);
         total.Children.Add(percent);
         var count = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        count.Children.Add(Icon(CheckIcon, _ink.Tertiary, 13, 2));
+        count.Children.Add(Ui.Icon(Icons.Check, _ink.Tertiary, 13, 2));
         count.Children.Add(Ui.Text($"{done}/{plan.Tasks.Count}", 12.5, _ink.Tertiary));
         ToolTip.SetTip(count, L.T("{0} de {1} tareas", done, plan.Tasks.Count));
         Grid.SetColumn(count, 2);
@@ -105,8 +105,8 @@ sealed partial class PlanPanel(Ink ink)
                 Width = 30,
                 Height = 30,
                 CornerRadius = new CornerRadius(999),
-                Background = Translucent(tint, 0.15),
-                Child = Icon(icon, tint, 15, 1.8),
+                Background = Ui.Translucent(tint, 0.15),
+                Child = Ui.Icon(icon, tint, 15, 1.8),
                 VerticalAlignment = VerticalAlignment.Center,
             };
             var text = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
@@ -140,13 +140,13 @@ sealed partial class PlanPanel(Ink ink)
         if ((plan.Milestones.FirstOrDefault(m => m.Date >= today) ?? plan.Milestones.LastOrDefault()) is { } next)
             Tile(PlanFlagIcon, next.Date < today ? _ink.Danger : _ink.Accent, Until(next.Date, today), next.Title, $"{next.Title} · {Day(next.Date)}");
         var late = plan.Tasks.Where(t => t.LateOn(today)).ToList();
-        if (late.Count == 0) Tile(CheckIcon, Added, "0", L.T("Atrasadas"), L.T("Atrasadas") + ": " + L.T("Ninguna"));
+        if (late.Count == 0) Tile(Icons.Check, Added, "0", L.T("Atrasadas"), L.T("Atrasadas") + ": " + L.T("Ninguna"));
         else Tile(PlanAlertIcon, _ink.Danger, late.Count.ToString(CultureInfo.CurrentCulture), late[0].Title,
             Listed(L.T("Atrasadas"), late.Select(t => L.T("{0} ({1})", t.Title, Until(t.End.AddDays(-1), today)))));
         var doing = plan.Tasks.Where(t => t.State == PlanState.Doing).ToList();
         if (doing.Count > 0) Tile(PlanPlayIcon, _ink.Accent, doing.Count.ToString(CultureInfo.CurrentCulture), doing[0].Title, Listed(L.T("En curso"), doing.Select(t => t.Title)));
         var blocked = plan.Tasks.Where(t => t.State == PlanState.Blocked).ToList();
-        if (blocked.Count > 0) Tile(BlockedIcon, _ink.Warn, blocked.Count.ToString(CultureInfo.CurrentCulture), blocked[0].Title, Listed(L.T("Bloqueadas"), blocked.Select(t => t.Title)));
+        if (blocked.Count > 0) Tile(Icons.Blocked, _ink.Warn, blocked.Count.ToString(CultureInfo.CurrentCulture), blocked[0].Title, Listed(L.T("Bloqueadas"), blocked.Select(t => t.Title)));
         var estimated = plan.Tasks.Sum(t => t.Hours ?? 0);
         var spent = plan.Tasks.Sum(t => t.HoursSpent ?? 0);
         if (estimated > 0 || spent > 0)
@@ -198,7 +198,7 @@ sealed partial class PlanPanel(Ink ink)
             foreach (var warning in plan.Warnings)
             {
                 var line = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-                var mark = Icon(PlanAlertIcon, _ink.Warn, 13, 1.8);
+                var mark = Ui.Icon(PlanAlertIcon, _ink.Warn, 13, 1.8);
                 mark.Margin = new Thickness(0, 1, 7, 0);
                 mark.VerticalAlignment = VerticalAlignment.Top;
                 line.Children.Add(mark);
@@ -282,7 +282,7 @@ sealed partial class PlanPanel(Ink ink)
         {
             Background = _ink.Surface,
             CornerRadius = new CornerRadius(10),
-            BorderBrush = late ? Translucent(_ink.Danger, 0.7) : _ink.Hairline,
+            BorderBrush = late ? Ui.Translucent(_ink.Danger, 0.7) : _ink.Hairline,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12, 9, task.Editor is null ? 10 : 32, 10),
             Child = stack,
@@ -357,7 +357,7 @@ sealed partial class PlanPanel(Ink ink)
         {
             var day = from.AddDays(i);
             if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-                Place(canvas, new Border { Width = PlanDay, Height = height - PlanHeader, Background = Translucent(_ink.Track, 0.45) }, X(day), PlanHeader);
+                Place(canvas, new Border { Width = PlanDay, Height = height - PlanHeader, Background = Ui.Translucent(_ink.Track, 0.45) }, X(day), PlanHeader);
             if (day.DayOfWeek == DayOfWeek.Monday || i == 0)
             {
                 // La fecha no va donde está la marca de «hoy» (se taparían).
@@ -393,7 +393,7 @@ sealed partial class PlanPanel(Ink ink)
                 if (Spacious)
                 {
                     var (stateIcon, stateTint, stateName) = StateLook(plan, task);
-                    var mark = Icon(stateIcon, stateTint, 14, 2);
+                    var mark = Ui.Icon(stateIcon, stateTint, 14, 2);
                     mark.Opacity = name.Opacity;
                     ToolTip.SetTip(mark, stateName);
                     Place(labels, mark, 12, y + PlanRow / 2 - 7);
@@ -411,7 +411,7 @@ sealed partial class PlanPanel(Ink ink)
                     Width = width,
                     Height = PlanRow - 12,
                     CornerRadius = new CornerRadius(6),
-                    Background = Translucent(tone, task.State == PlanState.Blocked ? 0.15 : 0.24),
+                    Background = Ui.Translucent(tone, task.State == PlanState.Blocked ? 0.15 : 0.24),
                     BorderBrush = late ? _ink.Danger : task.State == PlanState.Blocked ? _ink.Warn : Brushes.Transparent,
                     BorderThickness = new Thickness(late || task.State == PlanState.Blocked ? 1.5 : 0),
                     ClipToBounds = true,
@@ -580,7 +580,7 @@ sealed partial class PlanPanel(Ink ink)
             CornerRadius = new CornerRadius(radius),
             BorderBrush = tint,
             BorderThickness = new Thickness(1.5),
-            Background = Translucent(tint, 0.12),
+            Background = Ui.Translucent(tint, 0.12),
             IsHitTestVisible = false,
         };
         if (Moving) ring.Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(700) }];
@@ -700,31 +700,8 @@ sealed partial class PlanPanel(Ink ink)
 
     // ── Piezas comunes ──────────────────────────────────────────────────────────────────────
 
-    internal const string CheckIcon = "M5,12.5 L10,17.5 L19,7";
-    internal const string BlockedIcon = "M12,3 A9,9 0 1 0 12.01,3 Z M5.6,5.6 L18.4,18.4";
 
     internal IBrush Added => _ink.Dark ? new SolidColorBrush(Color.FromRgb(0xA8, 0xC7, 0xA0)) : new SolidColorBrush(Color.FromRgb(0x3F, 0x6B, 0x3A));
-
-    internal static IBrush Translucent(IBrush brush, double opacity) =>
-        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
-
-    internal static Viewbox Icon(string path, IBrush brush, double size, double thickness) => new()
-    {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = thickness,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
 
     /// <summary>Repite una animación mientras el control está en pantalla.</summary>
     static void Loop(Control control, Animation animation)

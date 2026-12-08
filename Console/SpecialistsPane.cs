@@ -27,16 +27,11 @@ sealed class SpecialistsPane : Panel
         + "M17.6,10.2 L18.4,12.2 L20.4,13 L18.4,13.8 L17.6,15.8 L16.8,13.8 L14.8,13 L16.8,12.2 Z";
     const string PlayIcon = "M8.5,6 V18 L18,12 Z";
     const string PlusIcon = "M12,5.5 V18.5 M5.5,12 H18.5";
-    const string CopyIcon = "M9,9 H18 A1,1 0 0 1 19,10 V19 A1,1 0 0 1 18,20 H9 A1,1 0 0 1 8,19 V10 A1,1 0 0 1 9,9 Z M5,15 V5 A1,1 0 0 1 6,4 H15";
-    const string MoreIcon = "M3.4,12 A1.6,1.6 0 1 0 6.6,12 A1.6,1.6 0 1 0 3.4,12 Z M10.4,12 A1.6,1.6 0 1 0 13.6,12 A1.6,1.6 0 1 0 10.4,12 Z "
-        + "M17.4,12 A1.6,1.6 0 1 0 20.6,12 A1.6,1.6 0 1 0 17.4,12 Z";
     const string CheckIcon = "M5,12.5 L10,17 L19,7.5";
     const string LockIcon = "M7,11 H17 A1,1 0 0 1 18,12 V19 A1,1 0 0 1 17,20 H7 A1,1 0 0 1 6,19 V12 A1,1 0 0 1 7,11 Z M8.5,11 V8 A3.5,3.5 0 0 1 15.5,8 V11";
     const string ShieldIcon = "M12,3.5 L19,6.5 V11.5 C19,15.8 16,19 12,20.5 C8,19 5,15.8 5,11.5 V6.5 Z";
     const string ShieldCheckIcon = ShieldIcon + " M9.2,12 L11.2,14 L15,10";
-    const string PackageIcon = "M12,3.5 L19.5,7.5 V16.5 L12,20.5 L4.5,16.5 V7.5 Z M4.5,7.5 L12,11.5 L19.5,7.5 M12,11.5 V20.5";
     const string GlobeIcon = "M12,3.5 A8.5,8.5 0 1 0 12,20.5 A8.5,8.5 0 1 0 12,3.5 Z M3.5,12 H20.5 M12,3.5 C9.5,6 9.5,18 12,20.5 C14.5,18 14.5,6 12,3.5";
-    const string CanvasIcon = "M4,4 H20 A1,1 0 0 1 21,5 V19 A1,1 0 0 1 20,20 H4 A1,1 0 0 1 3,19 V5 A1,1 0 0 1 4,4 Z M3,9 H21 M10,9 V20 M13,13 H18 M13,16.5 H16.5";
     const string FolderIcon = "M4,6.5 H10 L12,8.5 H20 V18.5 H4 Z";
     const string SearchIcon = "M10.5,4 A6.5,6.5 0 1 0 10.5,17 A6.5,6.5 0 1 0 10.5,4 Z M15.5,15.5 L20,20";
     const string BotIcon = "M7,8 H17 A2,2 0 0 1 19,10 V17 A2,2 0 0 1 17,19 H7 A2,2 0 0 1 5,17 V10 A2,2 0 0 1 7,8 Z M12,8 V4.5 M10,13 V13.01 M14,13 V13.01 M2.5,12.5 V14.5 M21.5,12.5 V14.5";
@@ -44,7 +39,6 @@ sealed class SpecialistsPane : Panel
     const string GaugeIcon = "M4,16 A8,8 0 1 1 20,16 M12,16 L15.5,10.5";
     const string ShieldAskIcon = ShieldIcon + " M10,10 A2,2 0 1 1 12.6,11.9 C12,12.2 12,12.6 12,13.3 M12,16.2 V16.21";
     const string PlugIcon = "M9,3.5 V8 M15,3.5 V8 M6.5,8 H17.5 V11 A5.5,5.5 0 0 1 6.5,11 Z M12,16.5 V20.5";
-    const string DownloadIcon = "M12,4 V15 M7,10 L12,15 L17,10 M5,20 H19";
     const string FlaskIcon = "M9.5,3.5 H14.5 M10.5,3.5 V9.5 L5.5,18 A1.5,1.5 0 0 0 6.8,20.5 H17.2 A1.5,1.5 0 0 0 18.5,18 L13.5,9.5 V3.5 M7.8,14.5 H16.2";
 
     /// <summary>Los íconos que se pueden elegir (los de Specialist.Glyphs).</summary>
@@ -206,7 +200,7 @@ sealed class SpecialistsPane : Panel
     void RenderSearch()
     {
         if (_listView.Children.Count > 1) _listView.Children.RemoveAt(0);
-        _search.Watermark = L.T("Buscar");
+        _search.PlaceholderText = L.T("Buscar");
         Paint(_search, _ink.Pill, _ink.Text, framed: false);
         _search.Resources["TextControlBackgroundFocused"] = _ink.Raised;
         _search.Resources["TextControlBorderBrushFocused"] = _ink.Accent;
@@ -220,7 +214,7 @@ sealed class SpecialistsPane : Panel
         var box = new Panel { Margin = new Thickness(2, 0, 2, 8) };
         if (_search.Parent is Panel previous) previous.Children.Remove(_search);
         box.Children.Add(_search);
-        var lens = Glyph(SearchIcon, _ink.Tertiary, 14, 1.8);
+        var lens = Ui.Icon(SearchIcon, _ink.Tertiary, 14, 1.8);
         lens.HorizontalAlignment = HorizontalAlignment.Left;
         lens.Margin = new Thickness(11, 0, 0, 0);
         lens.IsHitTestVisible = false;
@@ -240,7 +234,7 @@ sealed class SpecialistsPane : Panel
         if (_all.Any(s => s.ReadOnly && Shown(s)))
         {
             var caption = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(10, 14, 10, 4) };
-            caption.Children.Add(Glyph(PackageIcon, _ink.Tertiary, 12, 1.8));
+            caption.Children.Add(Ui.Icon(Icons.Cube, _ink.Tertiary, 12, 1.8));
             caption.Children.Add(Ui.Text(L.T("De extensiones"), 12, _ink.Tertiary, FontWeight.SemiBold));
             _list.Children.Add(caption);
             foreach (var s in _all.Where(s => s.ReadOnly && Shown(s))) _list.Children.Add(Appear(ListItem(s), animate ? index++ * 25 : -1));
@@ -258,7 +252,7 @@ sealed class SpecialistsPane : Panel
         var name = Ui.Text(s.Name, 14, current ? _ink.Text : _ink.Secondary, FontWeight.Medium);
         name.VerticalAlignment = VerticalAlignment.Center;
 
-        var run = Ui.Press(Glyph(PlayIcon, _ink.Tertiary, 12, 0, fill: true), () => Launch?.Invoke(s),
+        var run = Ui.Press(Ui.Icon(PlayIcon, _ink.Tertiary, 12, 0, fill: true), () => Launch?.Invoke(s),
             (b, on) => b.Background = on ? _ink.Raised : Brushes.Transparent, L.T("Abrir sesión"));
         run.Width = run.Height = 28;
         run.CornerRadius = new CornerRadius(999);
@@ -325,22 +319,22 @@ sealed class SpecialistsPane : Panel
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), MinHeight = 54, Margin = new Thickness(18, 0, 12, 0) };
         var saved = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center, Opacity = 0, Margin = new Thickness(0, 0, 6, 0) };
-        saved.Children.Add(Glyph(CheckIcon, _ink.Tertiary, 12, 2));
+        saved.Children.Add(Ui.Icon(CheckIcon, _ink.Tertiary, 12, 2));
         saved.Children.Add(Ui.Text(L.T("Guardado"), 12, _ink.Tertiary));
         saved.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(300) }];
         _saved = saved;
         Grid.SetColumn(saved, 1);
         bar.Children.Add(saved);
-        var copy = Round(CopyIcon, L.T("Duplicar"), () => Duplicate(s));
+        var copy = Round(Icons.CopyText, L.T("Duplicar"), () => Duplicate(s));
         Grid.SetColumn(copy, 2);
         bar.Children.Add(copy);
         Border? more = null;
-        more = Round(MoreIcon, L.T("Más"), () => ShowMore(more!, s), fill: true);
+        more = Round(Icons.More, L.T("Más"), () => ShowMore(more!, s), fill: true);
         Grid.SetColumn(more, 3);
         bar.Children.Add(more);
 
         var runRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-        runRow.Children.Add(Glyph(PlayIcon, Ink.On(_ink.Accent), 13, 0, fill: true));
+        runRow.Children.Add(Ui.Icon(PlayIcon, Ink.On(_ink.Accent), 13, 0, fill: true));
         runRow.Children.Add(Ui.Text(L.T("Abrir"), 13, Ink.On(_ink.Accent), FontWeight.SemiBold));
         var run = Ui.Press(runRow, () => Launch?.Invoke(s), (b, on) => b.Opacity = on ? 0.9 : 1, L.T("Abrir sesión en la Terminal"));
         run.Background = _ink.Accent;
@@ -415,14 +409,14 @@ sealed class SpecialistsPane : Panel
         {
             // De una extensión: el candado, de cuál viene y Duplicar para cambiarlo.
             var from = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-            var icon = Glyph(LockIcon, _ink.Secondary, 15, 1.8);
+            var icon = Ui.Icon(LockIcon, _ink.Secondary, 15, 1.8);
             icon.Margin = new Thickness(0, 0, 10, 0);
             from.Children.Add(icon);
             var note = Ui.Text(s.Extension!, 14, _ink.Secondary);
             note.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(note, 1);
             from.Children.Add(note);
-            var dup = Round(CopyIcon, L.T("Duplicar para cambiarlo"), () => Duplicate(s), size: 28);
+            var dup = Round(Icons.CopyText, L.T("Duplicar para cambiarlo"), () => Duplicate(s), size: 28);
             Grid.SetColumn(dup, 2);
             from.Children.Add(dup);
             doc.Children.Add(new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 6, 8, 6), Child = from });
@@ -441,12 +435,12 @@ sealed class SpecialistsPane : Panel
             MaxHeight = 340,
             MaxLength = Specialist.MaxInstructions,
             IsReadOnly = ro,
-            Watermark = L.T("Cómo trabaja, qué cuida, qué evita…"),
+            PlaceholderText = L.T("Cómo trabaja, qué cuida, qué evita…"),
             FontFamily = Ink.Sans,
             FontSize = 14,
             Padding = new Thickness(14, 12),
             CaretBrush = _ink.Accent,
-            SelectionBrush = PlanPanel.Translucent(_ink.Accent, 0.35),
+            SelectionBrush = Ui.Translucent(_ink.Accent, 0.35),
         };
         Paint(text, _ink.Raised, ro ? _ink.Secondary : _ink.Text, framed: true);
         text.TextChanged += (_, _) =>
@@ -498,7 +492,7 @@ sealed class SpecialistsPane : Panel
         _tools.Children.Clear();
         var index = 0;
         void Add(Control row) => _tools.Children.Add(Appear(Line(row, _tools.Children.Count == 0), index++ * 30));
-        Add(ToolRow(s, Specialist.CanvasTool, "Canvas", L.T("Integrado"), CanvasIcon));
+        Add(ToolRow(s, Specialist.CanvasTool, "Canvas", L.T("Integrado"), Icons.CanvasDoc));
         foreach (var server in _servers)
         {
             var http = server.Type == McpServerSpec.Http;
@@ -509,7 +503,7 @@ sealed class SpecialistsPane : Panel
         }
         // Las que eligió y ya no están instaladas: se ven apagadas, con un botón para ir a instalarlas.
         foreach (var missing in s.Tools.Where(t => t.Value.On && t.Key != Specialist.CanvasTool && _servers.All(x => x.Name != t.Key)).Select(t => t.Key))
-            Add(ToolRow(s, missing, missing, L.T("No instalada"), PackageIcon, missing: true));
+            Add(ToolRow(s, missing, missing, L.T("No instalada"), Icons.Cube, missing: true));
     }
 
     /// <summary>Una herramienta: ícono, nombre y de dónde viene; el escudo (permiso) y el interruptor.</summary>
@@ -518,7 +512,7 @@ sealed class SpecialistsPane : Panel
         var ro = s.ReadOnly;
         var on = s.Uses(id);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("28,*,Auto,Auto") };
-        row.Children.Add(Glyph(icon, _ink.Tertiary, 15, 1.8));
+        row.Children.Add(Ui.Icon(icon, _ink.Tertiary, 15, 1.8));
         var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0), Opacity = missing ? 0.55 : on ? 1 : 0.5, Background = Brushes.Transparent };
         words.Children.Add(Ui.Text(name, 14, _ink.Text, FontWeight.Medium));
         var sub = Ui.Text(warn ? note + " · ?" : note, 12.5, _ink.Tertiary);
@@ -530,7 +524,7 @@ sealed class SpecialistsPane : Panel
         row.Children.Add(words);
         if (missing)
         {
-            var install = Round(DownloadIcon, L.T("Instalar"), () => ExtensionsRequested?.Invoke(), size: 28);
+            var install = Round(Icons.Download, L.T("Instalar"), () => ExtensionsRequested?.Invoke(), size: 28);
             Grid.SetColumn(install, 3);
             row.Children.Add(install);
             return row;
@@ -539,7 +533,7 @@ sealed class SpecialistsPane : Panel
         {
             var asks = s.AsksFor(id);
             var shieldName = asks ? L.T("Pide permiso") : L.T("Sin preguntar");
-            var shield = Ui.Press(Glyph(asks ? ShieldAskIcon : ShieldCheckIcon, asks ? _ink.Tertiary : _ink.Accent, 15, 1.8), () =>
+            var shield = Ui.Press(Ui.Icon(asks ? ShieldAskIcon : ShieldCheckIcon, asks ? _ink.Tertiary : _ink.Accent, 15, 1.8), () =>
             {
                 if (ro || !on) return;
                 Tool(s, id).Ask = !asks;
@@ -598,7 +592,7 @@ sealed class SpecialistsPane : Panel
                 button.Width = 34;
                 button.Height = 30;
                 button.CornerRadius = new CornerRadius(9);
-                button.Background = chosen ? PlanPanel.Translucent(_ink.Accent, 0.13) : _ink.Pill;
+                button.Background = chosen ? Ui.Translucent(_ink.Accent, 0.13) : _ink.Pill;
                 if (ro) button.Cursor = Cursor.Default;
                 ToolTip.SetTip(button, AgentKinds.Label(kind));
                 row.Children.Add(button);
@@ -749,29 +743,25 @@ sealed class SpecialistsPane : Panel
             {
                 var chosen = glyph == s.Glyph;
                 var g = glyph;
-                var press = Ui.Press(Glyph(Glyphs[glyph], chosen ? _ink.Accent : _ink.Secondary, 18, 1.7), () =>
+                var press = Ui.Press(Ui.Icon(Glyphs[glyph], chosen ? _ink.Accent : _ink.Secondary, 18, 1.7), () =>
                 {
                     s.Glyph = g;
                     Looked(s);
                     Draw();
-                }, (b, on) => b.Background = on && !chosen ? _ink.Pill : chosen ? PlanPanel.Translucent(_ink.Accent, 0.13) : Brushes.Transparent, L.T("Ícono"));
+                }, (b, on) => b.Background = on && !chosen ? _ink.Pill : chosen ? Ui.Translucent(_ink.Accent, 0.13) : Brushes.Transparent, L.T("Ícono"));
                 press.Width = press.Height = 34;
                 press.Margin = new Thickness(0, 0, 4, 4);
                 press.CornerRadius = new CornerRadius(9);
-                press.Background = chosen ? PlanPanel.Translucent(_ink.Accent, 0.13) : Brushes.Transparent;
+                press.Background = chosen ? Ui.Translucent(_ink.Accent, 0.13) : Brushes.Transparent;
                 glyphs.Children.Add(press);
             }
             body.Children.Add(glyphs);
         }
         Draw();
-        popup.Child = new Border
+        popup.Child = new Card(_ink)
         {
-            Background = _ink.Raised,
-            BorderBrush = _ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
             Padding = new Thickness(6),
-            BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 14 34 0 #40000000" : "0 14 34 0 #24000000"),
+            BoxShadow = _ink.DialogShadow,
             Child = body,
         };
         popup.Closed += (_, _) => host.Children.Remove(popup);
@@ -803,9 +793,9 @@ sealed class SpecialistsPane : Panel
     Control EmptyState()
     {
         var panel = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 360, Margin = new Thickness(24) };
-        var avatar = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(16), Background = PlanPanel.Translucent(_ink.Accent, 0.15), Child = Glyph(Icon, _ink.Accent, 26, 1.6), HorizontalAlignment = HorizontalAlignment.Center };
+        var avatar = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(16), Background = Ui.Translucent(_ink.Accent, 0.15), Child = Ui.Icon(Icon, _ink.Accent, 26, 1.6), HorizontalAlignment = HorizontalAlignment.Center };
         panel.Children.Add(avatar);
-        var add = Ui.Press(Glyph(PlusIcon, Ink.On(_ink.Accent), 15, 2.2), New, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Especialista nuevo"));
+        var add = Ui.Press(Ui.Icon(PlusIcon, Ink.On(_ink.Accent), 15, 2.2), New, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Especialista nuevo"));
         add.Width = add.Height = 34;
         add.CornerRadius = new CornerRadius(999);
         add.Background = _ink.Accent;
@@ -820,7 +810,7 @@ sealed class SpecialistsPane : Panel
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
             timer.Tick += (_, _) =>
             {
-                if (avatar.GetVisualRoot() is null) { timer.Stop(); return; }
+                if (!avatar.IsAttachedToVisualTree()) { timer.Stop(); return; }
                 avatar.RenderTransform = TransformOperations.Parse(up ? "translateY(-5px)" : "translateY(0px)");
                 up = !up;
             };
@@ -838,8 +828,8 @@ sealed class SpecialistsPane : Panel
             Width = 24,
             Height = 24,
             CornerRadius = new CornerRadius(999),
-            Background = PlanPanel.Translucent(ink.Accent, 0.15),
-            Child = Glyph(FlaskIcon, ink.Accent, 13, 2),
+            Background = Ui.Translucent(ink.Accent, 0.15),
+            Child = Ui.Icon(FlaskIcon, ink.Accent, 13, 2),
             VerticalAlignment = VerticalAlignment.Center,
             Focusable = true,
         };
@@ -860,8 +850,8 @@ sealed class SpecialistsPane : Panel
     void PaintAvatar(Border avatar, Specialist s, double icon)
     {
         var color = new SolidColorBrush(Color.Parse(s.Color));
-        avatar.Background = PlanPanel.Translucent(color, 0.15);
-        avatar.Child = Glyph(Glyphs.TryGetValue(s.Glyph, out var path) ? path : Glyphs["search"], color, icon, 1.7);
+        avatar.Background = Ui.Translucent(color, 0.15);
+        avatar.Child = Ui.Icon(Glyphs.TryGetValue(s.Glyph, out var path) ? path : Glyphs["search"], color, icon, 1.7);
     }
 
     /// <summary>Un TextBox sin caja que se marca al pasar y al escribir (el nombre y el rol).</summary>
@@ -870,7 +860,7 @@ sealed class SpecialistsPane : Panel
         var box = new TextBox
         {
             Text = value,
-            Watermark = hint,
+            PlaceholderText = hint,
             FontSize = size,
             FontFamily = family,
             FontWeight = weight,
@@ -881,7 +871,7 @@ sealed class SpecialistsPane : Panel
             Margin = new Thickness(-8, 0, 0, 0),
             MinHeight = 0,
             CaretBrush = _ink.Accent,
-            SelectionBrush = PlanPanel.Translucent(_ink.Accent, 0.35),
+            SelectionBrush = Ui.Translucent(_ink.Accent, 0.35),
             // Un nombre o un rol largos pasan a la línea siguiente en vez de cortarse.
             TextWrapping = TextWrapping.Wrap,
             AcceptsReturn = false,
@@ -896,7 +886,7 @@ sealed class SpecialistsPane : Panel
         }
         box.KeyDown += (_, e) =>
         {
-            if (e.Key is Key.Enter or Key.Escape) TopLevel.GetTopLevel(box)?.FocusManager?.ClearFocus();
+            if (e.Key is Key.Enter or Key.Escape) TopLevel.GetTopLevel(box)?.FocusManager?.Focus(null);
         };
         return box;
     }
@@ -939,7 +929,7 @@ sealed class SpecialistsPane : Panel
     Border Row(string icon, string name, Control value, bool first = false)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("28,*") };
-        var mark = new Border { Background = Brushes.Transparent, Child = Glyph(icon, _ink.Tertiary, 15, 1.8) };
+        var mark = new Border { Background = Brushes.Transparent, Child = Ui.Icon(icon, _ink.Tertiary, 15, 1.8) };
         ToolTip.SetTip(mark, name);
         grid.Children.Add(mark);
         value.HorizontalAlignment = HorizontalAlignment.Left;
@@ -1036,33 +1026,10 @@ sealed class SpecialistsPane : Panel
 
     Border Round(string path, string name, Action onClick, bool fill = false, double size = 34)
     {
-        var button = Ui.Press(Glyph(path, _ink.Secondary, fill ? 17 : 15, fill ? 0 : 1.8, fill), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
-        button.Width = button.Height = size;
-        button.CornerRadius = new CornerRadius(999);
+        var button = Ui.IconButton(_ink, path, name, onClick, size, fill ? 17 : 15, fill ? 0 : 1.8, fill);
         button.VerticalAlignment = VerticalAlignment.Center;
-        ToolTip.SetTip(button, name);
         return button;
     }
-
-    /// <summary>Un ícono del cuadro de 24: con trazo o, con fill, relleno.</summary>
-    static Viewbox Glyph(string path, IBrush brush, double size, double thickness, bool fill = false) => new()
-    {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = fill ? null : brush,
-            Fill = fill ? brush : null,
-            StrokeThickness = thickness,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
 
     static string EffortLabel(string? effort) => effort switch
     {

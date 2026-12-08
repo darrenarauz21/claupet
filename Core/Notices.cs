@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 
@@ -166,23 +167,36 @@ sealed class NoticeDetector
         {
             var input = HookInstaller.ReadEvent(Console.OpenStandardInput());
             using var doc = JsonDocument.Parse(input);
-            var r = doc.RootElement;
-            var line = JsonSerializer.Serialize(new Dictionary<string, string?>
-            {
-                ["at"] = DateTimeOffset.Now.ToString("O"),
-                ["event"] = Json.Str(r, "hook_event_name"),
-                ["notification_type"] = Json.Str(r, "notification_type"),
-                ["message"] = Json.Str(r, "message"),
-                ["session_id"] = Json.Str(r, "session_id"),
-                ["cwd"] = Json.Str(r, "cwd"),
-            });
+            var line = EventLine(doc.RootElement, DateTimeOffset.Now);
             Directory.CreateDirectory(Path.GetDirectoryName(EventsPath)!);
             using var fs = new FileStream(EventsPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-            var bytes = Encoding.UTF8.GetBytes(line + "\n");
-            fs.Write(bytes, 0, bytes.Length);
+            fs.Write(line); // de una sola vez: varios hooks pueden escribir a la par
         }
         catch (Exception) { }
         return 0;
+    }
+
+    /// <summary>
+    /// La línea que el hook agrega a events.jsonl, con su salto de línea. Con Utf8JsonWriter y no JsonSerializer: el
+    /// mismo JSON, sin la reflexión que el serializador prepara la primera vez (el hook vive un solo evento, así que
+    /// siempre es la primera).
+    /// </summary>
+    internal static byte[] EventLine(JsonElement r, DateTimeOffset at)
+    {
+        var line = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(line))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("at", at.ToString("O"));
+            writer.WriteString("event", Json.Str(r, "hook_event_name"));
+            writer.WriteString("notification_type", Json.Str(r, "notification_type"));
+            writer.WriteString("message", Json.Str(r, "message"));
+            writer.WriteString("session_id", Json.Str(r, "session_id"));
+            writer.WriteString("cwd", Json.Str(r, "cwd"));
+            writer.WriteEndObject();
+        }
+        line.Write("\n"u8);
+        return line.WrittenSpan.ToArray();
     }
 
     /// <summary>Un aviso de cada tipo, para verlos sin esperar a que pasen.</summary>

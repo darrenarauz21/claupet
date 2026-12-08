@@ -89,14 +89,12 @@ public sealed class CustomThemesTests
         }
     }
 
-    /// <summary>Los de Claupet ya cumplen; solo la terracota del modo claro (2,97:1 sobre el fondo) se oscurece un poco.</summary>
+    /// <summary>Los de Claupet ya cumplen, con Arena en claro y en oscuro: pasan tal cual.</summary>
     [Fact]
     public void LosColoresDeClaupetPasanSinCambios()
     {
         var light = ThemeColors.Of(Theme.Light);
-        var fixedLight = CustomThemes.Fix(light, dark: false);
-        Assert.Equal(light with { Accent = fixedLight.Accent }, fixedLight);
-        Assert.InRange(CustomThemes.Ratio(fixedLight.Accent, fixedLight.Background), 3, 3.3);
+        Assert.Equal(light, CustomThemes.Fix(light, dark: false));
         Assert.Equal(ThemeColors.Of(Theme.DarkTheme), CustomThemes.Fix(ThemeColors.Of(Theme.DarkTheme), dark: true));
     }
 
@@ -156,6 +154,32 @@ public sealed class CustomThemesTests
     }
 
     [Fact]
+    public void GuardarRenuevaAunqueElArchivoCambieConLaMismaHora()
+    {
+        // En Windows la hora de un archivo avanza de a saltos (~15 ms): dos escrituras seguidas pueden quedar con la misma.
+        using var dir = new TempDir();
+        var (folder, custom) = (CustomThemes.Folder, Theme.SelectedCustom);
+        CustomThemes.Folder = dir.Path;
+        try
+        {
+            var saved = CustomThemes.Save(CustomThemes.Parse(Beach)!);
+            Theme.SelectedCustom = saved.Id;
+            Assert.Equal(saved.Name, CustomThemes.Load(saved.Id)?.Name);
+            var path = CustomThemes.PathFor(saved.Id);
+            var stamp = File.GetLastWriteTimeUtc(path);
+            File.WriteAllText(path, File.ReadAllText(path).Replace(saved.Name, "Playa cambiada"));
+            File.SetLastWriteTimeUtc(path, stamp);
+            Assert.Equal("Playa cambiada", CustomThemes.Load(saved.Id)?.Name); // cambió el tamaño
+            // Mismo tamaño y misma hora: guardar otro tema igual lo renueva.
+            File.WriteAllText(path, File.ReadAllText(path).Replace("Playa cambiada", "Playa cambiadA"));
+            File.SetLastWriteTimeUtc(path, stamp);
+            CustomThemes.Save(CustomThemes.Parse(Beach)! with { Id = "otro" });
+            Assert.Equal("Playa cambiadA", CustomThemes.Selected?.Name);
+        }
+        finally { (CustomThemes.Folder, Theme.SelectedCustom) = (folder, custom); }
+    }
+
+    [Fact]
     public void ElTemaElegidoNoSeLeeDelDiscoEnCadaTexto()
     {
         using var dir = new TempDir();
@@ -201,7 +225,7 @@ public sealed class CustomThemesTests
     public void ElTemaGuardadoComoPaletaPasaASuPropioAjuste()
     {
         var settings = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{ "Palette": "tema:playa-dorada" }""")!;
-        Assert.Equal("terracota", settings.Palette);
+        Assert.Equal(AppSettings.DefaultPalette, settings.Palette);
         Assert.Equal("playa-dorada", settings.CustomTheme);
         Assert.Equal("rapida", settings.ThemeQuality);
         var fresh = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{ "Palette": "bosque", "CustomTheme": "otono" }""")!;
@@ -260,11 +284,34 @@ public sealed class CustomThemesTests
         finally { (CustomThemes.Folder, CustomThemes.FontInstalled) = (folder, null); }
     }
 
+    /// <summary>
+    /// La terracota de Claude era el acento por defecto y se guardaba aunque nadie la eligiera: un archivo de antes pasa a
+    /// Arena una sola vez. Después, quien vuelva a elegir la terracota la conserva.
+    /// </summary>
+    [Fact]
+    public void LaTerracotaDeAntesPasaAlColorDeClaupetUnaSolaVez()
+    {
+        Assert.Equal("arena", Theme.Palettes[0].Id);
+        Assert.Equal(Theme.Palettes[0].Id, AppSettings.DefaultPalette);
+        Assert.Equal(AppSettings.DefaultPalette, new AppSettings().Palette);
+
+        var old = SettingsStore.Migrate(System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{ "Palette": "terracota" }""")!);
+        Assert.Equal(AppSettings.DefaultPalette, old.Palette);
+        Assert.Equal(1, old.ColorsVersion);
+
+        // Otra paleta elegida antes se respeta.
+        Assert.Equal("bosque", SettingsStore.Migrate(System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{ "Palette": "bosque" }""")!).Palette);
+
+        // Ya migrado: la terracota elegida de nuevo queda.
+        var chosen = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{ "Palette": "terracota", "ColorsVersion": 1 }""")!;
+        Assert.Equal("terracota", SettingsStore.Migrate(chosen).Palette);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("{ esto no es json")]
     [InlineData("{ \"name\": \"sin colores\" }")]
-    public void SiFaltaORompeElArchivoVuelveALaTerracota(string? content)
+    public void SiFaltaORompeElArchivoVuelveAlColorDeClaupet(string? content)
     {
         using var dir = new TempDir();
         var (folder, palette, custom) = (CustomThemes.Folder, Theme.SelectedPalette, Theme.SelectedCustom);
@@ -272,7 +319,7 @@ public sealed class CustomThemesTests
         try
         {
             if (content is not null) dir.Write("roto.json", content);
-            (Theme.SelectedPalette, Theme.SelectedCustom) = ("terracota", "roto");
+            (Theme.SelectedPalette, Theme.SelectedCustom) = (AppSettings.DefaultPalette, "roto");
             Assert.Null(CustomThemes.Selected);
             Assert.Equal(Theme.Light, Theme.ForDark(false));
             Assert.Equal(Theme.DarkTheme, Theme.ForDark(true));

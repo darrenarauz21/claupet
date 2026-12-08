@@ -5,6 +5,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -124,13 +125,9 @@ sealed class SettingsView : StackPanel
             if (card is null)
             {
                 card = new StackPanel();
-                Children.Add(new Border
+                Children.Add(new Card(ink, 16)
                 {
                     Child = card,
-                    CornerRadius = new CornerRadius(16),
-                    Background = ink.Raised,
-                    BorderBrush = ink.Hairline,
-                    BorderThickness = new Thickness(1),
                     Padding = new Thickness(16, 4),
                     Margin = new Thickness(0, Children.Count == head ? 24 : 0, 0, 0),
                 });
@@ -195,7 +192,7 @@ sealed class SettingsView : StackPanel
         {
             case Border border:
                 var background = border.Background;
-                border.Background = PlanPanel.Translucent(ink.Accent, 0.16);
+                border.Background = Ui.Translucent(ink.Accent, 0.16);
                 DispatcherTimer.RunOnce(() => border.Background = background, TimeSpan.FromSeconds(1.6));
                 break;
             case TextBlock caption:
@@ -408,45 +405,23 @@ sealed class RowView
     /// <summary>Los íconos de los botones de fila, en un cuadro de 24 (como los del resto de la Console).</summary>
     static string IconPath(RowIconKind icon) => icon switch
     {
-        RowIconKind.Refresh => "M19.5,12 A7.5,7.5 0 1 1 17.3,6.7 M17.5,3 V7 H13.5",
-        RowIconKind.Add => "M12,5 V19 M5,12 H19",
-        RowIconKind.Folder => "M3.5,7 A1.5,1.5 0 0 1 5,5.5 H9.5 L11.5,7.5 H19 A1.5,1.5 0 0 1 20.5,9 V17.5 A1.5,1.5 0 0 1 19,19 H5 A1.5,1.5 0 0 1 3.5,17.5 Z",
-        RowIconKind.Package => "M14,3 H6 A2,2 0 0 0 4,5 V19 A2,2 0 0 0 6,21 H18 A2,2 0 0 0 20,19 V9 Z M14,3 V9 H20 M12,18 V12 M9,15 L12,18 L15,15",
-        RowIconKind.Sliders => "M4,6 H13 M17,6 H20 M4,12 H7 M11,12 H20 M4,18 H15 M19,18 H20 M15,4 V8 M9,10 V14 M17,16 V20",
-        _ => "M4.5,7 H19.5 M9.5,7 V4.5 H14.5 V7 M6.5,7 L7.5,20 H16.5 L17.5,7 M10.5,11 V16 M13.5,11 V16",
+        RowIconKind.Refresh => Icons.Refresh,
+        RowIconKind.Add => Icons.Plus,
+        RowIconKind.Folder => Icons.Folder,
+        RowIconKind.Package => Icons.Package,
+        RowIconKind.Sliders => Icons.Sliders,
+        _ => Icons.Trash,
     };
 
     /// <summary>Un botón redondo de solo ícono, con su descripción al pasar el mouse; con File, pide antes el archivo.</summary>
     Border IconButton(RowIcon icon, Ink ink)
     {
-        var brush = icon.Tone == RowTone.Normal ? ink.Secondary : ink.For(icon.Tone);
-        var glyph = new Viewbox
-        {
-            Width = 17,
-            Height = 17,
-            Child = new Path
-            {
-                Data = Geometry.Parse(IconPath(icon.Icon)),
-                Stroke = brush,
-                StrokeThickness = 1.7,
-                StrokeLineCap = PenLineCap.Round,
-                StrokeJoin = PenLineJoin.Round,
-                Width = 24,
-                Height = 24,
-            },
-        };
         var key = icon.Key;
-        var button = Ui.Press(glyph, () =>
+        return Ui.IconButton(ink, IconPath(icon.Icon), icon.Name, () =>
         {
             if (icon.File is { } pattern) _ = PickFileAsync(pattern, key, icon.Name);
             else _actions.Act(key, null);
-        }, (b, on) => b.Background = on ? ink.Pill : Brushes.Transparent, icon.Name);
-        button.Width = 34;
-        button.Height = 34;
-        button.CornerRadius = new CornerRadius(17);
-        button.Background = Brushes.Transparent;
-        ToolTip.SetTip(button, icon.Name);
-        return button;
+        }, color: icon.Tone == RowTone.Normal ? ink.Secondary : ink.For(icon.Tone));
     }
 
     static TextBlock Small(string text, IBrush brush) => new()
@@ -478,7 +453,7 @@ sealed class RowView
         var box = new TextBox
         {
             Text = row.Secret ? "" : row.Value,
-            Watermark = row.Placeholder,
+            PlaceholderText = row.Placeholder,
             PasswordChar = row.Secret ? '•' : default,
             FontFamily = Ink.Sans,
             FontSize = 13.5,
@@ -611,7 +586,7 @@ sealed class RowView
         }
         if (_box is not null)
         {
-            _box.Watermark = row.Placeholder;
+            _box.PlaceholderText = row.Placeholder;
             // Lo que se está escribiendo no se pisa: solo cambia si llegó otro valor y el cuadro no tiene el foco.
             if (!row.Secret && !_box.IsFocused && row.Value != before.Value) _box.Text = row.Value;
         }

@@ -62,7 +62,7 @@ sealed class ChatBubbleWindow : Window
     bool _streaming, _island, _error, _hover, _wasTalking;
     /// <summary>Quién respondió («Sin IA · al instante»), en gris junto a «Ver en la isla»; null: no se dice.</summary>
     string? _who;
-    string? _taskPrompt, _taskFolder;
+    string? _taskPrompt;
     long _doneAt;
     int _cols, _rows, _tailX;
     bool _tailDown = true;
@@ -92,7 +92,7 @@ sealed class ChatBubbleWindow : Window
     public ChatBubbleWindow()
     {
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -113,7 +113,7 @@ sealed class ChatBubbleWindow : Window
             MinHeight = 0,
             TextWrapping = TextWrapping.Wrap,
             AcceptsReturn = true, // Mayús+Intro: otra línea; Intro solo envía (OnBoxKey)
-            Watermark = L.T("Pregúntame algo o pídeme una tarea…"),
+            PlaceholderText = L.T("Pregúntame algo o pídeme una tarea…"),
             Width = TextWidth,
         };
         // Sin los colores del tema al pasar el mouse o con el foco: es parte de la nube.
@@ -289,7 +289,6 @@ sealed class ChatBubbleWindow : Window
         _island = island && !error;
         _who = null;
         _taskPrompt = taskPrompt;
-        _taskFolder = taskFolder;
         if (taskPrompt is not null)
             text = L.T("Eso es una tarea. ¿Abro Claude Code en «{0}» con esto?", taskFolder);
         if (!text.StartsWith(_target[..Math.Min(_visible, _target.Length)], StringComparison.Ordinal)) _visible = 0;

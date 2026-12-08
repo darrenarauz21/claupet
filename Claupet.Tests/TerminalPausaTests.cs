@@ -56,7 +56,8 @@ public sealed class TerminalPausaTests
     public void LasPestanasDeLaUltimaVezVuelvenEnPausa() => Headless.Run(() =>
     {
         using var dir = new TempDir();
-        var saved = DataFolder.In("terminal-pestanas.json");
+        // Un archivo propio: el de la carpeta de datos lo reescriben las otras pruebas de la Terminal al cerrarse.
+        var saved = Path.Combine(dir.Path, "pestanas.json");
         File.WriteAllText(saved, JsonSerializer.Serialize(new
         {
             Tabs = new[]
@@ -66,7 +67,7 @@ public sealed class TerminalPausaTests
             },
             Current = 0,
         }));
-        var pane = new TerminalPane();
+        var pane = new TerminalPane { OpenTabsPath = saved };
         pane.SetInk(Ink.For(true));
         var window = new Window { Width = 1200, Height = 900, Content = new Panel { Children = { pane } } };
         window.Show();
@@ -74,7 +75,8 @@ public sealed class TerminalPausaTests
         {
             pane.RestoreOpen();
             var tabs = (System.Collections.IList)typeof(TerminalPane).GetField("_tabs", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(pane)!;
-            for (var i = 0; i < 200 && tabs.Count == 0; i++)
+            // Hasta 10 s: con todas las pruebas corriendo a la vez, abrirla puede tardar más que sola.
+            for (var i = 0; i < 1000 && tabs.Count == 0; i++)
             {
                 Thread.Sleep(10);
                 Dispatcher.UIThread.RunJobs();

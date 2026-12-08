@@ -131,7 +131,7 @@ static class CanvasMcp
                 {
                     ["title"] = Str("Canvas title."),
                     ["sections"] = new JsonObject { ["type"] = "array", ["description"] = "Initial sections, in order.", ["items"] = SectionSchema() },
-                    ["open"] = new JsonObject { ["type"] = "boolean", ["description"] = "Show it in Claupet Console (default true)." },
+                    ["open"] = new JsonObject { ["type"] = "boolean", ["description"] = "Tell the user in Claupet Console it is ready, with a button to open it, when your turn ends (default true)." },
                     ["plan"] = Str("Path of a *.plan.json this canvas is about: links them, so the user can jump to the plan's details (optional)."),
                 }, ["title"]),
             Tool("canvas_read",
@@ -160,7 +160,7 @@ static class CanvasMcp
                     ["format"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray([.. CanvasExport.Formats.Select(f => (JsonNode)f)]) },
                     ["path"] = Str("Absolute file path to write (optional)."),
                 }, ["id", "format"]),
-            Tool("canvas_open", "Show a canvas to the user in Claupet Console.", new JsonObject { ["id"] = Str("Canvas id.") }, ["id"]),
+            Tool("canvas_open", "Tell the user in Claupet Console that a canvas is ready, with a button to open it (shown when your turn ends).", new JsonObject { ["id"] = Str("Canvas id.") }, ["id"]),
             .. PlanTools.Tools(),
             // Los especialistas (Core/SpecialistTools.cs) y las otras sesiones con la pizarra del proyecto (Core/SessionTools.cs).
             .. SpecialistTools.Tools().Concat(SessionTools.Tools()).Select(t => (JsonNode)Tool(t.Name, t.Description,
@@ -243,8 +243,8 @@ static class CanvasMcp
                     var doc = store.Create(Arg(args, "title"), _author, sections, folder, model);
                     if (Arg(args, "plan") is { } plan) doc = store.Apply(doc.Id, [new CanvasOp("plan", Content: plan)], _author, model: model).Doc;
                     if (!(args.ValueKind == JsonValueKind.Object && args.TryGetProperty("open", out var open) && open.ValueKind == JsonValueKind.False))
-                        store.RequestOpen(doc.Id);
-                    return $"Created canvas {doc.Id} (shown to the user in Claupet Console).\n\n" + CanvasExport.ForAgent(doc);
+                        store.RequestOpen(doc.Id, session, _author);
+                    return $"Created canvas {doc.Id} (Claupet Console tells the user it is ready when your turn ends).\n\n" + CanvasExport.ForAgent(doc);
                 }
                 case "canvas_read":
                 {
@@ -282,8 +282,8 @@ static class CanvasMcp
                 {
                     var id = Required(args, "id");
                     if (store.Load(id) is null) throw new CanvasException($"No canvas {id}.");
-                    store.RequestOpen(id);
-                    return $"Canvas {id} is shown in Claupet Console.";
+                    store.RequestOpen(id, session, _author);
+                    return $"Claupet Console tells the user that canvas {id} is ready (when your turn ends); they open it from there.";
                 }
                 default:
                     // Los planes del proyecto (Core/PlanTools.cs): en la carpeta de la sesión.

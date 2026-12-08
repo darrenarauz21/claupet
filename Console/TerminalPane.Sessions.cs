@@ -7,7 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// Las sesiones de la Terminal comparten contexto y conversan. Un mensaje de otra sesión (escribir_a_sesion) llega al buzón
+/// Las sesiones de la Terminal comparten contexto y conversan. Un mensaje de otra sesión (session_send) llega al buzón
 /// de esta: si su agente está quieto, se le manda como un turno marcado con su origen; si trabaja, espera a que termine. Para
 /// que dos agentes no reboten sin fin, después de MaxAutoMessages seguidos sin que la persona escriba, los siguientes no se
 /// mandan solos: quedan arriba de la caja, con lo que se trae con «Enviar a…», y van con el próximo pedido de la persona.
@@ -63,6 +63,8 @@ sealed partial class TerminalPane
             if (tab == _current) DrawContext();
             return;
         }
+        // Se pausó sola por estar quieta: el mensaje la retoma (TerminalPane.Idle.cs).
+        Wake(tab);
         if (!tab.Agent.Running || tab.Agent.Transcript.Busy) return;
         var message = tab.Waiting.Dequeue();
         tab.AutoMessages++;
@@ -114,7 +116,7 @@ sealed partial class TerminalPane
             });
             Grid.SetColumn(remove, 1);
             row.Children.Add(remove);
-            list.Children.Add(new Border { Background = _ink.Raised, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 4), Child = row });
+            list.Children.Add(new Card(_ink, 10) { Padding = new Thickness(10, 4), Child = row });
         }
         _contextBar.Child = list;
         _contextBar.IsVisible = true;

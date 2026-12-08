@@ -12,7 +12,7 @@ namespace Claupet;
 /// <summary>
 /// Lo que hace la interfaz en las acciones de Windows (DesktopUi): capturar la pantalla del cursor sin las ventanas de
 /// Claupet (hideWhile) y, si se pidió, recortarla con CropWindow; el portapapeles, con la API de Windows (WinClipboard).
-/// Sin ventanas (--accion) no hay recorte.
+/// Sin ventanas (--action) no hay recorte.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 static class WindowsUi
@@ -90,7 +90,7 @@ sealed class CropWindow : Window
         using (var buffer = _image.Lock())
             for (var y = 0; y < shot.Height; y++)
                 Marshal.Copy(shot.Bgra, y * shot.Width * 4, buffer.Address + y * buffer.RowBytes, shot.Width * 4);
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         Topmost = true;
         ShowInTaskbar = false;
         CanResize = false;

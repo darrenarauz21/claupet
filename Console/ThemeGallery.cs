@@ -256,12 +256,8 @@ sealed class ThemeGallery : StackPanel
         var bar = new Grid { Height = 5, ColumnDefinitions = new ColumnDefinitions("62*,38*") };
         bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = ink.Track, [Grid.ColumnSpanProperty] = 2 });
         bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = ink.Accent });
-        var mini = new Border
+        var mini = new Card(ink, 8)
         {
-            Background = ink.Raised,
-            BorderBrush = ink.Hairline,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(9, 7),
             Margin = new Thickness(12, 0, 0, 10),
             VerticalAlignment = VerticalAlignment.Bottom,
@@ -341,15 +337,7 @@ sealed class ThemeGallery : StackPanel
     void Confirm(Grid preview, ThemeCard card, Ink ink)
     {
         Border? sheet = null;
-        Border Button(string text, IBrush back, IBrush fore, Action click)
-        {
-            var b = Ui.Press(Ui.Text(text, 12.5, fore, FontWeight.SemiBold), click, (x, on) => x.Opacity = on ? 0.85 : 1, text);
-            b.Background = back;
-            b.CornerRadius = new CornerRadius(999);
-            b.Height = 28;
-            b.Padding = new Thickness(12, 0);
-            return b;
-        }
+        Border Button(string text, IBrush back, IBrush fore, Action click) => Ui.Pill(text, back, fore, click, 12.5, 28, 12, 0.85);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
         buttons.Children.Add(Button(L.T("Eliminar"), ink.Danger, Ink.On(ink.Danger), () => _act(SettingsPages.ThemeDeleteKey + card.Id, null)));
         var cancel = Button(L.T("Cancelar"), ink.Pill, ink.Text, () => preview.Children.Remove(sheet!));

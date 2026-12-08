@@ -12,13 +12,17 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        StartupTrace.Mark("main");
         Args = args;
-        // --idioma <es|en>: ese idioma solo en esta ejecución (para probar las traducciones sin tocar los ajustes).
-        L.Use(Array.IndexOf(args, "--idioma") is var li and >= 0 && li + 1 < args.Length ? args[li + 1] : SettingsStore.Load().Language);
+        if (args.Contains(ConsoleLink.TrialFlag)) UseTrialData();
+        // --hook: lo lanza Claude Code en cada evento, así que va antes que todo lo demás (no usa los ajustes ni el idioma).
+        if (args.Contains(HookInstaller.HookFlag)) return HookInstaller.IsApprovals(args) ? Approvals.RunHook() : NoticeDetector.RunHook();
+        // --lang <código>: ese idioma solo en esta ejecución (para probar las traducciones sin tocar los ajustes).
+        L.Use(Array.IndexOf(args, "--lang") is var li and >= 0 && li + 1 < args.Length ? args[li + 1] : SettingsStore.Load().Language);
 
-        // --desinstalar (Windows): lo abre Configuración › Aplicaciones › Claupet › Desinstalar (Installation). Todavía sin
-        // Avalonia: los mensajes son los de Windows.
-        if (OperatingSystem.IsWindows() && args.Contains(Installation.UninstallFlag))
+        // --uninstall (Windows): lo abre Configuración › Aplicaciones › Claupet › Desinstalar (Installation). Todavía sin
+        // Avalonia: los mensajes son los de Windows. Las instalaciones de antes lo registraron como --desinstalar.
+        if (OperatingSystem.IsWindows() && (args.Contains(Installation.UninstallFlag) || args.Contains(Installation.LegacyUninstallFlag)))
             return Installation.RunUninstaller(
                 text => NativeMessage(text, MbYesNo | MbIconQuestion | MbDefButton2) == IdYes,
                 text => NativeMessage(text, MbOk | MbIconInformation));
@@ -30,7 +34,6 @@ static class Program
         if (ExtensionCli.TryRun(args) is { } extensionCode) return extensionCode;
         // Mismos modos de línea de comandos que la app de Windows.
         if (args.Contains("--dump")) return Dump.Run();
-        if (args.Contains("--hook")) return args.Contains("--permiso") ? Approvals.RunHook() : NoticeDetector.RunHook();
         if (args.Contains("--diag"))
         {
             var settings = SettingsStore.Load();
@@ -38,7 +41,7 @@ static class Program
             Console.Write(Diagnostics.Report(settings, new SessionMonitor().Scan(settings.Accounts), 0));
             return 0;
         }
-        // Los de prueba sin ventanas (--accion, --preguntar, --responder, --decir, --transcribir…): DevCommands.
+        // Los de prueba sin ventanas (--action, --ask, --answer, --say, --transcribe…): DevCommands.
         if (DevCommands.TryRun(args) is { } devCode) return devCode;
 
         if (OperatingSystem.IsLinux() && MissingLinuxLibraries() is { Length: > 0 } missing)
@@ -60,8 +63,8 @@ static class Program
         // --preview: abre la ventana aunque ya haya otra instancia (para probar cambios).
         var preview = args.Contains("--preview");
         using var mutex = new Mutex(true, ConsoleLink.TrayMutex, out var created);
-        // --reiniciar: la abrió la anterior al cambiar el idioma; espera a que termine de cerrarse.
-        if (!created && args.Contains("--reiniciar")) created = WaitFor(mutex);
+        // --restart: la abrió la anterior al cambiar el idioma o al actualizarse; espera a que termine de cerrarse.
+        if (!created && ConsoleApp.IsRestart(args)) created = WaitFor(mutex);
         if (!created && !preview)
         {
             if (args.Length > 0) return 0;
@@ -79,10 +82,30 @@ static class Program
 
         // Un error inesperado queda anotado: sirve para el diagnóstico (los de la interfaz, además, no cierran la app: App).
         AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write(e.ExceptionObject as Exception);
+        StartupTrace.Mark("avalonia");
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
 
     /// <summary>Espera el mutex de la instancia que se cierra; si se cerró sin soltarlo, igual queda tomado.</summary>
+    /// <summary>
+    /// --trial: los datos van a %TEMP%\claupet-prueba, con una copia de los ajustes y de los proyectos de verdad (la
+    /// primera vez), así se prueba con lo de siempre sin tocarlo.
+    /// </summary>
+    static void UseTrialData()
+    {
+        var real = DataFolder.Root;
+        var trial = Path.Combine(Path.GetTempPath(), "claupet-prueba");
+        Directory.CreateDirectory(trial);
+        foreach (var file in new[] { "settings.json", "terminal-proyectos.json", "editor-recientes.json", "proyectos.json" })
+        {
+            var from = Path.Combine(real, file);
+            var to = Path.Combine(trial, file);
+            try { if (File.Exists(from) && !File.Exists(to)) File.Copy(from, to); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        DataFolder.RootForTests = trial;
+    }
+
     static bool WaitFor(Mutex mutex)
     {
         try { return mutex.WaitOne(TimeSpan.FromSeconds(15)); }
@@ -123,6 +146,7 @@ static class Program
 
 sealed class App : Application
 {
+    /// <summary>La bandeja. Nadie la lee: se guarda para que viva mientras corre la app (no se puede quitar).</summary>
     TrayController? _controller;
 
     public override void Initialize()
@@ -134,6 +158,7 @@ sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        StartupTrace.Mark("framework");
         ClipboardPaste.Install();
         // Un error en la interfaz queda en el registro de errores y la app sigue, como en Claupet Console.
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
@@ -149,6 +174,10 @@ sealed class App : Application
             activityView: args.Contains("--activity"),
             demo: args.Contains("--demo"),
             autoSetup: !preview || args.Contains("--setup"));
+        StartupTrace.Mark("tray");
+        // Cuando el hilo de la interfaz queda libre: ya corrió todo lo que el arranque dejó en cola.
+        if (StartupTrace.Enabled)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => StartupTrace.Mark("idle"), Avalonia.Threading.DispatcherPriority.ApplicationIdle);
         base.OnFrameworkInitializationCompleted();
     }
 }

@@ -127,7 +127,7 @@ sealed class SetupWindow : Window
         Background = Gfx.B(theme.Background);
         // Sin la barra del sistema, como Claupet Console: la × es propia y el fondo mueve la ventana.
         ExtendClientAreaToDecorationsHint = true;
-        ExtendClientAreaChromeHints = Avalonia.Platform.ExtendClientAreaChromeHints.NoChrome;
+        Avalonia.Controls.Chrome.WindowDrawnDecorations.SetTitleBarDecorations(this, Avalonia.Controls.Chrome.TitleBarDecorations.None);
         ExtendClientAreaTitleBarHeightHint = -1;
 
         // La columna de la izquierda: el ícono de Claupet, el nombre, los pasos y lo que viene.
@@ -293,7 +293,7 @@ sealed class SetupWindow : Window
         _scroll.Offset = default;
         // Enter sigue con «Siguiente»; en el último paso (o con «Siguiente» apagado) nada tiene el foco, así que un
         // Enter suelto no hace nada.
-        if (last || blocked) FocusManager?.ClearFocus();
+        if (last || blocked) FocusManager?.Focus(null);
         else _next.Focus();
     }
 
@@ -345,7 +345,7 @@ sealed class SetupWindow : Window
     {
         Header(L.T("Le damos la bienvenida a Claupet"),
             L.T("Le muestra el uso de Claude Code y le avisa cuando una sesión pide permiso. Nada cambia hasta que pulse «Aplicar»."));
-        var languages = Segmented(L.Choices.Select(c => c.Label).ToArray(), Array.FindIndex(L.Choices, c => c.Id == Language), i =>
+        var languages = Dropdown(L.Choices.Select(c => c.Label).ToArray(), Array.FindIndex(L.Choices, c => c.Id == Language), i =>
         {
             Language = L.Choices[i].Id;
             L.Use(Language); // el asistente ya en el idioma elegido; la app se reinicia al aplicar
@@ -598,6 +598,40 @@ sealed class SetupWindow : Window
         row.Children.Add(caption);
         row.Children.Add(control);
         return row;
+    }
+
+    /// <summary>
+    /// Una lista que se despliega (la de Claupet Console), con la misma píldora que Segmented: para cuando las opciones no
+    /// caben en fila, como los idiomas.
+    /// </summary>
+    Control Dropdown(string[] options, int picked, Action<int> pick)
+    {
+        var text = Label(picked >= 0 ? options[picked] : "", 12.7, _t.Text);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        content.Children.Add(text);
+        var chevron = Ui.Chevron(Gfx.B(_t.Secondary));
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        content.Children.Add(chevron);
+        Border? pill = null;
+        pill = Ui.Press(content, () => DropList.Show(pill!, Ink.For(_t.Dark),
+            options.Select((o, i) => new DropList.Entry(i.ToString(System.Globalization.CultureInfo.InvariantCulture), o, Selected: i == picked)).ToList(),
+            id =>
+            {
+                if (id is null || !int.TryParse(id, System.Globalization.CultureInfo.InvariantCulture, out var index) || index == picked) return;
+                picked = index;
+                text.Text = options[index];
+                pick(index);
+            }), null, options.ElementAtOrDefault(picked) ?? "");
+        pill.Height = 28;
+        pill.Padding = new Thickness(14, 0, 12, 0);
+        pill.CornerRadius = new CornerRadius(14);
+        pill.Background = Gfx.B(_t.Dark ? SD.Color.FromArgb(0x3D, 0x3D, 0x3A) : SD.Color.White);
+        return new Border
+        {
+            Child = pill, Padding = new Thickness(4), CornerRadius = new CornerRadius(18),
+            Background = Gfx.B(_t.Dark ? SD.Color.FromArgb(0x30, 0x30, 0x2E) : SD.Color.FromArgb(0xF0, 0xEE, 0xE6)),
+        };
     }
 
     /// <summary>Opciones en píldora, una elegida (o ninguna, con -1); se eligen con el mouse o con Tab y Enter.</summary>

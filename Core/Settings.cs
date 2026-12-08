@@ -52,18 +52,25 @@ sealed class AppSettings
     public string SoundPack { get; set; } = "clasico";
     /// <summary>
     /// Paleta del acento (Theme.Palettes). «claude» es como se llamaba antes «terracota»; «tema:&lt;id&gt;», como se
-    /// elegía antes un tema propio: pasa a CustomTheme.
+    /// elegía antes un tema propio: pasa a CustomTheme y el acento queda en el de Claupet.
     /// </summary>
     public string Palette
     {
         get => _palette;
         set
         {
-            if (CustomThemes.IdOf(value) is { } theme) (CustomTheme, _palette) = (theme, "terracota");
+            if (CustomThemes.IdOf(value) is { } theme) (CustomTheme, _palette) = (theme, DefaultPalette);
             else _palette = value == "claude" ? "terracota" : value;
         }
     }
-    string _palette = "terracota";
+    string _palette = DefaultPalette;
+    /// <summary>El acento de Claupet: el primero de Theme.Palettes.</summary>
+    public const string DefaultPalette = "arena";
+    /// <summary>
+    /// Hasta qué cambio de colores llegó este archivo. 0: de antes de Arena, cuando la terracota de Claude era el acento
+    /// por defecto y se guardaba aunque nadie la eligiera; al leerlo, pasa a Arena una sola vez (SettingsStore.Load).
+    /// </summary>
+    public int ColorsVersion { get; set; }
     /// <summary>El tema propio elegido (CustomThemes: el id de su archivo en temas/); null, ninguno y manda Palette.</summary>
     public string? CustomTheme { get; set; }
     /// <summary>Con qué calidad se crean los temas propios (CustomThemes.Qualities).</summary>
@@ -143,6 +150,8 @@ sealed class AppSettings
     public bool Mic { get; set; }
     /// <summary>La tecla para hablar: una que se mantiene (nombre de System.Windows.Forms.Keys) o una combinación grabada (MicKeys).</summary>
     public string MicKey { get; set; } = "RControlKey";
+    /// <summary>Cuánto silencio espera para dar por terminada la frase sin mantener la tecla (VoicePauses).</summary>
+    public string VoicePause { get; set; } = VoicePauses.Normal;
     /// <summary>El atajo que abre el chat (KeyNames: «Ctrl+Alt+Space»).</summary>
     public string ChatKey { get; set; } = KeyNames.DefaultChat;
     /// <summary>La tecla Copilot (Win+Mayús+F23) abre el chat y escucha, en vez de abrir Copilot.</summary>
@@ -229,10 +238,21 @@ static class SettingsStore
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? new();
+                return Migrate(JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? new());
         }
         catch (Exception) { }
-        return new();
+        return Migrate(new());
+    }
+
+    /// <summary>Lo que cambió de un archivo de antes: la terracota que se guardaba sola pasa al color de Claupet.</summary>
+    internal static AppSettings Migrate(AppSettings settings)
+    {
+        if (settings.ColorsVersion < 1)
+        {
+            if (settings.Palette == "terracota") settings.Palette = AppSettings.DefaultPalette;
+            settings.ColorsVersion = 1;
+        }
+        return settings;
     }
 
     public static void Save(AppSettings settings)

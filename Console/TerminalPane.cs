@@ -23,15 +23,8 @@ using Avalonia.Threading;
 sealed partial class TerminalPane : Grid
 {
     // Los íconos, en un cuadro de 24.
-    const string PlusIcon = "M12,5 V19 M5,12 H19";
-    const string SendIcon = "M12,19 V5 M6,11 L12,5 L18,11";
-    const string StopIcon = "M8.5,7 H15.5 A1.5,1.5 0 0 1 17,8.5 V15.5 A1.5,1.5 0 0 1 15.5,17 H8.5 A1.5,1.5 0 0 1 7,15.5 V8.5 A1.5,1.5 0 0 1 8.5,7 Z";
-    const string CloseIcon = "M7,7 L17,17 M17,7 L7,17";
     const string BranchIcon = "M7,4 V20 M7,14 A6,6 0 0 0 13,8 H15 M17,8 A2,2 0 1 1 13,8 A2,2 0 1 1 17,8 Z M9,20 A2,2 0 1 1 5,20 A2,2 0 1 1 9,20 Z";
-    const string CheckIcon = "M5,12.5 L10,17.5 L19,7";
-    const string CrossIcon = "M7,7 L17,17 M17,7 L7,17";
     const string PauseIcon = "M9,6 V18 M15,6 V18";
-    const string BlockedIcon = "M12,3 A9,9 0 1 0 12.01,3 Z M5.6,5.6 L18.4,18.4";
 
     /// <summary>Las animaciones (aparecer, pensando, el giro de un paso). Se apagan en Ajustes › Terminal.</summary>
     public static bool Animate { get; set; } = true;
@@ -49,6 +42,8 @@ sealed partial class TerminalPane : Grid
         public string Draft { get; set; } = "";
         /// <summary>Ya se pidió retomarla: un segundo Intro no abre otra.</summary>
         public bool Reopening { get; set; }
+        /// <summary>Terminó un turno mientras la persona miraba otra cosa: la lista de íconos lo marca hasta que la abre.</summary>
+        public bool Unseen { get; set; }
         /// <summary>Las imágenes pegadas en la caja («[Imagen #1]»…): van con el pedido si su marca sigue en el texto.</summary>
         public List<AgentImage> Images { get; } = [];
         /// <summary>
@@ -86,6 +81,14 @@ sealed partial class TerminalPane : Grid
         public (string? Model, string? Effort)? RoleRestore { get; set; }
         /// <summary>Ya se le dijo que los especialistas son también sus subagentes (con el primer pedido).</summary>
         public bool SubagentsTold { get; set; }
+        /// <summary>Se pausó sola por estar quieta (TerminalPane.Idle.cs): al volver a ella se retoma sin pedirlo.</summary>
+        public bool Hibernated { get; set; }
+        /// <summary>Desde cuándo está quieta: terminó su turno, dejó de verse o le escribieron (lo último de eso). Add la pone con el reloj de la Terminal.</summary>
+        public DateTimeOffset QuietSince { get; set; } = DateTimeOffset.Now;
+        /// <summary>Cuándo pedirle que siga, si su último turno se cortó por el límite de uso; null, nada programado.</summary>
+        public DateTimeOffset? ContinueAt { get; set; }
+        /// <summary>A la hora de seguir había algo escrito sin enviar en su caja: no se le pidió y la franja lo dice.</summary>
+        public bool ContinueSkipped { get; set; }
     }
 
     /// <summary>
@@ -183,6 +186,7 @@ sealed partial class TerminalPane : Grid
         ApplyLook();
         Build();
         SizeChanged += (_, _) => FitShellSoon();
+        WatchIdle();
     }
 
     bool _fitPending;
@@ -228,9 +232,16 @@ sealed partial class TerminalPane : Grid
         else if (!_creating) _input.Focus();
     }
 
-    /// <summary>Al cerrar la Console: las pestañas se anotan para la próxima vez y ningún Claude Code queda corriendo.</summary>
+    /// <summary>
+    /// Al cerrar la Console: las pestañas se anotan para la próxima vez, ningún Claude Code queda corriendo, ni una
+    /// preparación de worktree (cancelarla detiene su árbol de procesos en el momento), y se detiene el reloj de las
+    /// sesiones quietas (TerminalPane.Idle.cs).
+    /// </summary>
     public void CloseAll()
     {
+        StopIdle();
+        foreach (var prep in _preparing.Values) prep.Cancel.Cancel();
+        _preparing.Clear();
         SaveOpen();
         foreach (var tab in _tabs)
         {
@@ -257,7 +268,7 @@ sealed partial class TerminalPane : Grid
             Foreground = _ink.Text,
             VerticalAlignment = VerticalAlignment.Center,
         });
-        var add = Round(PlusIcon, L.T("Nueva pestaña (Ctrl+T)"), ShowNew);
+        var add = Round(Icons.Plus, L.T("Nueva pestaña (Ctrl+T)"), ShowNew);
         add.Width = 28;
         add.Height = 28;
         add.CornerRadius = new CornerRadius(8);
@@ -316,40 +327,6 @@ sealed partial class TerminalPane : Grid
         return item;
     }
 
-    /// <summary>Una pestaña en la lista de íconos: el de Claude Code con el punto de su estado encima.</summary>
-    Control TabIcon(Tab tab)
-    {
-        var current = tab == _current && !_creating;
-        var t = tab.Agent.Transcript;
-        var kind = Ui.Text(KindMark(tab), 13, _ink.Accent, FontWeight.Bold, Mono);
-        kind.HorizontalAlignment = HorizontalAlignment.Center;
-        kind.VerticalAlignment = VerticalAlignment.Center;
-        var dot = new Border
-        {
-            Width = 8,
-            Height = 8,
-            CornerRadius = new CornerRadius(99),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, -2, -2, 0),
-            BorderBrush = _ink.Window,
-            BorderThickness = new Thickness(1.5),
-            Background = Dot(tab),
-        };
-        if (Busy(tab)) Pulse(dot);
-        var badge = new Panel { Width = 30, Height = 30 };
-        badge.Children.Add(new Border { CornerRadius = new CornerRadius(8), Background = current ? _ink.Raised : _ink.Pill, Child = kind });
-        badge.Children.Add(dot);
-        var item = Ui.Press(badge, () => Select(tab), current ? null : (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, Title(tab));
-        item.Padding = new Thickness(6);
-        item.Margin = new Thickness(8, 1);
-        item.CornerRadius = new CornerRadius(10);
-        item.HorizontalAlignment = HorizontalAlignment.Center;
-        if (current) item.Background = _ink.Pill;
-        ToolTip.SetTip(item, $"{Title(tab)}\n{tab.Project}{(tab.Branch is { } branch ? " · " + branch : "")}\n{Describe(tab)}");
-        return item;
-    }
-
     static bool Waiting(AgentTranscript t) => t.Blocks.Any(b => b.Kind == AgentBlockKind.Permission && b.Answer is null);
 
     /// <summary>El título de una pestaña: el principio de su primer pedido (solo el principio: el pedido puede ser un texto enorme y esto se pide en cada dibujo de la lista).</summary>
@@ -365,13 +342,21 @@ sealed partial class TerminalPane : Grid
 
     internal void Select(Tab tab)
     {
-        if (_current is { } previous) previous.Draft = _input.Text ?? "";
+        if (_current is { } previous)
+        {
+            previous.Draft = _input.Text ?? "";
+            // Desde ahora no se ve: cuenta como quieta para pausarla sola (TerminalPane.Idle.cs).
+            previous.QuietSince = Clock();
+        }
         _current = tab;
+        tab.Unseen = false;
         _creating = false;
         _input.Text = tab.Draft;
         Build();
         RenderList();
         _input.Focus();
+        // Se pausó sola: al volver a ella se retoma, sin pedirlo.
+        Wake(tab);
     }
 
     /// <summary>¿Hay algo que se perdería? Un agente con un turno en curso, esperando un permiso o con tareas en segundo plano; un comando corriendo.</summary>
@@ -407,6 +392,13 @@ sealed partial class TerminalPane : Grid
 
     void CloseTab(Tab tab)
     {
+        // La preparación de su worktree, si seguía: se corta (con todo lo que abrió) y se espera a que termine de cortarse.
+        Task? preparing = null;
+        if (_preparing.Remove(tab, out var prep))
+        {
+            prep.Cancel.Cancel();
+            preparing = prep.Run;
+        }
         tab.Agent.Dispose();
         tab.Shell?.Dispose();
         // Su worktree de sesión, si no dejó nada y ninguna otra pestaña lo usa, se borra (con lo hecho, queda).
@@ -414,6 +406,7 @@ sealed partial class TerminalPane : Grid
         if (tab.OwnWorktree && !_tabs.Any(t => t != tab && string.Equals(t.Agent.Options.Folder, folder, StringComparison.OrdinalIgnoreCase)))
             _ = Task.Run(async () =>
             {
+                if (preparing is not null) await Task.WhenAny(preparing, Task.Delay(TimeSpan.FromSeconds(15)));
                 await Task.Delay(1500); // que el agente suelte la carpeta
                 await SessionWorktrees.RemoveIfUnusedAsync(folder);
             });
@@ -616,6 +609,8 @@ sealed partial class TerminalPane : Grid
         var typed = text;
         text = LongText.ExpandPastes(text, tab.Pastes);
         tab.Pastes.Clear();
+        // La persona le escribió: ya no se le pide que siga cuando se reinicie el límite (TerminalPane.Idle.cs).
+        CancelContinue(tab);
         // Con el especialista elegido en la caja, la nota de trabajar como él (una vez por cambio); con @especialista, la de
         // pasarle la tarea (a su subagente, si la sesión lo tiene); con #sesión o lo que se le trajo con «Enviar a…», el
         // contexto de esas sesiones. La persona no ve las notas, sí lo que escribió.
@@ -636,11 +631,17 @@ sealed partial class TerminalPane : Grid
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).
         if (changed.Any(b => b.Kind == AgentBlockKind.Done))
         {
+            // Terminó sin que la persona la mirara: queda marcada hasta que la abra.
+            if (tab != _current || _creating) tab.Unseen = true;
             RefreshGit(tab.Agent.Options.Folder, force: true);
             if (tab == _current && !_creating && _projects.PanelOpen && _projects.PanelTab != "procesos") LoadSide(tab);
             // Terminó su turno: el mensaje de otra sesión que esperaba, ahora (TerminalPane.Sessions.cs).
             Dispatcher.UIThread.Post(() => Pump(tab), DispatcherPriority.Background);
+            // Si se cortó por el límite de uso, a qué hora pedirle que siga (TerminalPane.Idle.cs).
+            ScheduleContinue(tab);
         }
+        // Empezó o terminó un turno: el reloj para pausarla sola cuenta desde ahora.
+        if (changed.Any(b => b.Kind is AgentBlockKind.Done or AgentBlockKind.Ask)) tab.QuietSince = Clock();
         // La lista se rehace solo si cambió lo que muestra de la pestaña: con cada pedazo de texto la rehacía entera.
         var listChanged = ListStateChanged(tab);
         if (tab == _current && !_creating && _modeText is { } modeText) modeText.Text = ModeText(tab);
@@ -695,7 +696,7 @@ sealed partial class TerminalPane : Grid
         box.FontFamily = Mono;
         box.Foreground = _ink.Text;
         box.CaretBrush = _ink.Accent;
-        box.SelectionBrush = Translucent(_ink.Accent, 0.35);
+        box.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         box.VerticalContentAlignment = VerticalAlignment.Center;
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
                      "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
@@ -826,46 +827,11 @@ sealed partial class TerminalPane : Grid
 
     // ── Piezas ──────────────────────────────────────────────────────────────────────────────
 
-    static Viewbox Icon(string path, IBrush brush, double size, double thickness) => new()
-    {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = brush,
-            StrokeThickness = thickness,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 24,
-            Height = 24,
-        },
-    };
+    Border Round(string path, string name, Action onClick) => Ui.IconButton(_ink, path, name, onClick, 30, 14, 1.8);
 
-    Border Round(string path, string name, Action onClick)
-    {
-        var button = Ui.Press(Icon(path, _ink.Secondary, 14, 1.8), onClick, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
-        button.Width = 30;
-        button.Height = 30;
-        button.CornerRadius = new CornerRadius(999);
-        ToolTip.SetTip(button, name);
-        return button;
-    }
+    Border Pill(string text, IBrush background, IBrush foreground, Action onClick) =>
+        Ui.Pill(text, background, foreground, onClick, 12.5, 28, 12, 0.86);
 
-    Border Pill(string text, IBrush background, IBrush foreground, Action onClick)
-    {
-        var pill = Ui.Press(Ui.Text(text, 12.5, foreground, FontWeight.SemiBold), onClick, (b, on) => b.Opacity = on ? 0.86 : 1, text);
-        pill.Background = background;
-        pill.Height = 28;
-        pill.Padding = new Thickness(12, 0);
-        pill.CornerRadius = new CornerRadius(999);
-        return pill;
-    }
-
-    static IBrush Translucent(IBrush brush, double opacity) =>
-        brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;
 }
 
 /// <summary>Lo último que se eligió en la sesión nueva de la Terminal (carpetas recientes, cuenta, modelo, esfuerzo, permisos).</summary>

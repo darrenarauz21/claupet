@@ -144,7 +144,7 @@ public sealed class PlanTests
                 Thread.Sleep(120);
                 Headless.Frame(window);
             }
-            window.CaptureRenderedFrame()?.Save(shot);
+            window.CaptureRenderedFrame()?.Save(shot, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         }
         pane.Close();
         window.Close();
@@ -279,7 +279,7 @@ public sealed class PlanTests
                 window.Background = ink.Window;
                 window.Content = new PlanPanel(ink).Graph(Plan.Parse(File.ReadAllText(Environment.GetEnvironmentVariable("CLAUPET_GRAFO_PLAN")!)));
                 for (var i = 0; i < 5; i++) { Thread.Sleep(80); Headless.Frame(window); }
-                window.CaptureRenderedFrame()?.Save(shot + (dark ? ".oscuro.png" : ".claro.png"));
+                window.CaptureRenderedFrame()?.Save(shot + (dark ? ".oscuro.png" : ".claro.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             }
         }
         window.Close();
