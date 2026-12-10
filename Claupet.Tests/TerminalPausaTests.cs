@@ -98,4 +98,60 @@ public sealed class TerminalPausaTests
             File.Delete(saved);
         }
     });
+
+    /// <summary>
+    /// Desvincular un proyecto y cerrar una pestaña se anotan enseguida, sin esperar a que la Console se cierre bien. Antes
+    /// solo se anotaban al cerrarla: si se cerraba de otra forma (el equipo se apagó, una actualización), al volver
+    /// aparecían otra vez las pestañas cerradas y, con ellas, los proyectos desvinculados.
+    /// </summary>
+    [Fact]
+    public void DesvincularYCerrarSeAnotanSinCerrarLaConsole() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var alfa = Directory.CreateDirectory(Path.Combine(dir.Path, "alfa")).FullName;
+        var beta = Directory.CreateDirectory(Path.Combine(dir.Path, "beta")).FullName;
+        var saved = Path.Combine(dir.Path, "pestanas.json");
+        object Tab(string folder) => new
+        {
+            Folder = folder, Kind = AgentKinds.Claude, ConfigDir = (string?)null, Model = (string?)null, Effort = (string?)null,
+            Mode = (string?)null, Session = (string?)null, Shell = (string?)null, Distro = (string?)null, Draft = "",
+        };
+        File.WriteAllText(saved, JsonSerializer.Serialize(new { Tabs = new[] { Tab(alfa), Tab(alfa), Tab(beta) }, Current = 0 }));
+        var pane = new TerminalPane { OpenTabsPath = saved };
+        pane.SetInk(Ink.For(true));
+        var window = new Window { Width = 1200, Height = 900, Content = new Panel { Children = { pane } } };
+        window.Show();
+        var tabs = (System.Collections.IList)typeof(TerminalPane).GetField("_tabs", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(pane)!;
+        string[] Folders() => [.. JsonDocument.Parse(File.ReadAllText(saved)).RootElement.GetProperty("Tabs").EnumerateArray().Select(t => t.GetProperty("Folder").GetString()!)];
+        void WaitFor(Func<bool> done)
+        {
+            for (var i = 0; i < 1000 && !done(); i++)
+            {
+                Thread.Sleep(10);
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        try
+        {
+            pane.RestoreOpen();
+            WaitFor(() => tabs.Count == 3);
+            Assert.Equal(3, tabs.Count);
+
+            typeof(TerminalPane).GetMethod("UnlinkNow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(pane, [beta]);
+            WaitFor(() => Folders().Length == 2);
+            Assert.Equal([alfa, alfa], Folders());
+
+            typeof(TerminalPane).GetMethod("CloseTab", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(pane, [tabs[0]]);
+            WaitFor(() => Folders().Length == 1);
+            Assert.Equal([alfa], Folders());
+        }
+        finally
+        {
+            pane.CloseAll();
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+        // Al cerrar, queda lo último (no una lista vacía por los avisos que lleguen después).
+        Assert.Equal([alfa], Folders());
+    });
 }
