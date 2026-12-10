@@ -2701,5 +2701,8 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "Ce système n'a aucun moteur web utilisable par le Navigateur.",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "La page a voulu télécharger « {0} ». Le Navigateur ne télécharge pas de fichiers : vous pouvez le récupérer avec votre navigateur.",
   "Navegador": "Navigateur",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "La page a voulu télécharger « {0} ». Le Navigateur ne télécharge pas de fichiers."
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "La page a voulu télécharger « {0} ». Le Navigateur ne télécharge pas de fichiers.",
+  "pensando…": "réfléchit…",
+  "escribiendo…": "écrit…",
+  "Ver los {0} pasos": "Voir les {0} étapes"
 }

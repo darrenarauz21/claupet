@@ -2701,5 +2701,8 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "このシステムにはブラウザーで使える Web エンジンがありません。",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "ページが「{0}」をダウンロードしようとしました。このブラウザーはファイルをダウンロードしません。お使いのブラウザーで入手できます。",
   "Navegador": "ブラウザー",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "ページが「{0}」をダウンロードしようとしました。このブラウザーはファイルをダウンロードしません。"
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "ページが「{0}」をダウンロードしようとしました。このブラウザーはファイルをダウンロードしません。",
+  "pensando…": "考え中…",
+  "escribiendo…": "書き込み中…",
+  "Ver los {0} pasos": "{0} 件のステップをすべて表示"
 }
