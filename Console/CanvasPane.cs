@@ -70,6 +70,8 @@ sealed partial class CanvasPane : Grid
     readonly Border _timeline = new();
     readonly Border _viewing = new();
     readonly Border _toast = new();
+    /// <summary>El visor de una imagen ampliada (ImageZoomView), o vacío.</summary>
+    readonly Border _zoom = new();
     readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(1.8) };
     /// <summary>
     /// Los «hace cuánto» de la lista, con su fecha y cómo reacomodar su fila: se rehacen solos mientras la lista se ve (antes
@@ -125,6 +127,10 @@ sealed partial class CanvasPane : Grid
             Grid.SetRow(overlay, 1);
             Children.Add(overlay);
         }
+        // El visor de imágenes tapa todo el panel, también la barra de arriba.
+        Grid.SetRowSpan(_zoom, 2);
+        _zoom.IsVisible = false;
+        Children.Add(_zoom);
         _scroll.ScrollChanged += (_, _) =>
         {
             PaintBarLine();
@@ -1136,6 +1142,33 @@ sealed partial class CanvasPane : Grid
         _toastTimer.Stop();
         _toastTimer.Interval = TimeSpan.FromSeconds(action is null ? 1.8 : 7);
         _toastTimer.Start();
+    }
+
+    /// <summary>Si hay una imagen ampliada a la vista.</summary>
+    public bool ZoomOpen => _zoom.Child is not null;
+
+    /// <summary>Abre la imagen en el visor, sobre todo el panel. Si ya hay una abierta, no hace nada.</summary>
+    void OpenZoom(Avalonia.Media.Imaging.Bitmap bitmap, string? file)
+    {
+        if (ZoomOpen) return;
+        var view = new ImageZoomView(_ink, bitmap, file);
+        view.Closed += CloseZoom;
+        _zoom.Child = view;
+        _zoom.IsVisible = true;
+        // Las páginas vivas (WebView2) se dibujan encima de todo: con el visor en la lista, se esconden.
+        _overlaysOn.Add(_zoom);
+        // Después del acomodo, cuando el visor ya tiene su tamaño.
+        Dispatcher.UIThread.Post(RefitPages, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() => view.Focus());
+    }
+
+    void CloseZoom()
+    {
+        if (!ZoomOpen) return;
+        _zoom.Child = null;
+        _zoom.IsVisible = false;
+        _overlaysOn.Remove(_zoom);
+        RefitPages();
     }
 
     /// <summary>Muestra u oculta una pieza flotante subiendo o bajando un poco, con transición.</summary>

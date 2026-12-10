@@ -2701,5 +2701,9 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "此系统没有浏览器可用的网页引擎。",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "页面尝试下载“{0}”。此浏览器不下载文件：可以用您的浏览器下载。",
   "Navegador": "浏览器",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "页面尝试下载“{0}”。此浏览器不下载文件。"
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "页面尝试下载“{0}”。此浏览器不下载文件。",
+  "Ampliar": "放大",
+  "Clic para ampliar": "点击放大",
+  "Ajustar a la vista": "适应视图",
+  "Abrir con el visor del sistema": "用系统查看器打开"
 }
