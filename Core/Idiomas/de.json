@@ -2685,8 +2685,6 @@
   "Adelante": "Vorwärts",
   "Herramientas de desarrollo (F12)": "Entwicklertools (F12)",
   "Abrir en el navegador del sistema": "Im Systembrowser öffnen",
-  "Ver al lado de la Terminal": "Neben dem Terminal anzeigen",
-  "Ver en grande": "Groß anzeigen",
   "Cerrar el Navegador": "Browser schließen",
   "Abrir en el navegador": "Im Browser öffnen",
   "Cerrar el aviso": "Hinweis schließen",
@@ -2701,5 +2699,10 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "Dieses System hat keine Web-Engine, die der Browser nutzen kann.",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "Die Seite wollte „{0}“ herunterladen. Der Browser lädt keine Dateien herunter: Sie können sie mit Ihrem Browser laden.",
   "Navegador": "Browser",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "Die Seite wollte „{0}“ herunterladen. Der Browser lädt keine Dateien herunter."
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "Die Seite wollte „{0}“ herunterladen. Der Browser lädt keine Dateien herunter.",
+  "Pestaña nueva": "Neuer Tab",
+  "Volver al lado": "Zurück an die Seite",
+  "Ver a todo el ancho": "Volle Breite",
+  "Abrir el Navegador": "Browser öffnen",
+  "Panel": "Bereich"
 }

@@ -2685,8 +2685,6 @@
   "Adelante": "前进",
   "Herramientas de desarrollo (F12)": "开发者工具 (F12)",
   "Abrir en el navegador del sistema": "在系统浏览器中打开",
-  "Ver al lado de la Terminal": "在终端旁边显示",
-  "Ver en grande": "放大显示",
   "Cerrar el Navegador": "关闭浏览器",
   "Abrir en el navegador": "在浏览器中打开",
   "Cerrar el aviso": "关闭提示",
@@ -2701,5 +2699,10 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "此系统没有浏览器可用的网页引擎。",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "页面尝试下载“{0}”。此浏览器不下载文件：可以用您的浏览器下载。",
   "Navegador": "浏览器",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "页面尝试下载“{0}”。此浏览器不下载文件。"
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "页面尝试下载“{0}”。此浏览器不下载文件。",
+  "Pestaña nueva": "新标签页",
+  "Volver al lado": "回到侧边",
+  "Ver a todo el ancho": "全宽显示",
+  "Abrir el Navegador": "打开浏览器",
+  "Panel": "面板"
 }

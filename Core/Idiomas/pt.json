@@ -2685,8 +2685,6 @@
   "Adelante": "Avançar",
   "Herramientas de desarrollo (F12)": "Ferramentas de desenvolvedor (F12)",
   "Abrir en el navegador del sistema": "Abrir no navegador do sistema",
-  "Ver al lado de la Terminal": "Ver ao lado do Terminal",
-  "Ver en grande": "Ver em tamanho grande",
   "Cerrar el Navegador": "Fechar o Navegador",
   "Abrir en el navegador": "Abrir no navegador",
   "Cerrar el aviso": "Fechar o aviso",
@@ -2701,5 +2699,10 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "Este sistema não tem um motor web que o Navegador possa usar.",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "A página tentou baixar “{0}”. O Navegador não baixa arquivos: você pode baixá-lo com o seu navegador.",
   "Navegador": "Navegador",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "A página tentou baixar “{0}”. O Navegador não baixa arquivos."
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "A página tentou baixar “{0}”. O Navegador não baixa arquivos.",
+  "Pestaña nueva": "Nova aba",
+  "Volver al lado": "Voltar para o lado",
+  "Ver a todo el ancho": "Largura total",
+  "Abrir el Navegador": "Abrir o Navegador",
+  "Panel": "Painel"
 }

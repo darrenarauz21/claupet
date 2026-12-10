@@ -39,7 +39,7 @@ sealed partial class ConsoleWindow
             new(Icons.Comment, L.T("Chat"), L.T("Sección"), () => SetMode(Mode.Chat)),
             new(TerminalIcon, L.T("Terminal"), L.T("Sección"), () => SetMode(Mode.Terminal)),
             new(EditorIcon, L.T("Editor"), L.T("Sección"), () => SetMode(Mode.Editor)),
-            new(Icons.Globe, L.T("Navegador"), L.T("Sección"), () => SetMode(Mode.Browser)),
+            new(Icons.Globe, L.T("Navegador"), L.T("Panel"),() => ShowBrowser(true)),
             new(Icons.CanvasDoc, "Canvas", L.T("Sección"), () => SetMode(Mode.Canvas)),
             new(ProjectsIcon, L.T("Proyectos"), L.T("Sección"), () => SetMode(Mode.Projects)),
             new(SpecialistsPane.Icon, L.T("Especialistas"), L.T("Sección"), () => SetMode(Mode.Specialists)),

@@ -2687,8 +2687,6 @@
   "Adelante": "Forward",
   "Herramientas de desarrollo (F12)": "Developer tools (F12)",
   "Abrir en el navegador del sistema": "Open in the system browser",
-  "Ver al lado de la Terminal": "Show next to the Terminal",
-  "Ver en grande": "Show full size",
   "Cerrar el Navegador": "Close the Browser",
   "Abrir en el navegador": "Open in the browser",
   "Cerrar el aviso": "Close the notice",
@@ -2703,5 +2701,10 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "This system has no web engine the Browser can use.",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "The page tried to download “{0}”. The Browser doesn't download files: you can get it with your browser.",
   "Navegador": "Browser",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "The page tried to download “{0}”. The Browser doesn't download files."
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "The page tried to download “{0}”. The Browser doesn't download files.",
+  "Pestaña nueva": "New tab",
+  "Volver al lado": "Back to the side",
+  "Ver a todo el ancho": "Full width",
+  "Abrir el Navegador": "Open the Browser",
+  "Panel": "Panel"
 }
