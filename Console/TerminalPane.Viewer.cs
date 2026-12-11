@@ -201,7 +201,7 @@ sealed partial class TerminalPane
     }
 
     /// <summary>El ancho de la sesión (sin el panel de la derecha).</summary>
-    double SessionWidth() => Bounds.Width - (_current is { Shell: null } && _projects.PanelOpen ? _projects.PanelWidth : 0);
+    double SessionWidth() => Bounds.Width - InsideSideWidth;
 
     static bool IsImage(string path) => ImageExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 

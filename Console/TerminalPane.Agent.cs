@@ -304,7 +304,7 @@ sealed partial class TerminalPane
                 : L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla."),
             claude && resumable ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab));
         _ended.IsVisible = agent.Ended;
-        width = Bounds.Width > 0 ? Bounds.Width - (_projects.PanelOpen ? _projects.PanelWidth : 0) - 24 : 800;
+        width = Bounds.Width > 0 ? Bounds.Width - InsideSideWidth - 24 : 800;
         Arrange();
         var holder = new StackPanel();
         holder.Children.Add(_ended);

@@ -77,6 +77,38 @@ static class Ui
         return button;
     }
 
+    /// <summary>Los dibujos de los botones de una ventana propia, en un cuadro de 12: minimizar, maximizar y cerrar.</summary>
+    public const string MinimizeGlyph = "M2,6 L10,6";
+    public const string MaximizeGlyph = "M3,2 L9,2 Q10,2 10,3 L10,9 Q10,10 9,10 L3,10 Q2,10 2,9 L2,3 Q2,2 3,2 Z";
+    public const string CloseGlyph = "M2.5,2.5 L9.5,9.5 M9.5,2.5 L2.5,9.5";
+
+    /// <summary>Un botón de la barra de una ventana propia (la Console, el Navegador aparte); el de cerrar se pone rojo.</summary>
+    public static Border Caption(Ink ink, string path, string name, Action onClick, bool danger = false)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(path),
+            Stroke = ink.Secondary,
+            StrokeThickness = 1,
+            StrokeLineCap = PenLineCap.Round,
+            Width = 12,
+            Height = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var hoverBrush = danger ? new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C)) : ink.Pill;
+        var button = Press(icon, onClick, (b, on) =>
+        {
+            b.Background = on ? hoverBrush : Brushes.Transparent;
+            icon.Stroke = on && danger ? Brushes.White : ink.Secondary;
+        }, name);
+        button.Width = 38;
+        button.Height = 32;
+        button.CornerRadius = new CornerRadius(8);
+        button.Focusable = false;
+        return button;
+    }
+
     /// <summary>El mismo color con otra opacidad (de 0 a 1); un pincel que no es de un color, tal cual.</summary>
     public static IBrush Translucent(IBrush brush, double opacity) =>
         brush is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, opacity) : brush;

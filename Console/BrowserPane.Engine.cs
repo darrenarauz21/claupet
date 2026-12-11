@@ -260,6 +260,19 @@ sealed partial class BrowserPane
         return web;
     }
 
+    /// <summary>
+    /// Antes de llevar la pestaña a otra ventana: su vista web no se destruye al salir de la de antes, espera a la nueva y
+    /// sigue con su página (BeginReparentingAsync; al soltar lo que devuelve, queda en su lugar nuevo o, si no llegó a
+    /// ninguno, se destruye). null si no tiene vista o ya está esperando. Con WPE (Linux), que no lo permite, la vista se
+    /// vuelve a crear y abre la última dirección que cargó.
+    /// </summary>
+    public IAsyncDisposable? HoldPage()
+    {
+        if (_web is not { } web) return null;
+        try { return web.BeginReparentingAsync(); }
+        catch (InvalidOperationException) { return null; } // ya estaba cambiando de lugar
+    }
+
     /// <summary>Suelta la vista (sin motor, o el proceso de la página murió): la próxima página crea otra.</summary>
     void DropView()
     {
