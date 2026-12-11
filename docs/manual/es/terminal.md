@@ -82,15 +82,26 @@ con su porcentaje; al pasar el mouse, también el uso de la sesión de 5 horas d
   sesión, sin abrir otra: desde el próximo pedido sigue sus instrucciones, con toda la conversación y las herramientas
   de la pestaña. Con Claude Code, si el especialista tiene modelo o esfuerzo, la sesión pasa a ellos y vuelve a los de
   antes al elegir **Sin especialista**. La elección se conserva al reabrir Claupet.
+- **Un equipo de especialistas.** En esa misma lista se pueden marcar varios: son el equipo de la pestaña. Desde el
+  próximo pedido, cada pedido va a todos a la vez, cada uno en su carril, y la sesión junta lo que digan. Si el pedido
+  menciona a alguno con `@`, va solo a ese. Quitar hasta dejar uno vuelve a trabajar como él.
 - **`@` llama a un especialista.** Al escribir `@` aparece la lista de sus especialistas; se elige con las flechas
   e **Intro** o **Tab** (**Esc** la cierra). `@revisor-de-prs revisa el PR 12` le pasa esa tarea, con lo que hace falta
-  de la conversación, y el agente le cuenta el resultado. En Claude Code, los especialistas de Claude Code son
+  de la conversación, y el agente le cuenta el resultado. Con varios (`@revisor-de-prs @tester`), los lanza a la vez y
+  junta sus resultados. En Claude Code, los especialistas de Claude Code son
   subagentes de la sesión: el trabajo queda dentro de ella, sin otra pestaña. En los demás agentes, o con un
   especialista creado después de abrir la pestaña, se delega aparte. **Abrir aparte**, en la lista, lo abre en una
   pestaña propia. El agente también puede llamarlos por su cuenta cuando una tarea encaja con el «cuándo usarlo» de un
   especialista.
-- **Lo que hacen los especialistas aparte** se ve arriba de la caja: cómo va, su último paso y cuánto lleva. **Ver su
-  sesión** abre su conversación en una pestaña; **Detener** lo para. Sus permisos se responden en la isla.
+- **Los carriles.** Lo que hace un subagente se ve debajo del paso **Delegó** que lo lanzó: cuántos pasos lleva, si está
+  pensando o escribiendo y sus últimos pasos (**Ver los N pasos** los muestra todos). No se mezcla con la respuesta de la
+  sesión; varios a la vez tienen cada uno el suyo.
+- **Lo que hacen los especialistas aparte** se ve arriba de la caja: cómo va, sus últimos pasos y cuánto lleva; al
+  terminar, su respuesta. **Ver su sesión** abre su conversación en una pestaña; **Detener** lo para. Sus permisos se
+  responden en la isla.
+- **Lo que corre, junto.** Arriba de la sesión, **N en curso** abre la lista de lo que trabaja en cualquier pestaña: las
+  sesiones con su paso actual, sus subagentes, las tareas en segundo plano, los comandos de las terminales y los
+  especialistas aparte. Un clic lleva a su pestaña. Sin nada corriendo no se ve.
 - **`#` trae el contexto de otra sesión.** Al escribir `#` aparecen las otras pestañas; `¿qué decidiste sobre el
   token? #arreglo-del-login` agrega al pedido de qué trata esa sesión, sus últimas respuestas y lo que editó.
 - **Enviar a…**: pase el mouse por una respuesta y toque la flecha para mandarla a otra pestaña. Queda arriba de su

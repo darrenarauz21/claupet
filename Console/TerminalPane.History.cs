@@ -219,6 +219,7 @@ sealed partial class TerminalPane
             opened.RoleNote = ended.RoleNote ?? (opened.Agent.Options.Resume is null ? SpecialistTools.RoleNote(role, null) : null);
             if (opened.Agent.Options.Kind == AgentKinds.Claude && role is { Agent: AgentKinds.Claude, Model: { } model }) opened.Agent.SetModel(model);
         }
+        if (opened is not null && opened != ended && ended.Team.Count > 1 && opened.Agent.Options.Specialist is null) opened.Team = [.. ended.Team];
         // Queda en el lugar de la que reemplaza, no al final de la lista.
         if (opened is not null && opened != ended && _tabs.Remove(opened)) _tabs.Insert(_tabs.IndexOf(ended), opened);
         CloseTab(ended);
