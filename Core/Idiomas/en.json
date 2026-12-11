@@ -2706,5 +2706,9 @@
   "Volver al lado": "Back to the side",
   "Ver a todo el ancho": "Full width",
   "Abrir el Navegador": "Open the Browser",
-  "Panel": "Panel"
+  "Panel": "Panel",
+  "Ampliar": "Enlarge",
+  "Clic para ampliar": "Click to enlarge",
+  "Ajustar a la vista": "Fit to view",
+  "Abrir con el visor del sistema": "Open with the system viewer"
 }

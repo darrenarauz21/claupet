@@ -2704,5 +2704,9 @@
   "Volver al lado": "横に戻す",
   "Ver a todo el ancho": "全幅で表示",
   "Abrir el Navegador": "ブラウザーを開く",
-  "Panel": "パネル"
+  "Panel": "パネル",
+  "Ampliar": "拡大",
+  "Clic para ampliar": "クリックで拡大",
+  "Ajustar a la vista": "表示に合わせる",
+  "Abrir con el visor del sistema": "システムのビューアーで開く"
 }
