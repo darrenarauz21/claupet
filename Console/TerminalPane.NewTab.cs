@@ -772,6 +772,8 @@ sealed partial class TerminalPane
             previous.QuietSince = Clock(); // desde ahora no se ve (TerminalPane.Idle.cs)
         }
         tab.QuietSince = Clock();
+        // Las noticias de sus tareas en segundo plano van con el mismo reloj que la pausa (TerminalPane.Idle.cs).
+        tab.Agent.Transcript.Clock = () => Clock();
         _tabs.Add(tab);
         _current = tab;
         _creating = false;

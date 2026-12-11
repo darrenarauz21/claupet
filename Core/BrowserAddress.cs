@@ -128,6 +128,18 @@ static partial class BrowserAddress
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && IsLocalHost(uri.DnsSafeHost);
 
     /// <summary>
+    /// Los puertos de las páginas web de este equipo entre esas direcciones (las de las pestañas del Navegador): 5173 de
+    /// «http://localhost:5173/login», 80 de «http://127.0.0.1/». Las de otros equipos y los archivos no cuentan.
+    /// </summary>
+    public static IReadOnlySet<int> LocalPorts(IEnumerable<Uri?> addresses)
+    {
+        var ports = new HashSet<int>();
+        foreach (var url in addresses)
+            if (url is { IsAbsoluteUri: true } && url.Scheme is "http" or "https" && IsLocalHost(url.DnsSafeHost) && url.Port > 0) ports.Add(url.Port);
+        return ports;
+    }
+
+    /// <summary>
     /// La dirección que se carga: «0.0.0.0» y «::» (donde escucha el servidor) no se pueden visitar en todos los motores; se
     /// abre localhost, que es el mismo equipo.
     /// </summary>
