@@ -44,6 +44,8 @@ sealed partial class TerminalPane : Grid
         public bool Reopening { get; set; }
         /// <summary>Terminó un turno mientras la persona miraba otra cosa: la lista de íconos lo marca hasta que la abre.</summary>
         public bool Unseen { get; set; }
+        /// <summary>La sesión con que quedó anotada entre las pestañas abiertas (al cambiar, se vuelve a anotar).</summary>
+        public string? SavedSession { get; set; }
         /// <summary>Las imágenes pegadas en la caja («[Imagen #1]»…): van con el pedido si su marca sigue en el texto.</summary>
         public List<AgentImage> Images { get; } = [];
         /// <summary>
@@ -248,6 +250,7 @@ sealed partial class TerminalPane : Grid
         foreach (var prep in _preparing.Values) prep.Cancel.Cancel();
         _preparing.Clear();
         SaveOpen();
+        _closedAll = true;
         foreach (var tab in _tabs)
         {
             tab.Agent.Dispose();
@@ -362,6 +365,7 @@ sealed partial class TerminalPane : Grid
         _input.Focus();
         // Se pausó sola: al volver a ella se retoma, sin pedirlo.
         Wake(tab);
+        SaveOpen();
     }
 
     /// <summary>¿Hay algo que se perdería? Un agente con un turno en curso, esperando un permiso o con tareas en segundo plano; un comando corriendo.</summary>
@@ -427,6 +431,7 @@ sealed partial class TerminalPane : Grid
         Build();
         RenderList();
         TabsChanged?.Invoke();
+        SaveOpen();
     }
 
     // ── La sesión ───────────────────────────────────────────────────────────────────────────
@@ -637,6 +642,8 @@ sealed partial class TerminalPane : Grid
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
         if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
         NoticeFinished(tab);
+        // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
+        if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession) SaveOpen();
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).
         if (changed.Any(b => b.Kind == AgentBlockKind.Done))
         {

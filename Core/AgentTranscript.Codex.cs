@@ -23,6 +23,8 @@ sealed partial class AgentTranscript
     AgentBlock? _codexRetry;
     string? _codexError;
     long _codexTotal, _codexTurnStart;
+    /// <summary>El servidor manda el compactado como ítem (contextCompaction): el aviso viejo (thread/compacted) sobra.</summary>
+    bool _codexCompactItems;
 
     /// <summary>Cómo pidió el servidor ese permiso, si todavía espera respuesta.</summary>
     internal (string Method, JsonNode? Decisions)? CodexPending(string? requestId) =>
@@ -114,6 +116,10 @@ sealed partial class AgentTranscript
                 break;
             case "item/completed" when p.TryGetProperty("item", out var item):
                 CodexItem(item, true, changed);
+                break;
+            // El aviso viejo de que compactó (ahora es un ítem): cuenta solo si el servidor no manda el ítem.
+            case "thread/compacted" when !_codexCompactItems || Compacting:
+                CompactEnded(0, 0, failed: false, changed);
                 break;
             case "item/agentMessage/delta" when Json.Str(p, "itemId") is { } id && Json.Str(p, "delta") is { } piece:
                 var say = _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Id == id);
@@ -284,6 +290,11 @@ sealed partial class AgentTranscript
         if (Json.Str(item, "id") is not { } id) return;
         switch (Json.Str(item, "type"))
         {
+            case "contextCompaction":
+                _codexCompactItems = true;
+                if (completed) CompactEnded(0, 0, failed: false, changed);
+                else CompactStarted(changed);
+                break;
             case "agentMessage":
             {
                 var say = _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Id == id);
@@ -504,7 +515,7 @@ sealed partial class AgentTranscript
         if (usage.TryGetProperty("last", out var last))
         {
             var used = (long)Json.Num(last, "totalTokens");
-            if (used > 0) ContextUsed = used;
+            ContextFrom(used, changed);
             // Lo que pensó en esa respuesta, en el último bloque de pensamiento que todavía no tiene cuenta.
             var reasoning = (long)Json.Num(last, "reasoningOutputTokens");
             var lastAsk = _blocks.FindLastIndex(b => b.Kind == AgentBlockKind.Ask);
@@ -564,6 +575,7 @@ sealed partial class AgentTranscript
     void CodexTurnDone(JsonElement turn, List<AgentBlock> changed)
     {
         Close(changed);
+        EndCompact(changed);
         Busy = false;
         _codexRetry = null;
         var status = Json.Str(turn, "status");

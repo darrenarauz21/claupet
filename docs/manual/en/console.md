@@ -25,14 +25,13 @@ picked.
 
 ## The rail
 
-On the left, a rail with eight buttons:
+On the left, a rail with seven buttons:
 
 | Button | What for |
 |---|---|
 | 💬 **Chat** | Talk to Claupet and keep your conversations. |
 | ⌨️ **Terminal** | Agent sessions and shells in blocks. It has its own page: [Claupet Terminal](terminal.md). |
 | 📝 **Editor** | Open and write documents and code. |
-| **Browser** | See the page you're building, inside Claupet and next to the Terminal. |
 | 🎨 **Canvas** | Live documents you and any AI edit together. |
 | 📊 **Projects** | Your projects' plans: board, timeline, diagram and metrics. |
 | 🧑‍🔬 **Specialists** | Agents with their role, instructions and tools (experimental). |
@@ -107,21 +106,24 @@ It saves in UTF-8 and, if you close a file with changes, asks first. Tabs get a 
 To see the page you're building without leaving Claupet. It uses the system's web engine: WebView2 on Windows, WebKit
 on macOS and WPE WebKit or WebKitGTK 4.1 on Linux.
 
-- **How it opens.** With the rail button, full width. When you click a local address in the Terminal (localhost,
-  127.0.0.1, [::1] or 0.0.0.0, also written without http:// like "localhost:5173"), it opens next to the Terminal; other
-  addresses still open in your browser.
+- **How it opens.** It's a panel on the right of any section, hidden until you open it: with the globe in the top bar
+  or with **Ctrl+Shift+B** (the same close it). When you click a local address in the Terminal (localhost, 127.0.0.1,
+  [::1] or 0.0.0.0, also written without http:// like "localhost:5173"), it opens in a tab of the panel; other addresses
+  still open in your browser.
+- **Tabs.** **+** or **Ctrl+T** opens another, **Ctrl+W** or the middle mouse button closes it and **Ctrl+Tab** moves
+  to the next. A link goes to the tab already showing that server; otherwise to the current one if it's empty, or to a
+  new one. Links on a page that open a new window also go to another tab.
 - **The bar.** Back, forward, reload (stop while loading) and the address with the page title. What you type without
   http:// gets http:// if it's local and https:// if it's a domain; anything that doesn't look like an address isn't sent
   to a search engine: you get a notice. On the right: developer tools (on Windows; on macOS and Linux, right-click ›
-  Inspect Element), open in the system browser, and show it next to the Terminal or full size. Next to the Terminal, drag
-  its edge to change the width; the **×** closes it.
-- **A hidden page keeps running.** When you close it next to the Terminal or switch sections, the page isn't closed:
-  its audio, videos and timers keep going until you close Claupet Console.
+  Inspect Element) and open in the system browser. Next to the tabs: show it full width (and back) and the **×**, which
+  closes the panel. Drag its left edge to change the width, which is remembered.
+- **Hidden pages keep running.** When you close the panel or switch tabs, the page isn't closed: its audio, videos and
+  timers keep going until you close its tab or Claupet Console.
 - **Each project remembers its last page** (only pages on this computer, without what comes after "?" or "#"): with no
   page open, the Browser offers it.
 - **If it doesn't load**, it says why (for example, that nothing is responding on that port) and offers **Retry**.
-- **It has its own profile**, in Claupet's data folder (`Navegador`), apart from Canvas's. New windows open in the same
-  Browser. A web page can't open files on your computer: a file opens if you type it in the bar. Links to other apps
+- **It has its own profile**, in Claupet's data folder (`Navegador`), apart from Canvas's. A web page can't open files on your computer: a file opens if you type it in the bar. Links to other apps
   (mailto:, app protocols) don't open.
 - **Permissions and downloads.** On Windows it denies permissions (camera, microphone, location, notifications) and
   doesn't download files: it tells you and, if it's a web address, offers to get the file with your browser. On macOS and
