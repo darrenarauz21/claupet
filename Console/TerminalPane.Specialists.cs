@@ -389,6 +389,7 @@ sealed partial class TerminalPane
 
     void DrawRuns()
     {
+        PaintInFlight();
         var runs = RunsOf(_creating ? null : _current).ToList();
         if (runs.Count == 0)
         {

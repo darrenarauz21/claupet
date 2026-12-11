@@ -55,6 +55,7 @@ sealed partial class TerminalPane
 
     void RenderListNow()
     {
+        PaintInFlight(); // se abrió o se cerró una pestaña, o un comando de una terminal empezó o terminó
         _list.Children.Clear();
         var projects = Projects();
         foreach (var folder in projects)

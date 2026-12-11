@@ -97,8 +97,10 @@ sealed partial class TerminalPane
         context.Children.Add(track);
         context.Children.Add(_context);
         _contextBox = context;
-        Grid.SetColumn(context, 1);
-        bar.Children.Add(context);
+        // Lo que corre en cualquier pestaña, junto (TerminalPane.InFlight.cs), y el contexto de esta.
+        var running = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { InFlightCapsule(), context } };
+        Grid.SetColumn(running, 1);
+        bar.Children.Add(running);
         _interrupt = Small(Round(PauseBars, L.T("Interrumpir (Esc)"), () => tab.Agent.Interrupt()));
         Grid.SetColumn(_interrupt, 2);
         bar.Children.Add(_interrupt);

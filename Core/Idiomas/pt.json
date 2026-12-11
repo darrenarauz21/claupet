@@ -2704,5 +2704,10 @@
   "La página quiso descargar «{0}». El Navegador no descarga archivos.": "A página tentou baixar “{0}”. O Navegador não baixa arquivos.",
   "pensando…": "pensando…",
   "escribiendo…": "escrevendo…",
-  "Ver los {0} pasos": "Ver os {0} passos"
+  "Ver los {0} pasos": "Ver os {0} passos",
+  "Subagente: {0}": "Subagente: {0}",
+  "1 tarea en segundo plano": "1 tarefa em segundo plano",
+  "{0} tareas en segundo plano": "{0} tarefas em segundo plano",
+  "{0} en curso": "{0} em andamento",
+  "Lo que está corriendo": "O que está rodando"
 }

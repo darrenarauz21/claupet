@@ -2704,5 +2704,10 @@
   "La página quiso descargar «{0}». El Navegador no descarga archivos.": "Die Seite wollte „{0}“ herunterladen. Der Browser lädt keine Dateien herunter.",
   "pensando…": "denkt nach…",
   "escribiendo…": "schreibt…",
-  "Ver los {0} pasos": "Alle {0} Schritte ansehen"
+  "Ver los {0} pasos": "Alle {0} Schritte ansehen",
+  "Subagente: {0}": "Subagent: {0}",
+  "1 tarea en segundo plano": "1 Hintergrundaufgabe",
+  "{0} tareas en segundo plano": "{0} Hintergrundaufgaben",
+  "{0} en curso": "{0} laufen",
+  "Lo que está corriendo": "Was gerade läuft"
 }

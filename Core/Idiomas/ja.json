@@ -2704,5 +2704,10 @@
   "La página quiso descargar «{0}». El Navegador no descarga archivos.": "ページが「{0}」をダウンロードしようとしました。このブラウザーはファイルをダウンロードしません。",
   "pensando…": "考え中…",
   "escribiendo…": "書き込み中…",
-  "Ver los {0} pasos": "{0} 件のステップをすべて表示"
+  "Ver los {0} pasos": "{0} 件のステップをすべて表示",
+  "Subagente: {0}": "サブエージェント: {0}",
+  "1 tarea en segundo plano": "バックグラウンドのタスク 1 件",
+  "{0} tareas en segundo plano": "バックグラウンドのタスク {0} 件",
+  "{0} en curso": "{0} 件実行中",
+  "Lo que está corriendo": "実行中のもの"
 }

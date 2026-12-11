@@ -100,4 +100,46 @@ public sealed class AgentLaneTests
             window.Close();
         }
     });
+
+    [Fact]
+    public void LaCapsulaJuntaLoQueCorreEnTodasLasPestanas() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var a = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(dir.Path), x => x()), "cuenta");
+        var b = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(dir.Path), x => x()), "cuenta");
+        var pane = new TerminalPane();
+        var window = new Window { Width = 1200, Height = 800, Content = pane };
+        window.Show();
+        pane.Add(a);
+        pane.Add(b);
+        Headless.Frame(window);
+        var onChanged = typeof(TerminalPane).GetMethod("OnChanged", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        try
+        {
+            Assert.Null(pane.InFlightShown); // nada corre: no se ve
+
+            // La otra pestaña (no la que se mira) dejó una tarea en segundo plano, y hay una corrida de especialista.
+            var changed = a.Agent.Transcript.Apply("""{"type":"system","subtype":"background_tasks_changed","tasks":[{"id":"t1"}]}""");
+            onChanged.Invoke(pane, [a, changed]);
+            pane.Track(new SpecialistRun { Id = "20261211-090000-aaaaaa", Name = "Tester", From = a.Agent.Driver.CanvasKey,
+                State = RunStates.Working, Started = DateTimeOffset.Now, Steps = ["Bash: dotnet test"], Folder = dir.Path });
+            Headless.Frame(window);
+            Assert.Equal(L.T("{0} en curso", 2), pane.InFlightShown);
+            var items = pane.InFlight();
+            Assert.Equal([L.T("1 tarea en segundo plano"), "Bash: dotnet test"], items.Select(i => i.Detail));
+            Assert.Same(a, items[0].Tab);
+
+            // Termina la corrida y la tarea: la cápsula se va.
+            pane.Track(new SpecialistRun { Id = "20261211-090000-aaaaaa", Name = "Tester", From = a.Agent.Driver.CanvasKey,
+                State = RunStates.Done, Started = DateTimeOffset.Now, Ended = DateTimeOffset.Now, Folder = dir.Path });
+            changed = a.Agent.Transcript.Apply("""{"type":"system","subtype":"background_tasks_changed","tasks":[]}""");
+            onChanged.Invoke(pane, [a, changed]);
+            Assert.Null(pane.InFlightShown);
+        }
+        finally
+        {
+            pane.CloseAll();
+            window.Close();
+        }
+    });
 }
