@@ -55,6 +55,11 @@ sealed class AgentBlock
         _growing.Append(piece);
     }
     public string? Tool { get; init; }
+    /// <summary>
+    /// El paso que delegó (Task o Agent) si lo hizo su subagente; null si es de la conversación principal. Lo de un
+    /// subagente se ve en su carril, debajo de ese paso, y no mezclado con lo que responde la sesión.
+    /// </summary>
+    public string? Parent { get; set; }
     public StepState State { get; set; }
     /// <summary>Todavía llega texto (respuesta) o sigue pensando.</summary>
     public bool Open { get; set; }
@@ -100,7 +105,8 @@ sealed partial class AgentTranscript
 
     readonly List<AgentBlock> _blocks = [];
     readonly Dictionary<string, int> _parts = [];
-    string? _message;
+    /// <summary>De quién es la línea que se lee: el paso del subagente que la escribió o null (la sesión).</summary>
+    string? _parent;
     /// <summary>El mensaje que se transmite ahora, por quién lo transmite (la sesión, "", o el paso de un subagente).</summary>
     readonly Dictionary<string, string> _streamingMessage = [];
     /// <summary>La entrada de cada paso que se está transmitiendo, por su parte del mensaje («quién|msg_…:2»).</summary>
@@ -159,14 +165,14 @@ sealed partial class AgentTranscript
     /// <summary>Lo pedido en una sesión anterior (al retomarla): se ve igual, sin que el agente se ponga a trabajar.</summary>
     public AgentBlock Past(string text)
     {
-        Close();
+        Close(all: true);
         return Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text });
     }
 
     /// <summary>Terminó de leerse una sesión anterior: lo que quedó abierto se cierra y el agente no está trabajando.</summary>
     public void EndReplay(string? sessionId)
     {
-        Close();
+        Close(all: true);
         Busy = false;
         SessionId = sessionId ?? SessionId;
         // Lo leído es de antes: un límite de entonces no se sigue ahora.
@@ -194,7 +200,7 @@ sealed partial class AgentTranscript
     /// <summary>Un aviso de la app (la sesión terminó, no se encontró Claude Code…).</summary>
     public AgentBlock Notice(string text)
     {
-        Close();
+        Close(all: true);
         Busy = false;
         return Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text });
     }
@@ -215,6 +221,20 @@ sealed partial class AgentTranscript
 
     void Apply(JsonElement r, List<AgentBlock> changed)
     {
+        // Lo que escribe un subagente llega con el paso que lo delegó: va a su carril.
+        _parent = Json.Str(r, "parent_tool_use_id") is { Length: > 0 } parent ? parent : null;
+        try { Route(r, changed); }
+        finally { _parent = null; }
+    }
+
+    /// <summary>Los bloques de un subagente: los del paso que lo delegó, en orden.</summary>
+    public IEnumerable<AgentBlock> Lane(string stepId) => _blocks.Where(b => b.Parent == stepId);
+
+    /// <summary>El paso con ese id (de la sesión o de un subagente); null si no está.</summary>
+    public AgentBlock? StepById(string? id) => Step(id);
+
+    void Route(JsonElement r, List<AgentBlock> changed)
+    {
         switch (Json.Str(r, "type"))
         {
             case "system":
@@ -227,7 +247,8 @@ sealed partial class AgentTranscript
             case "assistant" when r.TryGetProperty("message", out var m):
                 // El modelo que respondió de verdad (en modo plan, Claude Code puede usar otro que el de init). Los mensajes
                 // locales, como el de /exit, vienen con «<synthetic>»: no los respondió ningún modelo.
-                if (Json.Str(m, "model") is { } used && !used.StartsWith('<'))
+                if (_parent is not null) { } // el modelo, el uso y el límite son los de la sesión, no los de un subagente
+                else if (Json.Str(m, "model") is { } used && !used.StartsWith('<'))
                 {
                     Model = used;
                     // Un turno que Claude Code empezó solo (al terminar una tarea en segundo plano, por ejemplo) no pasa por
@@ -317,12 +338,11 @@ sealed partial class AgentTranscript
             case "message_start" when e.TryGetProperty("message", out var m):
                 // Empieza otra respuesta: lo que la anterior dejó a medias ya no va a llegar.
                 Cut(by, changed);
-                _message = Json.Str(m, "id");
-                _streamingMessage[by] = _message ?? "";
-                Usage(m, changed);
+                _streamingMessage[by] = Json.Str(m, "id") ?? "";
+                if (_parent is null) Usage(m, changed);
                 break;
             case "content_block_start" when e.TryGetProperty("content_block", out var block):
-                var key = $"{_message}:{(int)Json.Num(e, "index")}";
+                var key = $"{_streamingMessage.GetValueOrDefault(by)}:{(int)Json.Num(e, "index")}";
                 switch (Json.Str(block, "type"))
                 {
                     case "thinking":
@@ -347,7 +367,7 @@ sealed partial class AgentTranscript
                 switch (Json.Str(delta, "type"))
                 {
                     case "text_delta" when Json.Str(delta, "text") is { } piece:
-                        if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Open) is { } say)
+                        if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Open && b.Parent == _parent) is { } say)
                         {
                             say.Append(piece);
                             Touch(say, changed);
@@ -403,7 +423,7 @@ sealed partial class AgentTranscript
     /// </summary>
     void Assistant(JsonElement m, List<AgentBlock> changed)
     {
-        Usage(m, changed);
+        if (_parent is null) Usage(m, changed);
         var message = Json.Str(m, "id") ?? "";
         if (!m.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return;
         foreach (var part in content.EnumerateArray())
@@ -425,7 +445,7 @@ sealed partial class AgentTranscript
                     Touch(say, changed);
                     break;
                 case "thinking":
-                    var think = _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Think && (b.Id == key || b.Open))
+                    var think = _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Think && (b.Id == key || (b.Open && b.Parent == _parent)))
                         ?? Add(new AgentBlock { Kind = AgentBlockKind.Think, Id = key }, changed);
                     think.Open = false;
                     Touch(think, changed);
@@ -559,7 +579,7 @@ sealed partial class AgentTranscript
 
     void Result(JsonElement r, List<AgentBlock> changed)
     {
-        Close(changed);
+        Close(changed, all: true);
         Cut(null, changed);
         EndCompact(changed);
         Busy = false;
@@ -585,7 +605,7 @@ sealed partial class AgentTranscript
             ? todos.EnumerateArray().Select(t => new TodoItem(Json.Str(t, "content") ?? "", Json.Str(t, "status") ?? "pending")).ToList()
             : [];
         var lastAsk = _blocks.FindLastIndex(b => b.Kind == AgentBlockKind.Ask);
-        var block = _blocks.Skip(lastAsk + 1).LastOrDefault(b => b.Kind == AgentBlockKind.Todo)
+        var block = _blocks.Skip(lastAsk + 1).LastOrDefault(b => b.Kind == AgentBlockKind.Todo && b.Parent == _parent)
             ?? Add(new AgentBlock { Kind = AgentBlockKind.Todo }, changed);
         block.Todos = items;
         Touch(block, changed);
@@ -655,7 +675,7 @@ sealed partial class AgentTranscript
 
     static JsonNode? Node(JsonElement e) => e.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : JsonNode.Parse(e.GetRawText());
 
-    AgentBlock? OpenThink() => _blocks.LastOrDefault() is { Kind: AgentBlockKind.Think, Open: true } think ? think : null;
+    AgentBlock? OpenThink() => _blocks.LastOrDefault(b => b.Parent == _parent) is { Kind: AgentBlockKind.Think, Open: true } think ? think : null;
 
     AgentBlock? Step(string? id) =>
         id is null ? null : _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Step && b.Id == id);
@@ -663,10 +683,13 @@ sealed partial class AgentTranscript
     AgentBlock StepFor(string id, string? tool, List<AgentBlock> changed) =>
         Step(id) ?? Add(new AgentBlock { Kind = AgentBlockKind.Step, Id = id, Tool = tool, State = StepState.Running }, changed);
 
-    /// <summary>Lo que se estaba escribiendo o pensando ya terminó.</summary>
-    void Close(List<AgentBlock>? changed = null)
+    /// <summary>
+    /// Lo que se estaba escribiendo o pensando ya terminó: lo de quien escribe ahora (la sesión o un subagente, que
+    /// trabajan a la vez) o, con all, lo de todos.
+    /// </summary>
+    void Close(List<AgentBlock>? changed = null, bool all = false)
     {
-        foreach (var block in _blocks.Where(b => b.Open))
+        foreach (var block in _blocks.Where(b => b.Open && (all || b.Parent == _parent)))
         {
             block.Open = false;
             if (changed is not null) Touch(block, changed);
@@ -675,6 +698,7 @@ sealed partial class AgentTranscript
 
     AgentBlock Add(AgentBlock block, List<AgentBlock>? changed = null)
     {
+        block.Parent ??= _parent;
         _blocks.Add(block);
         if (changed is not null) Touch(block, changed);
         return block;

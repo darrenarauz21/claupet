@@ -486,7 +486,8 @@ sealed partial class TerminalPane : Grid
         _blocks.Children.Clear();
         _earlier = _shownFrom > 0 ? Earlier() : null;
         if (_earlier is not null) _blocks.Children.Add(_earlier);
-        for (var i = _shownFrom; i < blocks.Count; i++) _blocks.Children.Add(View(blocks[i], appear: false));
+        for (var i = _shownFrom; i < blocks.Count; i++)
+            if (blocks[i].Parent is null) _blocks.Children.Add(View(blocks[i], appear: false));
         if (blocks.Count == 0) _blocks.Children.Add(Starting());
     }
 
@@ -633,6 +634,8 @@ sealed partial class TerminalPane : Grid
 
     void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
     {
+        // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
+        if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
         // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
         if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession) SaveOpen();
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).
@@ -660,7 +663,7 @@ sealed partial class TerminalPane : Grid
         var blocks = tab.Agent.Transcript.Blocks;
         var atEnd = _scroll.Offset.Y >= _scroll.Extent.Height - _scroll.Viewport.Height - 40;
         if (changed.Count > 0 && _blocks.Children.Count == 1 && _views.Count == 0 && _earlier is null) _blocks.Children.Clear();
-        foreach (var block in changed)
+        foreach (var block in InLanes(tab.Agent.Transcript, changed))
         {
             if (_live.ContainsKey(block) && block.Open)
             {
