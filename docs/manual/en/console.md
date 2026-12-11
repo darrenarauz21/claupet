@@ -106,23 +106,35 @@ It saves in UTF-8 and, if you close a file with changes, asks first. Tabs get a 
 To see the page you're building without leaving Claupet. It uses the system's web engine: WebView2 on Windows, WebKit
 on macOS and WPE WebKit or WebKitGTK 4.1 on Linux.
 
-- **How it opens.** It's a panel on the right of any section, hidden until you open it: with the globe in the top bar
-  or with **Ctrl+Shift+B** (the same close it). When you click a local address in the Terminal (localhost, 127.0.0.1,
-  [::1] or 0.0.0.0, also written without http:// like "localhost:5173"), it opens in a tab of the panel; other addresses
-  still open in your browser.
+- **How it opens.** It's a panel for any section, hidden until you open it: with the globe in the top bar or with
+  **Ctrl+Shift+B** (the same close it, in any of its positions). When you click a local address in the Terminal
+  (localhost, 127.0.0.1, [::1] or 0.0.0.0, also written without http:// like "localhost:5173"), it opens in a tab of the
+  panel; other addresses still open in your browser.
+- **Where it goes.** The three icons next to the tabs choose its position, and the last one is remembered:
+  - **On the side** (the default): right next to the section. In the Terminal it goes between the session and its right
+    panel (Branches, Changes, Processes, History), which moves after the Browser. Drag its left edge to change the width.
+  - **Below**: under the section, across its full width. Drag its top edge to change the height.
+  - **In a separate window**: the Browser moves to its own window, with its tabs, which you can move and resize freely
+    (for example, to another monitor). **Back to the panel** returns it to its last position in the Console. Closing that
+    window hides the Browser, like closing the panel: the tabs stay. It closes with the Console and next time it opens
+    where you left it (if that monitor is gone, on one you can see).
+
+  When you change its position, the pages stay as they were. The width, the height and the window's place are remembered.
 - **Tabs.** **+** or **Ctrl+T** opens another, **Ctrl+W** or the middle mouse button closes it and **Ctrl+Tab** moves
   to the next. A link goes to the tab already showing that server; otherwise to the current one if it's empty, or to a
   new one. Links on a page that open a new window also go to another tab.
 - **The bar.** Back, forward, reload (stop while loading) and the address with the page title. What you type without
   http:// gets http:// if it's local and https:// if it's a domain; anything that doesn't look like an address isn't sent
   to a search engine: you get a notice. On the right: developer tools (on Windows; on macOS and Linux, right-click ›
-  Inspect Element) and open in the system browser. Next to the tabs: show it full width (and back) and the **×**, which
-  closes the panel. Drag its left edge to change the width, which is remembered.
+  Inspect Element) and open in the system browser. Next to the tabs, after where it goes: enlarge it (and back) and the
+  **×**, which closes the panel.
 - **Hidden pages keep running.** When you close the panel or switch tabs, the page isn't closed: its audio, videos and
   timers keep going until you close its tab or Claupet Console.
 - **Each project remembers its last page** (only pages on this computer, without what comes after "?" or "#"): with no
   page open, the Browser offers it.
-- **If it doesn't load**, it says why (for example, that nothing is responding on that port) and offers **Retry**.
+- **If it doesn't load**, it says why (for example, that nothing is responding on that port) and offers **Retry**. The
+  notice names only the server ("127.0.0.1:5173"), without the path or what comes after "?", where there may be a token;
+  the bar still shows the full address.
 - **It has its own profile**, in Claupet's data folder (`Navegador`), apart from Canvas's. A web page can't open files on your computer: a file opens if you type it in the bar. Links to other apps
   (mailto:, app protocols) don't open.
 - **Permissions and downloads.** On Windows it denies permissions (camera, microphone, location, notifications) and

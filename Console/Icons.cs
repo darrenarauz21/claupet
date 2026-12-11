@@ -71,6 +71,14 @@ static class Icons
     public const string External = "M13.5,4.5 H19.5 V10.5 M19.5,4.5 L11,13 M17,14 V18.5 A1,1 0 0 1 16,19.5 H5.5 A1,1 0 0 1 4.5,18.5 V8 A1,1 0 0 1 5.5,7 H10";
     /// <summary>Dos flechas hacia las esquinas: ver en grande (el Navegador como sección).</summary>
     public const string Expand = "M14,4.5 H19.5 V10 M19.5,4.5 L13.5,10.5 M10,19.5 H4.5 V14 M4.5,19.5 L10.5,13.5";
+    /// <summary>Dónde va el Navegador: una ventana con su parte de la derecha (al lado) o de abajo (abajo).</summary>
+    public const string DockRight = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M14,4.5 V19.5";
+    public const string DockBottom = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M3.5,13 H20.5";
+    /// <summary>Dos ventanas, una delante de la otra: el Navegador en una ventana aparte.</summary>
+    public const string PopOut = "M8,8.5 V6 A1.5,1.5 0 0 1 9.5,4.5 H18.5 A1.5,1.5 0 0 1 20,6 V13 A1.5,1.5 0 0 1 18.5,14.5 H16 "
+        + "M5.5,8.5 H14.5 A1.5,1.5 0 0 1 16,10 V18 A1.5,1.5 0 0 1 14.5,19.5 H5.5 A1.5,1.5 0 0 1 4,18 V10 A1.5,1.5 0 0 1 5.5,8.5 Z";
+    /// <summary>Lo contrario de External: una flecha que entra en la caja (volver al panel de la Console).</summary>
+    public const string DockIn = "M19.5,4.5 L11,13 M11,7.5 V13 H16.5 M17,14 V18.5 A1,1 0 0 1 16,19.5 H5.5 A1,1 0 0 1 4.5,18.5 V8 A1,1 0 0 1 5.5,7 H10";
 
     // La mesa de diseño de Canvas.
     public const string Desk = "M3.5,5.5 H11 V12 H3.5 Z M13,5.5 H20.5 V9.5 H13 Z M13,11.5 H20.5 V18.5 H13 Z M3.5,14 H11 V18.5 H3.5 Z";

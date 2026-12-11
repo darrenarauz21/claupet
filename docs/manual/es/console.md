@@ -105,23 +105,35 @@ Guarda en UTF-8 y, si cierra un archivo con cambios, pregunta antes. Las pestañ
 Para ver la página que está desarrollando sin salir de Claupet. Usa el motor web del sistema: WebView2 en Windows,
 WebKit en macOS y WPE WebKit o WebKitGTK 4.1 en Linux.
 
-- **Cómo se abre.** Es un panel a la derecha de cualquier sección, oculto hasta que lo abre: con el globo de la barra
-  de arriba o con **Ctrl+Mayús+B** (las mismas lo cierran). Al tocar en la Terminal una dirección local (localhost,
-  127.0.0.1, [::1] o 0.0.0.0, también escrita sin http:// como «localhost:5173»), se abre en una pestaña del panel; las
-  demás direcciones siguen abriéndose en su navegador.
+- **Cómo se abre.** Es un panel de cualquier sección, oculto hasta que lo abre: con el globo de la barra de arriba o con
+  **Ctrl+Mayús+B** (las mismas lo cierran, en cualquiera de sus posiciones). Al tocar en la Terminal una dirección local
+  (localhost, 127.0.0.1, [::1] o 0.0.0.0, también escrita sin http:// como «localhost:5173»), se abre en una pestaña del
+  panel; las demás direcciones siguen abriéndose en su navegador.
+- **Dónde va.** Los tres íconos junto a las pestañas eligen su posición, y se recuerda la última:
+  - **Al lado** (la de siempre): pegado a la sección. En la Terminal va entre la sesión y su panel de la derecha (Ramas,
+    Cambios, Procesos, Historial), que queda después del Navegador. Su borde izquierdo se arrastra para cambiar el ancho.
+  - **Abajo**: debajo de la sección, a todo su ancho. Su borde de arriba se arrastra para cambiar el alto.
+  - **En una ventana aparte**: el Navegador pasa a su propia ventana, con sus pestañas, que puede mover y agrandar libre
+    (por ejemplo, a otro monitor). **Volver al panel** lo regresa a la última posición en la Console. Cerrar esa ventana
+    oculta el Navegador, como cerrar el panel: las pestañas siguen. Se cierra con la Console y la próxima vez abre donde
+    quedó (si ese monitor ya no está, en uno que se vea).
+
+  Al cambiar de posición, las páginas siguen como estaban. El ancho, el alto y el lugar de la ventana se recuerdan.
 - **Pestañas.** **+** o **Ctrl+T** abre otra, **Ctrl+W** o el botón del medio del mouse la cierra y **Ctrl+Tab** pasa
   a la siguiente. Un enlace va a la pestaña que ya muestra ese servidor; si no, a la de ahora si está vacía, o a una
   nueva. Los enlaces de una página que abren una ventana nueva también van a otra pestaña.
 - **La barra.** Atrás, adelante, recargar (detener mientras carga) y la dirección con el título de la página. Lo que
   escriba sin http:// va con http:// si es local y con https:// si es un dominio; lo que no parece una dirección no se
   busca en ningún buscador: se avisa. A la derecha: herramientas de desarrollo (en Windows; en macOS y Linux, clic
-  derecho › Inspeccionar elemento) y abrir en el navegador del sistema. Junto a las pestañas: verlo a todo el ancho (y
-  volver) y la **×**, que cierra el panel. Su borde izquierdo se arrastra para cambiar el ancho, que se recuerda.
+  derecho › Inspeccionar elemento) y abrir en el navegador del sistema. Junto a las pestañas, después de dónde va:
+  verlo en grande (y volver) y la **×**, que cierra el panel.
 - **Las páginas ocultas siguen corriendo.** Al cerrar el panel o pasar a otra pestaña, la página no se cierra: su
   audio, sus videos y sus temporizadores siguen hasta que cierre su pestaña o Claupet Console.
 - **Cada proyecto recuerda su última página** (solo las de este equipo, sin lo que va después de «?» o «#»): sin
   página abierta, el Navegador la ofrece.
-- **Si no carga**, dice por qué (por ejemplo, que nada responde en ese puerto) y ofrece **Reintentar**.
+- **Si no carga**, dice por qué (por ejemplo, que nada responde en ese puerto) y ofrece **Reintentar**. El aviso nombra
+  solo el servidor («127.0.0.1:5173»), sin la ruta ni lo que va después de «?», donde puede haber un token; la barra sí
+  muestra la dirección entera.
 - **Su perfil es propio**, en la carpeta de datos de Claupet (`Navegador`), aparte del de Canvas. Una página web no abre archivos del equipo: un archivo se abre si usted lo escribe en
   la barra. Los enlaces a otras apps (mailto:, protocolos de programas) no se abren.
 - **Permisos y descargas.** En Windows niega los permisos (cámara, micrófono, ubicación, notificaciones) y no descarga

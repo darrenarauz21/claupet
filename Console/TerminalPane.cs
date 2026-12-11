@@ -433,11 +433,20 @@ sealed partial class TerminalPane : Grid
 
     void Build()
     {
+        BuildView();
+        // Con el panel afuera (el Navegador al lado), la Console pone el nuevo (o lo quita) después del Navegador.
+        if (_sideOutside) SideChanged?.Invoke();
+    }
+
+    void BuildView()
+    {
         (_input.Parent as Panel)?.Children.Remove(_input);
         Children.Clear();
         RowDefinitions.Clear();
         ColumnDefinitions.Clear();
         StopSide();
+        _side = null;
+        _sideEdge = null;
         _views.Clear();
         _live.Clear();
         _earlier = null;
@@ -456,14 +465,9 @@ sealed partial class TerminalPane : Grid
             return;
         }
         RowDefinitions = new RowDefinitions("46,*,Auto");
-        ColumnDefinitions = new ColumnDefinitions(_projects.PanelOpen ? "*,Auto" : "*");
-        if (_projects.PanelOpen)
-        {
-            var side = SidePanel(_current);
-            Grid.SetColumn(side, 1);
-            Grid.SetRowSpan(side, 3);
-            Children.Add(side);
-        }
+        _side = _projects.PanelOpen ? SidePanel(_current) : null;
+        ColumnDefinitions = new ColumnDefinitions(_side is not null && !_sideOutside ? "*,Auto" : "*");
+        if (_side is not null && !_sideOutside) PutSideInside(_side);
         Children.Add(SessionHeader(_current));
         Grid.SetRow(_scroll, 1);
         Children.Add(_scroll);

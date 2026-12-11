@@ -11,10 +11,64 @@ using Avalonia.Threading;
 /// <summary>
 /// El panel de la derecha de una sesión, con tres íconos: Ramas (qué agente trabaja en cada rama, su worktree y lo que
 /// falta subir o bajar), Cambios (los archivos sin commit con sus líneas; al tocar uno se ve su cambio) y Procesos (lo
-/// que abrió cada sesión, con su memoria y el botón para detenerlo). Se oculta con su botón y su borde se arrastra.
+/// que abrió cada sesión, con su memoria y el botón para detenerlo). Se oculta con su botón y su borde se arrastra. Con el
+/// Navegador al lado, la Console lo pone después del Navegador (ISidePanelSection): el mismo panel, sin rehacer la sesión.
 /// </summary>
-sealed partial class TerminalPane
+sealed partial class TerminalPane : ISidePanelSection
 {
+    /// <summary>El panel de ahora (null: cerrado, o una pestaña sin panel) y su borde izquierdo (afuera no lleva: es una tarjeta).</summary>
+    Control? _side;
+    Border? _sideEdge;
+    /// <summary>La Console lo tiene afuera, después del Navegador.</summary>
+    bool _sideOutside;
+
+    public event Action? SideChanged;
+
+    public Control? OutsideSide => _sideOutside ? _side : null;
+
+    public bool SideOutside
+    {
+        get => _sideOutside;
+        set
+        {
+            if (_sideOutside == value) return;
+            _sideOutside = value;
+            if (_side is not { } side)
+            {
+                SideChanged?.Invoke();
+                return;
+            }
+            if (_sideEdge is { } edge) edge.BorderThickness = new Thickness(value ? 0 : 1, 0, 0, 0);
+            if (value)
+            {
+                Children.Remove(side);
+                ColumnDefinitions = new ColumnDefinitions("*");
+                SideChanged?.Invoke(); // la Console lo pone afuera
+                return;
+            }
+            SideChanged?.Invoke(); // la Console lo suelta
+            ColumnDefinitions = new ColumnDefinitions("*,Auto");
+            PutSideInside(side);
+        }
+    }
+
+    /// <summary>Lo que el panel le quita a la sesión: su ancho si está adentro; afuera, nada.</summary>
+    double InsideSideWidth => _side is not null && !_sideOutside ? _projects.PanelWidth : 0;
+
+    /// <summary>El panel en la columna de la derecha de la sesión (si seguía en otro lugar, sale de ahí).</summary>
+    void PutSideInside(Control side)
+    {
+        switch (side.Parent)
+        {
+            case Panel panel: panel.Children.Remove(side); break;
+            case Decorator decorator: decorator.Child = null; break;
+            case ContentControl content: content.Content = null; break;
+        }
+        Grid.SetColumn(side, 1);
+        Grid.SetRowSpan(side, 3);
+        Children.Add(side);
+    }
+
     const string PanelIcon = "M4,5 H20 V19 H4 Z M15,5 V19";
     const string CambiosIcon = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M12.5,9 V15 M9.5,12 H15.5 M9.5,18 H15.5";
     const string ProcesosIcon = "M8,8 H16 V16 H8 Z M5,5 H19 V19 H5 Z M9,2 V5 M15,2 V5 M9,19 V22 M15,19 V22 M2,9 H5 M2,15 H5 M19,9 H22 M19,15 H22";
@@ -126,7 +180,8 @@ sealed partial class TerminalPane
             panel.Children.Add(scroll);
         }
 
-        var border = new Border { BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1, 0, 0, 0), Child = panel };
+        var border = new Border { BorderBrush = _ink.Hairline, BorderThickness = new Thickness(_sideOutside ? 0 : 1, 0, 0, 0), Child = panel };
+        _sideEdge = border;
         Grid.SetColumn(border, 1);
         grid.Children.Add(border);
         if (file is null) LoadSide(tab);
@@ -152,7 +207,7 @@ sealed partial class TerminalPane
         var line = new Border { Width = 2, CornerRadius = new CornerRadius(1), Background = _ink.Accent, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center };
         var grip = new Border { Width = 7, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeWestEast), Child = line, Margin = new Thickness(0, 0, -4, 0), ZIndex = 1 };
         double? from = null;
-        double width = 0;
+        double width = 0, room = 0;
         grip.PointerEntered += (_, _) => line.Opacity = 0.6;
         grip.PointerExited += (_, _) => { if (from is null) line.Opacity = 0; };
         grip.PointerPressed += (_, e) =>
@@ -160,14 +215,17 @@ sealed partial class TerminalPane
             if (!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
             from = e.GetPosition(this).X;
             width = panel.Width;
+            // Lo que se reparten la sesión y el panel: adentro, el ancho de la Terminal; afuera, ese más el del panel.
+            room = _sideOutside ? Bounds.Width + width : Bounds.Width;
             e.Pointer.Capture(grip);
             e.Handled = true;
         };
         grip.PointerMoved += (_, e) =>
         {
             if (from is not { } start) return;
-            // Hacia la izquierda se ensancha.
-            panel.Width = Math.Clamp(width - (e.GetPosition(this).X - start), TerminalProjects.PanelMin, Math.Min(TerminalProjects.PanelMax, Bounds.Width - 320));
+            // Hacia la izquierda se ensancha, dejándole a la sesión sus 320.
+            var most = Math.Max(TerminalProjects.PanelMin, Math.Min(TerminalProjects.PanelMax, room - 320));
+            panel.Width = Math.Clamp(width - (e.GetPosition(this).X - start), TerminalProjects.PanelMin, most);
         };
         grip.PointerReleased += (_, e) =>
         {

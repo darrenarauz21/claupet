@@ -2721,5 +2721,11 @@
   "Ampliar": "拡大",
   "Clic para ampliar": "クリックで拡大",
   "Ajustar a la vista": "表示に合わせる",
-  "Abrir con el visor del sistema": "システムのビューアーで開く"
+  "Abrir con el visor del sistema": "システムのビューアーで開く",
+  "Al lado": "横に表示",
+  "Abajo": "下に表示",
+  "En una ventana aparte": "別ウィンドウで表示",
+  "Volver al panel": "パネルに戻す",
+  "Ver a todo el alto": "全高で表示",
+  "Volver abajo": "下に戻す"
 }

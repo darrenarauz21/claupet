@@ -8,9 +8,10 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// El Navegador de Claupet Console: un panel a la derecha de cualquier sección, que solo se ve cuando se abre (el globo de
-/// la barra de arriba, Ctrl+Mayús+B o un enlace local). Arriba, las pestañas: cada una es una página con su barra
-/// (BrowserPane), «+» abre otra, y a la derecha van ampliar (todo el ancho) y cerrar el panel. Al cerrarlo, las pestañas
+/// El Navegador de Claupet Console: un panel que solo se ve cuando se abre (el globo de la barra de arriba, Ctrl+Mayús+B o
+/// un enlace local), al lado de la sección, debajo de ella o en su propia ventana (BrowserPlace). Arriba, las pestañas:
+/// cada una es una página con su barra (BrowserPane), «+» abre otra, y a la derecha van dónde va (al lado, abajo o en una
+/// ventana aparte), ampliar y cerrar el panel; en la ventana aparte, solo «Volver al panel». Al cerrarlo, las pestañas
 /// siguen abiertas para la próxima vez; cada pestaña oculta conserva su página.
 /// </summary>
 sealed class BrowserPanel : Border
@@ -28,6 +29,7 @@ sealed class BrowserPanel : Border
     readonly Grid _pages = new();
     Ink _ink = Ink.For(false);
     BrowserPane? _current;
+    BrowserPlace _place;
     bool _wide;
     /// <summary>Se reconstruye la tira una vez por vuelta, aunque cambien varias pestañas a la vez.</summary>
     bool _stripQueued;
@@ -36,6 +38,10 @@ sealed class BrowserPanel : Border
     public event Action? WideToggled;
     /// <summary>Pidió cerrarse (las pestañas quedan).</summary>
     public event Action? CloseRequested;
+    /// <summary>Se eligió otra posición: al lado, abajo o en una ventana aparte.</summary>
+    public event Action<BrowserPlace>? PlaceRequested;
+    /// <summary>Desde la ventana aparte: «Volver al panel» (a la última posición en la Console).</summary>
+    public event Action? DockRequested;
 
     public BrowserPanel(TerminalProjects settings, Func<string?> currentProject)
     {
@@ -60,6 +66,18 @@ sealed class BrowserPanel : Border
     public IReadOnlyList<BrowserPane> Tabs => _tabs;
     public BrowserPane Current => _current!;
     public int CurrentIndex => _current is null ? -1 : _tabs.IndexOf(_current);
+
+    /// <summary>Dónde va (cambia los botones de la derecha: el selector o, en la ventana aparte, «Volver al panel»).</summary>
+    public BrowserPlace Place
+    {
+        get => _place;
+        set
+        {
+            if (_place == value) return;
+            _place = value;
+            BuildActions();
+        }
+    }
 
     /// <summary>Se ve a todo el ancho (cambia el botón de ampliar).</summary>
     public bool Wide
@@ -178,6 +196,20 @@ sealed class BrowserPanel : Border
         foreach (var tab in _tabs) tab.Shutdown();
     }
 
+    /// <summary>
+    /// Lleva el panel a otra ventana (move lo saca de una y lo pone en la otra) sin perder sus páginas: mientras tanto,
+    /// cada vista web espera su lugar nuevo en vez de destruirse (BrowserPane.HoldPage).
+    /// </summary>
+    public async Task MoveAsync(Action move)
+    {
+        var held = _tabs.Select(t => t.HoldPage()).OfType<IAsyncDisposable>().ToList();
+        try { move(); }
+        finally
+        {
+            foreach (var hold in held) await hold.DisposeAsync();
+        }
+    }
+
     // ── La tira de pestañas ─────────────────────────────────────────────────────────────────
 
     void QueueStrip()
@@ -249,11 +281,59 @@ sealed class BrowserPanel : Border
         return chip;
     }
 
+    /// <summary>
+    /// A la derecha de las pestañas: dónde va, ampliar (a todo el ancho al lado; a todo el alto abajo) y cerrar. En la
+    /// ventana aparte, solo «Volver al panel»: la ventana ya se agranda y se cierra con sus botones.
+    /// </summary>
     void BuildActions()
     {
         _actions.Children.Clear();
-        _actions.Children.Add(Ui.IconButton(_ink, _wide ? Icons.Collapse : Icons.Expand,
-            _wide ? L.T("Volver al lado") : L.T("Ver a todo el ancho"), () => WideToggled?.Invoke(), size: 28, glyph: 14, radius: 8));
+        if (_place == BrowserPlace.Window)
+        {
+            _actions.Children.Add(Ui.IconButton(_ink, Icons.DockIn, L.T("Volver al panel"), () => DockRequested?.Invoke(), size: 28, glyph: 14, radius: 8));
+            return;
+        }
+        _actions.Children.Add(PlaceSwitch());
+        var (expand, back) = _place == BrowserPlace.Below
+            ? (L.T("Ver a todo el alto"), L.T("Volver abajo"))
+            : (L.T("Ver a todo el ancho"), L.T("Volver al lado"));
+        _actions.Children.Add(Ui.IconButton(_ink, _wide ? Icons.Collapse : Icons.Expand, _wide ? back : expand,
+            () => WideToggled?.Invoke(), size: 28, glyph: 14, radius: 8));
         _actions.Children.Add(Ui.IconButton(_ink, Icons.Cross, L.T("Cerrar el Navegador") + " · Ctrl+Mayús+B", () => CloseRequested?.Invoke(), size: 28, glyph: 14, radius: 8));
+    }
+
+    /// <summary>Las tres posiciones, como íconos en una pastilla; la de ahora, marcada.</summary>
+    Control PlaceSwitch()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var (place, icon, name) in new[]
+        {
+            (BrowserPlace.Beside, Icons.DockRight, L.T("Al lado")),
+            (BrowserPlace.Below, Icons.DockBottom, L.T("Abajo")),
+            (BrowserPlace.Window, Icons.PopOut, L.T("En una ventana aparte")),
+        })
+        {
+            var on = place == _place;
+            var button = Ui.Press(Ui.Icon(icon, on ? _ink.Text : _ink.Tertiary, 14), () =>
+            {
+                if (place != _place) PlaceRequested?.Invoke(place);
+            }, on ? null : (b, hover) => b.Background = hover ? Ui.Translucent(_ink.Raised, 0.6) : Brushes.Transparent, name);
+            button.Width = 28;
+            button.Height = 24;
+            button.CornerRadius = new CornerRadius(999);
+            button.Background = on ? _ink.Raised : Brushes.Transparent;
+            if (on) button.BoxShadow = BoxShadows.Parse("0 1 3 0 #24000000");
+            ToolTip.SetTip(button, name);
+            row.Children.Add(button);
+        }
+        return new Border
+        {
+            Background = _ink.Pill,
+            CornerRadius = new CornerRadius(999),
+            Padding = new Thickness(2),
+            Margin = new Thickness(0, 0, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = row,
+        };
     }
 }

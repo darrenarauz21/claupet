@@ -109,9 +109,26 @@ public sealed class BrowserTests
     [Fact]
     public void LaRazonDiceLaDireccion()
     {
-        Assert.Contains("localhost:5173", BrowserAddress.Describe(BrowserFailure.NoServer, "localhost:5173"), StringComparison.Ordinal);
-        Assert.Contains("claupet.dev", BrowserAddress.Describe(BrowserFailure.NotFound, "claupet.dev"), StringComparison.Ordinal);
-        Assert.False(string.IsNullOrWhiteSpace(BrowserAddress.Describe(BrowserFailure.Other, "")));
+        Assert.Contains("localhost:5173", BrowserAddress.Describe(BrowserFailure.NoServer, new Uri("http://localhost:5173/")), StringComparison.Ordinal);
+        Assert.Contains("claupet.dev", BrowserAddress.Describe(BrowserFailure.NotFound, new Uri("https://claupet.dev/docs")), StringComparison.Ordinal);
+        Assert.False(string.IsNullOrWhiteSpace(BrowserAddress.Describe(BrowserFailure.Other, null)));
+    }
+
+    /// <summary>El error decía la dirección entera, con su token («127.0.0.1:60360/abrir?t=…»): ahora solo el servidor.</summary>
+    [Theory]
+    [InlineData("http://127.0.0.1:60360/abrir?t=secreto", "127.0.0.1:60360", "secreto")]
+    [InlineData("http://localhost:5173/login?token=abc#perfil", "localhost:5173", "login")]
+    [InlineData("https://claupet.dev/docs?x=1", "claupet.dev", "docs")]
+    [InlineData("http://[::1]:8080/api#a", "[::1]:8080", "api")]
+    [InlineData("http://usuario:clave@localhost:3000/", "localhost:3000", "clave")]
+    public void ElErrorDiceSoloElServidorSinRutaNiConsulta(string url, string server, string hidden)
+    {
+        Assert.Equal(server, BrowserAddress.Server(new Uri(url)));
+        var text = BrowserAddress.Describe(BrowserFailure.NoServer, new Uri(url));
+        Assert.Equal(L.T("Nada responde en {0}. ¿Está corriendo el servidor?", server), text);
+        Assert.DoesNotContain(hidden, text, StringComparison.Ordinal);
+        foreach (var failure in new[] { BrowserFailure.CannotConnect, BrowserFailure.NotFound, BrowserFailure.Timeout, BrowserFailure.Certificate })
+            Assert.DoesNotContain(hidden, BrowserAddress.Describe(failure, new Uri(url)), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -191,7 +208,7 @@ public sealed class BrowserTests
     [InlineData(520, 450, 225)] // angosta: mitad y mitad
     [InlineData(520, 200, 100)]
     public void AlLadoDeLaTerminalNingunoQuedaSinAncho(double wanted, double available, double expected) =>
-        Assert.Equal(expected, ConsoleWindow.BesideWidth(wanted, available));
+        Assert.Equal(expected, BrowserLayout.BesideWidth(wanted, available));
 
     // ── Los enlaces de la Terminal ──────────────────────────────────────────────────────────
 
