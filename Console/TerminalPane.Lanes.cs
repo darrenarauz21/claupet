@@ -42,13 +42,21 @@ sealed partial class TerminalPane
     {
         if (_current?.Shell is not null || _current?.Agent.Transcript is not { } transcript) return;
         var lane = transcript.Lane(step.Id).ToList();
-        if (lane.Count == 0) return;
+        // Lo que lanzó en segundo plano (un subagente o un comando): su paso ya respondió, pero la tarea sigue.
+        var task = transcript.TaskOf(step.Id) is { Background: true } background ? background : null;
+        if (lane.Count == 0 && task is null) return;
         var steps = lane.Where(b => b.Kind == AgentBlockKind.Step).ToList();
         var open = _openLanes.Contains(step.Id);
         var rows = new StackPanel { Spacing = 0 };
 
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Height = 22 };
-        header.Children.Add(Caption(steps.Count == 1 ? L.T("1 paso") : L.T("{0} pasos", steps.Count)));
+        if (task is not null)
+        {
+            var where = Caption(TaskState(task));
+            if (task.State == StepState.Running) Pulse(where);
+            header.Children.Add(where);
+        }
+        if (steps.Count > 0 || task is null) header.Children.Add(Caption(steps.Count == 1 ? L.T("1 paso") : L.T("{0} pasos", steps.Count)));
         if (step.State is StepState.Running or StepState.Waiting && lane.LastOrDefault() is { Open: true } now)
         {
             var doing = Caption(now.Kind == AgentBlockKind.Think ? L.T("pensando…") : L.T("escribiendo…"));
@@ -69,6 +77,14 @@ sealed partial class TerminalPane
         }
         rows.Children.Add(header);
         foreach (var child in open ? steps : steps.TakeLast(LaneShown)) rows.Children.Add(LaneStep(child));
+        // Al terminar, lo que dijo de lo que hizo.
+        if (task is { State: not StepState.Running, Summary: { Length: > 0 } summary })
+        {
+            var said = Ui.Text(summary.ReplaceLineEndings(" "), 11.5, _ink.Secondary);
+            said.TextTrimming = TextTrimming.CharacterEllipsis;
+            ToolTip.SetTip(said, summary);
+            rows.Children.Add(said);
+        }
 
         stack.Children.Add(new Border
         {
@@ -79,6 +95,31 @@ sealed partial class TerminalPane
             Child = rows,
         });
     }
+
+    /// <summary>Cómo va una tarea en segundo plano, en una línea: dónde está, cuánto usó y su última herramienta.</summary>
+    static string TaskState(AgentTask task)
+    {
+        var parts = new List<string>
+        {
+            task.State switch
+            {
+                StepState.Running => L.T("en segundo plano"),
+                StepState.Failed => L.T("falló en segundo plano"),
+                StepState.Denied => L.T("se detuvo en segundo plano"),
+                _ => L.T("terminó en segundo plano"),
+            },
+        };
+        if (task.ToolUses > 0) parts.Add(task.ToolUses == 1 ? L.T("1 herramienta") : L.T("{0} herramientas", task.ToolUses));
+        if (task.State == StepState.Running && task.LastTool is { Length: > 0 } tool) parts.Add(AgentSteps.Verb(tool));
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// Cómo se ve el estado de un paso: el que lanzó algo en segundo plano sigue girando mientras eso trabaja (su paso
+    /// respondió enseguida, «la lancé»), y toma cómo terminó.
+    /// </summary>
+    StepState Shown(AgentBlock step) =>
+        step.State == StepState.Done && _current?.Agent.Transcript.TaskOf(step.Id) is { Background: true } task ? task.State : step.State;
 
     TextBlock Caption(string text)
     {

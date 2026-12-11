@@ -95,7 +95,9 @@ con su porcentaje; al pasar el mouse, también el uso de la sesión de 5 horas d
   especialista.
 - **Los carriles.** Lo que hace un subagente se ve debajo del paso **Delegó** que lo lanzó: cuántos pasos lleva, si está
   pensando o escribiendo y sus últimos pasos (**Ver los N pasos** los muestra todos). No se mezcla con la respuesta de la
-  sesión; varios a la vez tienen cada uno el suyo.
+  sesión; varios a la vez tienen cada uno el suyo. Lo que lanzó en segundo plano (un subagente o un comando) sigue
+  girando en su paso mientras trabaja, con cuántas herramientas usó y la última; al terminar dice su resumen y, si no está
+  mirando esa pestaña, Claupet avisa qué terminó.
 - **Lo que hacen los especialistas aparte** se ve arriba de la caja: cómo va, sus últimos pasos y cuánto lleva; al
   terminar, su respuesta. **Ver su sesión** abre su conversación en una pestaña; **Detener** lo para. Sus permisos se
   responden en la isla.

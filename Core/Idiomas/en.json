@@ -2714,5 +2714,13 @@
   "Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril.": "With one, this session works as that specialist from the next request. With several, each request goes to all of them at once, each in its own lane.",
   "Con uno, la sesión trabaja como él. Con varios, cada pedido va a todos a la vez.": "With one, the session works as that specialist. With several, each request goes to all of them at once.",
   "Sin equipo: desde el próximo pedido trabaja como siempre.": "No team: from the next request it works as usual.",
-  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "Team: {0}. From the next request, each request goes to all of them at once, each in its own lane."
+  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "Team: {0}. From the next request, each request goes to all of them at once, each in its own lane.",
+  "en segundo plano": "in the background",
+  "falló en segundo plano": "failed in the background",
+  "se detuvo en segundo plano": "stopped in the background",
+  "terminó en segundo plano": "finished in the background",
+  "1 herramienta": "1 tool",
+  "{0} herramientas": "{0} tools",
+  "Falló en segundo plano": "Failed in the background",
+  "Terminó en segundo plano": "Finished in the background"
 }

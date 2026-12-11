@@ -2712,5 +2712,13 @@
   "Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril.": "选一个时，这个会话从下一个请求起以该专家身份工作。选多个时，每个请求同时发给所有人，各自在自己的通道中进行。",
   "Con uno, la sesión trabaja como él. Con varios, cada pedido va a todos a la vez.": "选一个时，会话以该专家身份工作。选多个时，每个请求同时发给所有人。",
   "Sin equipo: desde el próximo pedido trabaja como siempre.": "没有团队：从下一个请求起照常工作。",
-  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "团队：{0}。从下一个请求起，每个请求同时发给所有人，各自在自己的通道中进行。"
+  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "团队：{0}。从下一个请求起，每个请求同时发给所有人，各自在自己的通道中进行。",
+  "en segundo plano": "在后台运行",
+  "falló en segundo plano": "在后台失败",
+  "se detuvo en segundo plano": "在后台停止",
+  "terminó en segundo plano": "在后台完成",
+  "1 herramienta": "1 个工具",
+  "{0} herramientas": "{0} 个工具",
+  "Falló en segundo plano": "在后台失败",
+  "Terminó en segundo plano": "在后台完成"
 }

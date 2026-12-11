@@ -2712,5 +2712,13 @@
   "Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril.": "Avec un seul, cette session travaille comme lui dès la prochaine demande. Avec plusieurs, chaque demande va à tous en même temps, chacun dans son couloir.",
   "Con uno, la sesión trabaja como él. Con varios, cada pedido va a todos a la vez.": "Avec un seul, la session travaille comme lui. Avec plusieurs, chaque demande va à tous en même temps.",
   "Sin equipo: desde el próximo pedido trabaja como siempre.": "Sans équipe : dès la prochaine demande, elle travaille comme d'habitude.",
-  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "Équipe : {0}. Dès la prochaine demande, chaque demande va à tous en même temps, chacun dans son couloir."
+  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "Équipe : {0}. Dès la prochaine demande, chaque demande va à tous en même temps, chacun dans son couloir.",
+  "en segundo plano": "en arrière-plan",
+  "falló en segundo plano": "a échoué en arrière-plan",
+  "se detuvo en segundo plano": "s'est arrêté en arrière-plan",
+  "terminó en segundo plano": "a terminé en arrière-plan",
+  "1 herramienta": "1 outil",
+  "{0} herramientas": "{0} outils",
+  "Falló en segundo plano": "Échec en arrière-plan",
+  "Terminó en segundo plano": "Terminé en arrière-plan"
 }

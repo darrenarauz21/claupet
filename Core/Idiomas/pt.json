@@ -2712,5 +2712,13 @@
   "Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril.": "Com um, esta sessão trabalha como ele a partir do próximo pedido. Com vários, cada pedido vai para todos ao mesmo tempo, cada um na sua faixa.",
   "Con uno, la sesión trabaja como él. Con varios, cada pedido va a todos a la vez.": "Com um, a sessão trabalha como ele. Com vários, cada pedido vai para todos ao mesmo tempo.",
   "Sin equipo: desde el próximo pedido trabaja como siempre.": "Sem equipe: a partir do próximo pedido trabalha como sempre.",
-  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "Equipe: {0}. A partir do próximo pedido, cada pedido vai para todos ao mesmo tempo, cada um na sua faixa."
+  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "Equipe: {0}. A partir do próximo pedido, cada pedido vai para todos ao mesmo tempo, cada um na sua faixa.",
+  "en segundo plano": "em segundo plano",
+  "falló en segundo plano": "falhou em segundo plano",
+  "se detuvo en segundo plano": "parou em segundo plano",
+  "terminó en segundo plano": "terminou em segundo plano",
+  "1 herramienta": "1 ferramenta",
+  "{0} herramientas": "{0} ferramentas",
+  "Falló en segundo plano": "Falhou em segundo plano",
+  "Terminó en segundo plano": "Terminou em segundo plano"
 }

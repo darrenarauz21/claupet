@@ -94,7 +94,9 @@ has used (a bar with its percentage; hovering also shows the account's 5-hour se
   own when a task matches a specialist's "when to use it".
 - **Lanes.** What a subagent does shows under the **Delegated** step that started it: how many steps it has taken,
   whether it is thinking or writing and its last steps (**See all N steps** shows them all). It doesn't mix with the
-  session's reply; several at once each get their own.
+  session's reply; several at once each get their own. Whatever it started in the background (a subagent or a command)
+  keeps spinning in its step while it works, with how many tools it used and the last one; when done it shows its
+  summary and, if you aren't looking at that tab, Claupet tells you what finished.
 - **What separate specialists are doing** shows above the box: how it's going, its last steps and how long it's been;
   when done, its answer. **Open its session** opens its conversation in a tab; **Stop** stops it. Its permissions are
   answered in the island.

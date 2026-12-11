@@ -2712,5 +2712,13 @@
   "Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril.": "1 人なら、次の依頼からこのセッションはその専門家として動きます。複数なら、各依頼が全員に同時に届き、それぞれのレーンで動きます。",
   "Con uno, la sesión trabaja como él. Con varios, cada pedido va a todos a la vez.": "1 人なら、セッションはその専門家として動きます。複数なら、各依頼が全員に同時に届きます。",
   "Sin equipo: desde el próximo pedido trabaja como siempre.": "チームなし: 次の依頼からいつも通りに動きます。",
-  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "チーム: {0}。次の依頼から、各依頼が全員に同時に届き、それぞれのレーンで動きます。"
+  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "チーム: {0}。次の依頼から、各依頼が全員に同時に届き、それぞれのレーンで動きます。",
+  "en segundo plano": "バックグラウンドで実行中",
+  "falló en segundo plano": "バックグラウンドで失敗",
+  "se detuvo en segundo plano": "バックグラウンドで停止",
+  "terminó en segundo plano": "バックグラウンドで完了",
+  "1 herramienta": "ツール 1 回",
+  "{0} herramientas": "ツール {0} 回",
+  "Falló en segundo plano": "バックグラウンドで失敗しました",
+  "Terminó en segundo plano": "バックグラウンドで完了しました"
 }
