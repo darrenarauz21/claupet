@@ -282,6 +282,20 @@ public sealed class SpecialistToolsTests : IDisposable
             // La de otra sesión, no.
             pane.Track(new SpecialistRun { Id = "20261120-120001-bbbbbb", Name = "Tester", From = "otra-clave", State = RunStates.Working, Started = DateTimeOffset.Now });
             Assert.Single(pane.RunsShown);
+
+            // Su carril: los últimos pasos (antes solo el último) y, al desplegarlo, todos.
+            string[] Shown() => [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>()
+                .Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? "")];
+            pane.Track(new SpecialistRun { Id = "20261120-120000-aaaaaa", Specialist = "aaaaaaaa1111", Name = "Revisor de PRs", From = tab.Agent.Driver.CanvasKey,
+                State = RunStates.Working, Started = DateTimeOffset.Now, Steps = ["paso 1", "paso 2", "paso 3", "paso 4", "paso 5", "paso 6"], Folder = _dir.Path });
+            Headless.Frame(window);
+            Assert.Contains("· paso 6", Shown());
+            Assert.Contains("· paso 3", Shown());
+            Assert.DoesNotContain("· paso 2", Shown());
+            Assert.Contains(L.T("Ver los {0} pasos", 6), Shown());
+            pane.ToggleRun("20261120-120000-aaaaaa");
+            Headless.Frame(window);
+            Assert.Contains("· paso 1", Shown());
         }
         finally
         {

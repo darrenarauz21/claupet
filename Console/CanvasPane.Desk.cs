@@ -670,7 +670,7 @@ sealed partial class CanvasPane
             return;
         }
         var near = _chatScroll.Offset.Y >= _chatScroll.Extent.Height - _chatScroll.Viewport.Height - 60;
-        var blocks = agent.Transcript.Blocks.Where(b => b.Kind is not (AgentBlockKind.Think or AgentBlockKind.Todo)).TakeLast(ChatBlocks).ToList();
+        var blocks = agent.Transcript.Blocks.Where(b => b.Parent is null && b.Kind is not (AgentBlockKind.Think or AgentBlockKind.Todo)).TakeLast(ChatBlocks).ToList();
         if (blocks.Count == 0)
             _chatList.Children.Add(Hint(L.T("Pídale un ajuste: lo hace aquí mismo, sin salir de la mesa. Con la flecha puede señalar un elemento.")));
         var lastDone = blocks.LastOrDefault(b => b is { Kind: AgentBlockKind.Done, Failed: false });

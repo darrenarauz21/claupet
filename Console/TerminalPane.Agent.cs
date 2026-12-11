@@ -97,8 +97,10 @@ sealed partial class TerminalPane
         context.Children.Add(track);
         context.Children.Add(_context);
         _contextBox = context;
-        Grid.SetColumn(context, 1);
-        bar.Children.Add(context);
+        // Lo que corre en cualquier pestaña, junto (TerminalPane.InFlight.cs), y el contexto de esta.
+        var running = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { InFlightCapsule(), context } };
+        Grid.SetColumn(running, 1);
+        bar.Children.Add(running);
         _interrupt = Small(Round(PauseBars, L.T("Interrumpir (Esc)"), () => tab.Agent.Interrupt()));
         Grid.SetColumn(_interrupt, 2);
         bar.Children.Add(_interrupt);
@@ -657,8 +659,10 @@ sealed partial class TerminalPane
     {
         if (_current?.Shell is not null || _current?.Agent.Transcript.Blocks is not { } blocks) return false;
         var index = IndexOf(blocks, block);
-        if (index <= 0) return false;
-        var previous = blocks[index - 1];
+        // Lo de los subagentes va en su carril: el anterior es el de la sesión.
+        do index--; while (index >= 0 && blocks[index].Parent is not null);
+        if (index < 0) return false;
+        var previous = blocks[index];
         return block.Kind is AgentBlockKind.Ask or AgentBlockKind.Permission
             || previous.Kind is AgentBlockKind.Ask or AgentBlockKind.Permission;
     }
@@ -812,6 +816,7 @@ sealed partial class TerminalPane
         if (block.Diff.Count == 0 && string.IsNullOrEmpty(block.Output))
         {
             stack.Children.Add(row);
+            AddLane(stack, block);
             return stack;
         }
         // Al abrirse, lo que cambió (o lo que devolvió); cerrado, una sola línea.
@@ -829,6 +834,7 @@ sealed partial class TerminalPane
         detail.IsVisible = open;
         stack.Children.Add(press);
         stack.Children.Add(detail);
+        AddLane(stack, block);
         return stack;
     }
 
@@ -956,7 +962,7 @@ sealed partial class TerminalPane
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(4, 0, 0, 0),
         };
-        if (doing is not null && block == _current?.Agent.Transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Todo) && _current.Agent.Transcript.Busy) Pulse(dot);
+        if (doing is not null && block == _current?.Agent.Transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Todo && b.Parent == block.Parent) && _current.Agent.Transcript.Busy) Pulse(dot);
         row.Children.Add(dot);
         var text = Ui.Text(doing?.Text ?? L.T("Todas las tareas listas"), 12, _ink.Secondary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
