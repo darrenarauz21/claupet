@@ -9,7 +9,7 @@ sealed record ProcInfo(int Pid, int ParentPid, string Name);
 /// <summary>
 /// Los procesos que abrió cada sesión de la Terminal (un servidor que dejó corriendo un agente, sus MCP…): los hijos y
 /// nietos del proceso de la sesión. En Windows se leen con una instantánea de Toolhelp; en Linux, de /proc; en macOS
-/// todavía no (el panel muestra solo el agente).
+/// todavía no para el panel (muestra solo el agente), y con ps para la pausa de las sesiones (ReadAll).
 /// </summary>
 static class ProcessTree
 {
@@ -22,6 +22,36 @@ static class ProcessTree
         }
         catch (Exception) { }
         return [];
+    }
+
+    /// <summary>
+    /// Todos los procesos, también en macOS (con ps, esperando como mucho limit), o null si no se pudieron leer. Lo usa la
+    /// pausa de las sesiones para saber cuáles sirven una página del Navegador (LocalServers); el panel sigue con Snapshot.
+    /// </summary>
+    public static IReadOnlyList<ProcInfo>? ReadAll(TimeSpan limit)
+    {
+        IReadOnlyList<ProcInfo> all = OperatingSystem.IsMacOS()
+            ? ProcessRun.Run("/bin/ps", ["-axo", "pid=,ppid=,comm="], limit) is { Ok: true } ps ? ParsePs(ps.Output) : []
+            : Snapshot();
+        return all.Count > 0 ? all : null;
+    }
+
+    /// <summary>
+    /// La salida de «ps -axo pid=,ppid=,comm=» (sin encabezado): una línea por proceso, «pid ppid programa». El programa
+    /// puede ser una ruta con espacios; queda su nombre. Las líneas que no se entienden se saltan.
+    /// </summary>
+    internal static List<ProcInfo> ParsePs(string text)
+    {
+        var list = new List<ProcInfo>();
+        foreach (var raw in text.ReplaceLineEndings("\n").Split('\n'))
+        {
+            var parts = raw.Trim().Split((char[]?)null, 3, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || !int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pid)
+                || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parent)) continue;
+            var name = parts.Length > 2 ? Path.GetFileName(parts[2].Trim().TrimEnd('/')) : "";
+            list.Add(new ProcInfo(pid, parent, name));
+        }
+        return list;
     }
 
     /// <summary>Los descendientes de root, en orden (primero los hijos), sin repetir y sin el propio root.</summary>

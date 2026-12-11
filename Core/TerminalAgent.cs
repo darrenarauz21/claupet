@@ -175,8 +175,9 @@ sealed partial class AgentTranscript
         Close(all: true);
         Busy = false;
         SessionId = sessionId ?? SessionId;
-        // Lo leído es de antes: un límite de entonces no se sigue ahora.
+        // Lo leído es de antes: un límite de entonces no se sigue ahora, ni corren las tareas que lanzó.
         ForgetLimit();
+        ForgetTasks();
     }
 
     public AgentBlock Ask(string text)
@@ -223,6 +224,8 @@ sealed partial class AgentTranscript
     {
         // Lo que escribe un subagente llega con el paso que lo delegó: va a su carril.
         _parent = Json.Str(r, "parent_tool_use_id") is { Length: > 0 } parent ? parent : null;
+        // Un subagente en segundo plano que escribe sigue vivo (AgentTranscript.Tasks.cs).
+        if (_parent is not null) HeardFrom(_parent);
         try { Route(r, changed); }
         finally { _parent = null; }
     }
@@ -260,9 +263,11 @@ sealed partial class AgentTranscript
                 if (Json.Str(r, "error") == "rate_limit") _limitRejected = true;
                 Assistant(m, changed);
                 break;
-            // Los «isReplay» son ecos de lo que hizo el anfitrión (cambiar el modelo): no son pedidos de la persona.
-            case "user" when r.TryGetProperty("message", out var m) && !(r.TryGetProperty("isReplay", out var replay) && replay.ValueKind == JsonValueKind.True):
-                Results(r, m, changed);
+            case "user" when r.TryGetProperty("message", out var m):
+                // El aviso de que terminó una tarea en segundo plano llega como un mensaje (AgentTranscript.Tasks.cs).
+                TaskNotices(m);
+                // Los «isReplay» son ecos de lo que hizo el anfitrión (cambiar el modelo): no son pedidos de la persona.
+                if (!(r.TryGetProperty("isReplay", out var replay) && replay.ValueKind == JsonValueKind.True)) Results(r, m, changed);
                 break;
             case "control_response" when r.TryGetProperty("response", out var response):
                 Response(response, changed);
@@ -318,6 +323,9 @@ sealed partial class AgentTranscript
                 break;
             case "background_tasks_changed" when r.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array:
                 BackgroundTasks = tasks.GetArrayLength();
+                break;
+            case "task_started" or "task_progress" or "task_updated" or "task_notification":
+                TaskEvent(r);
                 break;
             case "permission_denied" when Step(Json.Str(r, "tool_use_id")) is { } step:
                 step.State = StepState.Denied;
@@ -455,6 +463,7 @@ sealed partial class AgentTranscript
                     _unconfirmed.Remove(id);
                     var name = Json.Str(part, "name");
                     part.TryGetProperty("input", out var input);
+                    if (RunsInBackground(name, input)) BackgroundStep(id);
                     if (name == "TodoWrite") Todos(input, changed);
                     else
                     {
@@ -473,8 +482,11 @@ sealed partial class AgentTranscript
         if (!m.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return;
         foreach (var part in content.EnumerateArray())
         {
-            if (Json.Str(part, "type") != "tool_result" || Step(Json.Str(part, "tool_use_id")) is not { } step) continue;
+            if (Json.Str(part, "type") != "tool_result") continue;
             var failed = part.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
+            // El paso que lanzó una tarea en segundo plano: si quedó corriendo (AgentTranscript.Tasks.cs).
+            StepResult(Json.Str(part, "tool_use_id"), failed, r);
+            if (Step(Json.Str(part, "tool_use_id")) is not { } step) continue;
             if (step.State != StepState.Denied) step.State = failed ? StepState.Failed : StepState.Done;
             step.Output = FirstLines(ResultText(part));
             if (r.TryGetProperty("tool_use_result", out var detail) && detail.ValueKind == JsonValueKind.Object) Changes(step, detail);
@@ -1104,6 +1116,8 @@ sealed class TerminalAgent : IDisposable
     /// <summary>Abre el agente. Si no está o no abre, queda un aviso en la sesión.</summary>
     public void Start()
     {
+        // Lo que el proceso anterior dejó corriendo aparte murió con él: las tareas se cuentan de cero.
+        Transcript.NewProcess();
         if (_driver.Start(_options) is not { } start)
         {
             Ended = true;
