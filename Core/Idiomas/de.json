@@ -2409,7 +2409,6 @@
   "especialista": "Spezialist",
   "Sin especialista": "Kein Spezialist",
   "Esta pestaña se abrió como el especialista «{0}».": "Dieser Tab wurde als Spezialist „{0}“ geöffnet.",
-  "El especialista con que trabaja esta sesión: desde el próximo pedido sigue sus instrucciones, sin abrir otra. Usa las herramientas de esta pestaña.": "Der Spezialist dieser Sitzung: Ab der nächsten Anfrage folgt sie seinen Anweisungen, ohne eine neue zu öffnen. Sie nutzt die Werkzeuge dieses Tabs.",
   "Sin especialista: desde el próximo pedido trabaja como siempre.": "Kein Spezialist: Ab der nächsten Anfrage arbeitet sie wie gewohnt.",
   "Especialista «{0}»: desde el próximo pedido esta sesión sigue sus instrucciones.": "Spezialist „{0}“: Ab der nächsten Anfrage folgt diese Sitzung seinen Anweisungen.",
   "trabajando": "arbeitet",
@@ -2709,5 +2708,9 @@
   "1 tarea en segundo plano": "1 Hintergrundaufgabe",
   "{0} tareas en segundo plano": "{0} Hintergrundaufgaben",
   "{0} en curso": "{0} laufen",
-  "Lo que está corriendo": "Was gerade läuft"
+  "Lo que está corriendo": "Was gerade läuft",
+  "Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril.": "Mit einem arbeitet diese Sitzung ab der nächsten Anfrage wie er. Mit mehreren geht jede Anfrage gleichzeitig an alle, jeder auf seiner Spur.",
+  "Con uno, la sesión trabaja como él. Con varios, cada pedido va a todos a la vez.": "Mit einem arbeitet die Sitzung wie er. Mit mehreren geht jede Anfrage gleichzeitig an alle.",
+  "Sin equipo: desde el próximo pedido trabaja como siempre.": "Kein Team: ab der nächsten Anfrage arbeitet sie wie immer.",
+  "Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.": "Team: {0}. Ab der nächsten Anfrage geht jede Anfrage gleichzeitig an alle, jeder auf seiner Spur."
 }

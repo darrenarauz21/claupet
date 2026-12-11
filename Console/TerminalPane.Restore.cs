@@ -23,6 +23,8 @@ sealed partial class TerminalPane
         public bool RoleBack { get; init; }
         public string? RoleModel { get; init; }
         public string? RoleEffort { get; init; }
+        /// <summary>El equipo de la pestaña (los ids), si tenía dos o más especialistas.</summary>
+        public List<string>? Team { get; init; }
     }
 
     sealed record OpenTabs(List<OpenTab> Tabs, int Current);
@@ -60,6 +62,7 @@ sealed partial class TerminalPane
                 RoleBack = tab.RoleRestore is not null,
                 RoleModel = tab.RoleRestore?.Model,
                 RoleEffort = tab.RoleRestore?.Effort,
+                Team = tab.Team.Count > 1 ? [.. tab.Team.Select(s => s.Id)] : null,
             });
         }
         try
@@ -173,6 +176,8 @@ sealed partial class TerminalPane
     /// </summary>
     static void RestoreRole(Tab tab, OpenTab saved)
     {
+        // El equipo, con los que todavía existen (si quedan menos de dos, ya no es un equipo).
+        if (saved.Team is { Count: > 1 } ids && Specialists.All().Where(s => ids.Contains(s.Id)).ToList() is { Count: > 1 } team) tab.Team = team;
         if (saved.Role is not { } id || Specialists.All().FirstOrDefault(s => s.Id == id) is not { } role) return;
         tab.Role = role;
         if (saved.RoleBack) tab.RoleRestore = (saved.RoleModel, saved.RoleEffort);

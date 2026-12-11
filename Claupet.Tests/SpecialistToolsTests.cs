@@ -306,6 +306,59 @@ public sealed class SpecialistToolsTests : IDisposable
     });
 
     [Fact]
+    public void VariosEspecialistasSeLanzanALaVez()
+    {
+        var all = Specialists.All();
+        var two = SpecialistTools.Directive(SpecialistTools.Mentions("@revisor revisa y @tester prueba", all))!;
+        Assert.Contains("in parallel, in a single message", two);
+        Assert.Contains("combine their results", two);
+        // Con uno solo no hay nada que lanzar a la vez.
+        Assert.DoesNotContain("in parallel", SpecialistTools.Directive(SpecialistTools.Mentions("@revisor mira", all))!);
+    }
+
+    [Fact]
+    public void ConEquipoCadaPedidoVaATodosYLaArrobaManda() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        var window = new Avalonia.Controls.Window { Width = 1200, Height = 800, Content = pane };
+        window.Show();
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(_dir.Path), a => a()), "cuenta");
+        pane.Add(tab);
+        Headless.Frame(window);
+        var all = Specialists.All();
+        var reviewer = all.Single(s => s.Name == "Revisor de PRs");
+        var tester = all.Single(s => s.Name == "Tester");
+        try
+        {
+            pane.ChooseTeam(tab, [reviewer, tester]);
+            Assert.Equal([reviewer.Id, tester.Id], tab.Team.Select(s => s.Id));
+            Assert.Null(tab.Role);
+            var note = TerminalPane.SpecialistNotes(tab, "revisa el login")!;
+            Assert.Contains("team for this session", note);
+            Assert.Contains("«Revisor de PRs»", note);
+            Assert.Contains("«Tester»", note);
+            Assert.Contains("in parallel", note);
+            // Si menciona a uno con @, va solo a ese.
+            var only = TerminalPane.SpecialistNotes(tab, "@tester prueba esto")!;
+            Assert.Contains("«Tester»", only);
+            Assert.DoesNotContain("«Revisor de PRs»", only);
+
+            // Quitar uno deja al otro como especialista de la pestaña (trabaja como él).
+            pane.ChooseTeam(tab, [tester]);
+            Assert.Empty(tab.Team);
+            Assert.Equal(tester.Id, tab.Role?.Id);
+            pane.ChooseTeam(tab, []);
+            Assert.Null(tab.Role);
+        }
+        finally
+        {
+            Headless.Frame(window);
+            pane.CloseAll();
+            window.Close();
+        }
+    });
+
+    [Fact]
     public async Task DetenerDesdeOtroProcesoLaDetiene()
     {
         SpecialistRunner.Open = options => new Quick(options, "nunca", TimeSpan.FromMinutes(5));
