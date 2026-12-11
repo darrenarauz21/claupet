@@ -393,14 +393,16 @@ sealed partial class BrowserPane
     }
 
     /// <summary>
-    /// Una ventana nueva (un enlace con target=_blank, window.open): se abre aquí mismo. Un archivo, con la misma regla que
-    /// al navegar (MayOpenFile); lo demás no se abre.
+    /// Una ventana nueva (un enlace con target=_blank, window.open): una dirección web va a otra pestaña (NewWindow) o, sin
+    /// panel, aquí mismo. Un archivo, aquí mismo y con la misma regla que al navegar (MayOpenFile); lo demás no se abre.
     /// </summary>
     void OnNewWindow(object? sender, WebViewNewWindowRequestedEventArgs e)
     {
         e.Handled = true;
         if (e.Request is not { } url) return;
-        if (url.Scheme is "http" or "https" || (url.IsFile && MayOpenFile(url)))
+        if (url.Scheme is "http" or "https" && NewWindow is { } open)
+            Dispatcher.UIThread.Post(() => open(url));
+        else if (url.Scheme is "http" or "https" || (url.IsFile && MayOpenFile(url)))
             Dispatcher.UIThread.Post(() => _web?.Navigate(url));
     }
 

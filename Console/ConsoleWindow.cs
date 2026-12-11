@@ -20,7 +20,7 @@ using Avalonia.Styling;
 /// </summary>
 sealed partial class ConsoleWindow : Window
 {
-    enum Mode { Chat, Terminal, Editor, Browser, Canvas, Projects, Specialists, Settings }
+    enum Mode { Chat, Terminal, Editor, Canvas, Projects, Specialists, Settings }
 
     /// <summary>
     /// La letra y el tamaño elegidos (Ajustes › Apariencia). Primero que todo: la letra tiene que estar puesta antes de
@@ -245,6 +245,12 @@ sealed partial class ConsoleWindow : Window
         // los suyos). Antes que nadie: el editor y la terminal no se lo quedan.
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            if (e.Key == Key.B && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+            {
+                ToggleBrowser();
+                e.Handled = true;
+                return;
+            }
             if (e.Key != Key.K) return;
             if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift)) OpenGlobalSearch();
             else if (e.KeyModifiers == KeyModifiers.Control && _mode == Mode.Settings) OpenSettingsSearch();
@@ -254,8 +260,9 @@ sealed partial class ConsoleWindow : Window
         // Los atajos del editor (Ctrl+N, O, S, W) mientras se ve.
         KeyDown += (_, e) =>
         {
-            if (_mode == Mode.Editor) _editor.HandleKey(e);
-            else if (_mode == Mode.Browser) _browser.HandleKey(e);
+            // Las del Navegador, con el foco en su panel (en la barra o las pestañas; en la página, las teclas son de ella).
+            if (_browserOpen && (_browserWide || _browser.IsKeyboardFocusWithin)) _browser.HandleKey(e);
+            else if (_mode == Mode.Editor) _editor.HandleKey(e);
             else if (_mode == Mode.Canvas) _canvas.HandleKey(e);
             else if (_mode == Mode.Projects) _projects.HandleKey(e);
             else if (_mode == Mode.Specialists) _specialists.HandleKey(e);
@@ -541,8 +548,6 @@ sealed partial class ConsoleWindow : Window
                 Mode.Chat => 250,
                 Mode.Terminal => _terminal.ListWidth,
                 Mode.Editor => _editorFiles ? EditorFiles.Width : 0,
-                // El Navegador usa todo el ancho: la página es lo que importa.
-                Mode.Browser => 0,
                 Mode.Canvas => _canvasFiles ? 260 : 0,
                 Mode.Projects => _projectsList ? 264 : 0,
                 Mode.Specialists => 272,
@@ -560,13 +565,7 @@ sealed partial class ConsoleWindow : Window
         _heading.Margin = new Thickness(10, 2, 10, 12);
         PlaceBrowser();
 
-        // La Terminal, el editor, el Navegador y Canvas no necesitan a la bandeja.
-        if (_mode == Mode.Browser)
-        {
-            // El Navegador no va dentro de la vista: va a su lado y ahora ocupa todo (ConsoleWindow.Browser.cs).
-            if (_main.Child is not null) _main.Child = null;
-            return;
-        }
+        // La Terminal, el editor y Canvas no necesitan a la bandeja. El Navegador va al lado (ConsoleWindow.Browser.cs).
         if (_mode == Mode.Terminal)
         {
             if (_main.Child != _terminal) _main.Child = _terminal;
@@ -811,11 +810,12 @@ sealed partial class ConsoleWindow : Window
         // Al entrar se vuelven a leer: pudo cambiar un archivo o instalarse una extensión.
         if (mode == Mode.Specialists) _specialists.Reload();
         _mode = mode;
+        // Con el Navegador a todo el ancho, elegir una sección la muestra: el Navegador vuelve a su lado.
+        if (_browserWide) _browserWide = false;
         Render(rebuild: true);
         if (mode == Mode.Chat) _chat.FocusInput();
         if (mode == Mode.Editor) _editor.FocusText();
         if (mode == Mode.Terminal) _terminal.FocusInput();
-        if (mode == Mode.Browser && !_browser.HasPage) _browser.FocusAddress();
     }
 
     // ── Cabeceras de las listas ─────────────────────────────────────────────────────────────
@@ -1094,6 +1094,12 @@ sealed partial class ConsoleWindow : Window
             bar.Children.Add(update);
         }
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        // El Navegador: se abre y se cierra desde cualquier sección (marcado mientras se ve).
+        var globe = Ui.IconButton(_ink, Icons.Globe, (_browserOpen ? L.T("Cerrar el Navegador") : L.T("Abrir el Navegador")) + " · Ctrl+Mayús+B",
+            ToggleBrowser, size: 30, glyph: 15, radius: 8, color: _browserOpen ? _ink.Accent : _ink.Secondary,
+            background: _browserOpen ? Ui.Translucent(_ink.Accent, 0.13) : null);
+        globe.Margin = new Thickness(0, 0, 6, 0);
+        buttons.Children.Add(globe);
         buttons.Children.Add(Caption("M2,6 L10,6", L.T("Minimizar"), () => WindowState = WindowState.Minimized));
         buttons.Children.Add(Caption("M3,2 L9,2 Q10,2 10,3 L10,9 Q10,10 9,10 L3,10 Q2,10 2,9 L2,3 Q2,2 3,2 Z", L.T("Maximizar"), ToggleMaximized));
         buttons.Children.Add(Caption("M2.5,2.5 L9.5,9.5 M9.5,2.5 L2.5,9.5", L.T("Cerrar"), Close, danger: true));
@@ -1115,14 +1121,13 @@ sealed partial class ConsoleWindow : Window
     const string SettingsIcon = "M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2.5 V5 M12,19 V21.5 M5.3,5.3 L7.1,7.1 M16.9,16.9 L18.7,18.7 M2.5,12 H5 "
         + "M19,12 H21.5 M5.3,18.7 L7.1,16.9 M16.9,7.1 L18.7,5.3";
 
-    /// <summary>El riel de la izquierda: Chat, Terminal, Editor, Navegador, Canvas, Proyectos, Especialistas y Ajustes.</summary>
+    /// <summary>El riel de la izquierda: Chat, Terminal, Editor, Canvas, Proyectos, Especialistas y Ajustes.</summary>
     Control Rail()
     {
         var rail = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
         rail.Children.Add(RailButton(Icons.Comment, L.T("Chat"), _mode == Mode.Chat, () => SetMode(Mode.Chat)));
         rail.Children.Add(RailButton(TerminalIcon, L.T("Terminal"), _mode == Mode.Terminal, () => SetMode(Mode.Terminal)));
         rail.Children.Add(RailButton(EditorIcon, L.T("Editor"), _mode == Mode.Editor, () => SetMode(Mode.Editor)));
-        rail.Children.Add(RailButton(Icons.Globe, L.T("Navegador"), _mode == Mode.Browser, () => SetMode(Mode.Browser)));
         rail.Children.Add(RailButton(Icons.CanvasDoc, "Canvas", _mode == Mode.Canvas, () => SetMode(Mode.Canvas)));
         rail.Children.Add(RailButton(ProjectsIcon, L.T("Proyectos"), _mode == Mode.Projects, () => SetMode(Mode.Projects)));
         rail.Children.Add(RailButton(SpecialistsPane.Icon, L.T("Especialistas"), _mode == Mode.Specialists, () => SetMode(Mode.Specialists)));

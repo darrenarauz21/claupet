@@ -79,7 +79,9 @@ static class Icons
     public const string Tablet = "M5,3 H19 V21 H5 Z M11,18 H13";
     public const string Phone = "M7,3 H17 V21 H7 Z M11,18 H13";
     public const string Minus = "M6,12 H18";
-    public const string Split = "M3.5,4.5 H20.5 V19.5 H3.5 Z M14,4.5 V19.5";
+    /// <summary>Lo contrario de Expand: las flechas hacia adentro (volver a su tamaño).</summary>
+    public const string Collapse = "M19.5,4.5 L14,10 M14,5 V10 H19 M4.5,19.5 L10,14 M5,14 H10 V19";
+    public const string Split ="M3.5,4.5 H20.5 V19.5 H3.5 Z M14,4.5 V19.5";
     public const string Pointer = "M5,4 L11.5,20 L13.8,13.8 L20,11.5 Z";
     public const string Chat = "M20,11.5 A8,8 0 0 1 8.3,18.6 L4,20 L5.4,15.8 A8,8 0 1 1 20,11.5 Z";
     public const string Arc = "M12,4 A8,8 0 0 1 20,12";
