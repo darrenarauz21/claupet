@@ -2685,8 +2685,6 @@
   "Adelante": "Vorwärts",
   "Herramientas de desarrollo (F12)": "Entwicklertools (F12)",
   "Abrir en el navegador del sistema": "Im Systembrowser öffnen",
-  "Ver al lado de la Terminal": "Neben dem Terminal anzeigen",
-  "Ver en grande": "Groß anzeigen",
   "Cerrar el Navegador": "Browser schließen",
   "Abrir en el navegador": "Im Browser öffnen",
   "Cerrar el aviso": "Hinweis schließen",
@@ -2709,5 +2707,14 @@
   "1 tarea en segundo plano": "1 Hintergrundaufgabe",
   "{0} tareas en segundo plano": "{0} Hintergrundaufgaben",
   "{0} en curso": "{0} laufen",
-  "Lo que está corriendo": "Was gerade läuft"
+  "Lo que está corriendo": "Was gerade läuft",
+  "Pestaña nueva": "Neuer Tab",
+  "Volver al lado": "Zurück an die Seite",
+  "Ver a todo el ancho": "Volle Breite",
+  "Abrir el Navegador": "Browser öffnen",
+  "Panel": "Bereich",
+  "Ampliar": "Vergrößern",
+  "Clic para ampliar": "Zum Vergrößern klicken",
+  "Ajustar a la vista": "An Ansicht anpassen",
+  "Abrir con el visor del sistema": "Mit dem Systembetrachter öffnen"
 }

@@ -14,8 +14,9 @@
 
 ---
 
-Claupet vive junto al reloj y le cuenta, sin abrir una terminal, cuánto le queda de su plan de Claude
-Code, qué sesión le necesita y en qué anda cada una. Este manual explica cómo instalarla, cómo se usa
+Claupet es donde trabajan sus agentes de código: Claude Code, Codex, Gemini, Copilot y OpenCode, lado a lado en
+una sola app. Ahí ve quién trabaja en qué, qué sesión le necesita, cuánto le queda a cada cuenta y qué tocó cada
+cambio. Este manual explica cómo instalarla, cómo se usa
 cada parte y qué hace cada ajuste. Si es su primera vez, empiece por
 [Instalar Claupet](es/instalar.md) y siga con [Primeros pasos](es/primeros-pasos.md).
 
@@ -26,7 +27,7 @@ cada parte y qué hace cada ajuste. Si es su primera vez, empiece por
 | 📦 | [Instalar Claupet](es/instalar.md) | Descargarla, instalarla en Windows, macOS o Linux, las actualizaciones automáticas y cómo desinstalarla. |
 | 🚀 | [Primeros pasos](es/primeros-pasos.md) | El asistente de configuración, el ícono de la bandeja y sus cuentas de Claude Code. |
 | 📊 | [Uso, actividad e historial](es/uso.md) | La sesión de 5 horas y la semana de cada cuenta, las sesiones en vivo, el calendario y los otros agentes. |
-| 🪟 | [Claupet Console](es/console.md) | La ventana grande: el chat, la Terminal, el editor y todos los ajustes. |
+| 🪟 | [Claupet Console](es/console.md) | La ventana grande: el chat, la Terminal, Canvas, Proyectos, Especialistas, el editor y los ajustes. |
 | ⌨️ | [Claupet Terminal](es/terminal.md) | Claude Code, Codex, Gemini CLI, Copilot CLI y sus shells en bloques, con permisos, ramas y cambios. |
 | 🐾 | [Las mascotas](es/mascotas.md) | Chibi, Dokki, Gemma y Ciel: sus gestos, su voz, una por agente, colores y temas. |
 | 🏝️ | [Avisos e isla](es/isla.md) | Los avisos, la isla del borde de arriba, los permisos, las preguntas y los archivos en caja. |

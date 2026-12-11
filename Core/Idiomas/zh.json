@@ -2685,8 +2685,6 @@
   "Adelante": "前进",
   "Herramientas de desarrollo (F12)": "开发者工具 (F12)",
   "Abrir en el navegador del sistema": "在系统浏览器中打开",
-  "Ver al lado de la Terminal": "在终端旁边显示",
-  "Ver en grande": "放大显示",
   "Cerrar el Navegador": "关闭浏览器",
   "Abrir en el navegador": "在浏览器中打开",
   "Cerrar el aviso": "关闭提示",
@@ -2709,5 +2707,14 @@
   "1 tarea en segundo plano": "1 个后台任务",
   "{0} tareas en segundo plano": "{0} 个后台任务",
   "{0} en curso": "{0} 个进行中",
-  "Lo que está corriendo": "正在运行的内容"
+  "Lo que está corriendo": "正在运行的内容",
+  "Pestaña nueva": "新标签页",
+  "Volver al lado": "回到侧边",
+  "Ver a todo el ancho": "全宽显示",
+  "Abrir el Navegador": "打开浏览器",
+  "Panel": "面板",
+  "Ampliar": "放大",
+  "Clic para ampliar": "点击放大",
+  "Ajustar a la vista": "适应视图",
+  "Abrir con el visor del sistema": "用系统查看器打开"
 }

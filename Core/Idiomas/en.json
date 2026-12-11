@@ -2687,8 +2687,6 @@
   "Adelante": "Forward",
   "Herramientas de desarrollo (F12)": "Developer tools (F12)",
   "Abrir en el navegador del sistema": "Open in the system browser",
-  "Ver al lado de la Terminal": "Show next to the Terminal",
-  "Ver en grande": "Show full size",
   "Cerrar el Navegador": "Close the Browser",
   "Abrir en el navegador": "Open in the browser",
   "Cerrar el aviso": "Close the notice",
@@ -2711,5 +2709,14 @@
   "1 tarea en segundo plano": "1 background task",
   "{0} tareas en segundo plano": "{0} background tasks",
   "{0} en curso": "{0} running",
-  "Lo que está corriendo": "What is running"
+  "Lo que está corriendo": "What is running",
+  "Pestaña nueva": "New tab",
+  "Volver al lado": "Back to the side",
+  "Ver a todo el ancho": "Full width",
+  "Abrir el Navegador": "Open the Browser",
+  "Panel": "Panel",
+  "Ampliar": "Enlarge",
+  "Clic para ampliar": "Click to enlarge",
+  "Ajustar a la vista": "Fit to view",
+  "Abrir con el visor del sistema": "Open with the system viewer"
 }

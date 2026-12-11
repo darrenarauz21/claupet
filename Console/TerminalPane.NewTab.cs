@@ -779,6 +779,7 @@ sealed partial class TerminalPane
         Build();
         RenderList();
         TabsChanged?.Invoke();
+        SaveOpen();
     }
 
     /// <summary>Sin pestañas: qué es esto y el botón de la pestaña nueva.</summary>

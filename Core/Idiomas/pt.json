@@ -2685,8 +2685,6 @@
   "Adelante": "Avançar",
   "Herramientas de desarrollo (F12)": "Ferramentas de desenvolvedor (F12)",
   "Abrir en el navegador del sistema": "Abrir no navegador do sistema",
-  "Ver al lado de la Terminal": "Ver ao lado do Terminal",
-  "Ver en grande": "Ver em tamanho grande",
   "Cerrar el Navegador": "Fechar o Navegador",
   "Abrir en el navegador": "Abrir no navegador",
   "Cerrar el aviso": "Fechar o aviso",
@@ -2709,5 +2707,14 @@
   "1 tarea en segundo plano": "1 tarefa em segundo plano",
   "{0} tareas en segundo plano": "{0} tarefas em segundo plano",
   "{0} en curso": "{0} em andamento",
-  "Lo que está corriendo": "O que está rodando"
+  "Lo que está corriendo": "O que está rodando",
+  "Pestaña nueva": "Nova aba",
+  "Volver al lado": "Voltar para o lado",
+  "Ver a todo el ancho": "Largura total",
+  "Abrir el Navegador": "Abrir o Navegador",
+  "Panel": "Painel",
+  "Ampliar": "Ampliar",
+  "Clic para ampliar": "Clique para ampliar",
+  "Ajustar a la vista": "Ajustar à tela",
+  "Abrir con el visor del sistema": "Abrir no visualizador do sistema"
 }
