@@ -2706,5 +2706,9 @@
   "compactando la conversación": "正在压缩对话",
   "compactando": "压缩中",
   "No se pudo compactar la conversación.": "无法压缩对话。",
-  "{0:N0} → {1:N0} tokens": "{0:N0} → {1:N0} 个 token"
+  "{0:N0} → {1:N0} tokens": "{0:N0} → {1:N0} 个 token",
+  "Ampliar": "放大",
+  "Clic para ampliar": "点击放大",
+  "Ajustar a la vista": "适应视图",
+  "Abrir con el visor del sistema": "用系统查看器打开"
 }

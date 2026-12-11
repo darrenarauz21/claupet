@@ -2708,5 +2708,9 @@
   "compactando la conversación": "compacting the conversation",
   "compactando": "compacting",
   "No se pudo compactar la conversación.": "Could not compact the conversation.",
-  "{0:N0} → {1:N0} tokens": "{0:N0} → {1:N0} tokens"
+  "{0:N0} → {1:N0} tokens": "{0:N0} → {1:N0} tokens",
+  "Ampliar": "Enlarge",
+  "Clic para ampliar": "Click to enlarge",
+  "Ajustar a la vista": "Fit to view",
+  "Abrir con el visor del sistema": "Open with the system viewer"
 }

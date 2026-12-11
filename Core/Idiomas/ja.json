@@ -2706,5 +2706,9 @@
   "compactando la conversación": "会話を圧縮中",
   "compactando": "圧縮中",
   "No se pudo compactar la conversación.": "会話を圧縮できませんでした。",
-  "{0:N0} → {1:N0} tokens": "{0:N0} → {1:N0} トークン"
+  "{0:N0} → {1:N0} tokens": "{0:N0} → {1:N0} トークン",
+  "Ampliar": "拡大",
+  "Clic para ampliar": "クリックで拡大",
+  "Ajustar a la vista": "表示に合わせる",
+  "Abrir con el visor del sistema": "システムのビューアーで開く"
 }
