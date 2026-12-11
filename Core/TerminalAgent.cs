@@ -283,6 +283,17 @@ sealed partial class AgentTranscript
                 break;
             case "status":
                 PermissionMode = Json.Str(r, "permissionMode") ?? PermissionMode;
+                // Mientras resume la conversación avisa «compacting» (y lo repite); si falla, el aviso que lo cierra lo dice.
+                if (Json.Str(r, "status") == "compacting") CompactStarted(changed);
+                else if (Compacting && Json.Str(r, "compact_result") == "failed")
+                {
+                    CompactEnded(0, 0, failed: true, changed);
+                    if (Json.Str(r, "compact_error") is { Length: > 0 } why) _compact!.Output = why;
+                }
+                break;
+            case "compact_boundary":
+                r.TryGetProperty("compact_metadata", out var compacted);
+                CompactEnded((long)Json.Num(compacted, "pre_tokens"), (long)Json.Num(compacted, "post_tokens"), failed: false, changed);
                 break;
             case "background_tasks_changed" when r.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array:
                 BackgroundTasks = tasks.GetArrayLength();
@@ -308,7 +319,7 @@ sealed partial class AgentTranscript
                 Cut(by, changed);
                 _message = Json.Str(m, "id");
                 _streamingMessage[by] = _message ?? "";
-                Usage(m);
+                Usage(m, changed);
                 break;
             case "content_block_start" when e.TryGetProperty("content_block", out var block):
                 var key = $"{_message}:{(int)Json.Num(e, "index")}";
@@ -392,7 +403,7 @@ sealed partial class AgentTranscript
     /// </summary>
     void Assistant(JsonElement m, List<AgentBlock> changed)
     {
-        Usage(m);
+        Usage(m, changed);
         var message = Json.Str(m, "id") ?? "";
         if (!m.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return;
         foreach (var part in content.EnumerateArray())
@@ -550,10 +561,10 @@ sealed partial class AgentTranscript
     {
         Close(changed);
         Cut(null, changed);
+        EndCompact(changed);
         Busy = false;
-        if (r.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object)
-            foreach (var model in usage.EnumerateObject())
-                ContextWindow = Math.Max(ContextWindow, (long)Json.Num(model.Value, "contextWindow"));
+        if (r.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object && WindowOf(usage) is var window and > 0)
+            ContextWindow = window;
         var failed = r.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
         NoteLimit(Json.Str(r, "result"), failed);
         Add(new AgentBlock
@@ -598,11 +609,32 @@ sealed partial class AgentTranscript
         step.Diff = lines.Take(DiffLines).ToList();
     }
 
-    void Usage(JsonElement message)
+    void Usage(JsonElement message, List<AgentBlock> changed)
     {
         if (!message.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object) return;
         var used = (long)(Json.Num(u, "input_tokens") + Json.Num(u, "cache_creation_input_tokens") + Json.Num(u, "cache_read_input_tokens"));
-        if (used > 0) ContextUsed = used;
+        if (used <= 0) return;
+        // Claude Code avisa cuando compacta: una caída sin aviso (un /clear) no es un compactado. Solo completa uno que no
+        // dijo cuánto quedó.
+        if (_compactAwaitsAfter) ContextFrom(used, changed);
+        else ContextUsed = used;
+    }
+
+    /// <summary>
+    /// Cuánto cabe en el contexto del modelo que responde ahora. Antes se tomaba el mayor de todos los usados en la sesión:
+    /// al pasar de un modelo de 1 M a uno de 200 k, el porcentaje quedaba cinco veces más bajo que el real.
+    /// </summary>
+    long WindowOf(JsonElement modelUsage)
+    {
+        long any = 0;
+        foreach (var model in modelUsage.EnumerateObject())
+        {
+            var window = (long)Json.Num(model.Value, "contextWindow");
+            if (window <= 0) continue;
+            if (Model is { Length: > 0 } current && model.Name.StartsWith(current, StringComparison.OrdinalIgnoreCase)) return window;
+            any = Math.Max(any, window);
+        }
+        return any;
     }
 
     static string ResultText(JsonElement part)
@@ -657,6 +689,10 @@ sealed partial class AgentTranscript
 /// <summary>Cómo se nombra cada paso en su bloque: el verbo («leyó», «buscó») y sobre qué trabajó.</summary>
 static class AgentSteps
 {
+    /// <summary>El verbo de un paso según cómo va: el compactado dice que está compactando mientras gira.</summary>
+    public static string Verb(AgentBlock step) =>
+        step is { Tool: AgentTranscript.CompactTool, State: StepState.Running } ? L.T("compactando la conversación") : Verb(step.Tool);
+
     public static string Verb(string? tool) => tool switch
     {
         "Read" or "NotebookRead" => L.T("leyó"),
@@ -669,6 +705,7 @@ static class AgentSteps
         "WebFetch" => L.T("abrió"),
         "Task" or "Agent" => L.T("delegó"),
         "AskUserQuestion" => L.T("preguntó"),
+        AgentTranscript.CompactTool => L.T("compactó la conversación"),
         null => L.T("usó una herramienta"),
         _ => tool,
     };

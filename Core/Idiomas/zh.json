@@ -2701,5 +2701,10 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "此系统没有浏览器可用的网页引擎。",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "页面尝试下载“{0}”。此浏览器不下载文件：可以用您的浏览器下载。",
   "Navegador": "浏览器",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "页面尝试下载“{0}”。此浏览器不下载文件。"
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "页面尝试下载“{0}”。此浏览器不下载文件。",
+  "compactó la conversación": "已压缩对话",
+  "compactando la conversación": "正在压缩对话",
+  "compactando": "压缩中",
+  "No se pudo compactar la conversación.": "无法压缩对话。",
+  "{0:N0} → {1:N0} tokens": "{0:N0} → {1:N0} 个 token"
 }

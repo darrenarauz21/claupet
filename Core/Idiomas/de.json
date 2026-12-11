@@ -2701,5 +2701,10 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "Dieses System hat keine Web-Engine, die der Browser nutzen kann.",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "Die Seite wollte „{0}“ herunterladen. Der Browser lädt keine Dateien herunter: Sie können sie mit Ihrem Browser laden.",
   "Navegador": "Browser",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "Die Seite wollte „{0}“ herunterladen. Der Browser lädt keine Dateien herunter."
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "Die Seite wollte „{0}“ herunterladen. Der Browser lädt keine Dateien herunter.",
+  "compactó la conversación": "hat das Gespräch komprimiert",
+  "compactando la conversación": "komprimiert das Gespräch",
+  "compactando": "komprimiert",
+  "No se pudo compactar la conversación.": "Das Gespräch konnte nicht komprimiert werden.",
+  "{0:N0} → {1:N0} tokens": "{0:N0} → {1:N0} Tokens"
 }
