@@ -121,7 +121,7 @@ sealed partial class TerminalPane
         _contextBox.IsVisible = t.ContextPercent is not null;
         if (t.ContextPercent is { } context)
         {
-            _context.Text = L.T("{0:0} %", context);
+            _context.Text = t.Compacting ? L.T("compactando") : L.T("{0:0} %", context);
             _contextFill.Width = 44 * Math.Clamp(context / 100, 0, 1);
             ToolTip.SetTip(_contextBox, t.FiveHour is { } five
                 ? L.T("Contexto usado de esta sesión · la cuenta lleva {0:0} % de su sesión de 5 horas", five)
@@ -789,7 +789,7 @@ sealed partial class TerminalPane
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("24,Auto,*,Auto"), Height = 26 };
         row.Children.Add(StateIcon(block.State));
-        var verbText = AgentSteps.Verb(block.Tool);
+        var verbText = AgentSteps.Verb(block);
         var verb = Ui.Text(verbText.Length > 0 ? char.ToUpper(verbText[0]) + verbText[1..] : verbText, 12.5, _ink.Secondary);
         verb.VerticalAlignment = VerticalAlignment.Center;
         verb.Margin = new Thickness(0, 0, 8, 0);
