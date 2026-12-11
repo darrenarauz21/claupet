@@ -417,30 +417,56 @@ sealed partial class TerminalPane
             _ => run.State,
         };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = color is null ? _ink.Accent : Brush(color), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
+        var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = color is null ? _ink.Accent : Brush(color), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 9, 0) };
         if (working) Pulse(dot);
         grid.Children.Add(dot);
-        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Top };
         var head = Ui.Text($"{run.Name} · {state} · {(int)took.TotalMinutes}:{took.Seconds:00}", 12.5, run.State == RunStates.Waiting ? _ink.Warn : _ink.Text, FontWeight.Medium);
         head.TextTrimming = TextTrimming.CharacterEllipsis;
         text.Children.Add(head);
-        var detail = working ? run.Steps.LastOrDefault() ?? L.T("Empezando…") : (run.Result ?? "").ReplaceLineEndings(" ");
-        if (detail.Length > 0)
+        // Su carril: los últimos pasos mientras trabaja (antes solo el último), todos al desplegarlo; al terminar, su respuesta.
+        var open = _openRuns.Contains(run.Id);
+        var steps = open ? run.Steps : run.Steps.TakeLast(working ? LaneShown : 0).ToList();
+        if (working && run.Steps.Count == 0) text.Children.Add(RunLine(L.T("Empezando…")));
+        foreach (var step in steps) text.Children.Add(RunLine("· " + step));
+        if (!working && (run.Result ?? "").ReplaceLineEndings(" ").Trim() is { Length: > 0 } result) text.Children.Add(RunLine(result));
+        if (run.Steps.Count > steps.Count || open)
         {
-            var line = Ui.Text(detail, 11.5, _ink.Tertiary);
-            line.TextTrimming = TextTrimming.CharacterEllipsis;
-            text.Children.Add(line);
+            var label = Ui.Text(open ? L.T("Mostrar menos") : L.T("Ver los {0} pasos", run.Steps.Count), 11.5, _ink.Tertiary);
+            var more = Ui.Press(label, () => ToggleRun(run.Id), (b, on) => label.Foreground = on ? _ink.Secondary : _ink.Tertiary, label.Text);
+            more.HorizontalAlignment = HorizontalAlignment.Left;
+            more.CornerRadius = new CornerRadius(6);
+            more.Margin = new Thickness(-4, 1, 0, 0);
+            more.Padding = new Thickness(4, 0);
+            text.Children.Add(more);
         }
         ToolTip.SetTip(text, run.Task);
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0) };
         if (run.SessionId is not null) buttons.Children.Add(RunButton(L.T("Ver su sesión"), () => OpenRun(run)));
         if (working) buttons.Children.Add(RunButton(L.T("Detener"), () => SpecialistRunner.RequestStop(run.Id)));
         else buttons.Children.Add(RunButton("×", () => { _runsDismissed.Add(run.Id); DrawRuns(); }));
         Grid.SetColumn(buttons, 2);
         grid.Children.Add(buttons);
         return new Card(_ink, 10) { Padding = new Thickness(10, 6), Child = grid };
+    }
+
+    /// <summary>Las corridas desplegadas (con todos sus pasos), por su id.</summary>
+    readonly HashSet<string> _openRuns = [];
+
+    /// <summary>Despliega o pliega los pasos de una corrida.</summary>
+    internal void ToggleRun(string id)
+    {
+        if (!_openRuns.Add(id)) _openRuns.Remove(id);
+        DrawRuns();
+    }
+
+    TextBlock RunLine(string text)
+    {
+        var line = Ui.Text(text, 11.5, _ink.Tertiary);
+        line.TextTrimming = TextTrimming.CharacterEllipsis;
+        return line;
     }
 
     Control RunButton(string label, Action action)
