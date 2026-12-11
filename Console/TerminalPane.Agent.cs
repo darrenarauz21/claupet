@@ -788,7 +788,7 @@ sealed partial class TerminalPane
     Control StepView(AgentBlock block)
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("24,Auto,*,Auto"), Height = 26 };
-        row.Children.Add(StateIcon(block.State));
+        row.Children.Add(StateIcon(Shown(block)));
         var verbText = AgentSteps.Verb(block);
         var verb = Ui.Text(verbText.Length > 0 ? char.ToUpper(verbText[0]) + verbText[1..] : verbText, 12.5, _ink.Secondary);
         verb.VerticalAlignment = VerticalAlignment.Center;
