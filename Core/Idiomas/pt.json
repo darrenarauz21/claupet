@@ -2701,5 +2701,9 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "Este sistema não tem um motor web que o Navegador possa usar.",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "A página tentou baixar “{0}”. O Navegador não baixa arquivos: você pode baixá-lo com o seu navegador.",
   "Navegador": "Navegador",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "A página tentou baixar “{0}”. O Navegador não baixa arquivos."
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "A página tentou baixar “{0}”. O Navegador não baixa arquivos.",
+  "Ampliar": "Ampliar",
+  "Clic para ampliar": "Clique para ampliar",
+  "Ajustar a la vista": "Ajustar à tela",
+  "Abrir con el visor del sistema": "Abrir no visualizador do sistema"
 }

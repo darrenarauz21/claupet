@@ -2703,5 +2703,9 @@
   "Este sistema no tiene un motor web que el Navegador pueda usar.": "This system has no web engine the Browser can use.",
   "La página quiso descargar «{0}». El Navegador no descarga archivos: puede bajarlo con su navegador.": "The page tried to download “{0}”. The Browser doesn't download files: you can get it with your browser.",
   "Navegador": "Browser",
-  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "The page tried to download “{0}”. The Browser doesn't download files."
+  "La página quiso descargar «{0}». El Navegador no descarga archivos.": "The page tried to download “{0}”. The Browser doesn't download files.",
+  "Ampliar": "Enlarge",
+  "Clic para ampliar": "Click to enlarge",
+  "Ajustar a la vista": "Fit to view",
+  "Abrir con el visor del sistema": "Open with the system viewer"
 }
