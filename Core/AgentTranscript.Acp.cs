@@ -119,8 +119,9 @@ sealed partial class AgentTranscript
                 AcpPlan(items, changed);
                 break;
             case "usage_update":
-                if (Json.Num(u, "used") is var used and > 0) ContextUsed = (long)used;
                 if (Json.Num(u, "size") is var size and > 0) ContextWindow = (long)size;
+                // ACP no avisa cuando el agente compacta: se nota en que el contexto usado cae de golpe.
+                ContextFrom((long)Json.Num(u, "used"), changed);
                 if (u.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Object && Json.Str(cost, "currency") == "USD")
                     _acpCost = Json.Num(cost, "amount");
                 break;
@@ -320,6 +321,7 @@ sealed partial class AgentTranscript
     internal void AcpDone(string? stopReason, TimeSpan duration, List<AgentBlock> changed)
     {
         Close(changed);
+        EndCompact(changed);
         Busy = false;
         var problem = stopReason switch
         {
@@ -336,6 +338,7 @@ sealed partial class AgentTranscript
     internal void AcpFailed(string message, TimeSpan duration, List<AgentBlock> changed)
     {
         Close(changed);
+        EndCompact(changed);
         Busy = false;
         Add(new AgentBlock { Kind = AgentBlockKind.Done, Duration = duration, Cost = _acpCost, Failed = true, Text = message }, changed);
     }

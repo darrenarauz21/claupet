@@ -5,8 +5,9 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 
 /// <summary>
-/// Las pestañas abiertas sobreviven a cerrar Claupet Console: al cerrarla se anotan (carpeta, cuenta, modelo, esfuerzo,
-/// la sesión de Claude Code y lo escrito en la caja) y al abrirla vuelven en el mismo orden, en pausa: con lo de antes a la
+/// Las pestañas abiertas sobreviven a cerrar Claupet Console: se anotan (carpeta, cuenta, modelo, esfuerzo, la sesión de
+/// Claude Code y lo escrito en la caja) cada vez que se abre, se cierra o se elige una, al desvincular un proyecto y al
+/// cerrar la Console, y al abrirla vuelven en el mismo orden, en pausa: con lo de antes a la
 /// vista, pero sin abrir ningún agente (abrirlos todos juntos hacía lenta la Console). Cada una se retoma al pedirlo, como
 /// una sesión que terminó: Claude Code con --resume; los otros agentes, de nuevo en su carpeta. Las terminales abren.
 /// </summary>
@@ -37,9 +38,18 @@ sealed partial class TerminalPane
     /// <summary>Una copia de prueba (--preview) no guarda ni abre las pestañas de la app de siempre.</summary>
     static bool PreviewCopy => Program.Args.Contains("--preview");
 
-    /// <summary>Anota las pestañas abiertas (antes de cerrarlas al salir).</summary>
+    /// <summary>Se cerró la Console (CloseAll): lo que llegue después no anota nada (sería una lista vacía).</summary>
+    bool _closedAll;
+
+    /// <summary>
+    /// Anota las pestañas abiertas, en cada cambio (abrir, cerrar o elegir una, desvincular un proyecto, una sesión nueva)
+    /// y al cerrar la Console. Antes solo se anotaban al cerrarla bien: si se cerraba de otra forma (el equipo se apagó, una
+    /// actualización, se cortó), al volver aparecían las pestañas que ya se habían cerrado y, con ellas, los proyectos
+    /// desvinculados. Es un archivo chico: escribirlo cada vez no se nota.
+    /// </summary>
     void SaveOpen()
     {
+        if (_closedAll) return;
         // Si se cierra antes de terminar de abrirlas, quedan las de la última vez (no una lista a medias).
         if (PreviewCopy || _restoring) return;
         if (_current is { } current && !_creating) current.Draft = _input.Text ?? "";
@@ -54,6 +64,7 @@ sealed partial class TerminalPane
                 tabs.Add(new OpenTab(o.Folder, "", null, null, null, null, null, shell.Shell.Id, shell.Shell.Distro, ""));
                 continue;
             }
+            tab.SavedSession = tab.Agent.Transcript.SessionId;
             tabs.Add(new OpenTab(o.Folder, o.Kind, o.ConfigDir, o.Model, tab.Agent.Effort ?? o.Effort,
                 tab.FollowsSession ? null : tab.Agent.Transcript.PermissionMode ?? o.PermissionMode,
                 tab.Agent.Transcript.SessionId ?? o.Resume, null, null, tab.Draft)
@@ -67,8 +78,15 @@ sealed partial class TerminalPane
         }
         try
         {
+            // Aparte y después en su lugar: si el proceso muere a mitad, queda la lista de antes entera.
             Directory.CreateDirectory(Path.GetDirectoryName(OpenTabsPath)!);
-            File.WriteAllText(OpenTabsPath, JsonSerializer.Serialize(new OpenTabs(tabs, selected)));
+            var temporary = OpenTabsPath + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, JsonSerializer.Serialize(new OpenTabs(tabs, selected)));
+                File.Move(temporary, OpenTabsPath, overwrite: true);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
         catch (Exception) { }
     }
