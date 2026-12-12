@@ -24,14 +24,13 @@ Hay una sola Console a la vez. Sigue el modo claro u oscuro del sistema y el col
 
 ## El riel
 
-A la izquierda, un riel con ocho botones:
+A la izquierda, un riel con siete botones:
 
 | Botón | Para qué |
 |---|---|
 | 💬 **Chat** | Conversar con Claupet y guardar las conversaciones. |
 | ⌨️ **Terminal** | Sesiones de agentes y shells en bloques. Tiene su propia página: [Claupet Terminal](terminal.md). |
 | 📝 **Editor** | Abrir y escribir documentos y código. |
-| **Navegador** | Ver la página que desarrolla, dentro de Claupet y al lado de la Terminal. |
 | 🎨 **Canvas** | Documentos vivos que usted y cualquier IA editan a la vez. |
 | 📊 **Proyectos** | Los planes de sus proyectos: tablero, cronograma, diagrama y métricas. |
 | 🧑‍🔬 **Especialistas** | Agentes con su rol, sus instrucciones y sus herramientas (experimental). |
@@ -106,21 +105,59 @@ Guarda en UTF-8 y, si cierra un archivo con cambios, pregunta antes. Las pestañ
 Para ver la página que está desarrollando sin salir de Claupet. Usa el motor web del sistema: WebView2 en Windows,
 WebKit en macOS y WPE WebKit o WebKitGTK 4.1 en Linux.
 
-- **Cómo se abre.** Con el botón del riel, a todo el ancho. Al tocar en la Terminal una dirección local (localhost,
-  127.0.0.1, [::1] o 0.0.0.0, también escrita sin http:// como «localhost:5173»), se abre al lado de la Terminal; las
-  demás direcciones siguen abriéndose en su navegador.
+- **Cómo se abre.** Es un panel de cualquier sección, oculto hasta que lo abre: con el globo de la barra de arriba o con
+  **Ctrl+Mayús+B** (las mismas lo cierran, en cualquiera de sus posiciones). Al tocar en la Terminal una dirección local
+  (localhost, 127.0.0.1, [::1] o 0.0.0.0, también escrita sin http:// como «localhost:5173»), se abre en una pestaña del
+  panel; las demás direcciones siguen abriéndose en su navegador.
+- **Dónde va.** Los tres íconos junto a las pestañas eligen su posición, y se recuerda la última:
+  - **Al lado** (la de siempre): pegado a la sección. En la Terminal va entre la sesión y su panel de la derecha (Ramas,
+    Cambios, Procesos, Historial), que queda después del Navegador. Su borde izquierdo se arrastra para cambiar el ancho.
+  - **Abajo**: debajo de la sección, a todo su ancho. Su borde de arriba se arrastra para cambiar el alto.
+  - **En una ventana aparte**: el Navegador pasa a su propia ventana, con sus pestañas, que puede mover y agrandar libre
+    (por ejemplo, a otro monitor). **Volver al panel** lo regresa a la última posición en la Console. Cerrar esa ventana
+    oculta el Navegador, como cerrar el panel: las pestañas siguen. Se cierra con la Console y la próxima vez abre donde
+    quedó (si ese monitor ya no está, en uno que se vea).
+
+  Al cambiar de posición, las páginas siguen como estaban. El ancho, el alto y el lugar de la ventana se recuerdan.
+- **Pestañas.** **+** o **Ctrl+T** abre otra, **Ctrl+W** o el botón del medio del mouse la cierra y **Ctrl+Tab** pasa
+  a la siguiente. Un enlace va a la pestaña que ya muestra ese servidor; si no, a la de ahora si está vacía, o a una
+  nueva. Los enlaces de una página que abren una ventana nueva también van a otra pestaña.
 - **La barra.** Atrás, adelante, recargar (detener mientras carga) y la dirección con el título de la página. Lo que
   escriba sin http:// va con http:// si es local y con https:// si es un dominio; lo que no parece una dirección no se
-  busca en ningún buscador: se avisa. A la derecha: herramientas de desarrollo (en Windows; en macOS y Linux, clic
-  derecho › Inspeccionar elemento), abrir en el navegador del sistema y verlo al lado de la Terminal o en grande. Al lado
-  de la Terminal, su borde se arrastra para cambiar el ancho, y la **×** lo cierra.
-- **La página oculta sigue corriendo.** Al cerrarlo al lado de la Terminal o al cambiar de sección, la página no se
-  cierra: su audio, sus videos y sus temporizadores siguen hasta que cierre Claupet Console.
+  busca en ningún buscador: se avisa. A la derecha: el tamaño de pantalla, los errores de la consola (si hay alguno),
+  herramientas de desarrollo (en Windows; en macOS y Linux, clic derecho › Inspeccionar elemento) y abrir en el navegador
+  del sistema. Junto a las pestañas, después de dónde va: verlo en grande (y volver) y la **×**, que cierra el panel.
+- **Tamaño de pantalla.** El botón del teléfono, en la barra de cada pestaña, elige cómo se ve la página: **Ajustar al
+  panel** (de entrada), **Móvil** (390 × 844), **Tableta** (820 × 1180), **Escritorio** (1440 × 900) u **Otro…** (el
+  ancho y el alto escritos, como «1280 × 800»). Con uno elegido, la página ve ese ancho, centrada sobre un fondo neutro;
+  la barra lo muestra («390 × 844») con un botón para girarla. Solo cambia el ancho que ve la página: no se hace pasar por
+  un teléfono (el agente de usuario es el mismo). Cada pestaña tiene el suyo, y se acomoda al lado, abajo y en la ventana
+  aparte, también al cambiar de lugar o de tamaño.
+  - Si no cabe en el panel, se achica y la barra dice a qué porcentaje; la página sigue viendo el mismo ancho.
+  - En Windows se achica hasta el 25 %. Más chica no cabe: el área se desplaza con sus barras.
+  - En macOS y Linux se achica lo que haga falta. Si el motor no deja achicarla, se ve a tamaño real recortada a lo que
+    cabe, y la barra avisa qué ancho ve la página de verdad.
+- **Errores de la consola de la página.** Cada pestaña lee los `console.error` y `console.warn` de su página, las
+  excepciones sin atrapar, las promesas rechazadas sin manejar y las peticiones que fallan (4xx, 5xx o de red). Si hay
+  alguno, la barra muestra cuántos errores (en rojo) y advertencias (más discretas). Al tocarlo se abre un cajón abajo con
+  la lista: tipo, mensaje, archivo y línea, y hora. Arriba, los filtros **Errores**, **Advertencias** y **Todo**, y sus
+  botones: conservar al recargar (el alfiler), copiar todo como texto, limpiar, **Pasar a la sesión** y cerrar.
+  - **Pasar a la sesión** deja un resumen en la caja de la sesión elegida de la Terminal, sin enviarlo, para que lo
+    revise: los primeros 20 de lo que se ve, cada uno recortado, con las direcciones sin lo que va después de «?».
+  - Se limpian al ir a otra página. Al recargar la misma también, salvo que estén conservados.
+  - Guarda los últimos 200 por pestaña, cada uno recortado a 2000 caracteres, y frena a una página que manda demasiados
+    juntos (dice cuántos descartó). Lo que dice la página solo se muestra como texto.
+  - En Windows se lee por las herramientas de desarrollo de WebView2, desde el comienzo de la página. En macOS y Linux,
+    con un script que se pone en la página al empezar a cargarla; si el motor no lo permite (WPE), recién al terminar de
+    cargar, y el cajón lo avisa: lo que la página dijo antes no se ve.
+- **Las páginas ocultas siguen corriendo.** Al cerrar el panel o pasar a otra pestaña, la página no se cierra: su
+  audio, sus videos y sus temporizadores siguen hasta que cierre su pestaña o Claupet Console.
 - **Cada proyecto recuerda su última página** (solo las de este equipo, sin lo que va después de «?» o «#»): sin
   página abierta, el Navegador la ofrece.
-- **Si no carga**, dice por qué (por ejemplo, que nada responde en ese puerto) y ofrece **Reintentar**.
-- **Su perfil es propio**, en la carpeta de datos de Claupet (`Navegador`), aparte del de Canvas. Las ventanas nuevas
-  se abren en el mismo Navegador. Una página web no abre archivos del equipo: un archivo se abre si usted lo escribe en
+- **Si no carga**, dice por qué (por ejemplo, que nada responde en ese puerto) y ofrece **Reintentar**. El aviso nombra
+  solo el servidor («127.0.0.1:5173»), sin la ruta ni lo que va después de «?», donde puede haber un token; la barra sí
+  muestra la dirección entera.
+- **Su perfil es propio**, en la carpeta de datos de Claupet (`Navegador`), aparte del de Canvas. Una página web no abre archivos del equipo: un archivo se abre si usted lo escribe en
   la barra. Los enlaces a otras apps (mailto:, protocolos de programas) no se abren.
 - **Permisos y descargas.** En Windows niega los permisos (cámara, micrófono, ubicación, notificaciones) y no descarga
   archivos: avisa y, si es una dirección web, ofrece bajarlo con su navegador. En macOS y Linux, los permisos y las

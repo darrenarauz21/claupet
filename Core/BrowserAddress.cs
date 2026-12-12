@@ -128,6 +128,18 @@ static partial class BrowserAddress
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && IsLocalHost(uri.DnsSafeHost);
 
     /// <summary>
+    /// Los puertos de las páginas web de este equipo entre esas direcciones (las de las pestañas del Navegador): 5173 de
+    /// «http://localhost:5173/login», 80 de «http://127.0.0.1/». Las de otros equipos y los archivos no cuentan.
+    /// </summary>
+    public static IReadOnlySet<int> LocalPorts(IEnumerable<Uri?> addresses)
+    {
+        var ports = new HashSet<int>();
+        foreach (var url in addresses)
+            if (url is { IsAbsoluteUri: true } && url.Scheme is "http" or "https" && IsLocalHost(url.DnsSafeHost) && url.Port > 0) ports.Add(url.Port);
+        return ports;
+    }
+
+    /// <summary>
     /// La dirección que se carga: «0.0.0.0» y «::» (donde escucha el servidor) no se pueden visitar en todos los motores; se
     /// abre localhost, que es el mismo equipo.
     /// </summary>
@@ -173,8 +185,19 @@ static partial class BrowserAddress
         return null;
     }
 
-    /// <summary>Por qué no se cargó, en una frase para la persona. host: la dirección corta.</summary>
-    public static string Describe(BrowserFailure failure, string host) => failure switch
+    /// <summary>
+    /// El servidor de una dirección, para los avisos: «127.0.0.1:60360» o «ejemplo.com», sin la ruta, la ?consulta ni el
+    /// #fragmento (pueden llevar un token o datos de la sesión). Un archivo, su ruta. La barra sí muestra la dirección entera.
+    /// </summary>
+    public static string Server(Uri url) =>
+        url.IsFile ? url.LocalPath
+        : url.Authority.Length > 0 ? url.Authority
+        : url.Scheme;
+
+    /// <summary>Por qué no se cargó, en una frase para la persona: con el servidor (Server), nunca con la dirección entera.</summary>
+    public static string Describe(BrowserFailure failure, Uri? address) => Describe(failure, address is null ? "" : Server(address));
+
+    static string Describe(BrowserFailure failure, string host) => failure switch
     {
         BrowserFailure.NoServer => L.T("Nada responde en {0}. ¿Está corriendo el servidor?", host),
         BrowserFailure.CannotConnect => L.T("No se pudo conectar con {0}.", host),
@@ -261,12 +284,13 @@ static partial class BrowserAddress
 
     /// <summary>
     /// Lo que se recuerda de una página (la que se ofrece la próxima vez): solo las de este equipo (locales o archivos de
-    /// aquí) y sin lo que va después de la ruta (?consulta y #fragmento, que pueden llevar datos de la sesión). null: no se
-    /// recuerda.
+    /// aquí), sin usuario ni clave y sin lo que va después de la ruta (?consulta y #fragmento, que pueden llevar datos de la
+    /// sesión). null: no se recuerda.
     /// </summary>
     public static string? ToRemember(Uri url)
     {
         if (!(IsLocal(url.AbsoluteUri) || (url.IsFile && !IsRemoteFile(url)))) return null;
-        return url.GetLeftPart(UriPartial.Path);
+        if (url.IsFile || url.UserInfo.Length == 0) return url.GetLeftPart(UriPartial.Path);
+        return new UriBuilder(url) { UserName = "", Password = "", Query = "", Fragment = "" }.Uri.GetLeftPart(UriPartial.Path);
     }
 }

@@ -71,6 +71,14 @@ static class Icons
     public const string External = "M13.5,4.5 H19.5 V10.5 M19.5,4.5 L11,13 M17,14 V18.5 A1,1 0 0 1 16,19.5 H5.5 A1,1 0 0 1 4.5,18.5 V8 A1,1 0 0 1 5.5,7 H10";
     /// <summary>Dos flechas hacia las esquinas: ver en grande (el Navegador como sección).</summary>
     public const string Expand = "M14,4.5 H19.5 V10 M19.5,4.5 L13.5,10.5 M10,19.5 H4.5 V14 M4.5,19.5 L10.5,13.5";
+    /// <summary>Dónde va el Navegador: una ventana con su parte de la derecha (al lado) o de abajo (abajo).</summary>
+    public const string DockRight = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M14,4.5 V19.5";
+    public const string DockBottom = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M3.5,13 H20.5";
+    /// <summary>Dos ventanas, una delante de la otra: el Navegador en una ventana aparte.</summary>
+    public const string PopOut = "M8,8.5 V6 A1.5,1.5 0 0 1 9.5,4.5 H18.5 A1.5,1.5 0 0 1 20,6 V13 A1.5,1.5 0 0 1 18.5,14.5 H16 "
+        + "M5.5,8.5 H14.5 A1.5,1.5 0 0 1 16,10 V18 A1.5,1.5 0 0 1 14.5,19.5 H5.5 A1.5,1.5 0 0 1 4,18 V10 A1.5,1.5 0 0 1 5.5,8.5 Z";
+    /// <summary>Lo contrario de External: una flecha que entra en la caja (volver al panel de la Console).</summary>
+    public const string DockIn = "M19.5,4.5 L11,13 M11,7.5 V13 H16.5 M17,14 V18.5 A1,1 0 0 1 16,19.5 H5.5 A1,1 0 0 1 4.5,18.5 V8 A1,1 0 0 1 5.5,7 H10";
 
     // La mesa de diseño de Canvas.
     public const string Desk = "M3.5,5.5 H11 V12 H3.5 Z M13,5.5 H20.5 V9.5 H13 Z M13,11.5 H20.5 V18.5 H13 Z M3.5,14 H11 V18.5 H3.5 Z";
@@ -78,8 +86,14 @@ static class Icons
     public const string Desktop = "M3,4.5 H21 V16.5 H3 Z M8,20 H16 M12,16.5 V20";
     public const string Tablet = "M5,3 H19 V21 H5 Z M11,18 H13";
     public const string Phone = "M7,3 H17 V21 H7 Z M11,18 H13";
+    /// <summary>Girar (vertical u horizontal): dos flechas que dan la vuelta.</summary>
+    public const string Rotate = "M4.5,10.5 A7.5,7.5 0 0 1 18.3,6.8 M18.8,3 V7.3 H14.5 M19.5,13.5 A7.5,7.5 0 0 1 5.7,17.2 M5.2,21 V16.7 H9.5";
+    /// <summary>Un alfiler: algo que se conserva (la consola al recargar).</summary>
+    public const string Pin = "M9,3.5 H15 M10,3.5 V9.5 L6.5,14 H17.5 L14,9.5 V3.5 M12,14 V20.5";
     public const string Minus = "M6,12 H18";
-    public const string Split = "M3.5,4.5 H20.5 V19.5 H3.5 Z M14,4.5 V19.5";
+    /// <summary>Lo contrario de Expand: las flechas hacia adentro (volver a su tamaño).</summary>
+    public const string Collapse = "M19.5,4.5 L14,10 M14,5 V10 H19 M4.5,19.5 L10,14 M5,14 H10 V19";
+    public const string Split ="M3.5,4.5 H20.5 V19.5 H3.5 Z M14,4.5 V19.5";
     public const string Pointer = "M5,4 L11.5,20 L13.8,13.8 L20,11.5 Z";
     public const string Chat = "M20,11.5 A8,8 0 0 1 8.3,18.6 L4,20 L5.4,15.8 A8,8 0 1 1 20,11.5 Z";
     public const string Arc = "M12,4 A8,8 0 0 1 20,12";

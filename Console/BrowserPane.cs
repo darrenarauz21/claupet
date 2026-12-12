@@ -10,15 +10,13 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 
-/// <summary>Dónde se ve el Navegador: como sección propia (todo el ancho) o al lado de la Terminal.</summary>
-enum BrowserPlacement { Section, Beside }
-
 /// <summary>
-/// El Navegador de Claupet Console: la página que se desarrolla, dentro de Claupet, junto a la Terminal y el editor. Arriba,
-/// la barra: atrás, adelante, recargar (o detener mientras carga), la dirección con el título de la página, las herramientas
-/// de desarrollo, abrirla en el navegador del sistema y dónde verlo (sección propia o al lado de la Terminal). Debajo, la
-/// página o su estado: vacío, error de carga (la razón y Reintentar) o sin motor (qué instalar). La vista web es la del
-/// sistema y se crea con la primera página (BrowserPane.Engine.cs).
+/// Una pestaña del Navegador de Claupet Console (BrowserPanel): la página que se desarrolla, dentro de Claupet. Arriba, la
+/// barra: atrás, adelante, recargar (o detener mientras carga), la dirección con el título de la página, el tamaño de
+/// pantalla (BrowserPane.Viewport.cs), los errores de su consola (BrowserPane.Console.cs), las herramientas de desarrollo y
+/// abrirla en el navegador del sistema. Debajo, la página o su estado: vacío, error de carga (la razón y Reintentar) o sin
+/// motor (qué instalar); y, si se abre, el cajón con la consola. La vista web es la del sistema y se crea con la primera
+/// página (BrowserPane.Engine.cs).
 /// </summary>
 sealed partial class BrowserPane : Border
 {
@@ -28,10 +26,10 @@ sealed partial class BrowserPane : Border
     readonly TerminalProjects _settings;
     readonly Func<string?> _currentProject;
     Ink _ink = Ink.For(false);
-    BrowserPlacement _placement = BrowserPlacement.Section;
     View _view = View.Empty;
 
-    readonly Grid _layout = new() { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") };
+    /// <summary>La barra, el aviso, la línea de carga, la página y el cajón de la consola.</summary>
+    readonly Grid _layout = new() { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
     readonly Grid _bar = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(8, 6, 8, 6), MinHeight = 34 };
     readonly TextBox _address = new()
     {
@@ -45,7 +43,7 @@ sealed partial class BrowserPane : Border
     /// <summary>Sobre la dirección, mientras no se escribe: el título de la página y su dirección corta.</summary>
     readonly TextBlock _display = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     Border _displayHost = new();
-    Border _back = new(), _forward = new(), _reload = new(), _devTools = new(), _external = new(), _beside = new(), _expand = new(), _close = new();
+    Border _back = new(), _forward = new(), _reload = new(), _devTools = new(), _external = new();
     readonly Border _notice = new() { IsVisible = false };
     readonly Border _progress = new() { Height = 2, IsVisible = false, Margin = new Thickness(12, 0) };
     /// <summary>La página (la vista web) y, encima, su estado cuando no hay página que ver.</summary>
@@ -66,19 +64,18 @@ sealed partial class BrowserPane : Border
     /// <summary>Lo de la fila de aviso: el texto, si es una advertencia, y su acción (abrir la descarga en el navegador del sistema).</summary>
     (string Text, bool Warn, Uri? Open)? _noticeShown;
 
-    /// <summary>Verlo al lado de la Terminal (desde la sección).</summary>
-    public event Action? BesideRequested;
-    /// <summary>Verlo en grande, como sección (desde el lado de la Terminal).</summary>
-    public event Action? ExpandRequested;
-    /// <summary>Cerrarlo al lado de la Terminal: la página queda abierta para volver a verla.</summary>
-    public event Action? CloseRequested;
+    /// <summary>Cambió lo que dice su pestaña: el título, la dirección o si carga.</summary>
+    public event Action? Changed;
+    /// <summary>
+    /// La página pidió una ventana nueva (target=_blank, window.open): sin quien la atienda (el panel la abre en otra
+    /// pestaña), se abre aquí mismo.
+    /// </summary>
+    public event Action<Uri>? NewWindow;
 
     public BrowserPane(TerminalProjects settings, Func<string?> currentProject)
     {
         _settings = settings;
         _currentProject = currentProject;
-        CornerRadius = new CornerRadius(14);
-        BorderThickness = new Thickness(1);
         ClipToBounds = true;
         Child = _layout;
         _layout.Children.Add(_bar);
@@ -88,7 +85,11 @@ sealed partial class BrowserPane : Border
         _layout.Children.Add(_progress);
         Grid.SetRow(_content, 3);
         _layout.Children.Add(_content);
+        BuildStage();
         _content.Children.Add(_state);
+        Grid.SetRow(_drawer, 4);
+        _layout.Children.Add(_drawer);
+        StartConsole();
 
         _address.PlaceholderText = L.T("Escriba una dirección, por ejemplo localhost:5173");
         Ui.AutomationName(_address, L.T("Dirección"));
@@ -129,17 +130,19 @@ sealed partial class BrowserPane : Border
         Build();
     }
 
-    /// <summary>Dónde se ve: cambia los botones de la barra (ver al lado o ver en grande y cerrar).</summary>
-    public BrowserPlacement Placement
-    {
-        get => _placement;
-        set
-        {
-            if (_placement == value) return;
-            _placement = value;
-            UpdateBar();
-        }
-    }
+    /// <summary>Lo que dice su pestaña: el título de la página, si no su dirección corta, o «Pestaña nueva».</summary>
+    public string TabTitle =>
+        _view == View.Page && _title.Trim() is { Length: > 0 } title ? title
+        : (_page ?? _requested) is { } at ? BrowserAddress.Short(at)
+        : L.T("Pestaña nueva");
+
+    /// <summary>La dirección de la página (o la que se pidió), para no abrir dos pestañas con la misma.</summary>
+    public Uri? Address => _page ?? _requested;
+
+    public bool Loading => _loading;
+
+    /// <summary>No tiene ni pidió ninguna página: un enlace nuevo la puede usar en vez de abrir otra pestaña.</summary>
+    public bool Blank => _page is null && _requested is null;
 
     /// <summary>Abre esa dirección (un enlace de la Terminal), recordándola en ese proyecto.</summary>
     public void Open(string url, string? project)
@@ -184,7 +187,7 @@ sealed partial class BrowserPane : Border
     Uri? Suggestion() =>
         _settings.PageOf(_currentProject()) is { } saved && BrowserAddress.Parse(saved).Address is { } address ? address : null;
 
-    /// <summary>Las teclas del Navegador mientras se ve como sección (con el foco en la Console, no en la página).</summary>
+    /// <summary>Las teclas de la pestaña (con el foco en la Console, no en la página).</summary>
     public void HandleKey(KeyEventArgs e)
     {
         var ctrl = e.KeyModifiers == KeyModifiers.Control || e.KeyModifiers == KeyModifiers.Meta;
@@ -208,7 +211,6 @@ sealed partial class BrowserPane : Border
     void Build()
     {
         Background = _ink.Surface;
-        BorderBrush = _ink.Hairline;
         // El campo y su texto de encima siguen siendo los mismos (no se pierde lo escrito): se sacan de la barra de antes.
         (_address.Parent as Panel)?.Children.Remove(_address);
         (_displayHost.Parent as Panel)?.Children.Remove(_displayHost);
@@ -249,16 +251,19 @@ sealed partial class BrowserPane : Border
 
         _devTools = Button(Icons.Code, L.T("Herramientas de desarrollo (F12)"), OpenDevTools);
         _external = Button(Icons.External, L.T("Abrir en el navegador del sistema"), OpenOutside);
-        _beside = Button(Icons.Split, L.T("Ver al lado de la Terminal"), () => BesideRequested?.Invoke());
-        _expand = Button(Icons.Expand, L.T("Ver en grande"), () => ExpandRequested?.Invoke());
-        _close = Button(Icons.Cross, L.T("Cerrar el Navegador"), () => CloseRequested?.Invoke());
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        // El tamaño de pantalla y los errores de la consola (este, solo si hay alguno): se rehacen solos al cambiar.
+        _sizeBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        right.Children.Add(_sizeBar);
+        _counter = Ui.Press(new Panel(), ToggleConsole, (b, on) => b.Background = on || _drawerOpen ? _ink.Pill : Brushes.Transparent, L.T("Consola de la página"));
+        _counter.Height = 30;
+        _counter.CornerRadius = new CornerRadius(9);
+        _counter.Padding = new Thickness(8, 0);
+        _counter.Margin = new Thickness(2, 0);
+        right.Children.Add(_counter);
         // Las herramientas de desarrollo con botón solo en Windows: en macOS y Linux se abren con clic derecho › Inspeccionar.
         if (OperatingSystem.IsWindows()) right.Children.Add(_devTools);
         right.Children.Add(_external);
-        right.Children.Add(_beside);
-        right.Children.Add(_expand);
-        right.Children.Add(_close);
         Grid.SetColumn(right, 2);
         _bar.Children.Add(right);
 
@@ -269,6 +274,10 @@ sealed partial class BrowserPane : Border
         UpdateBar();
         RenderNotice();
         RenderState();
+        _sizeShown = null;
+        ApplyViewport();
+        RenderCounter();
+        RenderDrawer();
     }
 
     Border Button(string icon, string name, Action onClick) =>
@@ -291,7 +300,7 @@ sealed partial class BrowserPane : Border
         box.FontFamily = Ink.Sans;
     }
 
-    /// <summary>Lo que cambia con la página: qué botones se pueden usar, recargar o detener, dónde se ve y el título.</summary>
+    /// <summary>Lo que cambia con la página: qué botones se pueden usar, recargar o detener y el título.</summary>
     void UpdateBar()
     {
         var page = _view == View.Page && _web is not null;
@@ -304,10 +313,9 @@ sealed partial class BrowserPane : Border
         Ui.AutomationName(_reload, reload);
         Enable(_devTools, page && CanOpenDevTools);
         Enable(_external, Outside is not null);
-        _beside.IsVisible = _placement == BrowserPlacement.Section;
-        _expand.IsVisible = _close.IsVisible = _placement == BrowserPlacement.Beside;
         _progress.IsVisible = _loading;
         ShowDisplay();
+        Changed?.Invoke();
     }
 
     static void Enable(Border button, bool on)
@@ -340,6 +348,7 @@ sealed partial class BrowserPane : Border
         else inlines.Add(new Run(BrowserAddress.Short(address!)) { Foreground = _ink.Text });
         _display.FontFamily = Ink.Sans;
         _display.Inlines = inlines;
+        Changed?.Invoke();
         ToolTip.SetTip(_displayHost, title.Length > 0 ? title + "\n" + address : address!.ToString());
         if (!_address.IsFocused) _address.Text = address!.ToString();
     }
@@ -408,6 +417,8 @@ sealed partial class BrowserPane : Border
         ApplyVisibility();
         RenderState();
         UpdateBar();
+        ApplyViewport();
+        RenderDrawer();
         // Al volver a la página se mira otra vez qué flota encima (mientras no se veía, no se miraba).
         QueueFit();
     }
@@ -450,8 +461,8 @@ sealed partial class BrowserPane : Border
             {
                 panel.Children.Add(Ui.Icon(Icons.Warn, _ink.Warn, 28, 1.6));
                 panel.Children.Add(Paragraph(L.T("No se pudo abrir la página"), _ink.Text, 15, FontWeight.SemiBold));
-                var host = _requested is { } asked ? BrowserAddress.Short(asked) : "";
-                panel.Children.Add(Paragraph(BrowserAddress.Describe(_failure, host), _ink.Secondary, 13.5));
+                // Solo el servidor: la dirección entera puede llevar un token (la barra sí la muestra).
+                panel.Children.Add(Paragraph(BrowserAddress.Describe(_failure, _requested), _ink.Secondary, 13.5));
                 var retry = Ui.Press(Ui.Text(L.T("Reintentar"), 13, Ink.On(_ink.Accent), FontWeight.SemiBold), Retry, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Reintentar"));
                 retry.Background = _ink.Accent;
                 retry.CornerRadius = new CornerRadius(999);

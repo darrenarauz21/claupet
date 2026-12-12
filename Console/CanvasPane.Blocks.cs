@@ -669,7 +669,7 @@ sealed partial class CanvasPane
                 stream = File.OpenRead(source);
             if (stream is not null)
                 using (stream)
-                    return new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Child = new Image { Source = new Bitmap(stream), MaxHeight = 520, Stretch = Stretch.Uniform } };
+                    return Zoomable(new Bitmap(stream), stream is FileStream ? source : null);
         }
         catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { }
         // Una URL no se descarga sola: un marco con su botón para abrirla.
@@ -688,6 +688,32 @@ sealed partial class CanvasPane
             frame.Children.Add(open);
         }
         return frame;
+    }
+
+    /// <summary>
+    /// La imagen en el documento, con alto máximo; un clic (o su botón, que aparece al pasar el mouse) la abre en el visor,
+    /// donde se acerca y se mueve.
+    /// </summary>
+    Control Zoomable(Bitmap bitmap, string? file)
+    {
+        var image = new Image { Source = bitmap, MaxHeight = 520, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
+        var grid = new Grid { Cursor = new Cursor(StandardCursorType.Hand), Background = Brushes.Transparent };
+        grid.Children.Add(image);
+        var expand = IconButton(Icons.Expand, L.T("Ampliar"), () => OpenZoom(bitmap, file), size: 30, glyph: 14);
+        var chip = Floating(expand, new Thickness(2));
+        chip.HorizontalAlignment = HorizontalAlignment.Right;
+        chip.VerticalAlignment = VerticalAlignment.Top;
+        chip.Margin = new Thickness(8);
+        chip.Opacity = 0;
+        chip.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(140) }];
+        grid.Children.Add(chip);
+        grid.PointerEntered += (_, _) => chip.Opacity = 1;
+        grid.PointerExited += (_, _) => chip.Opacity = 0;
+        ToolTip.SetTip(image, L.T("Clic para ampliar"));
+        // El botón y el clic en la imagen llegan los dos: OpenZoom no abre otro si ya hay uno.
+        grid.Tapped += (_, _) => OpenZoom(bitmap, file);
+        return new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Child = grid };
     }
 
     // ── Diagramas Mermaid (flujos), dibujados aquí ──────────────────────────────────────

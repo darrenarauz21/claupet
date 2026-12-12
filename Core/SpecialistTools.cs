@@ -165,11 +165,13 @@ static class SpecialistTools
     /// La nota que acompaña un pedido con @especialista (la persona no la ve). Si la sesión lo tiene como subagente propio
     /// (Claude Code, --agents), que le pase la tarea a ese subagente: el trabajo queda en esta misma sesión. Si no, que se
     /// la delegue con specialist_ask (otro agente, aparte). En los dos casos, con el contexto de la conversación y
-    /// contándole el resultado. Null si no menciona a nadie.
+    /// contándole el resultado. Null si no menciona a nadie. Con varios, que los lance a la vez (cada uno en su carril) y
+    /// junte lo que digan. team: no los mencionó en este pedido, son el equipo de la pestaña (va a todos, siempre).
     /// </summary>
-    public static string? Directive(IReadOnlyList<(Specialist Specialist, string Token)> mentions, IReadOnlyList<(string Name, Specialist Specialist)>? subagents = null)
+    public static string? Directive(IReadOnlyList<(Specialist Specialist, string Token)> mentions, IReadOnlyList<(string Name, Specialist Specialist)>? subagents = null, bool team = false)
     {
         if (mentions.Count == 0) return null;
+        var says = team ? "The user's team for this session includes" : "The user mentions";
         var inside = new List<string>();
         var away = new List<(Specialist Specialist, string Token)>();
         foreach (var m in mentions)
@@ -177,17 +179,22 @@ static class SpecialistTools
             else away.Add(m);
         var text = new StringBuilder();
         if (inside.Count > 0)
-            text.Append($"The user mentions the specialist{(inside.Count > 1 ? "s" : "")} {string.Join(", ", inside)}. Hand what they ask of " +
+            text.Append($"{says} the specialist{(inside.Count > 1 ? "s" : "")} {string.Join(", ", inside)}. Hand what they ask of " +
                 $"{(inside.Count > 1 ? "each one" : "it")} to that subagent of yours (the Agent tool, with that subagent_type), giving it all the " +
                 "context it needs from this conversation (it does not see it), and then tell the user the result.");
         if (away.Count > 0)
         {
             if (text.Length > 0) text.Append('\n');
             var who = string.Join(", ", away.Select(m => $"«{m.Specialist.Name}» (@{m.Token}, id {m.Specialist.Id})"));
-            text.Append($"The user mentions the specialist{(away.Count > 1 ? "s" : "")} {who}. Delegate what they ask of " +
+            text.Append($"{says} the specialist{(away.Count > 1 ? "s" : "")} {who}. Delegate what they ask of " +
                 $"{(away.Count > 1 ? "each one" : "it")} with the tool specialist_ask (claupet-canvas server), giving it all the context " +
                 "it needs from this conversation (it does not see it), and then tell the user the result.");
         }
+        if (team) text.Append("\nThis request goes to every member of the team, each with the part that fits its role.");
+        // Varios a la vez: en un solo mensaje, una llamada por especialista; si espera a cada uno, trabajan de a uno.
+        if (mentions.Count > 1)
+            text.Append("\nThey work at the same time: start all of them in parallel, in a single message with one tool call each, without " +
+                "waiting for one to finish before starting the next. When all of them are done, combine their results for the user.");
         return Note(text.ToString());
     }
 

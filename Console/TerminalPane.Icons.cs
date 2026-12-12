@@ -9,10 +9,10 @@ using Avalonia.Styling;
 
 /// <summary>
 /// La lista de «Solo íconos». Cada pestaña muestra su cara (las dos primeras letras de su título, con el sello chico de su
-/// agente), y cada proyecto empieza con una ficha de sus iniciales en un color fijo. El estado se ve de lejos: lo que le
-/// necesita a la persona va entero en ámbar, lo que trabaja lleva un anillo que gira, y la que terminó sin que la viera,
-/// un punto. La abierta se marca con un fondo suave (nunca con una franja de color), y al pasar el cursor sale una tarjeta
-/// con todo.
+/// agente si no es Claude Code), y cada proyecto empieza con una ficha de sus iniciales en un color fijo. El estado se ve
+/// de lejos: lo que le necesita a la persona va entero en ámbar, lo que trabaja lleva un trazo que recorre su borde, la que
+/// terminó sin que la viera, un punto, y la cerrada queda solo con su contorno. La abierta se marca con un fondo suave
+/// (nunca con una franja de color), y al pasar el cursor sale una tarjeta con todo.
 /// </summary>
 sealed partial class TerminalPane
 {
@@ -95,27 +95,16 @@ sealed partial class TerminalPane
         return Color.Parse(Specialist.Colors[hash % (uint)Specialist.Colors.Length]);
     }
 
-    /// <summary>Un proyecto en la lista de íconos: su ficha y, si no está plegado, sus pestañas con la línea de su color.</summary>
+    /// <summary>Un proyecto en la lista de íconos: su ficha y, si no está plegado, sus pestañas.</summary>
     Control IconGroup(string folder, IReadOnlyList<Tab> tabs)
     {
         var color = ProjectColor(folder);
         var folded = _projects.IsFolded(folder);
-        var group = new StackPanel { Spacing = 2, Margin = new Thickness(0, _list.Children.Count > 0 ? 10 : 0, 0, 0) };
+        // Los proyectos se separan por su ficha y un espacio, sin línea de color al costado.
+        var group = new StackPanel { Spacing = 2, Margin = new Thickness(0, _list.Children.Count > 0 ? 12 : 0, 0, 0) };
         group.Children.Add(ProjectChip(folder, tabs, folded, color));
         if (folded) return group;
-        var lane = new Grid();
-        lane.Children.Add(new Border
-        {
-            Width = 2,
-            CornerRadius = new CornerRadius(1),
-            Background = new SolidColorBrush(color, 0.55),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(9, 4, 0, 4),
-        });
-        var items = new StackPanel { Spacing = 2 };
-        foreach (var tab in tabs) items.Children.Add(TabIcon(tab));
-        lane.Children.Add(items);
-        group.Children.Add(lane);
+        foreach (var tab in tabs) group.Children.Add(TabIcon(tab));
         return group;
     }
 
@@ -178,11 +167,16 @@ sealed partial class TerminalPane
         else
         {
             var monogram = tab.Shell is null ? Monogram(FirstAsk(tab)) : null;
+            var closed = mood == TabMood.Closed;
+            var ink = current ? _ink.Text : closed ? _ink.Tertiary : _ink.Secondary;
             var face = monogram is { } letters
-                ? Ui.Text(letters, 13, current ? _ink.Text : _ink.Secondary, FontWeight.SemiBold)
-                : Ui.Text(KindMark(tab), tab.Shell is null ? 15 : 12.5, tab.Shell is null ? _ink.Accent : _ink.Secondary, FontWeight.Bold, Mono);
+                ? Ui.Text(letters, 13, ink, FontWeight.SemiBold)
+                : Ui.Text(KindMark(tab), tab.Shell is null ? 15 : 12.5, tab.Shell is null && !closed ? _ink.Accent : ink, FontWeight.Bold, Mono);
             face.HorizontalAlignment = HorizontalAlignment.Center;
-            badge = new Border { Background = current ? _ink.Raised : _ink.Pill, Child = face };
+            // Abierta, con relleno; cerrada, solo el contorno y las letras tenues (sin bajarle la opacidad a todo).
+            badge = closed && !current
+                ? new Border { Background = Brushes.Transparent, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1.5), Child = face }
+                : new Border { Background = current ? _ink.Raised : _ink.Pill, Child = face };
         }
         badge.Width = 32;
         badge.Height = 32;
@@ -190,24 +184,27 @@ sealed partial class TerminalPane
         if (current && mood != TabMood.Needs) badge.Background = _ink.Raised;
 
         var cell = new Panel { Width = 44, Height = 44 };
-        if (mood == TabMood.Working) cell.Children.Add(Ring());
+        if (mood == TabMood.Working) cell.Children.Add(Trace());
         badge.HorizontalAlignment = HorizontalAlignment.Center;
         badge.VerticalAlignment = VerticalAlignment.Center;
         cell.Children.Add(badge);
-        // El agente, en un sello chico abajo a la derecha (cuando la cara son las letras del título).
-        if (mood != TabMood.Needs && specialist is null && tab.Shell is null && Monogram(FirstAsk(tab)) is not null)
+        // El agente, en un sello chico abajo a la derecha, solo si no es Claude Code: el de siempre no se marca.
+        if (mood != TabMood.Needs && specialist is null && tab.Shell is null && tab.Agent.Options.Kind != AgentKinds.Claude
+            && Monogram(FirstAsk(tab)) is not null)
         {
-            var seal = Ui.Text(KindMark(tab), 9.5, _ink.Accent, FontWeight.Bold, Mono);
+            var seal = Ui.Text(KindMark(tab), 9, _ink.Secondary, FontWeight.Bold, Mono);
             seal.HorizontalAlignment = HorizontalAlignment.Center;
+            seal.VerticalAlignment = VerticalAlignment.Center;
             cell.Children.Add(new Border
             {
-                Width = 15,
+                MinWidth = 15,
                 Height = 15,
-                CornerRadius = new CornerRadius(99),
+                Padding = new Thickness(2, 0),
+                CornerRadius = new CornerRadius(5),
                 Background = _ink.Window,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 3, 3),
+                Margin = new Thickness(0, 0, 1, 1),
                 Child = seal,
             });
         }
@@ -216,7 +213,6 @@ sealed partial class TerminalPane
             case TabMood.Failed: cell.Children.Add(MoodDot(_ink.Danger, 4)); break;
             case TabMood.Unseen:
             case TabMood.Background: cell.Children.Add(MoodDot(_ink.Accent, 4)); break;
-            case TabMood.Closed: badge.Opacity = 0.42; break;
         }
 
         cell.HorizontalAlignment = HorizontalAlignment.Center;
@@ -247,42 +243,72 @@ sealed partial class TerminalPane
         Margin = new Thickness(0, inset, inset, 0),
     };
 
-    /// <summary>El anillo de «trabajando»: un aro tenue y un arco que gira (quieto si las animaciones están apagadas).</summary>
-    Control Ring()
+    /// <summary>Lado del trazo de «trabajando»: rodea el ícono de 32 a 3 px, con su misma forma.</summary>
+    const double TraceSide = 40, TraceStroke = 2.2, TraceRadius = 11;
+
+    /// <summary>Dónde arranca el tramo, en fracción del borde (desfase): sobre la esquina de arriba a la derecha.</summary>
+    const double TraceStart = 0.42;
+
+    /// <summary>
+    /// El largo del borde del trazo en grosores de línea (Avalonia mide los guiones así): los cuatro lados rectos más las
+    /// cuatro esquinas, que juntas son un círculo.
+    /// </summary>
+    internal static double TraceLength
     {
-        var ring = new Panel { Width = 42, Height = 42, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        ring.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Stroke = Ui.Translucent(_ink.Accent, 0.22), StrokeThickness = 2.2 });
-        var spin = new RotateTransform();
-        var arc = new Avalonia.Controls.Shapes.Path
+        get
         {
-            Data = Geometry.Parse("M21,1.1 A19.9,19.9 0 0 1 40.9,21"),
+            var side = TraceSide - TraceStroke;
+            var radius = TraceRadius;
+            return (4 * (side - 2 * radius) + 2 * Math.PI * radius) / TraceStroke;
+        }
+    }
+
+    /// <summary>
+    /// «Trabajando»: un tramo que recorre el borde redondeado del ícono sobre un contorno tenue, con la misma forma del
+    /// ícono para que no se salga de su celda (quieto si las animaciones están apagadas).
+    /// </summary>
+    Control Trace()
+    {
+        var trace = new Panel { Width = TraceSide, Height = TraceSide, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        trace.Children.Add(new Avalonia.Controls.Shapes.Rectangle
+        {
+            Stroke = Ui.Translucent(_ink.Accent, 0.22),
+            StrokeThickness = TraceStroke,
+            RadiusX = TraceRadius,
+            RadiusY = TraceRadius,
+        });
+        var length = TraceLength;
+        var run = new Avalonia.Controls.Shapes.Rectangle
+        {
             Stroke = _ink.Accent,
-            StrokeThickness = 2.4,
+            StrokeThickness = TraceStroke,
             StrokeLineCap = PenLineCap.Round,
-            Width = 42,
-            Height = 42,
-            RenderTransform = spin,
-            RenderTransformOrigin = RelativePoint.Center,
+            RadiusX = TraceRadius,
+            RadiusY = TraceRadius,
+            StrokeDashArray = [length * 0.22, length * 0.78],
+            // El borde empieza arriba a la izquierda y baja: así el tramo arranca en la esquina de arriba a la derecha, como
+            // el arco de antes, y quieto no parece una franja al costado.
+            StrokeDashOffset = length * TraceStart,
         };
-        ring.Children.Add(arc);
+        trace.Children.Add(run);
         if (Animate)
-            arc.AttachedToVisualTree += (_, _) =>
+            run.AttachedToVisualTree += (_, _) =>
             {
                 var stop = new CancellationTokenSource();
-                arc.DetachedFromVisualTree += (_, _) => stop.Cancel();
+                run.DetachedFromVisualTree += (_, _) => stop.Cancel();
                 _ = new Animation
                 {
-                    Duration = TimeSpan.FromMilliseconds(1100),
+                    Duration = TimeSpan.FromMilliseconds(1400),
                     IterationCount = IterationCount.Infinite,
                     Children =
                     {
-                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(RotateTransform.AngleProperty, 0d) } },
-                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(RotateTransform.AngleProperty, 360d) } },
+                        // Subir el desfase lo lleva hacia atrás en el borde: gira como el reloj.
+                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(Avalonia.Controls.Shapes.Shape.StrokeDashOffsetProperty, length * TraceStart) } },
+                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Avalonia.Controls.Shapes.Shape.StrokeDashOffsetProperty, length * (TraceStart + 1)) } },
                     },
-                    // Se anima el arco (un Visual): Avalonia aplica el ángulo a su RenderTransform.
-                }.RunAsync(arc, stop.Token);
+                }.RunAsync(run, stop.Token);
             };
-        return ring;
+        return trace;
     }
 
     /// <summary>Lo que dice la tarjeta del estado, y en qué color.</summary>

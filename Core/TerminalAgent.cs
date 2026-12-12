@@ -55,6 +55,11 @@ sealed class AgentBlock
         _growing.Append(piece);
     }
     public string? Tool { get; init; }
+    /// <summary>
+    /// El paso que delegó (Task o Agent) si lo hizo su subagente; null si es de la conversación principal. Lo de un
+    /// subagente se ve en su carril, debajo de ese paso, y no mezclado con lo que responde la sesión.
+    /// </summary>
+    public string? Parent { get; set; }
     public StepState State { get; set; }
     /// <summary>Todavía llega texto (respuesta) o sigue pensando.</summary>
     public bool Open { get; set; }
@@ -100,7 +105,8 @@ sealed partial class AgentTranscript
 
     readonly List<AgentBlock> _blocks = [];
     readonly Dictionary<string, int> _parts = [];
-    string? _message;
+    /// <summary>De quién es la línea que se lee: el paso del subagente que la escribió o null (la sesión).</summary>
+    string? _parent;
     /// <summary>El mensaje que se transmite ahora, por quién lo transmite (la sesión, "", o el paso de un subagente).</summary>
     readonly Dictionary<string, string> _streamingMessage = [];
     /// <summary>La entrada de cada paso que se está transmitiendo, por su parte del mensaje («quién|msg_…:2»).</summary>
@@ -159,18 +165,19 @@ sealed partial class AgentTranscript
     /// <summary>Lo pedido en una sesión anterior (al retomarla): se ve igual, sin que el agente se ponga a trabajar.</summary>
     public AgentBlock Past(string text)
     {
-        Close();
+        Close(all: true);
         return Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text });
     }
 
     /// <summary>Terminó de leerse una sesión anterior: lo que quedó abierto se cierra y el agente no está trabajando.</summary>
     public void EndReplay(string? sessionId)
     {
-        Close();
+        Close(all: true);
         Busy = false;
         SessionId = sessionId ?? SessionId;
-        // Lo leído es de antes: un límite de entonces no se sigue ahora.
+        // Lo leído es de antes: un límite de entonces no se sigue ahora, ni corren las tareas que lanzó.
         ForgetLimit();
+        ForgetTasks();
     }
 
     public AgentBlock Ask(string text)
@@ -194,7 +201,7 @@ sealed partial class AgentTranscript
     /// <summary>Un aviso de la app (la sesión terminó, no se encontró Claude Code…).</summary>
     public AgentBlock Notice(string text)
     {
-        Close();
+        Close(all: true);
         Busy = false;
         return Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text });
     }
@@ -215,6 +222,22 @@ sealed partial class AgentTranscript
 
     void Apply(JsonElement r, List<AgentBlock> changed)
     {
+        // Lo que escribe un subagente llega con el paso que lo delegó: va a su carril.
+        _parent = Json.Str(r, "parent_tool_use_id") is { Length: > 0 } parent ? parent : null;
+        // Un subagente en segundo plano que escribe sigue vivo (AgentTranscript.Tasks.cs).
+        if (_parent is not null) HeardFrom(_parent);
+        try { Route(r, changed); }
+        finally { _parent = null; }
+    }
+
+    /// <summary>Los bloques de un subagente: los del paso que lo delegó, en orden.</summary>
+    public IEnumerable<AgentBlock> Lane(string stepId) => _blocks.Where(b => b.Parent == stepId);
+
+    /// <summary>El paso con ese id (de la sesión o de un subagente); null si no está.</summary>
+    public AgentBlock? StepById(string? id) => Step(id);
+
+    void Route(JsonElement r, List<AgentBlock> changed)
+    {
         switch (Json.Str(r, "type"))
         {
             case "system":
@@ -227,7 +250,8 @@ sealed partial class AgentTranscript
             case "assistant" when r.TryGetProperty("message", out var m):
                 // El modelo que respondió de verdad (en modo plan, Claude Code puede usar otro que el de init). Los mensajes
                 // locales, como el de /exit, vienen con «<synthetic>»: no los respondió ningún modelo.
-                if (Json.Str(m, "model") is { } used && !used.StartsWith('<'))
+                if (_parent is not null) { } // el modelo, el uso y el límite son los de la sesión, no los de un subagente
+                else if (Json.Str(m, "model") is { } used && !used.StartsWith('<'))
                 {
                     Model = used;
                     // Un turno que Claude Code empezó solo (al terminar una tarea en segundo plano, por ejemplo) no pasa por
@@ -239,9 +263,11 @@ sealed partial class AgentTranscript
                 if (Json.Str(r, "error") == "rate_limit") _limitRejected = true;
                 Assistant(m, changed);
                 break;
-            // Los «isReplay» son ecos de lo que hizo el anfitrión (cambiar el modelo): no son pedidos de la persona.
-            case "user" when r.TryGetProperty("message", out var m) && !(r.TryGetProperty("isReplay", out var replay) && replay.ValueKind == JsonValueKind.True):
-                Results(r, m, changed);
+            case "user" when r.TryGetProperty("message", out var m):
+                // El aviso de que terminó una tarea en segundo plano llega como un mensaje (AgentTranscript.Tasks.cs).
+                TaskNotices(m);
+                // Los «isReplay» son ecos de lo que hizo el anfitrión (cambiar el modelo): no son pedidos de la persona.
+                if (!(r.TryGetProperty("isReplay", out var replay) && replay.ValueKind == JsonValueKind.True)) Results(r, m, changed);
                 break;
             case "control_response" when r.TryGetProperty("response", out var response):
                 Response(response, changed);
@@ -283,9 +309,29 @@ sealed partial class AgentTranscript
                 break;
             case "status":
                 PermissionMode = Json.Str(r, "permissionMode") ?? PermissionMode;
+                // Mientras resume la conversación avisa «compacting» (y lo repite); si falla, el aviso que lo cierra lo dice.
+                if (Json.Str(r, "status") == "compacting") CompactStarted(changed);
+                else if (Compacting && Json.Str(r, "compact_result") == "failed")
+                {
+                    CompactEnded(0, 0, failed: true, changed);
+                    if (Json.Str(r, "compact_error") is { Length: > 0 } why) _compact!.Output = why;
+                }
+                break;
+            case "compact_boundary":
+                r.TryGetProperty("compact_metadata", out var compacted);
+                CompactEnded((long)Json.Num(compacted, "pre_tokens"), (long)Json.Num(compacted, "post_tokens"), failed: false, changed);
                 break;
             case "background_tasks_changed" when r.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array:
                 BackgroundTasks = tasks.GetArrayLength();
+                TaskEvent("background_tasks_changed", r, changed);
+                break;
+            case "task_started" or "task_progress" or "task_notification":
+                TaskEvent(Json.Str(r, "subtype")!, r, changed);
+                // La cuenta para la pausa automática (AgentTranscript.Liveness.cs).
+                LivenessEvent(r);
+                break;
+            case "task_updated":
+                LivenessEvent(r);
                 break;
             case "permission_denied" when Step(Json.Str(r, "tool_use_id")) is { } step:
                 step.State = StepState.Denied;
@@ -306,12 +352,11 @@ sealed partial class AgentTranscript
             case "message_start" when e.TryGetProperty("message", out var m):
                 // Empieza otra respuesta: lo que la anterior dejó a medias ya no va a llegar.
                 Cut(by, changed);
-                _message = Json.Str(m, "id");
-                _streamingMessage[by] = _message ?? "";
-                Usage(m);
+                _streamingMessage[by] = Json.Str(m, "id") ?? "";
+                if (_parent is null) Usage(m, changed);
                 break;
             case "content_block_start" when e.TryGetProperty("content_block", out var block):
-                var key = $"{_message}:{(int)Json.Num(e, "index")}";
+                var key = $"{_streamingMessage.GetValueOrDefault(by)}:{(int)Json.Num(e, "index")}";
                 switch (Json.Str(block, "type"))
                 {
                     case "thinking":
@@ -336,7 +381,7 @@ sealed partial class AgentTranscript
                 switch (Json.Str(delta, "type"))
                 {
                     case "text_delta" when Json.Str(delta, "text") is { } piece:
-                        if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Open) is { } say)
+                        if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Say && b.Open && b.Parent == _parent) is { } say)
                         {
                             say.Append(piece);
                             Touch(say, changed);
@@ -392,7 +437,7 @@ sealed partial class AgentTranscript
     /// </summary>
     void Assistant(JsonElement m, List<AgentBlock> changed)
     {
-        Usage(m);
+        if (_parent is null) Usage(m, changed);
         var message = Json.Str(m, "id") ?? "";
         if (!m.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return;
         foreach (var part in content.EnumerateArray())
@@ -414,7 +459,7 @@ sealed partial class AgentTranscript
                     Touch(say, changed);
                     break;
                 case "thinking":
-                    var think = _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Think && (b.Id == key || b.Open))
+                    var think = _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Think && (b.Id == key || (b.Open && b.Parent == _parent)))
                         ?? Add(new AgentBlock { Kind = AgentBlockKind.Think, Id = key }, changed);
                     think.Open = false;
                     Touch(think, changed);
@@ -424,6 +469,7 @@ sealed partial class AgentTranscript
                     _unconfirmed.Remove(id);
                     var name = Json.Str(part, "name");
                     part.TryGetProperty("input", out var input);
+                    if (RunsInBackground(name, input)) BackgroundStep(id);
                     if (name == "TodoWrite") Todos(input, changed);
                     else
                     {
@@ -442,8 +488,11 @@ sealed partial class AgentTranscript
         if (!m.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return;
         foreach (var part in content.EnumerateArray())
         {
-            if (Json.Str(part, "type") != "tool_result" || Step(Json.Str(part, "tool_use_id")) is not { } step) continue;
+            if (Json.Str(part, "type") != "tool_result") continue;
             var failed = part.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
+            // El paso que lanzó una tarea en segundo plano: si quedó corriendo (AgentTranscript.Tasks.cs).
+            StepResult(Json.Str(part, "tool_use_id"), failed, r);
+            if (Step(Json.Str(part, "tool_use_id")) is not { } step) continue;
             if (step.State != StepState.Denied) step.State = failed ? StepState.Failed : StepState.Done;
             step.Output = FirstLines(ResultText(part));
             if (r.TryGetProperty("tool_use_result", out var detail) && detail.ValueKind == JsonValueKind.Object) Changes(step, detail);
@@ -548,12 +597,12 @@ sealed partial class AgentTranscript
 
     void Result(JsonElement r, List<AgentBlock> changed)
     {
-        Close(changed);
+        Close(changed, all: true);
         Cut(null, changed);
+        EndCompact(changed);
         Busy = false;
-        if (r.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object)
-            foreach (var model in usage.EnumerateObject())
-                ContextWindow = Math.Max(ContextWindow, (long)Json.Num(model.Value, "contextWindow"));
+        if (r.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object && WindowOf(usage) is var window and > 0)
+            ContextWindow = window;
         var failed = r.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
         NoteLimit(Json.Str(r, "result"), failed);
         Add(new AgentBlock
@@ -574,7 +623,7 @@ sealed partial class AgentTranscript
             ? todos.EnumerateArray().Select(t => new TodoItem(Json.Str(t, "content") ?? "", Json.Str(t, "status") ?? "pending")).ToList()
             : [];
         var lastAsk = _blocks.FindLastIndex(b => b.Kind == AgentBlockKind.Ask);
-        var block = _blocks.Skip(lastAsk + 1).LastOrDefault(b => b.Kind == AgentBlockKind.Todo)
+        var block = _blocks.Skip(lastAsk + 1).LastOrDefault(b => b.Kind == AgentBlockKind.Todo && b.Parent == _parent)
             ?? Add(new AgentBlock { Kind = AgentBlockKind.Todo }, changed);
         block.Todos = items;
         Touch(block, changed);
@@ -598,11 +647,32 @@ sealed partial class AgentTranscript
         step.Diff = lines.Take(DiffLines).ToList();
     }
 
-    void Usage(JsonElement message)
+    void Usage(JsonElement message, List<AgentBlock> changed)
     {
         if (!message.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object) return;
         var used = (long)(Json.Num(u, "input_tokens") + Json.Num(u, "cache_creation_input_tokens") + Json.Num(u, "cache_read_input_tokens"));
-        if (used > 0) ContextUsed = used;
+        if (used <= 0) return;
+        // Claude Code avisa cuando compacta: una caída sin aviso (un /clear) no es un compactado. Solo completa uno que no
+        // dijo cuánto quedó.
+        if (_compactAwaitsAfter) ContextFrom(used, changed);
+        else ContextUsed = used;
+    }
+
+    /// <summary>
+    /// Cuánto cabe en el contexto del modelo que responde ahora. Antes se tomaba el mayor de todos los usados en la sesión:
+    /// al pasar de un modelo de 1 M a uno de 200 k, el porcentaje quedaba cinco veces más bajo que el real.
+    /// </summary>
+    long WindowOf(JsonElement modelUsage)
+    {
+        long any = 0;
+        foreach (var model in modelUsage.EnumerateObject())
+        {
+            var window = (long)Json.Num(model.Value, "contextWindow");
+            if (window <= 0) continue;
+            if (Model is { Length: > 0 } current && model.Name.StartsWith(current, StringComparison.OrdinalIgnoreCase)) return window;
+            any = Math.Max(any, window);
+        }
+        return any;
     }
 
     static string ResultText(JsonElement part)
@@ -623,7 +693,7 @@ sealed partial class AgentTranscript
 
     static JsonNode? Node(JsonElement e) => e.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : JsonNode.Parse(e.GetRawText());
 
-    AgentBlock? OpenThink() => _blocks.LastOrDefault() is { Kind: AgentBlockKind.Think, Open: true } think ? think : null;
+    AgentBlock? OpenThink() => _blocks.LastOrDefault(b => b.Parent == _parent) is { Kind: AgentBlockKind.Think, Open: true } think ? think : null;
 
     AgentBlock? Step(string? id) =>
         id is null ? null : _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Step && b.Id == id);
@@ -631,10 +701,13 @@ sealed partial class AgentTranscript
     AgentBlock StepFor(string id, string? tool, List<AgentBlock> changed) =>
         Step(id) ?? Add(new AgentBlock { Kind = AgentBlockKind.Step, Id = id, Tool = tool, State = StepState.Running }, changed);
 
-    /// <summary>Lo que se estaba escribiendo o pensando ya terminó.</summary>
-    void Close(List<AgentBlock>? changed = null)
+    /// <summary>
+    /// Lo que se estaba escribiendo o pensando ya terminó: lo de quien escribe ahora (la sesión o un subagente, que
+    /// trabajan a la vez) o, con all, lo de todos.
+    /// </summary>
+    void Close(List<AgentBlock>? changed = null, bool all = false)
     {
-        foreach (var block in _blocks.Where(b => b.Open))
+        foreach (var block in _blocks.Where(b => b.Open && (all || b.Parent == _parent)))
         {
             block.Open = false;
             if (changed is not null) Touch(block, changed);
@@ -643,6 +716,7 @@ sealed partial class AgentTranscript
 
     AgentBlock Add(AgentBlock block, List<AgentBlock>? changed = null)
     {
+        block.Parent ??= _parent;
         _blocks.Add(block);
         if (changed is not null) Touch(block, changed);
         return block;
@@ -657,6 +731,10 @@ sealed partial class AgentTranscript
 /// <summary>Cómo se nombra cada paso en su bloque: el verbo («leyó», «buscó») y sobre qué trabajó.</summary>
 static class AgentSteps
 {
+    /// <summary>El verbo de un paso según cómo va: el compactado dice que está compactando mientras gira.</summary>
+    public static string Verb(AgentBlock step) =>
+        step is { Tool: AgentTranscript.CompactTool, State: StepState.Running } ? L.T("compactando la conversación") : Verb(step.Tool);
+
     public static string Verb(string? tool) => tool switch
     {
         "Read" or "NotebookRead" => L.T("leyó"),
@@ -669,6 +747,7 @@ static class AgentSteps
         "WebFetch" => L.T("abrió"),
         "Task" or "Agent" => L.T("delegó"),
         "AskUserQuestion" => L.T("preguntó"),
+        AgentTranscript.CompactTool => L.T("compactó la conversación"),
         null => L.T("usó una herramienta"),
         _ => tool,
     };
@@ -1043,6 +1122,8 @@ sealed class TerminalAgent : IDisposable
     /// <summary>Abre el agente. Si no está o no abre, queda un aviso en la sesión.</summary>
     public void Start()
     {
+        // Lo que el proceso anterior dejó corriendo aparte murió con él: las tareas se cuentan de cero.
+        Transcript.NewProcess();
         if (_driver.Start(_options) is not { } start)
         {
             Ended = true;

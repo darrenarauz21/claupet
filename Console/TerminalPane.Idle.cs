@@ -22,6 +22,21 @@ sealed partial class TerminalPane
     /// <summary>Cada cuánto se mira si hay que pausar alguna pestaña o pedirle que siga.</summary>
     static readonly TimeSpan IdleCheckEvery = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Los puertos de las páginas locales abiertas en el Navegador (ConsoleWindow lo conecta con BrowserPanel.LocalPorts; la
+    /// Terminal no depende de su vista). Sin Navegador, ninguno.
+    /// </summary>
+    internal Func<IReadOnlyCollection<int>>? OpenLocalPorts { get; set; }
+
+    /// <summary>
+    /// De los procesos de esas sesiones, los que sirven alguna página de esos puertos (LocalServers.Serving, que lee el
+    /// sistema; las pruebas ponen otro).
+    /// </summary>
+    internal Func<IReadOnlyList<int>, IReadOnlyCollection<int>, IReadOnlySet<int>> Serving { get; set; } = LocalServers.Serving;
+
+    /// <summary>Hay una consulta de quién escucha en curso: no se empieza otra hasta que termine.</summary>
+    bool _checkingPorts;
+
     DispatcherTimer? _idleTimer;
     /// <summary>La ventana en que está la Terminal: si se minimiza u oculta, la pestaña elegida tampoco se ve.</summary>
     Window? _idleWindow;
@@ -89,19 +104,54 @@ sealed partial class TerminalPane
 
     /// <summary>
     /// Una vuelta: la pestaña que se ve sigue «mirada»; a la que le toca seguir después del límite se le pide; y la que lleva
-    /// quieta el tiempo elegido se pausa.
+    /// quieta el tiempo elegido se pausa, salvo que sirva una página abierta en el Navegador (PauseUnlessServing).
     /// </summary>
     internal void CheckIdle()
     {
         var now = Clock();
         if (_current is { Shell: null } shown && Shows(shown)) shown.QuietSince = now;
+        var due = new List<Tab>();
         foreach (var tab in _tabs.Where(t => t.Shell is null).ToList())
         {
             // Mientras espera el reinicio del límite también se puede pausar: a la hora de seguir, se retoma primero.
             if (tab.ContinueAt is { } at && now >= at) ContinueAfterLimit(tab);
-            else if (_look.HibernateIdle && SessionHibernation.Due(IdleOf(tab), now, TimeSpan.FromMinutes(SessionHibernation.Clamp(_look.HibernateMinutes))))
-                Hibernate(tab);
+            else if (DueNow(tab, now)) due.Add(tab);
         }
+        if (due.Count > 0) PauseUnlessServing(due);
+    }
+
+    /// <summary>La opción está encendida y la pestaña ya se puede pausar (SessionHibernation.Due).</summary>
+    bool DueNow(Tab tab, DateTimeOffset now) =>
+        _look.HibernateIdle && SessionHibernation.Due(IdleOf(tab), now, TimeSpan.FromMinutes(SessionHibernation.Clamp(_look.HibernateMinutes)));
+
+    /// <summary>
+    /// Pausa las que tocan, salvo las que sirven una página local abierta en el Navegador: al cerrar su proceso se cerraría
+    /// el servidor que dejaron corriendo. Quién escucha en esos puertos solo se lee si hay alguna página local abierta, y
+    /// fuera del hilo de la vista (en macOS son dos comandos); al terminar se vuelve a mirar cada pestaña, que pudo cambiar.
+    /// </summary>
+    void PauseUnlessServing(List<Tab> due)
+    {
+        var ports = OpenLocalPorts?.Invoke() ?? [];
+        if (ports.Count == 0)
+        {
+            foreach (var tab in due) Hibernate(tab);
+            return;
+        }
+        // Solo se pausa una sesión con su proceso abierto (Due pide que corra).
+        var sessions = due.Where(t => t.Agent.ProcessId is not null).Select(t => (Tab: t, Pid: t.Agent.ProcessId!.Value)).ToList();
+        if (sessions.Count == 0 || _checkingPorts) return;
+        _checkingPorts = true;
+        var roots = sessions.Select(s => s.Pid).ToList();
+        var serving = Serving;
+        _ = Task.Run(() => serving(roots, ports)).ContinueWith(check => Dispatcher.UIThread.Post(() =>
+        {
+            _checkingPorts = false;
+            // Si no se pudo saber, esta vez no se pausa ninguna: se vuelve a mirar en la próxima vuelta.
+            if (!check.IsCompletedSuccessfully) return;
+            var now = Clock();
+            foreach (var (tab, pid) in sessions)
+                if (!check.Result.Contains(pid) && _tabs.Contains(tab) && tab.Agent.ProcessId == pid && DueNow(tab, now)) Hibernate(tab);
+        }), TaskScheduler.Default);
     }
 
     /// <summary>Lo que se mira de una pestaña para pausarla sola.</summary>
@@ -121,6 +171,7 @@ sealed partial class TerminalPane
             QuietSince: tab.QuietSince)
         {
             Scheduled = SessionHibernation.Scheduled(t.Blocks),
+            TrackedTasks = t.TrackedTasks(Clock()),
         };
     }
 

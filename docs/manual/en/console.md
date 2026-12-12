@@ -25,14 +25,13 @@ picked.
 
 ## The rail
 
-On the left, a rail with eight buttons:
+On the left, a rail with seven buttons:
 
 | Button | What for |
 |---|---|
 | 💬 **Chat** | Talk to Claupet and keep your conversations. |
 | ⌨️ **Terminal** | Agent sessions and shells in blocks. It has its own page: [Claupet Terminal](terminal.md). |
 | 📝 **Editor** | Open and write documents and code. |
-| **Browser** | See the page you're building, inside Claupet and next to the Terminal. |
 | 🎨 **Canvas** | Live documents you and any AI edit together. |
 | 📊 **Projects** | Your projects' plans: board, timeline, diagram and metrics. |
 | 🧑‍🔬 **Specialists** | Agents with their role, instructions and tools (experimental). |
@@ -107,21 +106,59 @@ It saves in UTF-8 and, if you close a file with changes, asks first. Tabs get a 
 To see the page you're building without leaving Claupet. It uses the system's web engine: WebView2 on Windows, WebKit
 on macOS and WPE WebKit or WebKitGTK 4.1 on Linux.
 
-- **How it opens.** With the rail button, full width. When you click a local address in the Terminal (localhost,
-  127.0.0.1, [::1] or 0.0.0.0, also written without http:// like "localhost:5173"), it opens next to the Terminal; other
-  addresses still open in your browser.
+- **How it opens.** It's a panel for any section, hidden until you open it: with the globe in the top bar or with
+  **Ctrl+Shift+B** (the same close it, in any of its positions). When you click a local address in the Terminal
+  (localhost, 127.0.0.1, [::1] or 0.0.0.0, also written without http:// like "localhost:5173"), it opens in a tab of the
+  panel; other addresses still open in your browser.
+- **Where it goes.** The three icons next to the tabs choose its position, and the last one is remembered:
+  - **On the side** (the default): right next to the section. In the Terminal it goes between the session and its right
+    panel (Branches, Changes, Processes, History), which moves after the Browser. Drag its left edge to change the width.
+  - **Below**: under the section, across its full width. Drag its top edge to change the height.
+  - **In a separate window**: the Browser moves to its own window, with its tabs, which you can move and resize freely
+    (for example, to another monitor). **Back to the panel** returns it to its last position in the Console. Closing that
+    window hides the Browser, like closing the panel: the tabs stay. It closes with the Console and next time it opens
+    where you left it (if that monitor is gone, on one you can see).
+
+  When you change its position, the pages stay as they were. The width, the height and the window's place are remembered.
+- **Tabs.** **+** or **Ctrl+T** opens another, **Ctrl+W** or the middle mouse button closes it and **Ctrl+Tab** moves
+  to the next. A link goes to the tab already showing that server; otherwise to the current one if it's empty, or to a
+  new one. Links on a page that open a new window also go to another tab.
 - **The bar.** Back, forward, reload (stop while loading) and the address with the page title. What you type without
   http:// gets http:// if it's local and https:// if it's a domain; anything that doesn't look like an address isn't sent
-  to a search engine: you get a notice. On the right: developer tools (on Windows; on macOS and Linux, right-click ›
-  Inspect Element), open in the system browser, and show it next to the Terminal or full size. Next to the Terminal, drag
-  its edge to change the width; the **×** closes it.
-- **A hidden page keeps running.** When you close it next to the Terminal or switch sections, the page isn't closed:
-  its audio, videos and timers keep going until you close Claupet Console.
+  to a search engine: you get a notice. On the right: the screen size, the console errors (if there are any), developer
+  tools (on Windows; on macOS and Linux, right-click › Inspect Element) and open in the system browser. Next to the tabs,
+  after where it goes: enlarge it (and back) and the **×**, which closes the panel.
+- **Screen size.** The phone button, in each tab's bar, chooses how the page is shown: **Fit to panel** (the default),
+  **Mobile** (390 × 844), **Tablet** (820 × 1180), **Desktop** (1440 × 900) or **Other…** (the width and height you
+  type, like "1280 × 800"). With one chosen, the page sees that width, centered on a neutral background; the bar shows it
+  ("390 × 844") with a button to rotate it. Only the width the page sees changes: it doesn't pretend to be a phone (the
+  user agent stays the same). Each tab has its own, and it fits on the side, below and in the separate window, also when
+  you change its place or size.
+  - If it doesn't fit in the panel, it's shrunk and the bar says to what percentage; the page still sees the same width.
+  - On Windows it shrinks down to 25 %. Any smaller doesn't fit: the area scrolls, with its scroll bars.
+  - On macOS and Linux it shrinks as much as needed. If the engine doesn't allow shrinking it, it's shown at full size
+    cropped to what fits, and the bar tells you what width the page really sees.
+- **Errors from the page console.** Each tab reads its page's `console.error` and `console.warn`, uncaught exceptions,
+  unhandled promise rejections and failed requests (4xx, 5xx or network). If there are any, the bar shows how many errors
+  (in red) and warnings (more subtle). Clicking it opens a drawer at the bottom with the list: kind, message, file and
+  line, and time. At the top, the **Errors**, **Warnings** and **All** filters, and its buttons: keep on reload (the pin),
+  copy everything as text, clear, **Pass to the session** and close.
+  - **Pass to the session** puts a summary in the box of the Terminal's selected session, without sending it, so you can
+    review it: the first 20 of what's shown, each one trimmed, with addresses without what comes after "?".
+  - They're cleared when you go to another page. Reloading the same page clears them too, unless they're kept.
+  - It keeps the last 200 per tab, each trimmed to 2000 characters, and holds back a page that sends too many at once (it
+    says how many it discarded). What the page says is only shown as text.
+  - On Windows it's read through WebView2's developer tools, from the start of the page. On macOS and Linux, with a
+    script added to the page when it starts loading; if the engine doesn't allow it (WPE), only once it finishes
+    loading, and the drawer says so: what the page said before isn't seen.
+- **Hidden pages keep running.** When you close the panel or switch tabs, the page isn't closed: its audio, videos and
+  timers keep going until you close its tab or Claupet Console.
 - **Each project remembers its last page** (only pages on this computer, without what comes after "?" or "#"): with no
   page open, the Browser offers it.
-- **If it doesn't load**, it says why (for example, that nothing is responding on that port) and offers **Retry**.
-- **It has its own profile**, in Claupet's data folder (`Navegador`), apart from Canvas's. New windows open in the same
-  Browser. A web page can't open files on your computer: a file opens if you type it in the bar. Links to other apps
+- **If it doesn't load**, it says why (for example, that nothing is responding on that port) and offers **Retry**. The
+  notice names only the server ("127.0.0.1:5173"), without the path or what comes after "?", where there may be a token;
+  the bar still shows the full address.
+- **It has its own profile**, in Claupet's data folder (`Navegador`), apart from Canvas's. A web page can't open files on your computer: a file opens if you type it in the bar. Links to other apps
   (mailto:, app protocols) don't open.
 - **Permissions and downloads.** On Windows it denies permissions (camera, microphone, location, notifications) and
   doesn't download files: it tells you and, if it's a web address, offers to get the file with your browser. On macOS and

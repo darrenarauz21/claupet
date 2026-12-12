@@ -30,10 +30,10 @@ sealed partial class BrowserPane
     /// <summary>macOS y WebKitGTK: algo flota sobre la página y está oculta.</summary>
     bool _covered;
     /// <summary>
-    /// La región que está puesta (Windows): sus huecos (relativos a la página), la escala y el tamaño de la ventana nativa
-    /// con que se hizo. Si cambia cualquiera (otro monitor, otra escala de Windows), se vuelve a recortar.
+    /// La región que está puesta (Windows): sus huecos y lo que se ve (relativos a la página), la escala y el tamaño de la
+    /// ventana nativa con que se hizo. Si cambia cualquiera (otro monitor, otra escala de Windows), se vuelve a recortar.
     /// </summary>
-    (List<Rect> Holes, double Scale, PixelSize Size)? _cut;
+    (List<Rect> Holes, Rect? Visible, double Scale, PixelSize Size)? _cut;
     bool _fitQueued;
     /// <summary>
     /// El archivo que pidió la persona (en la barra, en la página recordada, en Reintentar): el único file:// que se abre sin
@@ -249,7 +249,9 @@ sealed partial class BrowserPane
         web.AdapterDestroyed += OnAdapterDestroyed;
         web.PropertyChanged += OnWebProperty;
         _web = web;
-        _content.Children.Insert(0, web);
+        // En su marco (BrowserPane.Viewport.cs): ocupa el panel o, con un tamaño de pantalla, mide eso y va centrada.
+        _scaler.Child = web;
+        ApplyViewport();
         ApplyVisibility();
         if (!OperatingSystem.IsWindows())
         {
@@ -258,6 +260,19 @@ sealed partial class BrowserPane
             _poll.Start();
         }
         return web;
+    }
+
+    /// <summary>
+    /// Antes de llevar la pestaña a otra ventana: su vista web no se destruye al salir de la de antes, espera a la nueva y
+    /// sigue con su página (BeginReparentingAsync; al soltar lo que devuelve, queda en su lugar nuevo o, si no llegó a
+    /// ninguno, se destruye). null si no tiene vista o ya está esperando. Con WPE (Linux), que no lo permite, la vista se
+    /// vuelve a crear y abre la última dirección que cargó.
+    /// </summary>
+    public IAsyncDisposable? HoldPage()
+    {
+        if (_web is not { } web) return null;
+        try { return web.BeginReparentingAsync(); }
+        catch (InvalidOperationException) { return null; } // ya estaba cambiando de lugar
     }
 
     /// <summary>Suelta la vista (sin motor, o el proceso de la página murió): la próxima página crea otra.</summary>
@@ -274,8 +289,10 @@ sealed partial class BrowserPane
         web.AdapterCreated -= OnAdapterCreated;
         web.AdapterDestroyed -= OnAdapterDestroyed;
         web.PropertyChanged -= OnWebProperty;
+        _capture.Detach();
+        DetachZoom();
         if (OperatingSystem.IsWindows()) _webView2?.Detach();
-        _content.Children.Remove(web);
+        _scaler.Child = null;
         _web = null;
         _webView2 = null;
         _window = IntPtr.Zero;
@@ -332,7 +349,12 @@ sealed partial class BrowserPane
             _askedFile = null;
         }
         _stopped = false;
-        if (e.Request is { Scheme: "http" or "https" or "file" } asked) _requested = asked;
+        if (e.Request is { Scheme: "http" or "https" or "file" } asked)
+        {
+            // Otra página: su consola empieza de cero (recargar la misma, solo si no se pidió conservarla).
+            _capture.Navigating(_page, asked);
+            _requested = asked;
+        }
         SetLoading(true);
     }
 
@@ -378,6 +400,10 @@ sealed partial class BrowserPane
         Remember(at);
         ReadPage();
         UpdateBar();
+        // Fuera de Windows, el script de la consola (si no se pudo poner desde el principio, desde ahora) y, con un tamaño
+        // de pantalla, se mide lo que ve la página.
+        _capture.Loaded();
+        MeasureSoon();
     }
 
     /// <summary>Fuera de Windows no se sabe por qué falló: si era local y nada escucha, eso; si no, que no cargó.</summary>
@@ -393,14 +419,16 @@ sealed partial class BrowserPane
     }
 
     /// <summary>
-    /// Una ventana nueva (un enlace con target=_blank, window.open): se abre aquí mismo. Un archivo, con la misma regla que
-    /// al navegar (MayOpenFile); lo demás no se abre.
+    /// Una ventana nueva (un enlace con target=_blank, window.open): una dirección web va a otra pestaña (NewWindow) o, sin
+    /// panel, aquí mismo. Un archivo, aquí mismo y con la misma regla que al navegar (MayOpenFile); lo demás no se abre.
     /// </summary>
     void OnNewWindow(object? sender, WebViewNewWindowRequestedEventArgs e)
     {
         e.Handled = true;
         if (e.Request is not { } url) return;
-        if (url.Scheme is "http" or "https" || (url.IsFile && MayOpenFile(url)))
+        if (url.Scheme is "http" or "https" && NewWindow is { } open)
+            Dispatcher.UIThread.Post(() => open(url));
+        else if (url.Scheme is "http" or "https" || (url.IsFile && MayOpenFile(url)))
             Dispatcher.UIThread.Post(() => _web?.Navigate(url));
     }
 
@@ -415,17 +443,27 @@ sealed partial class BrowserPane
         });
     }
 
+    /// <summary>
+    /// La vista tiene motor: lo de WebView2 (Windows), el zoom para los tamaños de pantalla y la lectura de su consola, que
+    /// empieza antes de la primera página.
+    /// </summary>
     void OnAdapterCreated(object? sender, WebViewAdapterEventArgs e)
     {
         _offscreen = _web?.AdapterInfo?.Type is WebViewAdapterType.WpeWebKit or WebViewAdapterType.Headless;
-        if (OperatingSystem.IsWindows()) AttachWebView2(e.TryGetPlatformHandle());
+        var handle = e.TryGetPlatformHandle();
+        if (OperatingSystem.IsWindows()) AttachWebView2(handle);
+        AttachZoom(handle);
+        if (_web is { } web) _capture.Attach(web, handle, _webView2);
         QueueFit();
         UpdateBar();
+        if (_drawerOpen) RenderDrawer();
     }
 
-    /// <summary>La vista se destruye: se sueltan los manejadores de WebView2 (antes de que cierre) y su ventana.</summary>
+    /// <summary>La vista se destruye: se sueltan los manejadores de WebView2 (antes de que cierre), su consola y su ventana.</summary>
     void OnAdapterDestroyed(object? sender, WebViewAdapterEventArgs e)
     {
+        _capture.Detach();
+        DetachZoom();
         if (OperatingSystem.IsWindows()) _webView2?.Detach();
         _webView2 = null;
         _window = IntPtr.Zero;
@@ -537,16 +575,19 @@ sealed partial class BrowserPane
 
     void Fit()
     {
-        if (_web is null || TopLevel.GetTopLevel(this) is not { } top) return;
-        var holes = _view == View.Page && IsEffectivelyVisible ? Covers(top) : [];
+        if (_web is not { } web || TopLevel.GetTopLevel(this) is not { } top) return;
+        var shown = _view == View.Page && IsEffectivelyVisible;
+        var (holes, visible) = shown ? Covers(top, web) : (new List<Rect>(), (Rect?)null);
         if (OperatingSystem.IsWindows())
         {
             if (_window == IntPtr.Zero) return;
             var scale = top.RenderScaling;
             var size = NativeRegion.SizeOf(_window);
-            if (_cut is { } last && last.Scale == scale && last.Size == size && last.Holes.SequenceEqual(holes)) return;
-            _cut = (holes, scale, size);
-            NativeRegion.Cut(_window, holes, scale);
+            // Con un tamaño de pantalla, el zoom sale de lo que mide de verdad la ventana de la página.
+            if (shown) RefineZoom(size, scale);
+            if (_cut is { } last && last.Scale == scale && last.Size == size && last.Visible == visible && last.Holes.SequenceEqual(holes)) return;
+            _cut = (holes, visible, scale, size);
+            NativeRegion.Cut(_window, visible, holes, scale);
             return;
         }
         if (_offscreen) return;
@@ -557,16 +598,30 @@ sealed partial class BrowserPane
     }
 
     /// <summary>
-    /// Lo que flota sobre la página, relativo a ella: lo de la capa de arriba de la ventana (las listas, los menús) y lo que
-    /// se suma a la ventana encima de todo (una pregunta, la búsqueda, los avisos de Canvas). Se mide donde queda después del
-    /// acomodo (sin su animación de entrada), con un margen de 2. Lo vacío no cuenta: la búsqueda cerrada está oculta y los
-    /// avisos de Canvas sin avisos no tienen alto (ni hijos).
+    /// Lo que flota sobre la página, relativo a la vista (que con un tamaño de pantalla es más chica que el área y va
+    /// centrada): lo de la capa de arriba de la ventana (las listas, los menús) y lo que se suma a la ventana encima de todo
+    /// (una pregunta, la búsqueda, los avisos de Canvas). Se mide donde queda después del acomodo (sin su animación de
+    /// entrada), con un margen de 2. Lo vacío no cuenta: la búsqueda cerrada está oculta y los avisos de Canvas sin avisos
+    /// no tienen alto (ni hijos). Visible: la parte de la vista que se ve dentro del área cuando no cabe y se desplaza
+    /// (null: se ve entera).
     /// </summary>
-    List<Rect> Covers(TopLevel top)
+    (List<Rect> Holes, Rect? Visible) Covers(TopLevel top, Control web)
     {
         var found = new List<Rect>();
-        if (_content.TransformToVisual(top) is not { } toTop) return found;
-        var area = new Rect(_content.Bounds.Size).TransformToAABB(toTop);
+        if (web.TransformToVisual(top) is not { } toTop) return (found, null);
+        var area = new Rect(web.Bounds.Size).TransformToAABB(toTop);
+        Rect? visible = null;
+        if (_stage.TransformToVisual(top) is { } stageToTop)
+        {
+            var seen = new Rect(_stage.Bounds.Size).TransformToAABB(stageToTop);
+            if (!seen.Contains(area.Deflate(0.5)))
+            {
+                var inside = seen.Intersect(area);
+                visible = inside.Width > 0 && inside.Height > 0
+                    ? new Rect(inside.X - area.X, inside.Y - area.Y, inside.Width, inside.Height)
+                    : new Rect(0, 0, 0, 0);
+            }
+        }
         void Add(Control cover)
         {
             if (!cover.IsEffectivelyVisible || cover.Bounds.Width <= 0 || cover.Bounds.Height <= 0) return;
@@ -583,22 +638,31 @@ sealed partial class BrowserPane
         if (Ui.Host(this) is { } host)
             foreach (var child in host.Children)
                 if (!child.IsVisualAncestorOf(this)) Add(child);
-        return found;
+        // Windows, con la vista que no cabe ni achicada: las barras del área van encima de la página (si no, no se podría
+        // desplazar: la rueda sobre la página la mueve a ella).
+        if (OperatingSystem.IsWindows() && _overflow)
+            foreach (var bar in _stage.GetVisualDescendants().OfType<ScrollBar>()) Add(bar);
+        return (found, visible);
     }
 
-    /// <summary>La región de Windows que deja ver lo que flota sobre la página (la ventana nativa no se dibuja ahí).</summary>
+    /// <summary>
+    /// La región de Windows de la ventana de la página: deja ver lo que flota encima (la ventana nativa no se dibuja ahí) y,
+    /// si la vista no cabe y se desplaza, solo deja ver lo que cae dentro del área.
+    /// </summary>
     [SupportedOSPlatform("windows")]
     static class NativeRegion
     {
-        public static void Cut(IntPtr window, IReadOnlyList<Rect> holes, double scale)
+        public static void Cut(IntPtr window, Rect? visible, IReadOnlyList<Rect> holes, double scale)
         {
-            if (holes.Count == 0)
+            if (visible is null && holes.Count == 0)
             {
                 SetWindowRgn(window, IntPtr.Zero, true);
                 return;
             }
-            // Todo lo visible (más grande que cualquier pantalla) menos los huecos.
-            var region = CreateRectRgn(0, 0, 0x7FFF, 0x7FFF);
+            // Lo que se ve (hacia adentro, para no pasarse ni un píxel) o todo (más grande que cualquier pantalla), menos los huecos.
+            var region = visible is { } seen
+                ? CreateRectRgn((int)Math.Ceiling(seen.X * scale), (int)Math.Ceiling(seen.Y * scale), (int)Math.Floor(seen.Right * scale), (int)Math.Floor(seen.Bottom * scale))
+                : CreateRectRgn(0, 0, 0x7FFF, 0x7FFF);
             foreach (var hole in holes)
             {
                 var cut = CreateRectRgn((int)Math.Floor(hole.X * scale), (int)Math.Floor(hole.Y * scale),

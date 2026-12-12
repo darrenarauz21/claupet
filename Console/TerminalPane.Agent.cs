@@ -97,8 +97,10 @@ sealed partial class TerminalPane
         context.Children.Add(track);
         context.Children.Add(_context);
         _contextBox = context;
-        Grid.SetColumn(context, 1);
-        bar.Children.Add(context);
+        // Lo que corre en cualquier pestaña, junto (TerminalPane.InFlight.cs), y el contexto de esta.
+        var running = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { InFlightCapsule(), context } };
+        Grid.SetColumn(running, 1);
+        bar.Children.Add(running);
         _interrupt = Small(Round(PauseBars, L.T("Interrumpir (Esc)"), () => tab.Agent.Interrupt()));
         Grid.SetColumn(_interrupt, 2);
         bar.Children.Add(_interrupt);
@@ -119,7 +121,7 @@ sealed partial class TerminalPane
         _contextBox.IsVisible = t.ContextPercent is not null;
         if (t.ContextPercent is { } context)
         {
-            _context.Text = L.T("{0:0} %", context);
+            _context.Text = t.Compacting ? L.T("compactando") : L.T("{0:0} %", context);
             _contextFill.Width = 44 * Math.Clamp(context / 100, 0, 1);
             ToolTip.SetTip(_contextBox, t.FiveHour is { } five
                 ? L.T("Contexto usado de esta sesión · la cuenta lleva {0:0} % de su sesión de 5 horas", five)
@@ -302,7 +304,7 @@ sealed partial class TerminalPane
                 : L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla."),
             claude && resumable ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab));
         _ended.IsVisible = agent.Ended;
-        width = Bounds.Width > 0 ? Bounds.Width - (_projects.PanelOpen ? _projects.PanelWidth : 0) - 24 : 800;
+        width = Bounds.Width > 0 ? Bounds.Width - InsideSideWidth - 24 : 800;
         Arrange();
         var holder = new StackPanel();
         holder.Children.Add(_ended);
@@ -657,8 +659,10 @@ sealed partial class TerminalPane
     {
         if (_current?.Shell is not null || _current?.Agent.Transcript.Blocks is not { } blocks) return false;
         var index = IndexOf(blocks, block);
-        if (index <= 0) return false;
-        var previous = blocks[index - 1];
+        // Lo de los subagentes va en su carril: el anterior es el de la sesión.
+        do index--; while (index >= 0 && blocks[index].Parent is not null);
+        if (index < 0) return false;
+        var previous = blocks[index];
         return block.Kind is AgentBlockKind.Ask or AgentBlockKind.Permission
             || previous.Kind is AgentBlockKind.Ask or AgentBlockKind.Permission;
     }
@@ -784,8 +788,8 @@ sealed partial class TerminalPane
     Control StepView(AgentBlock block)
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("24,Auto,*,Auto"), Height = 26 };
-        row.Children.Add(StateIcon(block.State));
-        var verbText = AgentSteps.Verb(block.Tool);
+        row.Children.Add(StateIcon(Shown(block)));
+        var verbText = AgentSteps.Verb(block);
         var verb = Ui.Text(verbText.Length > 0 ? char.ToUpper(verbText[0]) + verbText[1..] : verbText, 12.5, _ink.Secondary);
         verb.VerticalAlignment = VerticalAlignment.Center;
         verb.Margin = new Thickness(0, 0, 8, 0);
@@ -812,6 +816,7 @@ sealed partial class TerminalPane
         if (block.Diff.Count == 0 && string.IsNullOrEmpty(block.Output))
         {
             stack.Children.Add(row);
+            AddLane(stack, block);
             return stack;
         }
         // Al abrirse, lo que cambió (o lo que devolvió); cerrado, una sola línea.
@@ -829,6 +834,7 @@ sealed partial class TerminalPane
         detail.IsVisible = open;
         stack.Children.Add(press);
         stack.Children.Add(detail);
+        AddLane(stack, block);
         return stack;
     }
 
@@ -956,7 +962,7 @@ sealed partial class TerminalPane
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(4, 0, 0, 0),
         };
-        if (doing is not null && block == _current?.Agent.Transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Todo) && _current.Agent.Transcript.Busy) Pulse(dot);
+        if (doing is not null && block == _current?.Agent.Transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Todo && b.Parent == block.Parent) && _current.Agent.Transcript.Busy) Pulse(dot);
         row.Children.Add(dot);
         var text = Ui.Text(doing?.Text ?? L.T("Todas las tareas listas"), 12, _ink.Secondary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -1005,8 +1011,14 @@ sealed partial class TerminalPane
     /// Un permiso: «?» en ámbar, sobre qué y «pide permiso»; lo que va a hacer, y una franja con Permitir, Siempre aquí
     /// y Rechazar. Ya contestado, queda su signo y la respuesta.
     /// </summary>
-    Control PermissionView(AgentBlock block)
+    Control PermissionView(AgentBlock block, Action<PermissionAnswer>? respond = null)
     {
+        // El de una pestaña lo contesta su agente; el de una corrida de especialista (en otro proceso), quien la dibuja.
+        void Respond(PermissionAnswer answer)
+        {
+            if (respond is null) Answer(block, answer);
+            else respond(answer);
+        }
         var panel = new StackPanel { Spacing = 6 };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("24,*,Auto"), Height = 26 };
         var (sign, signBrush) = block.Answer switch
@@ -1077,17 +1089,17 @@ sealed partial class TerminalPane
             says.VerticalAlignment = VerticalAlignment.Center;
             says.TextTrimming = TextTrimming.CharacterEllipsis;
             bar.Children.Add(says);
-            var allow = TextButton(L.T("Permitir"), () => Answer(block, PermissionAnswer.Allow), accent: true);
+            var allow = TextButton(L.T("Permitir"), () => Respond(PermissionAnswer.Allow), accent: true);
             Grid.SetColumn(allow, 1);
             bar.Children.Add(allow);
             // Con el aviso del freno no se ofrece «Siempre aquí»: ese comando se decide cada vez.
             if (block.Suggestions is System.Text.Json.Nodes.JsonArray { Count: > 0 } && block.Warning is null)
             {
-                var always = TextButton(L.T("Siempre aquí"), () => Answer(block, PermissionAnswer.AllowAlways));
+                var always = TextButton(L.T("Siempre aquí"), () => Respond(PermissionAnswer.AllowAlways));
                 Grid.SetColumn(always, 2);
                 bar.Children.Add(always);
             }
-            var deny = TextButton(L.T("Rechazar"), () => Answer(block, PermissionAnswer.Deny));
+            var deny = TextButton(L.T("Rechazar"), () => Respond(PermissionAnswer.Deny));
             Grid.SetColumn(deny, 3);
             bar.Children.Add(deny);
             panel.Children.Add(new Border
@@ -1124,7 +1136,17 @@ sealed partial class TerminalPane
         return string.Join("\n", lines.Take(6)) + (lines.Length > 6 ? "\n…" : "");
     }
 
-    void Answer(AgentBlock block, PermissionAnswer answer) => _current?.Agent.Answer(block, answer);
+    void Answer(AgentBlock block, PermissionAnswer answer)
+    {
+        // En la vista en vivo de una corrida, el permiso lo espera el especialista en su proceso: la respuesta va por su archivo.
+        if (_current is { WatchRun: { } run } watching)
+        {
+            AnswerRun(run, block, answer);
+            OnChanged(watching, [block]);
+            return;
+        }
+        _current?.Agent.Answer(block, answer);
+    }
 
     /// <summary>
     /// Las preguntas del agente (AskUserQuestion): las opciones en botones redondos con su explicación y «Otra respuesta»

@@ -46,6 +46,55 @@ sealed class SpecialistRun
     public string? SessionId { get; set; }
     /// <summary>La clave de la sesión del especialista (la de su servidor MCP): si delega, se sabe que ya es un delegado.</summary>
     public string? SessionKey { get; set; }
+    /// <summary>La carpeta de la cuenta con la que corre (la de su .jsonl, para verla en vivo); null: la de siempre.</summary>
+    public string? ConfigDir { get; set; }
+    /// <summary>El permiso que espera respuesta, para contestarlo desde la Terminal aunque la corrida sea de otro proceso.</summary>
+    public PendingPermission? Pending { get; set; }
+}
+
+/// <summary>
+/// Un permiso de una corrida que espera respuesta, tal como lo pidió el agente: con esto la Terminal arma la misma tarjeta
+/// que en una pestaña (Block) y la respuesta vuelve por el archivo de la corrida (SpecialistRunner.Respond).
+/// </summary>
+sealed class PendingPermission
+{
+    public string RequestId { get; set; } = "";
+    public string? Tool { get; set; }
+    public string? StepId { get; set; }
+    public System.Text.Json.Nodes.JsonNode? Input { get; set; }
+    public System.Text.Json.Nodes.JsonNode? Suggestions { get; set; }
+    public string? Warning { get; set; }
+
+    public static PendingPermission From(AgentBlock block) => new()
+    {
+        RequestId = block.RequestId ?? "", Tool = block.Tool, StepId = block.StepId, Input = block.Input?.DeepClone(),
+        Suggestions = block.Suggestions?.DeepClone(), Warning = block.Warning,
+    };
+
+    /// <summary>El pedido tal como lo escribe Claude Code (control_request): aplicado a una transcripción, da su bloque.</summary>
+    public string ControlRequest() => new System.Text.Json.Nodes.JsonObject
+    {
+        ["type"] = "control_request",
+        ["request_id"] = RequestId,
+        ["request"] = new System.Text.Json.Nodes.JsonObject
+        {
+            ["subtype"] = "can_use_tool",
+            ["tool_name"] = Tool,
+            ["input"] = Input?.DeepClone() ?? new System.Text.Json.Nodes.JsonObject(),
+            ["tool_use_id"] = StepId,
+            ["permission_suggestions"] = Suggestions?.DeepClone(),
+        },
+    }.ToJsonString();
+
+    /// <summary>Su bloque de permiso, para dibujarlo con la tarjeta de siempre.</summary>
+    public AgentBlock? Block()
+    {
+        var transcript = new AgentTranscript();
+        transcript.Apply(ControlRequest());
+        if (transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Permission) is not { } block) return null;
+        block.Warning = Warning;
+        return block;
+    }
 }
 
 /// <summary>Una sesión de agente vista desde el runner (en la app, TerminalAgent; las pruebas ponen otra).</summary>
@@ -59,6 +108,8 @@ interface ISpecialistSession : IDisposable
     void Start();
     void Send(string text);
     void Stop();
+    /// <summary>Contesta un permiso que pidió el agente.</summary>
+    void Answer(AgentBlock permission, PermissionAnswer answer);
 }
 
 /// <summary>
@@ -115,6 +166,7 @@ static class SpecialistRunner
         var options = new AgentOptions(run.Folder, s.Account ?? request.ConfigDir, s.Model, s.Effort, Kind: s.Agent, Specialist: s);
         using var session = Open(options);
         run.SessionKey = session.Key;
+        run.ConfigDir = options.ConfigDir;
         var gate = new object();
         var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         AgentBlock? asked = null;
@@ -130,6 +182,9 @@ static class SpecialistRunner
                 run.Steps = [.. mine.Where(b => b.Kind == AgentBlockKind.Step).Select(Describe).TakeLast(MaxSteps)];
                 var waiting = mine.Any(b => b.Kind == AgentBlockKind.Permission && b.Answer is null);
                 if (!RunStates.Finished(run.State)) run.State = waiting ? RunStates.Waiting : RunStates.Working;
+                // El permiso que espera (no las preguntas, que se contestan en la isla): la Terminal lo muestra y lo contesta.
+                run.Pending = mine.FirstOrDefault(b => b.Kind == AgentBlockKind.Permission && b.Answer is null && b.Questions is null && b.RequestId is not null)
+                    is { } pending ? PendingPermission.From(pending) : null;
                 if (mine.LastOrDefault(b => b.Kind == AgentBlockKind.Done) is { } done)
                 {
                     run.Cost = done.Cost > 0 ? done.Cost : null;
@@ -163,6 +218,7 @@ static class SpecialistRunner
         var stop = RunStates.TimedOut;
         var until = DateTimeOffset.Now + limit;
         var stopFile = StopFile(run.Id);
+        var answerFile = AnswerFile(run.Id);
         try
         {
             while (!finished.Task.IsCompleted)
@@ -176,10 +232,16 @@ static class SpecialistRunner
                     stop = RunStates.Stopped;
                     break;
                 }
+                // La respuesta a un permiso, contestado en la Terminal (otro proceso): va al agente como si fuera aquí.
+                if (TakeAnswer(answerFile) is { } reply)
+                    lock (gate)
+                        if (session.Transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Permission && b.RequestId == reply.RequestId) is { Answer: null } permission)
+                            session.Answer(permission, reply.Answer);
             }
         }
         catch (OperationCanceledException) { stop = RunStates.Stopped; }
         TryDelete(stopFile);
+        TryDelete(answerFile);
 
         session.Changed -= Changed;
         lock (gate)
@@ -205,6 +267,41 @@ static class SpecialistRunner
     }
 
     static string StopFile(string id) => Path.Combine(Folder, id + ".detener");
+
+    /// <summary>
+    /// Contesta el permiso que espera una corrida (Permitir, Siempre aquí o Rechazar), desde la Terminal: deja la respuesta
+    /// junto al diario y quien la corre (aunque sea otro proceso) se la pasa al agente en menos de un segundo.
+    /// </summary>
+    public static void Respond(string id, string requestId, PermissionAnswer answer)
+    {
+        if (!IsId(id) || requestId.Length == 0) return;
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            var file = AnswerFile(id);
+            var temp = file + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(new PermissionReply(requestId, answer), Options), new UTF8Encoding(false));
+            File.Move(temp, file, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); }
+    }
+
+    sealed record PermissionReply(string RequestId, PermissionAnswer Answer);
+
+    static string AnswerFile(string id) => Path.Combine(Folder, id + ".permiso");
+
+    /// <summary>La respuesta que dejó la Terminal, si hay una; el archivo se borra al leerlo.</summary>
+    static (string RequestId, PermissionAnswer Answer)? TakeAnswer(string file)
+    {
+        if (!File.Exists(file)) return null;
+        try
+        {
+            var reply = JsonSerializer.Deserialize<PermissionReply>(File.ReadAllText(file), Options);
+            File.Delete(file);
+            return reply is { RequestId.Length: > 0 } ? (reply.RequestId, reply.Answer) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
 
     static void TryDelete(string file)
     {
@@ -310,6 +407,7 @@ static class SpecialistRunner
         public void Start() => Agent.Start();
         public void Send(string text) => Agent.Send(text);
         public void Stop() => Agent.Stop();
+        public void Answer(AgentBlock permission, PermissionAnswer answer) => Agent.Answer(permission, answer);
         public void Dispose() => _agent?.Dispose();
     }
 }

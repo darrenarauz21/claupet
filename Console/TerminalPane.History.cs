@@ -219,6 +219,7 @@ sealed partial class TerminalPane
             opened.RoleNote = ended.RoleNote ?? (opened.Agent.Options.Resume is null ? SpecialistTools.RoleNote(role, null) : null);
             if (opened.Agent.Options.Kind == AgentKinds.Claude && role is { Agent: AgentKinds.Claude, Model: { } model }) opened.Agent.SetModel(model);
         }
+        if (opened is not null && opened != ended && ended.Team.Count > 1 && opened.Agent.Options.Specialist is null) opened.Team = [.. ended.Team];
         // Queda en el lugar de la que reemplaza, no al final de la lista.
         if (opened is not null && opened != ended && _tabs.Remove(opened)) _tabs.Insert(_tabs.IndexOf(ended), opened);
         CloseTab(ended);
@@ -251,6 +252,12 @@ sealed partial class TerminalPane
         if (added is null) return;
         // Si mientras se leía el portapapeles se cambió de pestaña, la marca (y su texto) ya no van a esta caja.
         if (_current != tab) return;
+        InsertInBox(added);
+    }
+
+    /// <summary>Pone el texto en la caja, donde está el cursor y en lugar de lo elegido, y deja el foco ahí (sin enviarlo).</summary>
+    void InsertInBox(string added)
+    {
         var current = _input.Text ?? "";
         var start = Math.Clamp(Math.Min(_input.SelectionStart, _input.SelectionEnd), 0, current.Length);
         var end = Math.Clamp(Math.Max(_input.SelectionStart, _input.SelectionEnd), start, current.Length);
