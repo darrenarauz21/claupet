@@ -613,7 +613,7 @@ servidor y habla con él, no Claupet. Así, cualquier servidor MCP que ya exista
 | `type` | `stdio` (un programa) o `http` (Streamable HTTP). Si falta, `http` cuando hay `url` |
 | `command` | Solo `stdio`: un archivo del paquete (o uno por plataforma, como en `runtime`) |
 | `program` | Solo `stdio`: un programa del sistema por su nombre (`node`, `python`, `uvx`…). Uno de los dos con `command` |
-| `args`, `env` | Solo `stdio`. Al proceso se le suman `CLAUPET_EXTENSION_ID`, `CLAUPET_PACKAGE`, `CLAUPET_DATA` y `CLAUPET_LANGUAGE` |
+| `args`, `env` | Solo `stdio`. Al proceso se le suman `CLAUPET_EXTENSION_ID`, `CLAUPET_PACKAGE`, `CLAUPET_DATA`, `CLAUPET_LANGUAGE` y, con el permiso `voice`, `CLAUPET_EXE` |
 | `url`, `headers` | Solo `http`. https (o http en este equipo), a un host declarado en `permissions` |
 
 En `args`, `env`, `url` y `headers` van `{package}`, `{data}` y `{setting:clave}`. Una clave (un ajuste
@@ -632,6 +632,43 @@ En `args`, `env`, `url` y `headers` van `{package}`, `{data}` y `{setting:clave}
   que los acepta (`mcpCapabilities.http`).
 - En Windows, `npx` es un `.cmd`: para un paquete de npm, use `"program": "node"` con la ruta al script del
   paquete, o tráigalo dentro del `.claupet`.
+
+### Narrar con la voz de Claupet
+
+Un servidor MCP con el permiso `voice` recibe en `CLAUPET_EXE` la ruta de Claupet. Con ella puede narrar textos
+largos con la voz de Claupet, sin la bandeja abierta ni la API local:
+
+```
+"%CLAUPET_EXE%" --narrate trabajos.json
+```
+
+```json
+{
+  "voice": "F4",
+  "language": "es",
+  "jobs": [
+    { "text": "Primera escena.
+
+Segunda escena.", "out": "C:/proyecto/audio/intro.wav" }
+  ]
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `voice` | `F4` (femenina) o `M1` (masculina). Por trabajo o para todos; si falta, `F4` |
+| `language` | Uno de los 31 idiomas de la voz de Claupet. Por trabajo o para todos; si falta, el de la app |
+| `text` | Lo que se dice. Una línea en blanco separa párrafos: entre ellos queda una pausa de 0,6 s |
+| `out` | Ruta completa del WAV (16 bits, un canal, 44,1 kHz) |
+| `json` | Opcional: dónde va el JSON de la narración; si falta, junto al WAV con extensión `.json` |
+
+Por cada trabajo escribe un JSON con `texto`, `duracion`, `motor`, `voz`, `idioma`, `alineado` y `words`
+(`[{ "text", "start", "end" }]`, en segundos). Las palabras son las del texto, una por una, separadas por
+espacios. Si el modelo del micrófono (Whisper) está descargado, el tiempo de cada palabra sale de escuchar el
+audio (`alineado: "whisper"`); si no, se estima por su largo (`"estimado"`).
+
+A la salida estándar va una línea JSON por trabajo terminado (`done`, `of`, `out`, `json`, `seconds`) o una con
+`error`. Sale con 0 si terminó todo y con 1 si no. Si falta descargar la voz, lo dice en `error`.
 
 Hay un ejemplo completo, sin dependencias, en [`ejemplos/mcp`](ejemplos/mcp).
 
