@@ -111,6 +111,18 @@ public class ExtensionMcpTests
         Assert.Contains("node", falta.Message);
     }
 
+    [Fact]
+    public void Con_el_permiso_de_voz_recibe_Claupet_para_narrar()
+    {
+        var mcp = """{ "notas": { "program": "node", "args": ["{package}/server.js"] } }""";
+        var (conVoz, _) = Parse(Manifest(mcp, ", \"permissions\": [\"voice\"]"));
+        var (sinVoz, _) = Parse(Manifest(mcp));
+        var con = ExtensionMcp.Resolve(Installed(conVoz!), conVoz!.Mcp[0], _ => null, p => p);
+        var sin = ExtensionMcp.Resolve(Installed(sinVoz!), sinVoz!.Mcp[0], _ => null, p => p);
+        Assert.Equal(ExtensionMcp.ClaupetExe, con.Env["CLAUPET_EXE"]);
+        Assert.False(sin.Env.ContainsKey("CLAUPET_EXE"));
+    }
+
     static readonly McpServer Stdio = new("notas", McpServerSpec.Stdio, @"C:\node\node.exe", ["server.js"],
         new Dictionary<string, string> { ["TOKEN"] = "abc" }, null, new Dictionary<string, string>(), "prueba.herramientas");
 
