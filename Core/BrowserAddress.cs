@@ -284,12 +284,13 @@ static partial class BrowserAddress
 
     /// <summary>
     /// Lo que se recuerda de una página (la que se ofrece la próxima vez): solo las de este equipo (locales o archivos de
-    /// aquí) y sin lo que va después de la ruta (?consulta y #fragmento, que pueden llevar datos de la sesión). null: no se
-    /// recuerda.
+    /// aquí), sin usuario ni clave y sin lo que va después de la ruta (?consulta y #fragmento, que pueden llevar datos de la
+    /// sesión). null: no se recuerda.
     /// </summary>
     public static string? ToRemember(Uri url)
     {
         if (!(IsLocal(url.AbsoluteUri) || (url.IsFile && !IsRemoteFile(url)))) return null;
-        return url.GetLeftPart(UriPartial.Path);
+        if (url.IsFile || url.UserInfo.Length == 0) return url.GetLeftPart(UriPartial.Path);
+        return new UriBuilder(url) { UserName = "", Password = "", Query = "", Fragment = "" }.Uri.GetLeftPart(UriPartial.Path);
     }
 }

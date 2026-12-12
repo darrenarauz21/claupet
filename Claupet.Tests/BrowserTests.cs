@@ -176,6 +176,8 @@ public sealed class BrowserTests
     [Theory]
     [InlineData("http://localhost:5173/login?token=abc#perfil", "http://localhost:5173/login")]
     [InlineData("http://127.0.0.1:3000/", "http://127.0.0.1:3000/")]
+    [InlineData("http://admin:secreto@localhost:8080/panel", "http://localhost:8080/panel")] // sin usuario ni clave
+    [InlineData("http://admin@127.0.0.1:3000/", "http://127.0.0.1:3000/")]
     [InlineData("file:///C:/sitio/index.html?x=1", "file:///C:/sitio/index.html")]
     [InlineData("https://claupet.dev/docs", null)] // no es de este equipo
     [InlineData("http://192.168.1.20:5173/", null)]

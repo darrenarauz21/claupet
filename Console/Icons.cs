@@ -86,6 +86,10 @@ static class Icons
     public const string Desktop = "M3,4.5 H21 V16.5 H3 Z M8,20 H16 M12,16.5 V20";
     public const string Tablet = "M5,3 H19 V21 H5 Z M11,18 H13";
     public const string Phone = "M7,3 H17 V21 H7 Z M11,18 H13";
+    /// <summary>Girar (vertical u horizontal): dos flechas que dan la vuelta.</summary>
+    public const string Rotate = "M4.5,10.5 A7.5,7.5 0 0 1 18.3,6.8 M18.8,3 V7.3 H14.5 M19.5,13.5 A7.5,7.5 0 0 1 5.7,17.2 M5.2,21 V16.7 H9.5";
+    /// <summary>Un alfiler: algo que se conserva (la consola al recargar).</summary>
+    public const string Pin = "M9,3.5 H15 M10,3.5 V9.5 L6.5,14 H17.5 L14,9.5 V3.5 M12,14 V20.5";
     public const string Minus = "M6,12 H18";
     /// <summary>Lo contrario de Expand: las flechas hacia adentro (volver a su tamaño).</summary>
     public const string Collapse = "M19.5,4.5 L14,10 M14,5 V10 H19 M4.5,19.5 L10,14 M5,14 H10 V19";
