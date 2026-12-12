@@ -238,26 +238,29 @@ sealed class BrowserConsole
     }
 
     /// <summary>
-    /// El resumen para la caja de la sesión de la Terminal («Pasar a la sesión»): de qué página es (sin ?consulta ni
-    /// #fragmento, donde puede ir un token) y los mensajes (los primeros SessionMax, cada uno recortado) dentro de un bloque
-    /// de texto, para que el agente los lea como datos de la página y no como un pedido. La persona lo revisa antes de
-    /// enviarlo.
+    /// El resumen para la caja de la sesión de la Terminal («Pasar a la sesión»): qué se pasa, de qué página es y los
+    /// mensajes (los primeros SessionMax, cada uno recortado) dentro de un bloque de texto, para que el agente los lea como
+    /// datos de la página y no como un pedido. Las direcciones van sin usuario, ?consulta ni #fragmento (Bare), donde puede
+    /// ir un token. La persona lo revisa antes de enviarlo.
     /// </summary>
     public static string ForSession(IReadOnlyList<ConsoleEntry> entries, Uri? page, ConsoleFilter filter)
     {
-        var where = page is null ? "" : page.IsAbsoluteUri ? page.GetLeftPart(UriPartial.Path) : page.ToString();
         var text = new StringBuilder();
         text.Append(filter switch
         {
-            ConsoleFilter.Errors => L.T("Errores de la consola de {0}:", where),
-            ConsoleFilter.Warnings => L.T("Advertencias de la consola de {0}:", where),
-            _ => L.T("Errores y advertencias de la consola de {0}:", where),
-        }).Append("\n```text\n");
+            ConsoleFilter.Errors => L.T("Errores de la consola de la página:"),
+            ConsoleFilter.Warnings => L.T("Advertencias de la consola de la página:"),
+            _ => L.T("Errores y advertencias de la consola de la página:"),
+        });
+        if (page is not null) text.Append('\n').Append(L.T("Página: {0}", Fenced(page.IsAbsoluteUri ? Bare(page.AbsoluteUri) : page.ToString())));
+        text.Append("\n```text\n");
         foreach (var e in entries.Take(SessionMax))
         {
             text.Append('[').Append(e.LevelLabel).Append(" · ").Append(e.KindLabel).Append("] ")
                 .Append(Fenced(Clean(e.Message, SessionMessageMax, multiline: true)));
-            if (e.Source is { } source) text.Append(" (").Append(Fenced(source)).Append(')');
+            if (e.Url is { } url)
+                text.Append(" (").Append(Fenced(Bare(url)))
+                    .Append(e.Line is { } line ? ":" + line.ToString(CultureInfo.InvariantCulture) : "").Append(')');
             if (e.Count > 1) text.Append(" ×").Append(e.Count.ToString(CultureInfo.InvariantCulture));
             text.Append('\n');
         }
@@ -265,6 +268,17 @@ sealed class BrowserConsole
         if (entries.Count > SessionMax) text.Append('\n').Append(L.T("Y {0} más.", entries.Count - SessionMax));
         return text.ToString();
     }
+
+    /// <summary>
+    /// Una dirección web o de archivo sin lo que puede llevar datos de la sesión: el usuario y la clave, la ?consulta y el
+    /// #fragmento. Lo demás (VM12, webpack-internal:///…) queda igual.
+    /// </summary>
+    public static string Bare(string url) =>
+        // Con el esquema escrito: en macOS y Linux, «/src/main.ts» también se lee como un archivo.
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "file"
+            && url.StartsWith(uri.Scheme + ":", StringComparison.OrdinalIgnoreCase)
+            ? uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)
+            : url;
 
     /// <summary>Que el texto de la página no pueda cerrar el bloque (```) y escribir fuera de él.</summary>
     static string Fenced(string text) => text.Replace("```", "'''", StringComparison.Ordinal);
@@ -295,7 +309,7 @@ sealed class BrowserConsole
         foreach (var c in input.ReplaceLineEndings("\n"))
         {
             if (c is '\n' or '\t') clean.Append(multiline ? c : ' ');
-            else if (char.IsControl(c) || c is >= '‪' and <= '‮' or >= '⁦' and <= '⁩' or '‎' or '‏' or '؜')
+            else if (char.IsControl(c) || c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069' or '\u200E' or '\u200F' or '\u061C')
                 clean.Append(' ');
             else clean.Append(c);
         }

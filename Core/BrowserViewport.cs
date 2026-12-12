@@ -113,4 +113,19 @@ static partial class BrowserViewport
         if (!(raster > 0)) raster = 1;
         return pixels <= 0 || cssWidth <= 0 ? 1 : pixels / (cssWidth * raster);
     }
+
+    /// <summary>Lo más que se corrige el zoom medido (por las dos puntas): más allá, lo que se midió no es creíble.</summary>
+    public const double CalibrationMax = 4;
+
+    /// <summary>
+    /// La corrección del zoom (macOS y WebKitGTK) después de medir el ancho que ve la página (seen) con el elegido (wanted):
+    /// si ve más, hay que agrandar (el zoom divide el ancho). Con hasta 2 píxeles de diferencia (el redondeo, una barra de
+    /// desplazamiento) queda como está; una medida sin sentido (cero, negativa) no cambia nada.
+    /// </summary>
+    public static double Calibrate(double current, double seen, int wanted)
+    {
+        if (!(current > 0) || !double.IsFinite(current)) current = 1;
+        if (!(seen > 0) || !double.IsFinite(seen) || wanted <= 0 || Math.Abs(seen - wanted) <= 2) return current;
+        return Math.Clamp(current * seen / wanted, 1 / CalibrationMax, CalibrationMax);
+    }
 }

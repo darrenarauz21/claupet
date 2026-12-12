@@ -231,13 +231,15 @@ static class BrowserConsoleEvents
     // ── macOS y Linux: el script de la página ─────────────────────────────────────────────
 
     /// <summary>
-    /// Un mensaje del script (CaptureScript) por el puente de mensajes: el error o la advertencia que trae, o cuántos no
-    /// mandó por llegar demasiados juntos (Dropped). La página puede llamar al puente por su cuenta y mandar cualquier
-    /// cosa: lo que no tiene la forma esperada se descarta, y lo demás es texto, como lo que escribe en su consola.
+    /// Un mensaje del script (CaptureScript) por el puente de mensajes: el error o la advertencia que trae, cuántos no
+    /// mandó por llegar demasiados juntos (Dropped) o que empezó otro documento en el marco principal (Page: entonces la
+    /// consola se limpia, como al navegar en Windows). La página puede llamar al puente por su cuenta y mandar cualquier
+    /// cosa: lo que no tiene la forma esperada se descarta, y lo demás es texto, como lo que escribe en su consola (o, con
+    /// Page, a lo sumo limpia su propia consola).
     /// </summary>
-    public static (ConsoleEntry? Entry, int Dropped) FromScript(string? body, DateTimeOffset now)
+    public static (ConsoleEntry? Entry, int Dropped, Uri? Page) FromScript(string? body, DateTimeOffset now)
     {
-        if (string.IsNullOrEmpty(body) || body.Length > ScriptMax) return (null, 0);
+        if (string.IsNullOrEmpty(body) || body.Length > ScriptMax) return (null, 0, null);
         try
         {
             // Cada motor lo entrega a su manera: el texto tal cual o el JSON de ese texto.
@@ -250,17 +252,28 @@ static class BrowserConsoleEvents
                     body = root.GetString() ?? "";
                     continue;
                 }
-                return root.ValueKind == JsonValueKind.Object && String(root, "claupet") == "console" ? Script(root, now) : (null, 0);
+                return root.ValueKind == JsonValueKind.Object && String(root, "claupet") == "console" ? Script(root, now) : (null, 0, null);
             }
         }
         catch (JsonException) { }
-        return (null, 0);
+        return (null, 0, null);
     }
 
-    static (ConsoleEntry? Entry, int Dropped) Script(JsonElement root, DateTimeOffset now)
+    /// <summary>
+    /// Puede ser el aviso de otro documento («kind»:"page"), mirado sin leer el JSON: ese pasa aunque la página mande
+    /// demasiados (si no, la consola de la página de antes quedaría en la nueva). Uno falso, a lo sumo, limpia la consola.
+    /// </summary>
+    public static bool MaybePage(string? body) =>
+        body is { Length: < 4096 }
+        && (body.Contains("\"kind\":\"page\"", StringComparison.Ordinal) || body.Contains("\\\"kind\\\":\\\"page\\\"", StringComparison.Ordinal));
+
+    static (ConsoleEntry? Entry, int Dropped, Uri? Page) Script(JsonElement root, DateTimeOffset now)
     {
         var kind = String(root, "kind");
-        if (kind == "dropped") return (null, Number(root, "count") is { } count and > 0 ? count : 0);
+        if (kind == "dropped") return (null, Number(root, "count") is { } count and > 0 ? count : 0, null);
+        if (kind == "page")
+            return (null, 0, String(root, "url") is { } location && Uri.TryCreate(location, UriKind.Absolute, out var page)
+                && page.Scheme is "http" or "https" or "file" ? page : null);
         ConsoleLevel? level = String(root, "level") switch
         {
             "error" => ConsoleLevel.Error,
@@ -275,22 +288,23 @@ static class BrowserConsoleEvents
             "request" => ConsoleKind.Request,
             _ => null,
         };
-        if (level is null || type is null) return (null, 0);
+        if (level is null || type is null) return (null, 0, null);
         var text = String(root, "text") ?? "";
         var url = String(root, "url") is { Length: > 0 } at ? at : null;
         int? line = Number(root, "line") is > 0 and var n ? n : null;
         if (type == ConsoleKind.Request)
         {
-            // «GET http://localhost:5173/api 404», o «… no se pudo cargar» si no hubo respuesta (sin red, CORS, un <img>).
+            // «GET http://localhost:5173/api 404», o «… no se pudo cargar» si no hubo respuesta (sin red, CORS, un <img>). En
+            // el texto, la dirección sin ?consulta (puede llevar un token); entera, en su origen.
             var method = Method(String(root, "method"));
             var status = Number(root, "status") ?? 0;
-            var where = url ?? "";
+            var where = url is null ? "" : BrowserConsole.Bare(url);
             text = status > 0
                 ? string.Create(CultureInfo.InvariantCulture, $"{method} {where} {status}")
                 : L.T("{0} {1}: no se pudo cargar", method, where) + (text.Length > 0 ? $" ({text})" : "");
             line = null;
         }
-        return (new ConsoleEntry(level.Value, type.Value, text, url, line, now), 0);
+        return (new ConsoleEntry(level.Value, type.Value, text, url, line, now), 0, null);
     }
 
     /// <summary>El método de una petición (GET, POST…): solo letras, corto; si no, GET.</summary>
@@ -298,17 +312,19 @@ static class BrowserConsoleEvents
         method is { Length: > 0 and <= 10 } m && m.All(char.IsAsciiLetter) ? m.ToUpperInvariant() : "GET";
 
     /// <summary>
-    /// El script que se pone en la página en macOS y Linux: envuelve console.error y console.warn (que siguen haciendo lo
-    /// suyo), escucha los errores sin atrapar, las promesas rechazadas sin manejar, los recursos que no cargan y las
-    /// peticiones de fetch y XMLHttpRequest que fallan, y avisa por el puente del control (invokeCSharpAction). Se pone una
-    /// sola vez por página aunque se pida de nuevo, no cambia lo que la página recibe (fetch devuelve la misma respuesta o
-    /// el mismo error) y manda como mucho 50 por segundo: de los demás solo dice cuántos fueron.
+    /// El script que se pone en la página en macOS y Linux: avisa que empezó un documento (de qué página es la consola que
+    /// sigue), envuelve console.error y console.warn (que siguen haciendo lo suyo), escucha los errores sin atrapar, las
+    /// promesas rechazadas sin manejar, los recursos que no cargan y las peticiones de fetch y XMLHttpRequest que fallan, y
+    /// avisa por el puente del control (invokeCSharpAction). Se pone una sola vez por página aunque se pida de nuevo, solo en
+    /// el marco principal, no cambia lo que la página recibe (fetch devuelve la misma respuesta o el mismo error) y manda
+    /// como mucho 50 por segundo: de los demás solo dice cuántos fueron.
     /// </summary>
     public const string CaptureScript = """
         (function () {
           if (window.__claupetConsole) return;
           window.__claupetConsole = true;
           var start = 0, sent = 0, dropped = 0, MAX = 50;
+          try { post({ claupet: 'console', kind: 'page', url: String(location.href) }); } catch (e) {}
           function post(m) {
             if (typeof invokeCSharpAction === 'function') invokeCSharpAction(JSON.stringify(m));
           }
@@ -343,6 +359,9 @@ static class BrowserConsoleEvents
             for (var i = 0; i < args.length && i < 20; i++) out.push(text(args[i]));
             return out.join(' ').slice(0, 4000);
           }
+          function full(u) {
+            try { return new URL(String(u), location.href).href; } catch (e) { return String(u); }
+          }
           function where() {
             try {
               var m = /((?:https?|file):\/\/[^\s()]+?):(\d+)(?::\d+)?(?=[\s)]|$)/m.exec(String(new Error().stack || ''));
@@ -374,7 +393,7 @@ static class BrowserConsoleEvents
             var originalFetch = window.fetch;
             window.fetch = function (input, init) {
               var method = 'GET', url = '';
-              try { method = String((init && init.method) || (input && input.method) || 'GET'); url = String((input && input.url) || input); } catch (e) {}
+              try { method = String((init && init.method) || (input && input.method) || 'GET'); url = full((input && input.url) || input); } catch (e) {}
               return originalFetch.apply(this == null ? window : this, arguments).then(function (r) {
                 try { if (r && r.status >= 400) send({ kind: 'request', level: 'error', status: r.status, method: method, url: r.url || url }); } catch (e) {}
                 return r;
@@ -387,7 +406,7 @@ static class BrowserConsoleEvents
           if (window.XMLHttpRequest) {
             var proto = XMLHttpRequest.prototype, open = proto.open, sendRequest = proto.send;
             proto.open = function (method, url) {
-              try { this.__claupet = { method: String(method || 'GET'), url: String(url) }; } catch (e) {}
+              try { this.__claupet = { method: String(method || 'GET'), url: full(url) }; } catch (e) {}
               return open.apply(this, arguments);
             };
             proto.send = function () {

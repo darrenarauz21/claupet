@@ -400,8 +400,10 @@ sealed partial class BrowserPane
         Remember(at);
         ReadPage();
         UpdateBar();
-        // Fuera de Windows, el script de la consola (si no se pudo poner desde el principio, desde ahora).
+        // Fuera de Windows, el script de la consola (si no se pudo poner desde el principio, desde ahora) y, con un tamaño
+        // de pantalla, se mide lo que ve la página.
         _capture.Loaded();
+        MeasureSoon();
     }
 
     /// <summary>Fuera de Windows no se sabe por qué falló: si era local y nada escucha, eso; si no, que no cargó.</summary>
@@ -636,6 +638,10 @@ sealed partial class BrowserPane
         if (Ui.Host(this) is { } host)
             foreach (var child in host.Children)
                 if (!child.IsVisualAncestorOf(this)) Add(child);
+        // Windows, con la vista que no cabe ni achicada: las barras del área van encima de la página (si no, no se podría
+        // desplazar: la rueda sobre la página la mueve a ella).
+        if (OperatingSystem.IsWindows() && _overflow)
+            foreach (var bar in _stage.GetVisualDescendants().OfType<ScrollBar>()) Add(bar);
         return (found, visible);
     }
 

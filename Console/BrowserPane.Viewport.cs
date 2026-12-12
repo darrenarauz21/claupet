@@ -12,11 +12,13 @@ using Avalonia.Threading;
 /// El tamaño de pantalla de la pestaña: «Ajustar al panel» (la página ocupa el panel, como siempre), Móvil, Tableta,
 /// Escritorio u otro escrito a mano, vertical u horizontal. Con uno elegido la vista mide eso, centrada sobre un fondo
 /// neutro, y la página ve ese ancho (su viewport CSS). Si no cabe, se achica sin que la página deje de ver el mismo ancho:
-/// - Windows: el ZoomFactor de WebView2, calculado con los píxeles que mide de verdad la vista y la escala con que dibuja
-///   (BrowserViewport.ZoomForPixels), hasta el 25 %; más chico no cabe y el área se desplaza, con la vista recortada a lo
-///   que se ve (la región de Windows, como lo que flota encima).
+/// - Windows: el ZoomFactor de WebView2, calculado con los píxeles que mide la vista y la escala con que dibuja
+///   (BrowserViewport.ZoomForPixels): primero con lo que va a medir y, ya acomodada, con lo que mide de verdad
+///   (RefineZoom). Hasta el 25 %; más chico no cabe y el área se desplaza, con la vista recortada a lo que se ve y sus
+///   barras a la vista (la región de Windows, como lo que flota encima).
 /// - macOS (pageZoom de WKWebView) y WebKitGTK (su zoom de página): se achica lo que haga falta, siempre cabe (una vista
-///   nativa que se sale del área taparía el resto del panel, y ahí no se puede recortar).
+///   nativa que se sale del área taparía el resto del panel, y ahí no se puede recortar). Después se mide lo que ve la
+///   página (window.innerWidth) y, si no es el ancho elegido (otra escala entre Avalonia y el motor), se corrige.
 /// - WPE: Avalonia dibuja la página, así que la achica al dibujarla, hasta el 25 %, y después desplaza.
 /// - Si el motor no deja achicar: a tamaño real, recortada a lo que cabe, y la barra dice lo que ve la página.
 /// Se vuelve a acomodar al cambiar el panel (al lado, abajo, la ventana aparte, su tamaño, el tamaño del texto).
@@ -38,6 +40,8 @@ sealed partial class BrowserPane
     {
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        // Las barras enteras, siempre: la rueda sobre la página la mueve a ella, no al área.
+        AllowAutoHide = false,
     };
     /// <summary>El marco de la vista (su tamaño en el panel) y, dentro, la escala de Avalonia (solo con WPE).</summary>
     readonly Border _frame = new();
@@ -50,6 +54,15 @@ sealed partial class BrowserPane
     (bool Set, double? Zoom) _engineZoom;
     /// <summary>Se vuelve a mirar el zoom de WebView2 un momento después (su ventana se acomoda después que Avalonia).</summary>
     bool _recheckQueued;
+    /// <summary>
+    /// macOS y WebKitGTK: por cuánto se multiplica el zoom para que la página vea justo el ancho elegido (1 si Avalonia y el
+    /// motor miden igual). Sale de medir la página (MeasureZoom) y sirve para todos los tamaños de la pestaña.
+    /// </summary>
+    double _calibration = 1;
+    /// <summary>El acomodo que se midió por última vez y cuántas correcciones van con él (como mucho MeasureTries).</summary>
+    (string State, int Tries) _measured;
+    bool _measureQueued;
+    const int MeasureTries = 2;
 
     /// <summary>El margen del fondo neutro alrededor de la vista.</summary>
     const double StageGap = 12;
@@ -156,14 +169,68 @@ sealed partial class BrowserPane
             {
                 _scaler.LayoutTransform = null;
                 if (_web is { } web) web.Width = web.Height = double.NaN;
-                // En Windows el zoom sale de los píxeles que mide la vista ya acomodada (RefineZoom, al recortar). En macOS y
-                // Linux, del acomodo: la vista mide en puntos lo que mide en el panel por el tamaño del texto.
                 if (how == Shrink.Crop) EngineZoom(null);
-                else if (!OperatingSystem.IsWindows()) EngineZoom(fit.Zoom * panel);
+                else if (OperatingSystem.IsWindows())
+                {
+                    // Con los píxeles que va a medir su ventana (el panel por el tamaño del texto por la pantalla); ya
+                    // acomodada, RefineZoom lo ajusta con los que mide de verdad, y otra vez un momento después.
+                    if (_webView2 is { } webView2)
+                        EngineZoom(BrowserViewport.ZoomForPixels((int)Math.Round(fit.Width * panel * screen), device.Width, webView2.RasterizationScale ?? screen));
+                    RecheckSoon();
+                }
+                else
+                {
+                    // macOS y Linux: la vista mide en puntos lo que mide en el panel por el tamaño del texto; la corrección
+                    // sale de medir la página (MeasureZoom).
+                    EngineZoom(fit.Zoom * panel * _calibration);
+                    MeasureSoon();
+                }
             }
         }
         RenderSizeBar();
         QueueFit();
+    }
+
+    /// <summary>macOS y WebKitGTK: se mide lo que ve la página un momento después de pedir el zoom (el motor lo aplica después).</summary>
+    void MeasureSoon()
+    {
+        if (OperatingSystem.IsWindows() || _measureQueued || _device is null || HowShrink != Shrink.Engine) return;
+        _measureQueued = true;
+        DispatcherTimer.RunOnce(() =>
+        {
+            _measureQueued = false;
+            MeasureZoom();
+        }, TimeSpan.FromMilliseconds(600));
+    }
+
+    /// <summary>
+    /// Lee el ancho que ve la página (window.innerWidth) y, si no es el elegido, corrige el zoom (BrowserViewport.Calibrate),
+    /// como mucho MeasureTries veces por acomodo. Lo que dice la página es solo un número: una página que mienta solo
+    /// cambia cómo se ve ella misma, y dentro de un límite.
+    /// </summary>
+    async void MeasureZoom()
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows() || _device is not { } device || _fit is not { } fit || HowShrink != Shrink.Engine
+                || _web is not { } web || _view != View.Page || _loading) return;
+            var state = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{device}|{fit.Width:0}|{fit.Height:0}");
+            if (_measured.State == state && _measured.Tries >= MeasureTries) return;
+            var values = BrowserAddress.ScriptValues(await web.InvokeScript("JSON.stringify([window.innerWidth])"));
+            if (web != _web || _device != device || _fit != fit) return;
+            if (values is not [var text, ..] || !double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seen)) return;
+            var next = BrowserViewport.Calibrate(_calibration, seen, device.Width);
+            if (next == _calibration)
+            {
+                _measured = (state, MeasureTries);
+                return;
+            }
+            _measured = (state, _measured.State == state ? _measured.Tries + 1 : 1);
+            _calibration = next;
+            ApplyViewport();
+        }
+        // La página todavía no deja leerla (está cargando o cambió): se mide en el próximo acomodo.
+        catch (Exception ex) when (ex is not OutOfMemoryException) { }
     }
 
     /// <summary>
@@ -261,12 +328,14 @@ sealed partial class BrowserPane
         RecheckSoon();
     }
 
-    /// <summary>La vista se va: lo de su motor se olvida (el zoom vive y muere con ella).</summary>
+    /// <summary>La vista se va: lo de su motor se olvida (el zoom y su corrección viven y mueren con ella).</summary>
     void DetachZoom()
     {
         _nativeView = IntPtr.Zero;
         _canZoom = null;
         _engineZoom = default;
+        _calibration = 1;
+        _measured = default;
     }
 
     // ── La barra ────────────────────────────────────────────────────────────────────────────

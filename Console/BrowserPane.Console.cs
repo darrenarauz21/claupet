@@ -109,7 +109,7 @@ sealed partial class BrowserPane
         _counter.Background = _drawerOpen ? _ink.Pill : Brushes.Transparent;
         var tip = errors == 0 && warnings == 0
             ? L.T("Consola de la página: sin errores")
-            : L.T("Consola de la página: {0} errores, {1} advertencias", Count(errors), Count(warnings));
+            : L.T("Consola de la página. Errores: {0}. Advertencias: {1}.", Count(errors), Count(warnings));
         ToolTip.SetTip(_counter, tip);
         Ui.AutomationName(_counter, tip);
     }
@@ -160,7 +160,7 @@ sealed partial class BrowserPane
 
         // Lo que conviene saber de la lista: que se descartaron mensajes, o que aquí se lee desde que terminó de cargar.
         var notes = new List<string>();
-        if (_pageConsole.Dropped > 0) notes.Add(L.T("Se descartaron {0} mensajes: la página mandaba demasiados.", Count(_pageConsole.Dropped)));
+        if (_pageConsole.Dropped > 0) notes.Add(L.T("La página mandaba demasiados mensajes juntos. Descartados: {0}.", Count(_pageConsole.Dropped)));
         if (_web is not null && !_capture.FromStart && !OperatingSystem.IsWindows()) notes.Add(L.T("En este sistema, la consola se lee desde que la página termina de cargar."));
         if (notes.Count > 0)
         {

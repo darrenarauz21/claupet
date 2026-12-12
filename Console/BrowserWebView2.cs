@@ -195,26 +195,28 @@ sealed class BrowserWebView2
 
     /// <summary>
     /// ICoreWebView2Controller por su tabla de funciones: el núcleo de WebView2 para .NET no arma el controlador a partir
-    /// del puntero que da Avalonia, y sus interfaces de COM son solo para uso interno. Lleva su propia referencia (AddRef)
-    /// mientras se usa, así nunca apunta a uno ya liberado. El orden de las interfaces es fijo: IUnknown (0 a 2), IsVisible
-    /// (3 y 4), Bounds (5 y 6), ZoomFactor (7: leer, 8: poner)… e ICoreWebView2Controller3, que sigue a Controller (hasta
-    /// 25) y Controller2 (26 y 27), empieza con RasterizationScale (28: leer).
+    /// del puntero que da Avalonia, y sus interfaces de COM son solo para uso interno. Se pide la interfaz por su IID
+    /// (QueryInterface), así la tabla es la de esa interfaz aunque Avalonia dé otra del mismo objeto, y esa referencia es la
+    /// propia (nunca apunta a uno ya liberado) hasta Dispose. El orden de las funciones es fijo (WebView2.h): IUnknown (0 a
+    /// 2), IsVisible (3 y 4), Bounds (5 y 6), ZoomFactor (7: leer, 8: poner)… e ICoreWebView2Controller3, que sigue a
+    /// Controller (hasta 25) y Controller2 (26 y 27), empieza con RasterizationScale (28: leer).
     /// </summary>
     internal sealed class ControllerPointer : IDisposable
     {
+        static readonly Guid Controller = new("4d00c0d1-9434-4eb6-8078-8697a560334f");
         static readonly Guid Controller3 = new("f9614724-5d2b-41dc-aef7-73d62b51543b");
         IntPtr _pointer;
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int GetDouble(IntPtr self, out double value);
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int PutDouble(IntPtr self, double value);
 
-        ControllerPointer(IntPtr pointer)
-        {
-            Marshal.AddRef(pointer);
-            _pointer = pointer;
-        }
+        ControllerPointer(IntPtr pointer) => _pointer = pointer;
 
-        public static ControllerPointer? From(IntPtr pointer) => pointer == IntPtr.Zero ? null : new ControllerPointer(pointer);
+        /// <summary>El controlador de ese objeto de COM, con su referencia; null si no hay o no es un controlador de WebView2.</summary>
+        public static ControllerPointer? From(IntPtr pointer) =>
+            pointer != IntPtr.Zero && Marshal.QueryInterface(pointer, Controller, out var controller) >= 0 && controller != IntPtr.Zero
+                ? new ControllerPointer(controller)
+                : null;
 
         static T Slot<T>(IntPtr com, int slot) where T : Delegate =>
             Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(com), slot * IntPtr.Size));

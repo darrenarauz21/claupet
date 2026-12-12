@@ -12,11 +12,17 @@ using Avalonia.Threading;
 /// pone al empezar cada página si el motor lo deja (WKWebView, WebKitGTK) y, por las dudas, otra vez al terminar de
 /// cargar (con WPE, solo entonces: lo que la página dijo antes no se ve). Lo que llega pasa primero por el freno de la
 /// consola (BrowserConsole.Admit) y solo después se lee.
+///
+/// Cuándo se limpia: en Windows, al empezar a navegar el marco principal (Navigating). En macOS y Linux el motor avisa
+/// también las cargas de los iframes, así que ahí se limpia cuando el script dice que empezó otro documento en el marco
+/// principal.
 /// </summary>
 sealed class BrowserConsoleCapture(BrowserConsole console)
 {
     NativeWebView? _web;
     BrowserWebView2? _webView2;
+    /// <summary>macOS y Linux: la página del último documento que avisó el script (para saber si es otra o se recargó).</summary>
+    Uri? _scriptPage;
 
     public BrowserConsole Console => console;
 
@@ -59,11 +65,18 @@ sealed class BrowserConsoleCapture(BrowserConsole console)
         if (OperatingSystem.IsWindows() && _webView2 is { } windows) windows.ConsoleEvent -= OnDevTools;
         _web = null;
         _webView2 = null;
+        _scriptPage = null;
         FromStart = false;
     }
 
-    /// <summary>La pestaña empieza a cargar next (estaba en current): la consola se limpia (BrowserConsole.Navigating).</summary>
-    public void Navigating(Uri? current, Uri? next) => console.Navigating(current, next);
+    /// <summary>
+    /// La pestaña empieza a cargar next (estaba en current): en Windows, la consola se limpia (BrowserConsole.Navigating).
+    /// Fuera de Windows lo dice el script (OnMessage): este aviso llega también por los iframes.
+    /// </summary>
+    public void Navigating(Uri? current, Uri? next)
+    {
+        if (OperatingSystem.IsWindows()) console.Navigating(current, next);
+    }
 
     /// <summary>
     /// La página terminó de cargar: fuera de Windows se pone el script (si ya estaba desde el principio, no hace nada). Si
@@ -98,9 +111,15 @@ sealed class BrowserConsoleCapture(BrowserConsole console)
 
         void Take()
         {
-            if (sender != _web || !console.Admit()) return;
-            var (entry, dropped) = BrowserConsoleEvents.FromScript(body, console.Now);
-            if (entry is not null) console.Add(entry);
+            // El aviso de otro documento pasa aunque la página mande demasiados (BrowserConsoleEvents.MaybePage).
+            if (sender != _web || (!BrowserConsoleEvents.MaybePage(body) && !console.Admit())) return;
+            var (entry, dropped, page) = BrowserConsoleEvents.FromScript(body, console.Now);
+            if (page is not null)
+            {
+                console.Navigating(_scriptPage, page);
+                _scriptPage = page;
+            }
+            else if (entry is not null) console.Add(entry);
             else console.AddDropped(dropped);
         }
     }
