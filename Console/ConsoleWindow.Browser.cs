@@ -75,6 +75,8 @@ sealed partial class ConsoleWindow
             _browser.Open(url, _terminal.CurrentProject);
             ShowBrowser(true, focus: false);
         };
+        // La Terminal no pausa la sesión que sirve una página local abierta aquí: solo necesita sus puertos.
+        _terminal.OpenLocalPorts = browser.LocalPorts;
         return browser;
     }
 

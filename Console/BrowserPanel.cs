@@ -109,6 +109,12 @@ sealed class BrowserPanel : Border
     }
     Func<string, bool>? _toSession;
 
+    /// <summary>
+    /// Los puertos de las páginas locales abiertas en sus pestañas, aunque el panel esté cerrado (siguen abiertas): la sesión
+    /// de la Terminal que las sirve no se pausa sola.
+    /// </summary>
+    public IReadOnlySet<int> LocalPorts() => BrowserAddress.LocalPorts(_tabs.Select(t => t.Address));
+
     public void SetInk(Ink ink)
     {
         _ink = ink;
