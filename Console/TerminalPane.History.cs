@@ -251,6 +251,12 @@ sealed partial class TerminalPane
         if (added is null) return;
         // Si mientras se leía el portapapeles se cambió de pestaña, la marca (y su texto) ya no van a esta caja.
         if (_current != tab) return;
+        InsertInBox(added);
+    }
+
+    /// <summary>Pone el texto en la caja, donde está el cursor y en lugar de lo elegido, y deja el foco ahí (sin enviarlo).</summary>
+    void InsertInBox(string added)
+    {
         var current = _input.Text ?? "";
         var start = Math.Clamp(Math.Min(_input.SelectionStart, _input.SelectionEnd), 0, current.Length);
         var end = Math.Clamp(Math.Max(_input.SelectionStart, _input.SelectionEnd), start, current.Length);

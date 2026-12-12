@@ -94,6 +94,21 @@ sealed class BrowserPanel : Border
     /// <summary>Hay alguna página abierta (aunque el panel esté cerrado).</summary>
     public bool HasPage => _tabs.Any(t => t.HasPage);
 
+    /// <summary>
+    /// «Pasar a la sesión» de la consola de cada pestaña: pone el texto en la caja de la sesión de la Terminal, sin enviarlo
+    /// (false si no hay dónde). Lo conecta la Console.
+    /// </summary>
+    public Func<string, bool>? ToSession
+    {
+        get => _toSession;
+        set
+        {
+            _toSession = value;
+            foreach (var tab in _tabs) tab.ToSession = value;
+        }
+    }
+    Func<string, bool>? _toSession;
+
     public void SetInk(Ink ink)
     {
         _ink = ink;
@@ -123,7 +138,7 @@ sealed class BrowserPanel : Border
     /// <summary>Una pestaña nueva, vacía, al final; con focus, lista para escribir la dirección.</summary>
     public BrowserPane NewTab(bool focus = true)
     {
-        var tab = new BrowserPane(_settings, _currentProject) { IsVisible = false };
+        var tab = new BrowserPane(_settings, _currentProject) { IsVisible = false, ToSession = _toSession };
         tab.SetInk(_ink);
         tab.Changed += QueueStrip;
         tab.NewWindow += url =>

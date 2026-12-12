@@ -12,10 +12,11 @@ using Avalonia.VisualTree;
 
 /// <summary>
 /// Una pestaña del Navegador de Claupet Console (BrowserPanel): la página que se desarrolla, dentro de Claupet. Arriba, la
-/// barra: atrás, adelante, recargar (o detener mientras carga), la dirección con el título de la página, las herramientas
-/// de desarrollo y abrirla en el navegador del sistema. Debajo, la página o su estado: vacío, error de carga (la razón y
-/// Reintentar) o sin motor (qué instalar). La vista web es la del sistema y se crea con la primera página
-/// (BrowserPane.Engine.cs).
+/// barra: atrás, adelante, recargar (o detener mientras carga), la dirección con el título de la página, el tamaño de
+/// pantalla (BrowserPane.Viewport.cs), los errores de su consola (BrowserPane.Console.cs), las herramientas de desarrollo y
+/// abrirla en el navegador del sistema. Debajo, la página o su estado: vacío, error de carga (la razón y Reintentar) o sin
+/// motor (qué instalar); y, si se abre, el cajón con la consola. La vista web es la del sistema y se crea con la primera
+/// página (BrowserPane.Engine.cs).
 /// </summary>
 sealed partial class BrowserPane : Border
 {
@@ -27,7 +28,8 @@ sealed partial class BrowserPane : Border
     Ink _ink = Ink.For(false);
     View _view = View.Empty;
 
-    readonly Grid _layout = new() { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") };
+    /// <summary>La barra, el aviso, la línea de carga, la página y el cajón de la consola.</summary>
+    readonly Grid _layout = new() { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
     readonly Grid _bar = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(8, 6, 8, 6), MinHeight = 34 };
     readonly TextBox _address = new()
     {
@@ -83,7 +85,11 @@ sealed partial class BrowserPane : Border
         _layout.Children.Add(_progress);
         Grid.SetRow(_content, 3);
         _layout.Children.Add(_content);
+        BuildStage();
         _content.Children.Add(_state);
+        Grid.SetRow(_drawer, 4);
+        _layout.Children.Add(_drawer);
+        StartConsole();
 
         _address.PlaceholderText = L.T("Escriba una dirección, por ejemplo localhost:5173");
         Ui.AutomationName(_address, L.T("Dirección"));
@@ -246,6 +252,15 @@ sealed partial class BrowserPane : Border
         _devTools = Button(Icons.Code, L.T("Herramientas de desarrollo (F12)"), OpenDevTools);
         _external = Button(Icons.External, L.T("Abrir en el navegador del sistema"), OpenOutside);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        // El tamaño de pantalla y los errores de la consola (este, solo si hay alguno): se rehacen solos al cambiar.
+        _sizeBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        right.Children.Add(_sizeBar);
+        _counter = Ui.Press(new Panel(), ToggleConsole, (b, on) => b.Background = on || _drawerOpen ? _ink.Pill : Brushes.Transparent, L.T("Consola de la página"));
+        _counter.Height = 30;
+        _counter.CornerRadius = new CornerRadius(9);
+        _counter.Padding = new Thickness(8, 0);
+        _counter.Margin = new Thickness(2, 0);
+        right.Children.Add(_counter);
         // Las herramientas de desarrollo con botón solo en Windows: en macOS y Linux se abren con clic derecho › Inspeccionar.
         if (OperatingSystem.IsWindows()) right.Children.Add(_devTools);
         right.Children.Add(_external);
@@ -259,6 +274,10 @@ sealed partial class BrowserPane : Border
         UpdateBar();
         RenderNotice();
         RenderState();
+        _sizeShown = null;
+        ApplyViewport();
+        RenderCounter();
+        RenderDrawer();
     }
 
     Border Button(string icon, string name, Action onClick) =>
@@ -398,6 +417,8 @@ sealed partial class BrowserPane : Border
         ApplyVisibility();
         RenderState();
         UpdateBar();
+        ApplyViewport();
+        RenderDrawer();
         // Al volver a la página se mira otra vez qué flota encima (mientras no se veía, no se miraba).
         QueueFit();
     }
