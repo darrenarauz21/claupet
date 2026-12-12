@@ -75,6 +75,7 @@ sealed partial class TerminalPane
     {
         var transcript = tab.Agent.Transcript;
         var before = transcript.Blocks.Count;
+        var offset = tab.WatchOffset;
         if (tab.WatchPath is null && run.SessionId is { } id)
             tab.WatchPath = ClaudeHistory.Find(run.ConfigDir ?? global::Claupet.Account.DefaultDir, run.Folder, id)?.Path;
         if (tab.WatchPath is { } path) tab.WatchOffset = ClaudeHistory.ReplayMore(path, transcript, tab.WatchOffset);
@@ -86,14 +87,17 @@ sealed partial class TerminalPane
             if (transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Permission && b.RequestId == pending.RequestId) is { } asked)
                 asked.Warning = pending.Warning;
         }
-        if (RunStates.Finished(run.State))
+        var finished = RunStates.Finished(run.State);
+        if (finished)
         {
             // Terminó: la pestaña deja de mirar y sigue la conversación con su propio agente (retomada, como cualquier otra).
             tab.WatchRun = null;
             transcript.Notice(L.T("{0} terminó: puede seguir la conversación aquí.", run.Name));
             tab.Agent.Start();
         }
-        // Lo que cambió: lo nuevo y los últimos de antes (un paso que recién terminó, el permiso contestado).
+        // Sin nada nuevo no se redibuja: se mira cada segundo, y rehacer la tarjeta mientras se aprieta un botón perdía el clic.
+        if (!finished && tab.WatchOffset == offset && transcript.Blocks.Count == before) return;
+        // Lo que cambió: lo nuevo y los últimos de antes (un paso que recién terminó).
         OnChanged(tab, [.. transcript.Blocks.Skip(Math.Max(0, before - 3))]);
     }
 }

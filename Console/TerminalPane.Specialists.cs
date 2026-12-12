@@ -460,7 +460,15 @@ sealed partial class TerminalPane
             && (!RunStates.Finished(r.State) || DateTimeOffset.Now - (r.Ended ?? r.Started) < TimeSpan.FromMinutes(10))).OrderBy(r => r.Started)
         : [];
 
-    void DrawRuns()
+    /// <summary>
+    /// Mientras se aprieta un botón de la fila (Permitir, Detener…), no se rehace: se redibuja cada segundo y, si pasaba
+    /// entre apretar y soltar, el clic se perdía. Se rehace al soltar.
+    /// </summary>
+    PressGuard? _runsGuard;
+
+    void DrawRuns() => (_runsGuard ??= new PressGuard(_runsBar, DrawRunsNow)).Run();
+
+    void DrawRunsNow()
     {
         PaintInFlight();
         var runs = RunsOf(_creating ? null : _current).ToList();

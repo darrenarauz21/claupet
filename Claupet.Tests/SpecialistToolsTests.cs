@@ -337,9 +337,22 @@ public sealed class SpecialistToolsTests : IDisposable
         var answerFile = Path.Combine(SpecialistRunner.Folder, "20261212-100000-cccccc.permiso");
         Avalonia.Controls.Border Button(string name) => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Border>()
             .Last(b => Avalonia.Automation.AutomationProperties.GetName(b) == name && b.IsEffectivelyVisible);
-        void Click(Avalonia.Controls.Border target)
+        void Click(string name)
         {
-            var center = Avalonia.VisualExtensions.TranslatePoint(target, new Avalonia.Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+            // La fila se redibuja cada segundo y la conversación baja sola (con animación) cuando llega algo: se espera a que el
+            // botón, buscado recién dibujado, sea lo que queda bajo el puntero.
+            Avalonia.Controls.Border target = null!;
+            var center = default(Avalonia.Point);
+            for (var i = 0; i < 40; i++)
+            {
+                Headless.Frame(window);
+                target = Button(name);
+                center = Avalonia.VisualExtensions.TranslatePoint(target, new Avalonia.Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+                if (Avalonia.VisualTree.VisualExtensions.GetVisualAt(window, center) is { } hit
+                    && (hit == target || Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(hit).Contains(target))) break;
+                Thread.Sleep(50);
+            }
+            Avalonia.Headless.HeadlessWindowExtensions.MouseMove(window, center);
             Avalonia.Headless.HeadlessWindowExtensions.MouseDown(window, center, Avalonia.Input.MouseButton.Left);
             Avalonia.Headless.HeadlessWindowExtensions.MouseUp(window, center, Avalonia.Input.MouseButton.Left);
             Headless.Frame(window);
@@ -356,7 +369,7 @@ public sealed class SpecialistToolsTests : IDisposable
                 Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(shot + ".fila.png");
                 Headless.Frame(window);
             }
-            Click(Button(L.T("Permitir")));
+            Click(L.T("Permitir"));
             Assert.Contains("\"r1\"", File.ReadAllText(answerFile));
             File.Delete(answerFile);
 
@@ -379,7 +392,7 @@ public sealed class SpecialistToolsTests : IDisposable
             // Contestar en la vista en vivo también va al proceso que la corre.
             pane.Track(Run(RunStates.Waiting, new PendingPermission { RequestId = "r2", Tool = "Bash", StepId = "tu1", Input = JsonNode.Parse("""{"command":"rm -rf obj"}""") }));
             Headless.Frame(window);
-            Click(Button(L.T("Rechazar")));
+            Click(L.T("Rechazar"));
             Assert.Contains("\"r2\"", File.ReadAllText(answerFile));
             Assert.Equal(PermissionAnswer.Deny, asked.Answer);
         }
