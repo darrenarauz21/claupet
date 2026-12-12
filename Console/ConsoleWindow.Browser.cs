@@ -68,6 +68,7 @@ sealed partial class ConsoleWindow
             PlaceBrowser();
         };
         browser.CloseRequested += () => ShowBrowser(false);
+        browser.ToSession = PassToTerminal;
         // Un enlace local de la Terminal (localhost, 127.0.0.1…): en una pestaña del Navegador, sin dejar la sección.
         _terminal.OpenLocal = url =>
         {
@@ -77,6 +78,25 @@ sealed partial class ConsoleWindow
         // La Terminal no pausa la sesión que sirve una página local abierta aquí: solo necesita sus puertos.
         _terminal.OpenLocalPorts = browser.LocalPorts;
         return browser;
+    }
+
+    /// <summary>
+    /// «Pasar a la sesión» de la consola de una página: el texto queda en la caja de la sesión elegida de la Terminal, sin
+    /// enviarlo, y se muestra la Terminal (el Navegador, si estaba en grande, vuelve a su lado; en la ventana aparte, la
+    /// Console pasa al frente) con el foco en la caja, para que la persona lo revise. false si no hay sesión de agente.
+    /// </summary>
+    bool PassToTerminal(string text)
+    {
+        if (!_terminal.PutInBox(text)) return false;
+        if (_mode != Mode.Terminal) SetMode(Mode.Terminal);
+        else if (_browserWide)
+        {
+            _browserWide = false;
+            PlaceBrowser();
+        }
+        if (_browserWindow is not null) BringToFront();
+        _terminal.FocusInput();
+        return true;
     }
 
     /// <summary>Abre o cierra el panel. Al abrirlo sin ninguna página, queda listo para escribir la dirección.</summary>

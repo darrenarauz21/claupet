@@ -125,9 +125,32 @@ on macOS and WPE WebKit or WebKitGTK 4.1 on Linux.
   new one. Links on a page that open a new window also go to another tab.
 - **The bar.** Back, forward, reload (stop while loading) and the address with the page title. What you type without
   http:// gets http:// if it's local and https:// if it's a domain; anything that doesn't look like an address isn't sent
-  to a search engine: you get a notice. On the right: developer tools (on Windows; on macOS and Linux, right-click ›
-  Inspect Element) and open in the system browser. Next to the tabs, after where it goes: enlarge it (and back) and the
-  **×**, which closes the panel.
+  to a search engine: you get a notice. On the right: the screen size, the console errors (if there are any), developer
+  tools (on Windows; on macOS and Linux, right-click › Inspect Element) and open in the system browser. Next to the tabs,
+  after where it goes: enlarge it (and back) and the **×**, which closes the panel.
+- **Screen size.** The phone button, in each tab's bar, chooses how the page is shown: **Fit to panel** (the default),
+  **Mobile** (390 × 844), **Tablet** (820 × 1180), **Desktop** (1440 × 900) or **Other…** (the width and height you
+  type, like "1280 × 800"). With one chosen, the page sees that width, centered on a neutral background; the bar shows it
+  ("390 × 844") with a button to rotate it. Only the width the page sees changes: it doesn't pretend to be a phone (the
+  user agent stays the same). Each tab has its own, and it fits on the side, below and in the separate window, also when
+  you change its place or size.
+  - If it doesn't fit in the panel, it's shrunk and the bar says to what percentage; the page still sees the same width.
+  - On Windows it shrinks down to 25 %. Any smaller doesn't fit: the area scrolls, with its scroll bars.
+  - On macOS and Linux it shrinks as much as needed. If the engine doesn't allow shrinking it, it's shown at full size
+    cropped to what fits, and the bar tells you what width the page really sees.
+- **Errors from the page console.** Each tab reads its page's `console.error` and `console.warn`, uncaught exceptions,
+  unhandled promise rejections and failed requests (4xx, 5xx or network). If there are any, the bar shows how many errors
+  (in red) and warnings (more subtle). Clicking it opens a drawer at the bottom with the list: kind, message, file and
+  line, and time. At the top, the **Errors**, **Warnings** and **All** filters, and its buttons: keep on reload (the pin),
+  copy everything as text, clear, **Pass to the session** and close.
+  - **Pass to the session** puts a summary in the box of the Terminal's selected session, without sending it, so you can
+    review it: the first 20 of what's shown, each one trimmed, with addresses without what comes after "?".
+  - They're cleared when you go to another page. Reloading the same page clears them too, unless they're kept.
+  - It keeps the last 200 per tab, each trimmed to 2000 characters, and holds back a page that sends too many at once (it
+    says how many it discarded). What the page says is only shown as text.
+  - On Windows it's read through WebView2's developer tools, from the start of the page. On macOS and Linux, with a
+    script added to the page when it starts loading; if the engine doesn't allow it (WPE), only once it finishes
+    loading, and the drawer says so: what the page said before isn't seen.
 - **Hidden pages keep running.** When you close the panel or switch tabs, the page isn't closed: its audio, videos and
   timers keep going until you close its tab or Claupet Console.
 - **Each project remembers its last page** (only pages on this computer, without what comes after "?" or "#"): with no

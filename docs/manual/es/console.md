@@ -124,9 +124,32 @@ WebKit en macOS y WPE WebKit o WebKitGTK 4.1 en Linux.
   nueva. Los enlaces de una página que abren una ventana nueva también van a otra pestaña.
 - **La barra.** Atrás, adelante, recargar (detener mientras carga) y la dirección con el título de la página. Lo que
   escriba sin http:// va con http:// si es local y con https:// si es un dominio; lo que no parece una dirección no se
-  busca en ningún buscador: se avisa. A la derecha: herramientas de desarrollo (en Windows; en macOS y Linux, clic
-  derecho › Inspeccionar elemento) y abrir en el navegador del sistema. Junto a las pestañas, después de dónde va:
-  verlo en grande (y volver) y la **×**, que cierra el panel.
+  busca en ningún buscador: se avisa. A la derecha: el tamaño de pantalla, los errores de la consola (si hay alguno),
+  herramientas de desarrollo (en Windows; en macOS y Linux, clic derecho › Inspeccionar elemento) y abrir en el navegador
+  del sistema. Junto a las pestañas, después de dónde va: verlo en grande (y volver) y la **×**, que cierra el panel.
+- **Tamaño de pantalla.** El botón del teléfono, en la barra de cada pestaña, elige cómo se ve la página: **Ajustar al
+  panel** (de entrada), **Móvil** (390 × 844), **Tableta** (820 × 1180), **Escritorio** (1440 × 900) u **Otro…** (el
+  ancho y el alto escritos, como «1280 × 800»). Con uno elegido, la página ve ese ancho, centrada sobre un fondo neutro;
+  la barra lo muestra («390 × 844») con un botón para girarla. Solo cambia el ancho que ve la página: no se hace pasar por
+  un teléfono (el agente de usuario es el mismo). Cada pestaña tiene el suyo, y se acomoda al lado, abajo y en la ventana
+  aparte, también al cambiar de lugar o de tamaño.
+  - Si no cabe en el panel, se achica y la barra dice a qué porcentaje; la página sigue viendo el mismo ancho.
+  - En Windows se achica hasta el 25 %. Más chica no cabe: el área se desplaza con sus barras.
+  - En macOS y Linux se achica lo que haga falta. Si el motor no deja achicarla, se ve a tamaño real recortada a lo que
+    cabe, y la barra avisa qué ancho ve la página de verdad.
+- **Errores de la consola de la página.** Cada pestaña lee los `console.error` y `console.warn` de su página, las
+  excepciones sin atrapar, las promesas rechazadas sin manejar y las peticiones que fallan (4xx, 5xx o de red). Si hay
+  alguno, la barra muestra cuántos errores (en rojo) y advertencias (más discretas). Al tocarlo se abre un cajón abajo con
+  la lista: tipo, mensaje, archivo y línea, y hora. Arriba, los filtros **Errores**, **Advertencias** y **Todo**, y sus
+  botones: conservar al recargar (el alfiler), copiar todo como texto, limpiar, **Pasar a la sesión** y cerrar.
+  - **Pasar a la sesión** deja un resumen en la caja de la sesión elegida de la Terminal, sin enviarlo, para que lo
+    revise: los primeros 20 de lo que se ve, cada uno recortado, con las direcciones sin lo que va después de «?».
+  - Se limpian al ir a otra página. Al recargar la misma también, salvo que estén conservados.
+  - Guarda los últimos 200 por pestaña, cada uno recortado a 2000 caracteres, y frena a una página que manda demasiados
+    juntos (dice cuántos descartó). Lo que dice la página solo se muestra como texto.
+  - En Windows se lee por las herramientas de desarrollo de WebView2, desde el comienzo de la página. En macOS y Linux,
+    con un script que se pone en la página al empezar a cargarla; si el motor no lo permite (WPE), recién al terminar de
+    cargar, y el cajón lo avisa: lo que la página dijo antes no se ve.
 - **Las páginas ocultas siguen corriendo.** Al cerrar el panel o pasar a otra pestaña, la página no se cierra: su
   audio, sus videos y sus temporizadores siguen hasta que cierre su pestaña o Claupet Console.
 - **Cada proyecto recuerda su última página** (solo las de este equipo, sin lo que va después de «?» o «#»): sin
