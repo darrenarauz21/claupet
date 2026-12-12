@@ -57,8 +57,13 @@ sealed partial class TerminalPane
                     items.Add(new(L.T("Subagente: {0}", step.Text), last is null ? L.T("Empezando…") : StepLine(last), tab, null));
                 }
             }
-            if (t.BackgroundTasks > 0)
-                items.Add(new(Title(tab), t.BackgroundTasks == 1 ? L.T("1 tarea en segundo plano") : L.T("{0} tareas en segundo plano", t.BackgroundTasks), tab, null));
+            // Cada tarea en segundo plano por su nombre; las que Claude Code cuenta sin decir cuáles son, juntas.
+            var named = t.Tasks.Where(x => x is { Background: true, State: StepState.Running }).ToList();
+            foreach (var task in named)
+                items.Add(new(task.Description.Length > 0 ? task.Description : Title(tab), TaskState(task), tab, null));
+            var unnamed = t.BackgroundTasks - named.Count;
+            if (unnamed > 0)
+                items.Add(new(Title(tab), unnamed == 1 ? L.T("1 tarea en segundo plano") : L.T("{0} tareas en segundo plano", unnamed), tab, null));
         }
         foreach (var run in _runs.Values.Where(r => !RunStates.Finished(r.State)).OrderBy(r => r.Started))
         {
@@ -66,6 +71,29 @@ sealed partial class TerminalPane
             items.Add(new(run.Name, run.State == RunStates.Waiting ? L.T("pide permiso") : run.Steps.LastOrDefault() ?? L.T("Empezando…"), from, run));
         }
         return items;
+    }
+
+    /// <summary>Cómo se deja un aviso para la bandeja (las pruebas ponen otro): título, de qué, detalle, sesión, si falló.</summary>
+    internal Action<string, string, string, string?, bool> PostNotice { get; set; } = NoticeDetector.Post;
+
+    /// <summary>
+    /// Lo que terminó en segundo plano en esa pestaña se avisa (globo, mascota, sonido) si no se la está mirando: el turno
+    /// que Claude Code empieza después solo dice «Terminó», no qué.
+    /// </summary>
+    void NoticeFinished(Tab tab)
+    {
+        if (tab.Shell is not null) return;
+        var done = tab.Agent.Transcript.TakeFinished();
+        if (done.Count == 0) return;
+        if (tab == _current && !_creating && TopLevel.GetTopLevel(this) is Window { IsActive: true }) return;
+        foreach (var task in done)
+        {
+            var failed = task.State == StepState.Failed;
+            var detail = task.Summary is { Length: > 0 } summary ? summary.ReplaceLineEndings(" ") : Title(tab);
+            if (detail.Length > 200) detail = detail[..200] + "…";
+            PostNotice(failed ? L.T("Falló en segundo plano") : L.T("Terminó en segundo plano"),
+                task.Description.Length > 0 ? task.Description : Title(tab), detail, tab.Agent.Transcript.SessionId, failed);
+        }
     }
 
     static string StepLine(AgentBlock step)

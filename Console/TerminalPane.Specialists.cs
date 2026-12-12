@@ -23,8 +23,13 @@ sealed partial class TerminalPane
 {
     // ── El especialista de la pestaña ───────────────────────────────────────────────────────
 
-    /// <summary>Lo que dice su etiqueta en la caja: el especialista de la pestaña o «especialista».</summary>
-    static string RoleText(Tab tab) => tab.Agent.Options.Specialist?.Name ?? tab.Role?.Name ?? L.T("especialista");
+    /// <summary>Lo que dice su etiqueta en la caja: el especialista de la pestaña, su equipo o «especialista».</summary>
+    static string RoleText(Tab tab) => tab.Agent.Options.Specialist?.Name
+        ?? (tab.Team.Count > 1 ? string.Join(" + ", tab.Team.Select(s => s.Name)) : null)
+        ?? tab.Role?.Name ?? L.T("especialista");
+
+    /// <summary>Los especialistas elegidos en la caja: el equipo o el único.</summary>
+    static IReadOnlyList<Specialist> Chosen(Tab tab) => tab.Team.Count > 1 ? tab.Team : tab.Role is { } role ? [role] : [];
 
     /// <summary>La etiqueta de la caja: su color si hay uno; tocarla abre la lista (la de una pestaña abierta como especialista es fija).</summary>
     Border RoleChip(Tab tab)
@@ -32,7 +37,7 @@ sealed partial class TerminalPane
         var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Center };
         void Paint()
         {
-            var role = tab.Agent.Options.Specialist ?? tab.Role;
+            var role = tab.Agent.Options.Specialist ?? Chosen(tab).FirstOrDefault();
             dot.Background = role is null ? _ink.Tertiary : Brush(role.Color);
             dot.Opacity = role is null ? 0.5 : 1;
         }
@@ -47,30 +52,92 @@ sealed partial class TerminalPane
         Paint();
         ToolTip.SetTip(chip, tab.Agent.Options.Specialist is { } own
             ? L.T("Esta pestaña se abrió como el especialista «{0}».", own.Name)
-            : L.T("El especialista con que trabaja esta sesión: desde el próximo pedido sigue sus instrucciones, sin abrir otra. Usa las herramientas de esta pestaña."));
+            : L.T("Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril."));
         return chip;
     }
 
-    /// <summary>La lista de especialistas para la pestaña, con «Sin especialista» arriba.</summary>
+    /// <summary>
+    /// La lista de especialistas para la pestaña: se marcan uno o varios (queda abierta para seguir marcando) y «Sin
+    /// especialista» los quita a todos. Con uno, la sesión trabaja como él; con varios, son su equipo.
+    /// </summary>
     void RoleMenu(Control anchor, Tab tab, Action changed)
     {
-        const string None = "\u0001none";
         var all = Specialists.All();
-        var entries = new List<DropList.Entry> { new(None, L.T("Sin especialista"), tab.Role is null) };
-        entries.AddRange(all.Select(s => new DropList.Entry(s.Id, s.Name, tab.Role?.Id == s.Id)));
-        DropList.Show(anchor, _ink, entries, picked =>
+        var list = new StackPanel { Spacing = 1 };
+        void Fill()
         {
-            if (picked is null) return;
-            ChooseRole(tab, picked == None ? null : all.FirstOrDefault(s => s.Id == picked));
+            list.Children.Clear();
+            var chosen = Chosen(tab);
+            list.Children.Add(TeamRow(L.T("Sin especialista"), null, chosen.Count == 0, () => Apply([])));
+            foreach (var s in all)
+                list.Children.Add(TeamRow(s.Name, s.Color, chosen.Any(c => c.Id == s.Id), () =>
+                    Apply(chosen.Any(c => c.Id == s.Id) ? [.. chosen.Where(c => c.Id != s.Id)] : [.. chosen, s])));
+            var hint = Ui.Text(L.T("Con uno, la sesión trabaja como él. Con varios, cada pedido va a todos a la vez."), 11, _ink.Tertiary);
+            hint.TextWrapping = TextWrapping.Wrap;
+            hint.Margin = new Thickness(8, 6, 8, 4);
+            list.Children.Add(hint);
+        }
+        void Apply(IReadOnlyList<Specialist> picked)
+        {
+            ChooseTeam(tab, picked);
             changed();
-        });
+            Fill();
+        }
+        Fill();
+        Floating(anchor, new ScrollViewer { Content = list }, 280);
+    }
+
+    /// <summary>Una fila de la lista de especialistas: su marca, su color y su nombre.</summary>
+    Control TeamRow(string name, string? color, bool on, Action toggle)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var mark = Ui.Icon(Icons.Check, _ink.Accent, 12, 2.2);
+        mark.Opacity = on ? 1 : 0;
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(new Border { Width = 14, Child = mark });
+        if (color is not null)
+            row.Children.Add(new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = Brush(color), VerticalAlignment = VerticalAlignment.Center });
+        var text = Ui.Text(name, 12.5, on ? _ink.Text : _ink.Secondary);
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(text);
+        var press = Ui.Press(row, toggle, (b, on2) => b.Background = on2 ? _ink.Pill : Brushes.Transparent, name);
+        press.Padding = new Thickness(8, 5);
+        press.CornerRadius = new CornerRadius(8);
+        return press;
+    }
+
+    /// <summary>
+    /// Elige los especialistas de la pestaña: ninguno, uno (trabaja como él, ChooseRole) o varios (su equipo: cada pedido
+    /// va a todos a la vez). Pasar de uno a un equipo le quita su papel a la sesión; volver a uno se lo da.
+    /// </summary>
+    internal void ChooseTeam(Tab tab, IReadOnlyList<Specialist> picked)
+    {
+        var hadTeam = tab.Team.Count > 1;
+        if (picked.Count <= 1)
+        {
+            tab.Team = [];
+            var role = picked.FirstOrDefault();
+            if (tab.Role?.Id != role?.Id) ChooseRole(tab, role);
+            else if (hadTeam)
+            {
+                tab.Agent.Transcript.Notice(L.T("Sin equipo: desde el próximo pedido trabaja como siempre."));
+                SaveOpen();
+            }
+            return;
+        }
+        if (tab.Role is not null) ChooseRole(tab, null, quiet: true);
+        tab.Team = [.. picked];
+        tab.Agent.Transcript.Notice(L.T("Equipo: {0}. Desde el próximo pedido, cada pedido va a todos a la vez, cada uno en su carril.",
+            string.Join(", ", picked.Select(s => s.Name))));
+        SaveOpen();
     }
 
     /// <summary>
     /// Cambia el especialista de la pestaña. Su nota sale con el próximo pedido (si se cambia otra vez antes, solo la última).
     /// Con Claude Code, si el especialista trae modelo o esfuerzo, la sesión pasa a ellos y, al quitarlo, vuelve a los de antes.
     /// </summary>
-    internal void ChooseRole(Tab tab, Specialist? role)
+    internal void ChooseRole(Tab tab, Specialist? role, bool quiet = false)
     {
         if (tab.Role?.Id == role?.Id) return;
         var before = tab.Role;
@@ -95,7 +162,7 @@ sealed partial class TerminalPane
             }
             if (tab == _current && _modelText is { } label) label.Text = ModelAndEffort(tab);
         }
-        agent.Transcript.Notice(role is null
+        if (!quiet) agent.Transcript.Notice(role is null
             ? L.T("Sin especialista: desde el próximo pedido trabaja como siempre.")
             : L.T("Especialista «{0}»: desde el próximo pedido esta sesión sigue sus instrucciones.", role.Name));
         SaveOpen();
@@ -116,7 +183,11 @@ sealed partial class TerminalPane
         tab.SubagentsTold = true;
         if (tab.RoleNote is { } role) notes.Append(role);
         tab.RoleNote = null;
-        if (text.Contains('@') && SpecialistTools.Directive(SpecialistTools.Mentions(text, Specialists.All()), subagents) is { } directive) notes.Append(directive);
+        // Los que menciona con @ mandan; si no menciona a nadie y la pestaña tiene equipo, el pedido va a todo el equipo.
+        var mentions = text.Contains('@') ? SpecialistTools.Mentions(text, Specialists.All()) : [];
+        if (SpecialistTools.Directive(mentions, subagents) is { } directive) notes.Append(directive);
+        else if (tab.Team.Count > 1 && SpecialistTools.Directive([.. tab.Team.Select(s => (s, SpecialistTools.Slug(s.Name)))], subagents, team: true) is { } toTeam)
+            notes.Append(toTeam);
         return notes.Length == 0 ? null : notes.ToString();
     }
 
