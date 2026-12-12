@@ -59,6 +59,14 @@ sealed partial class TerminalPane : Grid
         public List<string> Docked { get; } = [];
         /// <summary>Los permisos siguen a la sesión (lo configurado en Claude Code) hasta que se elija otro modo aquí.</summary>
         public bool FollowsSession { get; set; } = agent.Options.Kind == AgentKinds.Claude && agent.Options.PermissionMode is null;
+        /// <summary>
+        /// La corrida de especialista que esta pestaña mira en vivo (TerminalPane.RunView.cs): su agente no se abre mientras
+        /// el especialista trabaja en otro proceso; al terminar, la pestaña sigue su conversación. null, ninguna.
+        /// </summary>
+        public string? WatchRun { get; set; }
+        /// <summary>El .jsonl de la corrida que mira y hasta dónde lo leyó.</summary>
+        public string? WatchPath { get; set; }
+        public long WatchOffset { get; set; }
         /// <summary>El archivo fijado que se mira en el panel (en vez de la vista de PanelTab); null, ninguno.</summary>
         public string? SideFile { get; set; }
         /// <summary>Una terminal de comandos (TerminalPane.Shell.cs). Entonces Agent no se abre: solo lleva la carpeta.</summary>
@@ -598,6 +606,12 @@ sealed partial class TerminalPane : Grid
         if (_current?.Shell is { } shell)
         {
             SubmitShell(shell);
+            return;
+        }
+        // Una corrida que se mira en vivo: el especialista sigue trabajando en su proceso; lo escrito queda en la caja.
+        if (_current is { WatchRun: not null } watching)
+        {
+            OnChanged(watching, [watching.Agent.Transcript.Notice(L.T("El especialista sigue trabajando: podrá escribirle cuando termine."))]);
             return;
         }
         if (_current is not { } tab) return;

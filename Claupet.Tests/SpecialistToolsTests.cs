@@ -50,6 +50,7 @@ public sealed class SpecialistToolsTests : IDisposable
             });
         }
         public void Stop() { }
+        public void Answer(AgentBlock permission, PermissionAnswer answer) { }
         public void Dispose() { }
     }
 
@@ -296,6 +297,104 @@ public sealed class SpecialistToolsTests : IDisposable
             pane.ToggleRun("20261120-120000-aaaaaa");
             Headless.Frame(window);
             Assert.Contains("· paso 1", Shown());
+        }
+        finally
+        {
+            Headless.Frame(window);
+            pane.CloseAll();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void ElPermisoDeUnaCorridaSeContestaEnSuFilaYEnLaVistaEnVivo() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        pane.SetInk(Ink.For(true));
+        var window = new Avalonia.Controls.Window { Width = 1200, Height = 800, Content = pane, Background = Ink.For(true).Surface };
+        window.Show();
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(_dir.Path), a => a()), "cuenta");
+        pane.Add(tab);
+        Headless.Frame(window);
+        var account = _dir["cuenta-especialista"];
+        var id = Guid.NewGuid().ToString();
+        // Su conversación, tal como la va escribiendo Claude Code en el otro proceso.
+        var log = Path.Combine(ClaudeHistory.ProjectDir(account, _dir.Path), id + ".jsonl");
+        Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+        File.WriteAllText(log, """{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Voy a limpiar obj."}]}}""" + "\n"
+            + """{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"rm -rf obj"}}]}}""" + "\n");
+        SpecialistRun Run(string state, PendingPermission? pending) => new()
+        {
+            Id = "20261212-100000-cccccc", Name = "Revisor de maquetas", From = tab.Agent.Driver.CanvasKey, Agent = AgentKinds.Claude,
+            State = state, Started = DateTimeOffset.Now, Folder = _dir.Path, ConfigDir = account, SessionId = id, Pending = pending,
+            Steps = ["Bash: rm -rf obj"],
+        };
+        var pending = new PendingPermission
+        {
+            RequestId = "r1", Tool = "Bash", StepId = "tu1", Input = JsonNode.Parse("""{"command":"rm -rf obj"}"""),
+            Suggestions = JsonNode.Parse("""[{"type":"addRules","destination":"localSettings"}]"""),
+        };
+        var answerFile = Path.Combine(SpecialistRunner.Folder, "20261212-100000-cccccc.permiso");
+        Avalonia.Controls.Border Button(string name) => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Border>()
+            .Last(b => Avalonia.Automation.AutomationProperties.GetName(b) == name && b.IsEffectivelyVisible);
+        void Click(string name)
+        {
+            // La fila se redibuja cada segundo y la conversación baja sola (con animación) cuando llega algo: se espera a que el
+            // botón, buscado recién dibujado, sea lo que queda bajo el puntero.
+            Avalonia.Controls.Border target = null!;
+            var center = default(Avalonia.Point);
+            for (var i = 0; i < 40; i++)
+            {
+                Headless.Frame(window);
+                target = Button(name);
+                center = Avalonia.VisualExtensions.TranslatePoint(target, new Avalonia.Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+                if (Avalonia.VisualTree.VisualExtensions.GetVisualAt(window, center) is { } hit
+                    && (hit == target || Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(hit).Contains(target))) break;
+                Thread.Sleep(50);
+            }
+            Avalonia.Headless.HeadlessWindowExtensions.MouseMove(window, center);
+            Avalonia.Headless.HeadlessWindowExtensions.MouseDown(window, center, Avalonia.Input.MouseButton.Left);
+            Avalonia.Headless.HeadlessWindowExtensions.MouseUp(window, center, Avalonia.Input.MouseButton.Left);
+            Headless.Frame(window);
+        }
+        try
+        {
+            // Pide permiso: su fila trae la tarjeta, y «Permitir» deja la respuesta para el proceso que la corre.
+            pane.Track(Run(RunStates.Waiting, pending));
+            Headless.Frame(window);
+            // Con CLAUPET_PERMISO_SHOT, las capturas de la fila y de la vista en vivo, para revisar el diseño.
+            var shot = Environment.GetEnvironmentVariable("CLAUPET_PERMISO_SHOT");
+            if (shot is { Length: > 0 })
+            {
+                Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(shot + ".fila.png");
+                Headless.Frame(window);
+            }
+            Click(L.T("Permitir"));
+            Assert.Contains("\"r1\"", File.ReadAllText(answerFile));
+            File.Delete(answerFile);
+
+            // «Ver su sesión» mientras trabaja: una pestaña que la mira en vivo, con su conversación y el permiso, sin abrir otro agente.
+            pane.Track(Run(RunStates.Waiting, new PendingPermission { RequestId = "r2", Tool = "Bash", StepId = "tu1", Input = JsonNode.Parse("""{"command":"rm -rf obj"}""") }));
+            pane.OpenRun(Run(RunStates.Waiting, new PendingPermission { RequestId = "r2", Tool = "Bash", StepId = "tu1", Input = JsonNode.Parse("""{"command":"rm -rf obj"}""") }));
+            Headless.Frame(window);
+            if (shot is { Length: > 0 }) Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(shot + ".en-vivo.png");
+            var watching = pane.Current!;
+            Assert.Equal("20261212-100000-cccccc", watching.WatchRun);
+            Assert.False(watching.Agent.Running);
+            Assert.Contains(watching.Agent.Transcript.Blocks, b => b.Kind == AgentBlockKind.Say && b.Text == "Voy a limpiar obj.");
+            var asked = Assert.Single(watching.Agent.Transcript.Blocks, b => b.Kind == AgentBlockKind.Permission);
+            Assert.Equal("r2", asked.RequestId);
+
+            // Lo nuevo que escribe se ve solo.
+            File.AppendAllText(log, """{"type":"assistant","message":{"id":"m3","content":[{"type":"text","text":"Sigo con las pruebas."}]}}""" + "\n");
+            pane.Track(Run(RunStates.Working, null));
+            Assert.Contains(watching.Agent.Transcript.Blocks, b => b.Kind == AgentBlockKind.Say && b.Text == "Sigo con las pruebas.");
+            // Contestar en la vista en vivo también va al proceso que la corre.
+            pane.Track(Run(RunStates.Waiting, new PendingPermission { RequestId = "r2", Tool = "Bash", StepId = "tu1", Input = JsonNode.Parse("""{"command":"rm -rf obj"}""") }));
+            Headless.Frame(window);
+            Click(L.T("Rechazar"));
+            Assert.Contains("\"r2\"", File.ReadAllText(answerFile));
+            Assert.Equal(PermissionAnswer.Deny, asked.Answer);
         }
         finally
         {
