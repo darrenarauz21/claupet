@@ -77,6 +77,11 @@ sealed partial class TerminalPane : Grid
         /// No es el de una pestaña abierta como especialista (ese va en Agent.Options.Specialist, desde que abre).
         /// </summary>
         public Specialist? Role { get; set; }
+        /// <summary>
+        /// El equipo de la pestaña: dos o más especialistas elegidos en la caja. Cada pedido va a todos a la vez, cada uno en
+        /// su carril, y la sesión junta lo que digan. Vacío: ninguno o uno solo (ese va en Role).
+        /// </summary>
+        public List<Specialist> Team { get; set; } = [];
         /// <summary>La nota de que cambió el especialista, para el próximo pedido (se manda una vez); null, nada pendiente.</summary>
         public string? RoleNote { get; set; }
         /// <summary>El modelo y el esfuerzo de antes de elegir un especialista que trae los suyos: vuelven al quitarlo.</summary>

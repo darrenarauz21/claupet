@@ -82,14 +82,25 @@ has used (a bar with its percentage; hovering also shows the account's 5-hour se
   without opening another: from the next message it follows its instructions, with the whole conversation and the tab's
   tools. With Claude Code, if the specialist has a model or effort, the session switches to them and goes back to the
   previous ones when you pick **No specialist**. The choice is kept when Claupet reopens.
+- **A team of specialists.** In that same list you can check several: they are the tab's team. From the next request,
+  each request goes to all of them at once, each in its own lane, and the session combines what they say. If the
+  request mentions one with `@`, it goes only to that one. Unchecking down to one goes back to working as that one.
 - **`@` calls a specialist.** Typing `@` shows your specialists; pick one with the arrows and **Enter** or **Tab**
   (**Esc** closes the list). `@pr-reviewer review PR 12` hands it that task, with what it needs from the conversation,
-  and the agent tells you the result. In Claude Code, your Claude Code specialists are subagents of the session: the
+  and the agent tells you the result. With several (`@pr-reviewer @tester`), it starts them at once and combines their
+  results. In Claude Code, your Claude Code specialists are subagents of the session: the
   work stays inside it, with no other tab. In the other agents, or with a specialist created after the tab opened, it is
   delegated separately. **Open separately**, in the list, opens it in its own tab. The agent can also call them on its
   own when a task matches a specialist's "when to use it".
-- **What separate specialists are doing** shows above the box: how it's going, its last step and how long it's been. **Open its
-  session** opens its conversation in a tab; **Stop** stops it. Its permissions are answered in the island.
+- **Lanes.** What a subagent does shows under the **Delegated** step that started it: how many steps it has taken,
+  whether it is thinking or writing and its last steps (**See all N steps** shows them all). It doesn't mix with the
+  session's reply; several at once each get their own.
+- **What separate specialists are doing** shows above the box: how it's going, its last steps and how long it's been;
+  when done, its answer. **Open its session** opens its conversation in a tab; **Stop** stops it. Its permissions are
+  answered in the island.
+- **What's running, together.** Above the session, **N running** opens the list of what is working in any tab: sessions
+  with their current step, their subagents, background tasks, terminal commands and separate specialists. A click takes
+  you to its tab. With nothing running it doesn't show.
 - **`#` brings another session's context.** Typing `#` shows the other tabs; `what did you decide about the token?
   #login-fix` adds what that session is about, its latest answers and what it edited.
 - **Send to…**: hover over an answer and tap the arrow to send it to another tab. It waits above that tab's box ("Goes
