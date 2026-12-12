@@ -434,9 +434,10 @@ sealed partial class TerminalPane
     {
         if (run?.From is not { Length: > 0 } from || !_tabs.Any(t => t.Shell is null && t.Agent.Driver.CanvasKey == from)) return;
         _runs[run.Id] = run;
+        FollowWatched(run);
         if (!RunStates.Finished(run.State) && _runsTimer is null)
         {
-            // Mientras alguna trabaja, el tiempo que lleva se actualiza solo.
+            // Mientras alguna trabaja, el tiempo que lleva se actualiza solo (y lo que escribe, en la pestaña que la mira).
             _runsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _runsTimer.Tick += (_, _) =>
             {
@@ -445,6 +446,7 @@ sealed partial class TerminalPane
                     _runsTimer?.Stop();
                     _runsTimer = null;
                 }
+                foreach (var working in _runs.Values.Where(r => !RunStates.Finished(r.State)).ToList()) FollowWatched(working);
                 DrawRuns();
             };
             _runsTimer.Start();
@@ -521,7 +523,9 @@ sealed partial class TerminalPane
         else buttons.Children.Add(RunButton("×", () => { _runsDismissed.Add(run.Id); DrawRuns(); }));
         Grid.SetColumn(buttons, 2);
         grid.Children.Add(buttons);
-        return new Card(_ink, 10) { Padding = new Thickness(10, 6), Child = grid };
+        // El permiso que espera, con sus botones: se contesta aquí mismo (TerminalPane.RunView.cs).
+        if (RunPermission(run) is not { } permission) return new Card(_ink, 10) { Padding = new Thickness(10, 6), Child = grid };
+        return new Card(_ink, 10) { Padding = new Thickness(10, 6), Child = new StackPanel { Children = { grid, permission } } };
     }
 
     /// <summary>Las corridas desplegadas (con todos sus pasos), por su id.</summary>
@@ -549,10 +553,18 @@ sealed partial class TerminalPane
         return button;
     }
 
-    /// <summary>«Ver su sesión»: la conversación del especialista en una pestaña (la que ya la tenga o una nueva que la retoma).</summary>
+    /// <summary>
+    /// «Ver su sesión»: la conversación del especialista en una pestaña (la que ya la tenga o una nueva que la retoma). Si
+    /// Claude Code sigue trabajando en ella, la pestaña la mira en vivo en vez de abrir otro agente encima.
+    /// </summary>
     internal void OpenRun(SpecialistRun run)
     {
         if (run.SessionId is not { } id || !Directory.Exists(run.Folder)) return;
+        if (run.Agent == AgentKinds.Claude && !RunStates.Finished(run.State))
+        {
+            WatchRunTab(run);
+            return;
+        }
         if (_tabs.FirstOrDefault(t => t.Shell is null && (t.Agent.Transcript.SessionId == id || t.Agent.Options.Resume == id)) is { } open)
         {
             Select(open);

@@ -2738,5 +2738,8 @@
   "En una ventana aparte": "在单独窗口中",
   "Volver al panel": "回到面板",
   "Ver a todo el alto": "全高显示",
-  "Volver abajo": "回到下方"
+  "Volver abajo": "回到下方",
+  "El especialista sigue trabajando: podrá escribirle cuando termine.": "专家仍在工作：完成后即可给它写消息。",
+  "{0} sigue trabajando: esto se actualiza solo. Cuando termine, podrá seguir la conversación aquí.": "{0} 仍在工作：此处会自动更新。完成后，您可以在这里继续对话。",
+  "{0} terminó: puede seguir la conversación aquí.": "{0} 已完成：您可以在这里继续对话。"
 }

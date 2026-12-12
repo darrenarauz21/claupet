@@ -57,6 +57,8 @@ sealed partial class TerminalPane
         var selected = 0;
         foreach (var tab in _tabs)
         {
+            // La que mira en vivo a un especialista no vuelve al reiniciar: abriría otro agente sobre su conversación.
+            if (tab.WatchRun is not null) continue;
             if (tab == _current) selected = tabs.Count;
             var o = tab.Agent.Options;
             if (tab.Shell is { } shell)

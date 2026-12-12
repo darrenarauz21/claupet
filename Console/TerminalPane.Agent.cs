@@ -1011,8 +1011,14 @@ sealed partial class TerminalPane
     /// Un permiso: «?» en ámbar, sobre qué y «pide permiso»; lo que va a hacer, y una franja con Permitir, Siempre aquí
     /// y Rechazar. Ya contestado, queda su signo y la respuesta.
     /// </summary>
-    Control PermissionView(AgentBlock block)
+    Control PermissionView(AgentBlock block, Action<PermissionAnswer>? respond = null)
     {
+        // El de una pestaña lo contesta su agente; el de una corrida de especialista (en otro proceso), quien la dibuja.
+        void Respond(PermissionAnswer answer)
+        {
+            if (respond is null) Answer(block, answer);
+            else respond(answer);
+        }
         var panel = new StackPanel { Spacing = 6 };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("24,*,Auto"), Height = 26 };
         var (sign, signBrush) = block.Answer switch
@@ -1083,17 +1089,17 @@ sealed partial class TerminalPane
             says.VerticalAlignment = VerticalAlignment.Center;
             says.TextTrimming = TextTrimming.CharacterEllipsis;
             bar.Children.Add(says);
-            var allow = TextButton(L.T("Permitir"), () => Answer(block, PermissionAnswer.Allow), accent: true);
+            var allow = TextButton(L.T("Permitir"), () => Respond(PermissionAnswer.Allow), accent: true);
             Grid.SetColumn(allow, 1);
             bar.Children.Add(allow);
             // Con el aviso del freno no se ofrece «Siempre aquí»: ese comando se decide cada vez.
             if (block.Suggestions is System.Text.Json.Nodes.JsonArray { Count: > 0 } && block.Warning is null)
             {
-                var always = TextButton(L.T("Siempre aquí"), () => Answer(block, PermissionAnswer.AllowAlways));
+                var always = TextButton(L.T("Siempre aquí"), () => Respond(PermissionAnswer.AllowAlways));
                 Grid.SetColumn(always, 2);
                 bar.Children.Add(always);
             }
-            var deny = TextButton(L.T("Rechazar"), () => Answer(block, PermissionAnswer.Deny));
+            var deny = TextButton(L.T("Rechazar"), () => Respond(PermissionAnswer.Deny));
             Grid.SetColumn(deny, 3);
             bar.Children.Add(deny);
             panel.Children.Add(new Border
@@ -1130,7 +1136,17 @@ sealed partial class TerminalPane
         return string.Join("\n", lines.Take(6)) + (lines.Length > 6 ? "\n…" : "");
     }
 
-    void Answer(AgentBlock block, PermissionAnswer answer) => _current?.Agent.Answer(block, answer);
+    void Answer(AgentBlock block, PermissionAnswer answer)
+    {
+        // En la vista en vivo de una corrida, el permiso lo espera el especialista en su proceso: la respuesta va por su archivo.
+        if (_current is { WatchRun: { } run } watching)
+        {
+            AnswerRun(run, block, answer);
+            OnChanged(watching, [block]);
+            return;
+        }
+        _current?.Agent.Answer(block, answer);
+    }
 
     /// <summary>
     /// Las preguntas del agente (AskUserQuestion): las opciones en botones redondos con su explicación y «Otra respuesta»
