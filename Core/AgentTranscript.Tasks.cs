@@ -1,185 +1,132 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Claupet;
 
 /// <summary>
-/// Las tareas que Claude Code deja corriendo aparte (subagentes, comandos, monitores…), contadas una por una para no pausar
-/// una sesión que todavía trabaja (SessionHibernation). background_tasks_changed (BackgroundTasks) no alcanzó: una sesión
-/// se pausó con dos subagentes en segundo plano trabajando y Claude Code los anotó como detenidos. Una tarea entra con
-/// task_started y sale con su task_notification (completed, failed o stopped) o con un task_updated que la deja terminada
-/// (completed, failed, killed o stopped). De respaldo, por si falta un evento: un Agent o Task con run_in_background cuenta
-/// desde su paso hasta su aviso de fin (el task_notification o el mensaje &lt;task-notification&gt; con su task-id).
+/// Una tarea de Claude Code (un subagente o un comando) que corre aparte: qué es, cómo va y en qué terminó. Las que van
+/// en segundo plano siguen después de que su paso respondió («la lancé»): su paso sigue vivo mientras ellas trabajan.
+/// </summary>
+sealed class AgentTask
+{
+    public required string Id { get; init; }
+    /// <summary>El paso que la lanzó (tool_use_id); null si no se sabe.</summary>
+    public string? StepId { get; set; }
+    public string Description { get; set; } = "";
+    /// <summary>local_agent, local_bash…</summary>
+    public string? Type { get; set; }
+    public bool Background { get; set; }
+    public StepState State { get; set; } = StepState.Running;
+    /// <summary>La última herramienta que usó, si lo dijo.</summary>
+    public string? LastTool { get; set; }
+    public string? Summary { get; set; }
+    public int ToolUses { get; set; }
+    public long Tokens { get; set; }
+    public TimeSpan Duration { get; set; }
+}
+
+/// <summary>
+/// Las tareas aparte de Claude Code (system task_started, task_progress, task_notification y background_tasks_changed).
+/// Antes solo se contaban: no se sabía qué eran ni cómo iban, ni cuándo terminaban.
 /// </summary>
 sealed partial class AgentTranscript
 {
-    /// <summary>
-    /// Tras cuánto sin noticias se olvida una tarea cuyo aviso de fin no llegó, si además el turno terminó y
-    /// background_tasks_changed no lista ninguna: sin este tope, un aviso perdido dejaría la sesión sin pausarse nunca. Seis
-    /// horas: un subagente que trabaja avisa su avance (task_progress) o escribe en su carril mucho antes, y uno que calla
-    /// tanto tiempo casi seguro ya no corre. Si vuelve a dar noticias, vuelve a contar.
-    /// </summary>
-    public static readonly TimeSpan ForgetTasksAfter = TimeSpan.FromHours(6);
+    readonly Dictionary<string, AgentTask> _tasks = [];
+    readonly List<AgentTask> _finished = [];
 
-    /// <summary>El reloj de las noticias de cada tarea (la Terminal pone el suyo; las pruebas, uno fijo).</summary>
-    internal Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.Now;
+    /// <summary>Las tareas aparte que se vieron, en el orden en que empezaron.</summary>
+    public IReadOnlyCollection<AgentTask> Tasks => _tasks.Values;
 
-    sealed class TrackedTask
+    /// <summary>La tarea que lanzó ese paso, si la hay.</summary>
+    public AgentTask? TaskOf(string stepId) => _tasks.Values.LastOrDefault(t => t.StepId == stepId);
+
+    /// <summary>Las tareas en segundo plano que terminaron desde la última vez que se preguntó (para avisar una vez).</summary>
+    public IReadOnlyList<AgentTask> TakeFinished()
     {
-        /// <summary>El task_id de Claude Code (en un subagente, su agentId); null si solo se vio su paso.</summary>
-        public string? TaskId;
-        /// <summary>El paso que la lanzó (tool_use_id).</summary>
-        public string? ToolUseId;
-        /// <summary>Corre en segundo plano: no es un subagente que el turno espera.</summary>
-        public bool Background;
-        /// <summary>La última noticia: cuando empezó, avanzó, cambió o escribió su subagente.</summary>
-        public DateTimeOffset News;
+        if (_finished.Count == 0) return [];
+        var done = _finished.ToList();
+        _finished.Clear();
+        return done;
     }
 
-    readonly List<TrackedTask> _tasks = [];
-
-    /// <summary>Los estados en que una tarea ya no corre (los de task_notification y task_updated).</summary>
-    static bool Final(string? status) => status is "completed" or "failed" or "killed" or "stopped";
-
-    /// <summary>
-    /// Cuántas tareas en segundo plano siguen vivas ahora. No cuenta las que llevan ForgetTasksAfter sin noticias si el
-    /// turno terminó y background_tasks_changed no lista ninguna.
-    /// </summary>
-    public int TrackedTasks(DateTimeOffset now)
+    /// <summary>Un aviso de una tarea: lo que cambió se ve en el paso que la lanzó.</summary>
+    void TaskEvent(string subtype, JsonElement r, List<AgentBlock> changed)
     {
-        var forget = !Busy && BackgroundTasks == 0;
-        return _tasks.Count(t => t.Background && !(forget && now - t.News >= ForgetTasksAfter));
-    }
-
-    /// <summary>
-    /// El agente arrancó un proceso nuevo (al abrir la pestaña, retomarla o volver de una pausa): lo que corría aparte
-    /// murió con el anterior, así que las dos cuentas empiezan de cero.
-    /// </summary>
-    public void NewProcess()
-    {
-        _tasks.Clear();
-        BackgroundTasks = 0;
-    }
-
-    /// <summary>Las tareas olvidadas de una conversación leída de antes (EndReplay): no corren ahora.</summary>
-    void ForgetTasks() => _tasks.Clear();
-
-    bool Matches(TrackedTask t, string? taskId, string? toolUseId) =>
-        (taskId is { Length: > 0 } && t.TaskId == taskId) || (toolUseId is { Length: > 0 } && t.ToolUseId == toolUseId);
-
-    TrackedTask? FindTask(string? taskId, string? toolUseId) => _tasks.FirstOrDefault(t => Matches(t, taskId, toolUseId));
-
-    void EndTask(string? taskId, string? toolUseId) => _tasks.RemoveAll(t => Matches(t, taskId, toolUseId));
-
-    /// <summary>Hubo noticias de la tarea de ese paso (su subagente escribió algo): sigue viva.</summary>
-    void HeardFrom(string toolUseId)
-    {
-        if (_tasks.Count > 0 && FindTask(null, toolUseId) is { } task) task.News = Clock();
-    }
-
-    /// <summary>Los eventos system de las tareas: task_started, task_progress, task_updated y task_notification.</summary>
-    void TaskEvent(JsonElement r)
-    {
-        var taskId = Json.Str(r, "task_id");
-        var toolUseId = Json.Str(r, "tool_use_id");
-        switch (Json.Str(r, "subtype"))
+        switch (subtype)
         {
-            case "task_started" when taskId is { Length: > 0 }:
-                var task = FindTask(taskId, toolUseId);
-                if (task is null) _tasks.Add(task = new TrackedTask());
-                task.TaskId = taskId;
-                task.ToolUseId ??= toolUseId;
-                // Como cuenta Claude Code las de segundo plano: todas, salvo las que dicen is_backgrounded false.
-                if (!(r.TryGetProperty("is_backgrounded", out var background) && background.ValueKind == JsonValueKind.False)) task.Background = true;
-                task.News = Clock();
-                break;
-            case "task_notification":
-                // Llega una sola vez, cuando la tarea termina (completed, failed o stopped).
-                EndTask(taskId, toolUseId);
-                break;
-            case "task_updated":
-                var patch = r.TryGetProperty("patch", out var p) && p.ValueKind == JsonValueKind.Object ? p : default;
-                if (patch.ValueKind == JsonValueKind.Object && Final(Json.Str(patch, "status")))
+            case "background_tasks_changed" when r.TryGetProperty("tasks", out var list) && list.ValueKind == JsonValueKind.Array:
+                var alive = new HashSet<string>();
+                foreach (var item in list.EnumerateArray())
                 {
-                    EndTask(taskId, toolUseId);
-                    break;
+                    if (Json.Str(item, "task_id") is not { } id) continue;
+                    alive.Add(id);
+                    var task = TaskFor(id, item);
+                    task.Background = true;
+                    Touch(task, changed);
                 }
-                if (FindTask(taskId, toolUseId) is not { } updated) break;
-                // Un subagente que el turno esperaba y pasó a segundo plano.
-                if (patch.ValueKind == JsonValueKind.Object && patch.TryGetProperty("is_backgrounded", out var moved) && moved.ValueKind == JsonValueKind.True)
-                    updated.Background = true;
-                updated.News = Clock();
+                // Las que ya no están terminaron (si no llegó su aviso, cuenta como hecha).
+                foreach (var gone in _tasks.Values.Where(t => t.Background && t.State == StepState.Running && !alive.Contains(t.Id)).ToList())
+                    Finish(gone, StepState.Done, changed);
                 break;
-            case "task_progress" when FindTask(taskId, toolUseId) is { } going:
-                going.News = Clock();
+            case "task_started" when Json.Str(r, "task_id") is { } id:
+            {
+                var task = TaskFor(id, r);
+                if (r.TryGetProperty("is_backgrounded", out var bg) && bg.ValueKind == JsonValueKind.True) task.Background = true;
+                Touch(task, changed);
                 break;
+            }
+            case "task_progress" when Json.Str(r, "task_id") is { } id:
+            {
+                var task = TaskFor(id, r);
+                task.LastTool = Json.Str(r, "last_tool_name") ?? task.LastTool;
+                if (Json.Str(r, "summary") is { Length: > 0 } summary) task.Summary = summary;
+                Usage(task, r);
+                Touch(task, changed);
+                break;
+            }
+            case "task_notification" when Json.Str(r, "task_id") is { } id:
+            {
+                var task = TaskFor(id, r);
+                if (Json.Str(r, "summary") is { Length: > 0 } summary) task.Summary = summary;
+                Usage(task, r);
+                Finish(task, Json.Str(r, "status") switch
+                {
+                    "failed" or "error" => StepState.Failed,
+                    "stopped" or "killed" or "cancelled" => StepState.Denied,
+                    _ => StepState.Done,
+                }, changed);
+                break;
+            }
         }
     }
 
-    /// <summary>Si la entrada de un Agent o Task pide correr en segundo plano (run_in_background).</summary>
-    static bool RunsInBackground(string? tool, JsonElement input) =>
-        tool is "Agent" or "Task" && input.ValueKind == JsonValueKind.Object
-        && input.TryGetProperty("run_in_background", out var background) && background.ValueKind == JsonValueKind.True;
-
-    /// <summary>Un subagente que se lanza en segundo plano: cuenta desde su paso, por si su task_started no llega.</summary>
-    void BackgroundStep(string toolUseId)
+    AgentTask TaskFor(string id, JsonElement r)
     {
-        if (FindTask(null, toolUseId) is { } known)
-        {
-            known.Background = true;
-            return;
-        }
-        _tasks.Add(new TrackedTask { ToolUseId = toolUseId, Background = true, News = Clock() });
+        if (!_tasks.TryGetValue(id, out var task)) _tasks[id] = task = new AgentTask { Id = id };
+        task.StepId = Json.Str(r, "tool_use_id") ?? task.StepId;
+        if (Json.Str(r, "description") is { Length: > 0 } description) task.Description = description;
+        task.Type = Json.Str(r, "task_type") ?? task.Type;
+        return task;
     }
 
-    /// <summary>
-    /// Lo que devolvió el paso que lanzó una tarea: si falló (no se lanzó, o se negó el permiso) o el subagente ya terminó
-    /// (status completed: corrió sin segundo plano), deja de contar. Si quedó corriendo, se anota su agentId, que es el
-    /// task-id de sus avisos.
-    /// </summary>
-    void StepResult(string? toolUseId, bool failed, JsonElement r)
+    static void Usage(AgentTask task, JsonElement r)
     {
-        if (_tasks.Count == 0 || FindTask(null, toolUseId) is not { } task) return;
-        var detail = r.TryGetProperty("tool_use_result", out var d) && d.ValueKind == JsonValueKind.Object ? d : default;
-        if (failed || (detail.ValueKind == JsonValueKind.Object && Json.Str(detail, "status") == "completed"))
-        {
-            _tasks.Remove(task);
-            return;
-        }
-        if (detail.ValueKind == JsonValueKind.Object && Json.Str(detail, "agentId") is { Length: > 0 } agent) task.TaskId ??= agent;
-        task.News = Clock();
+        if (!r.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object) return;
+        if (Json.Num(u, "tool_uses") is var uses and > 0) task.ToolUses = (int)uses;
+        if (Json.Num(u, "total_tokens") is var tokens and > 0) task.Tokens = (long)tokens;
+        if (Json.Num(u, "duration_ms") is var ms and > 0) task.Duration = TimeSpan.FromMilliseconds(ms);
     }
 
-    /// <summary>Un aviso de tarea dentro de un mensaje: su task-id, su tool-use-id (cualquiera puede faltar) y lo demás.</summary>
-    [GeneratedRegex(@"<task-notification>\s*(?:<task-id>(?<task>[^<]+)</task-id>\s*)?(?:<tool-use-id>(?<tool>[^<]+)</tool-use-id>\s*)?(?<rest>.*?)</task-notification>", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
-    private static partial Regex TaskNotice();
-
-    [GeneratedRegex(@"<status>\s*(?:completed|failed|killed|stopped)\s*</status>", RegexOptions.CultureInvariant)]
-    private static partial Regex FinalStatus();
-
-    /// <summary>
-    /// El aviso con que Claude Code le cuenta al modelo que una tarea terminó (un mensaje de usuario con
-    /// &lt;task-notification&gt;): la tarea de su task-id (o de su paso) deja de contar si su estado es final. Uno sin
-    /// estado final (el de un subagente que se retomó, por ejemplo) no la termina.
-    /// </summary>
-    void TaskNotices(JsonElement m)
+    void Finish(AgentTask task, StepState state, List<AgentBlock> changed)
     {
-        if (_tasks.Count == 0 || !m.TryGetProperty("content", out var content)) return;
-        if (content.ValueKind == JsonValueKind.String) Notices(content.GetString());
-        else if (content.ValueKind == JsonValueKind.Array)
-            foreach (var part in content.EnumerateArray())
-                if (Json.Str(part, "type") == "text") Notices(Json.Str(part, "text"));
+        if (task.State != StepState.Running) return;
+        task.State = state;
+        if (task.Background) _finished.Add(task);
+        Touch(task, changed);
     }
 
-    void Notices(string? text)
+    /// <summary>Lo que cambió en una tarea se ve en su paso: se vuelve a dibujar.</summary>
+    void Touch(AgentTask task, List<AgentBlock> changed)
     {
-        if (text is null || !text.Contains("<task-notification>", StringComparison.Ordinal)) return;
-        foreach (Match notice in TaskNotice().Matches(text))
-        {
-            if (!FinalStatus().IsMatch(notice.Groups["rest"].Value)) continue;
-            var task = notice.Groups["task"] is { Success: true } t ? t.Value.Trim() : null;
-            var tool = notice.Groups["tool"] is { Success: true } u ? u.Value.Trim() : null;
-            EndTask(task, tool);
-        }
+        if (StepById(task.StepId) is { } step) Touch(step, changed);
     }
 }

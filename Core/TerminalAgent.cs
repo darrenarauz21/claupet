@@ -323,9 +323,15 @@ sealed partial class AgentTranscript
                 break;
             case "background_tasks_changed" when r.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array:
                 BackgroundTasks = tasks.GetArrayLength();
+                TaskEvent("background_tasks_changed", r, changed);
                 break;
-            case "task_started" or "task_progress" or "task_updated" or "task_notification":
-                TaskEvent(r);
+            case "task_started" or "task_progress" or "task_notification":
+                TaskEvent(Json.Str(r, "subtype")!, r, changed);
+                // La cuenta para la pausa automática (AgentTranscript.Liveness.cs).
+                LivenessEvent(r);
+                break;
+            case "task_updated":
+                LivenessEvent(r);
                 break;
             case "permission_denied" when Step(Json.Str(r, "tool_use_id")) is { } step:
                 step.State = StepState.Denied;

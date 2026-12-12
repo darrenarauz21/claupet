@@ -440,8 +440,8 @@ sealed partial class BrowserPane : Border
             {
                 panel.Children.Add(Ui.Icon(Icons.Warn, _ink.Warn, 28, 1.6));
                 panel.Children.Add(Paragraph(L.T("No se pudo abrir la página"), _ink.Text, 15, FontWeight.SemiBold));
-                var host = _requested is { } asked ? BrowserAddress.Short(asked) : "";
-                panel.Children.Add(Paragraph(BrowserAddress.Describe(_failure, host), _ink.Secondary, 13.5));
+                // Solo el servidor: la dirección entera puede llevar un token (la barra sí la muestra).
+                panel.Children.Add(Paragraph(BrowserAddress.Describe(_failure, _requested), _ink.Secondary, 13.5));
                 var retry = Ui.Press(Ui.Text(L.T("Reintentar"), 13, Ink.On(_ink.Accent), FontWeight.SemiBold), Retry, (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Reintentar"));
                 retry.Background = _ink.Accent;
                 retry.CornerRadius = new CornerRadius(999);

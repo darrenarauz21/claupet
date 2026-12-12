@@ -261,7 +261,7 @@ sealed partial class ConsoleWindow : Window
         KeyDown += (_, e) =>
         {
             // Las del Navegador, con el foco en su panel (en la barra o las pestañas; en la página, las teclas son de ella).
-            if (_browserOpen && (_browserWide || _browser.IsKeyboardFocusWithin)) _browser.HandleKey(e);
+            if (BrowserTakesKeys) _browser.HandleKey(e);
             else if (_mode == Mode.Editor) _editor.HandleKey(e);
             else if (_mode == Mode.Canvas) _canvas.HandleKey(e);
             else if (_mode == Mode.Projects) _projects.HandleKey(e);
@@ -537,8 +537,7 @@ sealed partial class ConsoleWindow : Window
             _chat.SetInk(_ink);
             _editor.SetInk(_ink);
             _terminal.SetInk(_ink);
-            _browser.SetInk(_ink);
-            ((Border)_browserGrip.Child!).Background = _ink.Accent;
+            PaintBrowser();
             _canvas.SetInk(_ink);
             _canvasNotices.SetInk(_ink);
             _projects.SetInk(_ink);
@@ -1100,9 +1099,9 @@ sealed partial class ConsoleWindow : Window
             background: _browserOpen ? Ui.Translucent(_ink.Accent, 0.13) : null);
         globe.Margin = new Thickness(0, 0, 6, 0);
         buttons.Children.Add(globe);
-        buttons.Children.Add(Caption("M2,6 L10,6", L.T("Minimizar"), () => WindowState = WindowState.Minimized));
-        buttons.Children.Add(Caption("M3,2 L9,2 Q10,2 10,3 L10,9 Q10,10 9,10 L3,10 Q2,10 2,9 L2,3 Q2,2 3,2 Z", L.T("Maximizar"), ToggleMaximized));
-        buttons.Children.Add(Caption("M2.5,2.5 L9.5,9.5 M9.5,2.5 L2.5,9.5", L.T("Cerrar"), Close, danger: true));
+        buttons.Children.Add(Ui.Caption(_ink, Ui.MinimizeGlyph, L.T("Minimizar"), () => WindowState = WindowState.Minimized));
+        buttons.Children.Add(Ui.Caption(_ink, Ui.MaximizeGlyph, L.T("Maximizar"), ToggleMaximized));
+        buttons.Children.Add(Ui.Caption(_ink, Ui.CloseGlyph, L.T("Cerrar"), Close, danger: true));
         Grid.SetColumn(buttons, 3);
         bar.Children.Add(buttons);
         bar.PointerPressed += (_, e) =>
@@ -1169,32 +1168,6 @@ sealed partial class ConsoleWindow : Window
     }
 
     void ToggleMaximized() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-
-    Border Caption(string path, string name, Action onClick, bool danger = false)
-    {
-        var icon = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = _ink.Secondary,
-            StrokeThickness = 1,
-            StrokeLineCap = PenLineCap.Round,
-            Width = 12,
-            Height = 12,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var hoverBrush = danger ? new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C)) : _ink.Pill;
-        var button = Ui.Press(icon, onClick, (b, on) =>
-        {
-            b.Background = on ? hoverBrush : Brushes.Transparent;
-            icon.Stroke = on && danger ? Brushes.White : _ink.Secondary;
-        }, name);
-        button.Width = 38;
-        button.Height = 32;
-        button.CornerRadius = new CornerRadius(8);
-        button.Focusable = false;
-        return button;
-    }
 
     /// <summary>Mientras no hay conexión con la bandeja: qué pasa y cómo abrir Claupet.</summary>
     Control Waiting()

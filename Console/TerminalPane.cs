@@ -77,6 +77,11 @@ sealed partial class TerminalPane : Grid
         /// No es el de una pestaña abierta como especialista (ese va en Agent.Options.Specialist, desde que abre).
         /// </summary>
         public Specialist? Role { get; set; }
+        /// <summary>
+        /// El equipo de la pestaña: dos o más especialistas elegidos en la caja. Cada pedido va a todos a la vez, cada uno en
+        /// su carril, y la sesión junta lo que digan. Vacío: ninguno o uno solo (ese va en Role).
+        /// </summary>
+        public List<Specialist> Team { get; set; } = [];
         /// <summary>La nota de que cambió el especialista, para el próximo pedido (se manda una vez); null, nada pendiente.</summary>
         public string? RoleNote { get; set; }
         /// <summary>El modelo y el esfuerzo de antes de elegir un especialista que trae los suyos: vuelven al quitarlo.</summary>
@@ -433,11 +438,20 @@ sealed partial class TerminalPane : Grid
 
     void Build()
     {
+        BuildView();
+        // Con el panel afuera (el Navegador al lado), la Console pone el nuevo (o lo quita) después del Navegador.
+        if (_sideOutside) SideChanged?.Invoke();
+    }
+
+    void BuildView()
+    {
         (_input.Parent as Panel)?.Children.Remove(_input);
         Children.Clear();
         RowDefinitions.Clear();
         ColumnDefinitions.Clear();
         StopSide();
+        _side = null;
+        _sideEdge = null;
         _views.Clear();
         _live.Clear();
         _earlier = null;
@@ -456,14 +470,9 @@ sealed partial class TerminalPane : Grid
             return;
         }
         RowDefinitions = new RowDefinitions("46,*,Auto");
-        ColumnDefinitions = new ColumnDefinitions(_projects.PanelOpen ? "*,Auto" : "*");
-        if (_projects.PanelOpen)
-        {
-            var side = SidePanel(_current);
-            Grid.SetColumn(side, 1);
-            Grid.SetRowSpan(side, 3);
-            Children.Add(side);
-        }
+        _side = _projects.PanelOpen ? SidePanel(_current) : null;
+        ColumnDefinitions = new ColumnDefinitions(_side is not null && !_sideOutside ? "*,Auto" : "*");
+        if (_side is not null && !_sideOutside) PutSideInside(_side);
         Children.Add(SessionHeader(_current));
         Grid.SetRow(_scroll, 1);
         Children.Add(_scroll);
@@ -636,6 +645,7 @@ sealed partial class TerminalPane : Grid
     {
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
         if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
+        NoticeFinished(tab);
         // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
         if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession) SaveOpen();
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).

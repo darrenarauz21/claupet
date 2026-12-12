@@ -304,7 +304,7 @@ sealed partial class TerminalPane
                 : L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla."),
             claude && resumable ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab));
         _ended.IsVisible = agent.Ended;
-        width = Bounds.Width > 0 ? Bounds.Width - (_projects.PanelOpen ? _projects.PanelWidth : 0) - 24 : 800;
+        width = Bounds.Width > 0 ? Bounds.Width - InsideSideWidth - 24 : 800;
         Arrange();
         var holder = new StackPanel();
         holder.Children.Add(_ended);
@@ -788,7 +788,7 @@ sealed partial class TerminalPane
     Control StepView(AgentBlock block)
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("24,Auto,*,Auto"), Height = 26 };
-        row.Children.Add(StateIcon(block.State));
+        row.Children.Add(StateIcon(Shown(block)));
         var verbText = AgentSteps.Verb(block);
         var verb = Ui.Text(verbText.Length > 0 ? char.ToUpper(verbText[0]) + verbText[1..] : verbText, 12.5, _ink.Secondary);
         verb.VerticalAlignment = VerticalAlignment.Center;
