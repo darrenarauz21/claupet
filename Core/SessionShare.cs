@@ -199,7 +199,7 @@ static class SessionShare
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
-    static bool Alive(int pid)
+    internal static bool Alive(int pid)
     {
         if (pid == Environment.ProcessId) return true;
         try

@@ -668,7 +668,7 @@ sealed partial class TerminalPane : Grid
             // Terminó sin que la persona la mirara: queda marcada hasta que la abra.
             if (tab != _current || _creating) tab.Unseen = true;
             RefreshGit(tab.Agent.Options.Folder, force: true);
-            if (tab == _current && !_creating && _projects.PanelOpen && _projects.PanelTab != "procesos") LoadSide(tab);
+            if (tab == _current && !_creating && _projects.PanelOpen && _projects.PanelTab is not ("procesos" or "avance")) LoadSide(tab);
             // Terminó su turno: el mensaje de otra sesión que esperaba, ahora (TerminalPane.Sessions.cs).
             Dispatcher.UIThread.Post(() => Pump(tab), DispatcherPriority.Background);
             // Si se cortó por el límite de uso, a qué hora pedirle que siga (TerminalPane.Idle.cs).

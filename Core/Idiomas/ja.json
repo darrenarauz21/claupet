@@ -2784,5 +2784,21 @@
   "ancho × alto": "幅 × 高さ",
   "Usar": "使用",
   "«{0}» no es un tamaño. Escriba el ancho y el alto, entre {1} y {2} píxeles, por ejemplo 1280 × 800.": "「{0}」はサイズではありません。幅と高さを {1}〜{2} ピクセルで入力してください (例: 1280 × 800)。",
-  "Consola de la página": "ページのコンソール"
+  "Consola de la página": "ページのコンソール",
+  "Se canceló": "キャンセルしました",
+  "Modelo de voz": "音声モデル",
+  "Voz de Claupet": "Claupet の音声",
+  "Actualización de Claupet": "Claupet のアップデート",
+  "Extensión «{0}»": "拡張機能「{0}」",
+  "Esta sesión": "このセッション",
+  "Otras sesiones": "他のセッション",
+  "Nada en curso. Aquí aparecen las descargas de Claupet, los comandos que muestran su porcentaje y el avance que informa el agente.": "実行中のものはありません。Claupet のダウンロード、進捗率を表示するコマンド、エージェントが報告する進捗がここに表示されます。",
+  "Se actualiza cada 2 segundos.": "2 秒ごとに更新されます。",
+  "Quitar de Avance": "進捗から削除",
+  "{0}\nTóquelo para ir a su pestaña.": "{0}\nクリックするとそのタブに移動します。",
+  "Terminado": "完了",
+  "Detenido": "停止",
+  "faltan {0}": "残り {0}",
+  "estimación del agente": "エージェントの見積もり",
+  "actualizado {0}": "{0}に更新"
 }

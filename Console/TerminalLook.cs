@@ -263,7 +263,7 @@ sealed class TerminalProjects
         if (JsonSerializer.Deserialize<TerminalProjects>(json) is not { } projects) return null;
         projects.ListWidth = Math.Clamp(projects.ListWidth, MinWidth, MaxWidth);
         projects.PanelWidth = Math.Clamp(projects.PanelWidth, PanelMin, PanelMax);
-        if (projects.PanelTab is not ("ramas" or "cambios" or "procesos" or "historial")) projects.PanelTab = "ramas";
+        if (projects.PanelTab is not ("ramas" or "cambios" or "procesos" or "avance" or "historial")) projects.PanelTab = "ramas";
         projects.BrowserWidth = Math.Clamp(projects.BrowserWidth, BrowserMin, BrowserMax);
         projects.BrowserHeight = Math.Clamp(projects.BrowserHeight, BrowserMinHeight, BrowserMaxHeight);
         projects.BrowserAt = BrowserLayout.Name(BrowserLayout.Parse(projects.BrowserAt));

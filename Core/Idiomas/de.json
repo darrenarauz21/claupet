@@ -2784,5 +2784,21 @@
   "ancho × alto": "Breite × Höhe",
   "Usar": "Verwenden",
   "«{0}» no es un tamaño. Escriba el ancho y el alto, entre {1} y {2} píxeles, por ejemplo 1280 × 800.": "„{0}“ ist keine Größe. Geben Sie Breite und Höhe zwischen {1} und {2} Pixeln ein, zum Beispiel 1280 × 800.",
-  "Consola de la página": "Konsole der Seite"
+  "Consola de la página": "Konsole der Seite",
+  "Se canceló": "Abgebrochen",
+  "Modelo de voz": "Sprachmodell",
+  "Voz de Claupet": "Claupet-Stimme",
+  "Actualización de Claupet": "Claupet-Update",
+  "Extensión «{0}»": "Erweiterung „{0}“",
+  "Esta sesión": "Diese Sitzung",
+  "Otras sesiones": "Andere Sitzungen",
+  "Nada en curso. Aquí aparecen las descargas de Claupet, los comandos que muestran su porcentaje y el avance que informa el agente.": "Nichts läuft. Hier erscheinen Claupet-Downloads, Befehle, die ihren Prozentsatz anzeigen, und der Fortschritt, den der Agent meldet.",
+  "Se actualiza cada 2 segundos.": "Wird alle 2 Sekunden aktualisiert.",
+  "Quitar de Avance": "Aus Fortschritt entfernen",
+  "{0}\nTóquelo para ir a su pestaña.": "{0}\nKlicken, um zum Tab zu wechseln.",
+  "Terminado": "Fertig",
+  "Detenido": "Angehalten",
+  "faltan {0}": "noch {0}",
+  "estimación del agente": "Schätzung des Agenten",
+  "actualizado {0}": "aktualisiert {0}"
 }

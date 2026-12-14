@@ -298,13 +298,18 @@ El borde de la lista se arrastra para ensancharla, y el botón de arriba la camb
 
 ## El panel Ramas, Cambios y Procesos
 
-El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a la derecha con tres pestañas:
+El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a la derecha con estas pestañas:
 
 | Pestaña | Qué muestra |
 |---|---|
 | **Ramas** | Las ramas del repositorio, qué agente trabaja en cada una, si tiene worktree, lo que falta por commit y si su remota ya no está. Toque la rama actual o una con worktree para abrir ahí una sesión. |
 | **Cambios** | Los archivos sin commit con sus líneas sumadas y quitadas. Toque uno para ver su diff. |
 | **Procesos** | Lo que abrió cada sesión, con su memoria. **Detener** corta el proceso y lo que abrió. Se actualiza cada 3 segundos. |
+| **Avance** | Cómo va lo que tiene porcentaje, sin preguntarle al agente: las descargas de Claupet (modelo local, voces, extensiones, actualización), los comandos en segundo plano que imprimen su avance (barras de descarga, `45 %`, `12/25`), lo que el agente informa con `progress_update` (con sus etapas) y lo que un script informa con `cpt progress`. Toque lo de otra sesión para ir a su pestaña. Se actualiza cada 2 segundos. |
+
+> [!TIP]
+> Un script puede informar su avance con `cpt progress "<título>" <40 | 3/25 | done | failed> [detalle]`. Si lo corre un
+> agente de la Terminal, sale en la sesión de ese agente.
 
 <p align="center">
   <img src="../../capturas/manual/terminal-panel-ramas.png" alt="La pestaña Ramas del panel" width="48%">

@@ -107,6 +107,7 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         else start.FileName = codex;
         // Codex no mira el proxy de Windows, solo HTTPS_PROXY.
         SystemProxy.AddTo(start.Environment);
+        start.Environment[ProgressBoard.SessionVariable] = CanvasKey;
         // Claupet Canvas (MCP), con «-c» antes del subcomando: así no se toca el config.toml de la persona.
         foreach (var arg in CanvasMcp.CodexArguments(options.Folder, options.Specialist, CanvasKey)) start.ArgumentList.Add(arg);
         start.ArgumentList.Add("app-server");

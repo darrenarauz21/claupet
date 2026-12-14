@@ -2784,5 +2784,21 @@
   "ancho × alto": "宽 × 高",
   "Usar": "使用",
   "«{0}» no es un tamaño. Escriba el ancho y el alto, entre {1} y {2} píxeles, por ejemplo 1280 × 800.": "“{0}”不是有效尺寸。请输入宽度和高度，范围为 {1} 到 {2} 像素，例如 1280 × 800。",
-  "Consola de la página": "页面控制台"
+  "Consola de la página": "页面控制台",
+  "Se canceló": "已取消",
+  "Modelo de voz": "语音模型",
+  "Voz de Claupet": "Claupet 语音",
+  "Actualización de Claupet": "Claupet 更新",
+  "Extensión «{0}»": "扩展“{0}”",
+  "Esta sesión": "此会话",
+  "Otras sesiones": "其他会话",
+  "Nada en curso. Aquí aparecen las descargas de Claupet, los comandos que muestran su porcentaje y el avance que informa el agente.": "没有正在进行的任务。Claupet 的下载、显示百分比的命令以及代理报告的进度会显示在这里。",
+  "Se actualiza cada 2 segundos.": "每 2 秒更新一次。",
+  "Quitar de Avance": "从进度中移除",
+  "{0}\nTóquelo para ir a su pestaña.": "{0}\n点击即可转到其标签页。",
+  "Terminado": "已完成",
+  "Detenido": "已停止",
+  "faltan {0}": "剩余 {0}",
+  "estimación del agente": "代理估计",
+  "actualizado {0}": "{0}更新"
 }

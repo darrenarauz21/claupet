@@ -2786,5 +2786,21 @@
   "ancho × alto": "width × height",
   "Usar": "Use",
   "«{0}» no es un tamaño. Escriba el ancho y el alto, entre {1} y {2} píxeles, por ejemplo 1280 × 800.": "“{0}” isn't a size. Type the width and height, between {1} and {2} pixels, for example 1280 × 800.",
-  "Consola de la página": "Page console"
+  "Consola de la página": "Page console",
+  "Se canceló": "Canceled",
+  "Modelo de voz": "Voice model",
+  "Voz de Claupet": "Claupet voice",
+  "Actualización de Claupet": "Claupet update",
+  "Extensión «{0}»": "Extension “{0}”",
+  "Esta sesión": "This session",
+  "Otras sesiones": "Other sessions",
+  "Nada en curso. Aquí aparecen las descargas de Claupet, los comandos que muestran su porcentaje y el avance que informa el agente.": "Nothing running. Claupet downloads, commands that show their percentage and the progress the agent reports appear here.",
+  "Se actualiza cada 2 segundos.": "Updates every 2 seconds.",
+  "Quitar de Avance": "Remove from Progress",
+  "{0}\nTóquelo para ir a su pestaña.": "{0}\nClick it to go to its tab.",
+  "Terminado": "Done",
+  "Detenido": "Stopped",
+  "faltan {0}": "{0} left",
+  "estimación del agente": "agent's estimate",
+  "actualizado {0}": "updated {0}"
 }
