@@ -120,7 +120,7 @@ has used (a bar with its percentage; hovering also shows the account's 5-hour se
 | **Your prompt** | What you wrote, in bold with **›** in front. |
 | **Thinking…** | While it thinks; when it's done, "Thought · 1,234 tokens". |
 | **The answer** | The text, with code blocks set apart. |
-| **A step** | What it did ("read", "edited", "created", "ran", "searched", "delegated"…) and on what, with lines added and removed (`+12 −3`). A click opens its diff or what it returned. |
+| **A step** | What it did ("read", "edited", "created", "ran", "searched", "delegated"…) and on what, with lines added and removed (`+12 −3`). A click opens its diff or what it returned. A background command that prints its progress shows the percentage, the time left and a bar that moves on its own underneath. |
 | **An MCP tool step** | The server with its icon (Canvas, Plans, Specialists, Progress, Contracts or the extension's name), what it does ("editing the canvas" while it works, "edited the canvas" when done), its data as tags and how long it took. A click shows all its data and what it returned; if it failed, the reason shows without opening it. Consecutive steps from the same server go together and, once they finish, fold into one line that opens with a click. |
 | **The task list** | ☑ done, ◐ in progress, ☐ pending. |
 | **A permission or a question** | Amber border until you answer. |

@@ -60,7 +60,7 @@ sealed partial class TerminalPane
         void Learned(string server) => Dispatcher.UIThread.Post(() =>
         {
             foreach (var block in _views.Keys.Where(b => McpSteps.Parse(b.Tool) is (string s, string) && s == server).ToList())
-                Rerender(block, appear: false);
+                Redraw(block);
         });
         AttachedToVisualTree += (_, _) => McpToolCatalog.Learned += Learned;
         DetachedFromVisualTree += (_, _) => McpToolCatalog.Learned -= Learned;
@@ -275,7 +275,7 @@ sealed partial class TerminalPane
             var press = Ui.Press(row, () =>
             {
                 if (!_mcpDetail.Remove(block)) _mcpDetail.Add(block);
-                Rerender(block, appear: false);
+                Redraw(block);
             }, (b, on) => b.Background = on ? _ink.Pill : McpBackground(state), verbText);
             press.CornerRadius = new CornerRadius(7);
             press.Margin = new Thickness(-6, 0, 0, 0);
@@ -412,13 +412,6 @@ sealed partial class TerminalPane
         return span.TotalSeconds < 10 ? span.TotalSeconds.ToString("0.0", CultureInfo.CurrentCulture) + " s" : Format.Duration(span);
     }
 
-    /// <summary>Vuelve a dibujar un bloque en su lugar.</summary>
-    void Rerender(AgentBlock block, bool appear)
-    {
-        if (!_views.TryGetValue(block, out var old) || _blocks.Children.IndexOf(old) is not (var index and >= 0)) return;
-        _blocks.Children[index] = View(block, appear);
-    }
-
     /// <summary>Si un paso va escondido dentro de un grupo resumido (todos menos el primero).</summary>
     bool McpHidden(AgentBlock block) => McpRun(block) is { } run && run[0] != block && McpCollapsed(run);
 
@@ -428,7 +421,7 @@ sealed partial class TerminalPane
     /// </summary>
     void RefreshMcpRun(List<AgentBlock> run, bool appear, bool headDrawn = false)
     {
-        if (!headDrawn) Rerender(run[0], appear: false);
+        if (!headDrawn) Redraw(run[0]);
         if (_views.TryGetValue(run[0], out var head)) head.IsVisible = true;
         var hidden = McpCollapsed(run);
         foreach (var member in run.Skip(1))
