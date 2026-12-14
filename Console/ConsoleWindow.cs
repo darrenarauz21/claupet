@@ -165,6 +165,15 @@ sealed partial class ConsoleWindow : Window
             return sent;
         }, sessions: sessions);
         _browser = CreateBrowser();
+        // Las capturas de pizarra que piden los agentes (board_screenshot).
+        _canvas.ServeShots();
+        // El micrófono y la voz de la pizarra son de la bandeja; sin ella, la página usa la voz del sistema.
+        _canvas.ToTray = message =>
+        {
+            if (!_client.IsConnected) return false;
+            _client.Send(message);
+            return true;
+        };
         _projects = new ProjectsPane(_terminal.ProjectFolders, _terminal.WorkingIn,
             ask: (text, folder) => { if (!_terminal.AskInFolder(text, folder)) SetMode(Mode.Terminal); },
             work: (text, folder) => { _terminal.WorkOn(text, folder); SetMode(Mode.Terminal); });
@@ -491,8 +500,14 @@ sealed partial class ConsoleWindow : Window
             case ConsoleLink.Chat when message.Chat is { } chat && chat.Id == _chatId:
                 _chat.Show(chat);
                 break;
+            case ConsoleLink.ChatVoice when message.Key == ConsoleLink.BoardVoice:
+                _canvas.Voice(message);
+                break;
             case ConsoleLink.ChatVoice:
                 _chat.Voice(message);
+                break;
+            case ConsoleLink.Said when message.Key is { Length: > 0 } said:
+                _canvas.Said(said);
                 break;
             case ConsoleLink.SessionTitle when message.Key is { Length: > 0 } session:
                 _terminal.TitleArrived(session, message.Value);
@@ -820,7 +835,8 @@ sealed partial class ConsoleWindow : Window
     // ── Cabeceras de las listas ─────────────────────────────────────────────────────────────
 
     /// <summary>«Canvas» y el botón de uno nuevo.</summary>
-    Control CanvasHeader() => ListHeader("Canvas", _canvas.New, L.T("Canvas nuevo"));
+    /// <summary>El «+» de Canvas ofrece los tipos (documento, mesa de trabajo, pizarra); Ctrl+N sigue creando un documento.</summary>
+    Control CanvasHeader() => ListHeader("Canvas", _canvas.New, L.T("Nuevo"), menu: _canvas.NewMenu);
 
     /// <summary>«Proyectos», el botón de uno nuevo y, debajo, su buscador y sus filtros.</summary>
     Control ProjectsHeader() => new StackPanel { Children = { ListHeader(L.T("Proyectos"), _projects.New, L.T("Proyecto nuevo")), _projects.ListTools() } };
@@ -845,7 +861,8 @@ sealed partial class ConsoleWindow : Window
     }
 
     /// <summary>El título de la columna y su botón «+».</summary>
-    Control ListHeader(string title, Action add, string addName)
+    /// <param name="menu">Si va, el «+» abre ese menú (con el botón de ancla) en vez de agregar directo.</param>
+    Control ListHeader(string title, Action add, string addName, Action<Control>? menu = null)
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 2, 6, 10) };
         bar.Children.Add(new TextBlock
@@ -871,7 +888,8 @@ sealed partial class ConsoleWindow : Window
                 Height = 24,
             },
         };
-        var button = Ui.Press(plus, add, (b, on) => b.Opacity = on ? 0.88 : 1, addName);
+        Border? button = null;
+        button = Ui.Press(plus, menu is null ? add : () => menu(button!), (b, on) => b.Opacity = on ? 0.88 : 1, addName);
         button.Width = 34;
         button.Height = 34;
         button.CornerRadius = new CornerRadius(999);

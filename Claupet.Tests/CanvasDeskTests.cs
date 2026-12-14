@@ -81,17 +81,21 @@ public class CanvasDeskTests
     }
 
     [Fact]
-    public void La_mesa_tapa_la_lista_y_el_chat_muestra_lo_pedido_a_la_sesion() => Headless.Run(() =>
+    public void La_mesa_tapa_la_lista_y_la_barra_dice_que_hace_cada_sesion() => Headless.Run(() =>
     {
         if (!CanvasLivePage.Available) return; // la mesa vive en WebView2 (Windows)
         using var dir = new TempDir();
         var store = new CanvasStore(dir.Path);
         var doc = store.Create("Landing", "Claude Code", [Insert("markdown", "Notas"), Insert("html", "<h1>Hola</h1>", "Inicio")]);
+        // Dos sesiones a la vez: una ya respondió, la otra no tiene nada que contar todavía.
         var agent = new TerminalAgent(new AgentOptions(dir.Path), _ => { });
         agent.Transcript.Ask(CanvasDesk.Prompt(doc, doc.Section("s2"), "h1 Hola", "h1", "Más grande"));
+        agent.Transcript.Apply("""{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Listo: el título quedó más grande."}]}}""");
+        agent.Transcript.Apply("""{"type":"result","subtype":"success","is_error":false,"duration_ms":1200}""");
         var session = new CanvasSession(agent, "Claude Code", dir.Path, "mesa de diseño");
+        var other = new CanvasSession(new TerminalAgent(new AgentOptions(dir.Path), _ => { }), "Codex", dir.Path, "otra");
         var revealed = 0;
-        var sessions = new CanvasSessions(() => [session], _ => null, _ => revealed++);
+        var sessions = new CanvasSessions(() => [session, other], _ => null, _ => revealed++);
         var terminal = new TerminalPane();
         terminal.SetInk(Ink.For(true));
         var pane = new CanvasPane((text, folder) => terminal.MarkdownPage(text, folder), store, sessions: sessions);
@@ -106,8 +110,10 @@ public class CanvasDeskTests
         Headless.Frame(window);
         Assert.True(mesa);
         var texts = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToList();
-        Assert.Contains("Más grande", texts);
-        Assert.Contains("h1 Hola", texts);
+        // La barra de abajo: a quién se le pide (la sesión ligada), la pantalla que va con el pedido y lo que respondió.
+        Assert.Contains("Claude Code", texts);
+        Assert.Contains("Inicio", texts);
+        Assert.Contains("Listo: el título quedó más grande.", texts);
         Assert.DoesNotContain(texts, t => t?.StartsWith("[Claupet Canvas]") == true);
         if (Environment.GetEnvironmentVariable("CLAUPET_DESK_SHOT") is { Length: > 0 } shot) window.CaptureRenderedFrame()?.Save(shot, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
 
