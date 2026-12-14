@@ -650,7 +650,9 @@ sealed partial class TerminalPane
             Margin = new Thickness(0, rule ? 4 : 0, 0, 0),
         };
         _views[block] = view;
-        if (appear && Animate) Appear(view);
+        // El paso de un grupo resumido va escondido (se ve al abrir el grupo).
+        if (block.Kind == AgentBlockKind.Step && McpHidden(block)) view.IsVisible = false;
+        if (appear && Animate && view.IsVisible) Appear(view);
         return view;
     }
 
@@ -787,6 +789,8 @@ sealed partial class TerminalPane
     /// <summary>Un paso: su signo (✓, girando, en pausa, ✕), el verbo, sobre qué y sus números; abre su cambio o lo que devolvió.</summary>
     Control StepView(AgentBlock block)
     {
+        // Un paso MCP: con su servidor, sus datos y en grupo con los que siguen (TerminalPane.McpSteps.cs).
+        if (McpSteps.Parse(block.Tool) is (string server, string tool)) return McpStepView(block, server, tool);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("24,Auto,*,Auto"), Height = 26 };
         row.Children.Add(StateIcon(Shown(block)));
         var verbText = AgentSteps.Verb(block);

@@ -133,7 +133,7 @@ sealed partial class TerminalPane
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("20,Auto,*"), Height = 22 };
         row.Children.Add(StateIcon(block.State));
-        var verbText = AgentSteps.Verb(block.Tool);
+        var verbText = AgentSteps.Verb(block);
         var verb = Ui.Text(verbText.Length > 0 ? char.ToUpper(verbText[0]) + verbText[1..] : verbText, 11.5, _ink.Tertiary);
         verb.VerticalAlignment = VerticalAlignment.Center;
         verb.Margin = new Thickness(0, 0, 6, 0);

@@ -373,11 +373,13 @@ sealed partial class AgentTranscript
                     Close(changed);
                     item.TryGetProperty("arguments", out var arguments);
                     var tool = $"mcp__{Json.Str(item, "server")}__{Json.Str(item, "tool")}";
-                    step = Add(new AgentBlock { Kind = AgentBlockKind.Step, Id = id, Tool = tool, Text = AgentSteps.Target(tool, arguments, Cwd), State = StepState.Running }, changed);
+                    step = Add(new AgentBlock { Kind = AgentBlockKind.Step, Id = id, Tool = tool, State = StepState.Running }, changed);
+                    AgentSteps.Describe(step, tool, arguments, Cwd);
                 }
                 if (completed)
                 {
                     CodexState(step, Json.Str(item, "status"), false);
+                    step.Finished ??= EventTime();
                     if (item.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object) step.Output = FirstLines(Json.Str(error, "message") ?? "");
                     else if (item.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.Object) step.Output = FirstLines(ResultText(result));
                 }
