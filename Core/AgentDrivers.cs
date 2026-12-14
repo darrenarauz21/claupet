@@ -165,6 +165,8 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
         var start = Assistant.ClaudeStart(claude, options.ConfigDir, [.. TerminalAgent.Arguments(options), .. CanvasMcp.ClaudeArguments(options.Folder, options.Specialist, CanvasKey), .. agents]);
         // El hook de permisos de Claupet se aparta: la sesión pregunta en su bloque (y en la isla).
         start.Environment[Approvals.TerminalVariable] = "1";
+        // La clave de la sesión, para lo que corre el agente: cpt progress la usa para mostrar el avance en esta sesión.
+        start.Environment[ProgressBoard.SessionVariable] = CanvasKey;
         return start;
     }
 

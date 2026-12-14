@@ -326,22 +326,27 @@ sealed partial class TrayController
         _modelError = null;
         _modelPercent = 0;
         PushSettings();
+        var tracker = ProgressTracker.Start("download-voice-model", L.T("Modelo de voz"), "Whisper");
+        var (state, why) = (ProgressStates.Done, (string?)null);
         var progress = new Progress<double>(p =>
         {
+            tracker.Report(p);
             var percent = (int)(p * 100);
             if (_modelDownload != cancel || percent == _modelPercent) return;
             _modelPercent = percent;
             PushSettings();
         });
         try { await VoiceModel.DownloadAsync(progress, cancel.Token); }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { (state, why) = (ProgressStates.Stopped, L.T("Se canceló")); }
         catch (Exception ex)
         {
             ErrorLog.Write(ex);
             _modelError = ex is IOException ? ex.Message.TrimEnd('.') : L.T("el servidor no respondió");
+            (state, why) = (ProgressStates.Failed, _modelError);
         }
         finally
         {
+            tracker.Finish(state, why);
             _modelDownload = null;
             _modelPercent = null;
             cancel.Dispose();
@@ -357,22 +362,27 @@ sealed partial class TrayController
         _speechError = null;
         _speechPercent = 0;
         PushSettings();
+        var tracker = ProgressTracker.Start("download-claupet-voice", L.T("Voz de Claupet"));
+        var (state, why) = (ProgressStates.Done, (string?)null);
         var progress = new Progress<double>(p =>
         {
+            tracker.Report(p);
             var percent = (int)(p * 100);
             if (_speechDownload != cancel || percent == _speechPercent) return;
             _speechPercent = percent;
             PushSettings();
         });
         try { await ClaupetVoiceModel.DownloadAsync(progress, cancel.Token); }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { (state, why) = (ProgressStates.Stopped, L.T("Se canceló")); }
         catch (Exception ex)
         {
             ErrorLog.Write(ex);
             _speechError = ex is IOException ? ex.Message.TrimEnd('.') : L.T("el servidor no respondió");
+            (state, why) = (ProgressStates.Failed, _speechError);
         }
         finally
         {
+            tracker.Finish(state, why);
             _speechDownload = null;
             _speechPercent = null;
             cancel.Dispose();

@@ -22,7 +22,7 @@ static class CanvasMcp
     /// <summary>
     /// Las que se usan sin preguntar (no salen del canvas ni de los planes del proyecto). canvas_export escribe archivos: esa se pregunta.
     /// </summary>
-    public static readonly string[] SafeTools = ["canvas_list", "canvas_read", "canvas_create", "canvas_edit", "canvas_open", .. PlanTools.Names, .. SpecialistTools.Names, .. SessionTools.Names];
+    public static readonly string[] SafeTools = ["canvas_list", "canvas_read", "canvas_create", "canvas_edit", "canvas_open", .. PlanTools.Names, .. SpecialistTools.Names, .. SessionTools.Names, .. ProgressTools.Names];
 
     const string Instructions =
         "Claupet Canvas is a shared, live document the user sees in Claupet Console while you edit it. Use it when the user " +
@@ -31,7 +31,7 @@ static class CanvasMcp
         "Workflow: canvas_create (or canvas_list + canvas_read), then canvas_edit with small operations instead of rewriting " +
         "everything: 'edit' (find/replace exact text) for changes, 'insert' for new sections, 'replace' only for full rewrites. " +
         "Read the canvas again before editing if the user may have changed it. Answer the user's comments with op 'comment' " +
-        "(parent = comment id) and mark them 'resolve' when done. " + PlanTools.Instructions + SpecialistTools.Instructions + SessionTools.Instructions +
+        "(parent = comment id) and mark them 'resolve' when done. " + PlanTools.Instructions + SpecialistTools.Instructions + SessionTools.Instructions + ProgressTools.Instructions +
         // Las reglas de la coordinación (Workspace): así las tiene cualquier agente con este servidor, también fuera de Claupet.
         "\nShared folders: " + Workspace.Rules;
 
@@ -162,6 +162,8 @@ static class CanvasMcp
                 }, ["id", "format"]),
             Tool("canvas_open", "Tell the user in Claupet Console that a canvas is ready, with a button to open it (shown when your turn ends).", new JsonObject { ["id"] = Str("Canvas id.") }, ["id"]),
             .. PlanTools.Tools(),
+            // El avance de los trabajos largos (Core/ProgressTools.cs), en la pestaña Avance.
+            .. ProgressTools.Tools(),
             // Los especialistas (Core/SpecialistTools.cs) y las otras sesiones con la pizarra del proyecto (Core/SessionTools.cs).
             .. SpecialistTools.Tools().Concat(SessionTools.Tools()).Select(t => (JsonNode)Tool(t.Name, t.Description,
                 new JsonObject([.. t.Args.Select(a => new KeyValuePair<string, JsonNode?>(a.Name, Str(a.Description)))]),
@@ -288,6 +290,8 @@ static class CanvasMcp
                 default:
                     // Los planes del proyecto (Core/PlanTools.cs): en la carpeta de la sesión.
                     if (PlanTools.Names.Contains(tool)) return PlanTools.Run(tool, args, folder ?? Environment.CurrentDirectory, _author);
+                    // El avance de un trabajo largo, con la clave de esta sesión.
+                    if (ProgressTools.Names.Contains(tool)) return ProgressTools.Run(tool, args, session, folder ?? Environment.CurrentDirectory);
                     // Los especialistas: la corrida va en este proceso, con la carpeta, la clave y la cuenta de esta sesión.
                     var caller = new SpecialistTools.Caller(folder ?? Environment.CurrentDirectory, session, Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR"));
                     if (SpecialistTools.Names.Contains(tool)) return SpecialistTools.Run(tool, args, caller);
