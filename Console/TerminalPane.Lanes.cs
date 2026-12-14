@@ -50,11 +50,14 @@ sealed partial class TerminalPane
         var rows = new StackPanel { Spacing = 0 };
 
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Height = 22 };
+        Control? progress = null;
         if (task is not null)
         {
             var where = Caption(TaskState(task));
             if (task.State == StepState.Running) Pulse(where);
             header.Children.Add(where);
+            // Un comando que imprime su avance: el porcentaje y lo que falta al lado, y su barra debajo (TerminalPane.StepProgress.cs).
+            if (task.State == StepState.Running) progress = StepProgressBar(step, header);
         }
         if (steps.Count > 0 || task is null) header.Children.Add(Caption(steps.Count == 1 ? L.T("1 paso") : L.T("{0} pasos", steps.Count)));
         if (step.State is StepState.Running or StepState.Waiting && lane.LastOrDefault() is { Open: true } now)
@@ -76,6 +79,7 @@ sealed partial class TerminalPane
             header.Children.Add(more);
         }
         rows.Children.Add(header);
+        if (progress is not null) rows.Children.Add(progress);
         foreach (var child in open ? steps : steps.TakeLast(LaneShown)) rows.Children.Add(LaneStep(child));
         // Al terminar, lo que dijo de lo que hizo.
         if (task is { State: not StepState.Running, Summary: { Length: > 0 } summary })
@@ -133,7 +137,7 @@ sealed partial class TerminalPane
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("20,Auto,*"), Height = 22 };
         row.Children.Add(StateIcon(block.State));
-        var verbText = AgentSteps.Verb(block.Tool);
+        var verbText = AgentSteps.Verb(block);
         var verb = Ui.Text(verbText.Length > 0 ? char.ToUpper(verbText[0]) + verbText[1..] : verbText, 11.5, _ink.Tertiary);
         verb.VerticalAlignment = VerticalAlignment.Center;
         verb.Margin = new Thickness(0, 0, 6, 0);
