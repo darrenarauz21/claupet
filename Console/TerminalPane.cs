@@ -171,6 +171,7 @@ sealed partial class TerminalPane : Grid
     {
         _zoom.Child = _blocks;
         _scroll.Content = new Border { Child = _zoom, Padding = new Thickness(20, 12, 20, 16) };
+        WatchMcpNames();
         _input.AddHandler(KeyDownEvent, OnInputKey, RoutingStrategies.Tunnel);
         // Pegar desde el menú de la caja pasa por lo mismo que Ctrl+V: un texto largo entra como «[Texto #1 · 240 líneas]».
         _input.AddHandler(TextBox.PastingFromClipboardEvent, (_, e) =>
@@ -542,6 +543,8 @@ sealed partial class TerminalPane : Grid
         _shownFrom = from;
         _earlier = Earlier();
         _blocks.Children.Insert(0, _earlier);
+        // Un grupo de pasos MCP que quedó cortado: el primero que se ve pasa a ser su encabezado.
+        if (_shownFrom < blocks.Count && McpRun(blocks[_shownFrom]) is { } run) RefreshMcpRun(run, appear: false);
     }
 
     /// <summary>La posición del bloque en la sesión (se busca desde el final: lo que cambia suele ser lo último).</summary>
@@ -668,7 +671,7 @@ sealed partial class TerminalPane : Grid
             // Terminó sin que la persona la mirara: queda marcada hasta que la abra.
             if (tab != _current || _creating) tab.Unseen = true;
             RefreshGit(tab.Agent.Options.Folder, force: true);
-            if (tab == _current && !_creating && _projects.PanelOpen && _projects.PanelTab != "procesos") LoadSide(tab);
+            if (tab == _current && !_creating && _projects.PanelOpen && _projects.PanelTab is not ("procesos" or "avance")) LoadSide(tab);
             // Terminó su turno: el mensaje de otra sesión que esperaba, ahora (TerminalPane.Sessions.cs).
             Dispatcher.UIThread.Post(() => Pump(tab), DispatcherPriority.Background);
             // Si se cortó por el límite de uso, a qué hora pedirle que siga (TerminalPane.Idle.cs).
@@ -714,6 +717,8 @@ sealed partial class TerminalPane : Grid
                 _live.Remove(gone);
             }
         }
+        // Los grupos de pasos MCP: el que suma un paso, el que termina o el que se resume al pasar a otra cosa.
+        if (changed.Count > 0) RefreshMcpRuns(blocks, changed);
         if (atEnd) TrimBlocks(blocks);
         PaintStatus();
         // Sin bloques (llegó el uso o el contexto) no se rehace: con cada línea del stream la rehacía y el botón bajo el

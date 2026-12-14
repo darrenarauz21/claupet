@@ -121,6 +121,7 @@ has used (a bar with its percentage; hovering also shows the account's 5-hour se
 | **Thinking…** | While it thinks; when it's done, "Thought · 1,234 tokens". |
 | **The answer** | The text, with code blocks set apart. |
 | **A step** | What it did ("read", "edited", "created", "ran", "searched", "delegated"…) and on what, with lines added and removed (`+12 −3`). A click opens its diff or what it returned. |
+| **An MCP tool step** | The server with its icon (Canvas, Plans, Specialists, Progress, Contracts or the extension's name), what it does ("editing the canvas" while it works, "edited the canvas" when done), its data as tags and how long it took. A click shows all its data and what it returned; if it failed, the reason shows without opening it. Consecutive steps from the same server go together and, once they finish, fold into one line that opens with a click. |
 | **The task list** | ☑ done, ◐ in progress, ☐ pending. |
 | **A permission or a question** | Amber border until you answer. |
 | **End of turn** | ✓ and how long it took, the turns and the cost if the agent reports them; or ✕ with the error. |
@@ -299,13 +300,18 @@ Drag the edge of the list to widen it, and the button at the top switches it to 
 ## The Branches, Changes and Processes panel
 
 The **Branches, changes and processes** button, at the top of the session, opens a panel on the right with
-three tabs:
+these tabs:
 
 | Tab | What it shows |
 |---|---|
 | **Branches** | The repository's branches, which agent is working on each one, whether it has a worktree, what's left to commit and whether its remote is gone. Tap the current branch or one with a worktree to open a session there. |
 | **Changes** | Uncommitted files with their added and removed lines. Tap one to see its diff. |
 | **Processes** | What each session started, with its memory. **Stop** ends the process and whatever it started. Refreshes every 3 seconds. |
+| **Progress** | How anything with a percentage is going, without asking the agent: Claupet downloads (local model, voices, extensions, update), background commands that print their progress (download bars, `45%`, `12/25`), what the agent reports with `progress_update` (with its stages) and what a script reports with `cpt progress`. Tap an item from another session to go to its tab. Refreshes every 2 seconds. |
+
+> [!TIP]
+> A script can report its progress with `cpt progress "<title>" <40 | 3/25 | done | failed> [detail]`. If an agent of the
+> Terminal runs it, it shows up in that agent's session.
 
 <p align="center">
   <img src="../../capturas/manual/terminal-panel-ramas.png" alt="The panel's Branches tab" width="48%">

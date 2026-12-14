@@ -633,6 +633,25 @@ En `args`, `env`, `url` y `headers` van `{package}`, `{data}` y `{setting:clave}
 - En Windows, `npx` es un `.cmd`: para un paquete de npm, use `"program": "node"` con la ruta al script del
   paquete, o tráigalo dentro del `.claupet`.
 
+### Cómo se ven sus herramientas en la Terminal
+
+Cada paso de una herramienta de la extensión se ve con el nombre de la extensión y el de la herramienta, sus datos
+como etiquetas y lo que tardó. La primera vez que aparece un paso de su servidor, Claupet lo abre por su cuenta
+(como lo abre el agente: el mismo programa, los mismos argumentos y el mismo entorno, con sus ajustes), le pregunta
+sus herramientas (`initialize` y `tools/list`, siguiendo `nextCursor`, sin llamar ninguna) y lo cierra. Lo que
+contesta se guarda hasta la próxima versión de la extensión o el próximo cambio de idioma; si no contesta en 20
+segundos, no se guarda nada y se vuelve a intentar a los 10 minutos. Por eso el servidor no debe hacer nada al
+arrancar más que esperar pedidos. Solo se abre a los servidores `stdio`; los `http` se ven con el nombre de la
+herramienta en palabras.
+
+- El nombre sale del `title` de la herramienta (o de `annotations.title`). Si no tiene, del comienzo de su
+  `description` hasta el primer punto, coma, paréntesis o dos puntos, si queda corto («Genera la voz (audio/…)» →
+  «Genera la voz»). Si no, de su nombre en palabras (`voice_generate` → «Voice generate»).
+- Escriba el `title` como una acción corta («Generar la voz»), en el idioma de `CLAUPET_LANGUAGE`.
+- Los datos del pedido van primero los que dicen sobre qué trabaja (`title`, `name`, `project`, `scene`, `path`,
+  `id`…). No se muestran los que parecen claves: nombres con `token`, `secret`, `password`, `pwd` o `apiKey`, ni
+  valores con forma de token; en una dirección o una cadena de conexión, la clave se reemplaza por `•••`.
+
 ### Narrar con la voz de Claupet
 
 Un servidor MCP con el permiso `voice` recibe en `CLAUPET_EXE` la ruta de Claupet. Con ella puede narrar textos

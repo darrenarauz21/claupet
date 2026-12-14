@@ -9,9 +9,10 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// El panel de la derecha de una sesión, con tres íconos: Ramas (qué agente trabaja en cada rama, su worktree y lo que
-/// falta subir o bajar), Cambios (los archivos sin commit con sus líneas; al tocar uno se ve su cambio) y Procesos (lo
-/// que abrió cada sesión, con su memoria y el botón para detenerlo). Se oculta con su botón y su borde se arrastra. Con el
+/// El panel de la derecha de una sesión, con sus íconos: Ramas (qué agente trabaja en cada rama, su worktree y lo que
+/// falta subir o bajar), Cambios (los archivos sin commit con sus líneas; al tocar uno se ve su cambio), Procesos (lo
+/// que abrió cada sesión, con su memoria y el botón para detenerlo), Avance (cómo va lo que tiene porcentaje:
+/// TerminalPane.Progress.cs) e Historial. Se oculta con su botón y su borde se arrastra. Con el
 /// Navegador al lado, la Console lo pone después del Navegador (ISidePanelSection): el mismo panel, sin rehacer la sesión.
 /// </summary>
 sealed partial class TerminalPane : ISidePanelSection
@@ -105,6 +106,8 @@ sealed partial class TerminalPane : ISidePanelSection
     {
         _processTimer?.Stop();
         _processTimer = null;
+        _progressTimer?.Stop();
+        _progressTimer = null;
         _sideVersion++;
     }
 
@@ -119,7 +122,7 @@ sealed partial class TerminalPane : ISidePanelSection
         // Un archivo fijado que ya no está en la lista (se quitó) no se muestra.
         if (tab.SideFile is { } stale && !tab.Docked.Contains(stale)) tab.SideFile = null;
         var file = tab.SideFile;
-        foreach (var (id, icon, name) in new[] { ("ramas", Icons.Branch, L.T("Ramas")), ("cambios", CambiosIcon, L.T("Cambios")), ("procesos", ProcesosIcon, L.T("Procesos")), ("historial", HistoryIcon, L.T("Historial")) })
+        foreach (var (id, icon, name) in new[] { ("ramas", Icons.Branch, L.T("Ramas")), ("cambios", CambiosIcon, L.T("Cambios")), ("procesos", ProcesosIcon, L.T("Procesos")), ("avance", ProgressIcon, L.T("Avance")), ("historial", HistoryIcon, L.T("Historial")) })
             tabs.Children.Add(SideTab(icon, name, file is null && _projects.PanelTab == id, () =>
             {
                 tab.SideFile = null;
@@ -154,7 +157,7 @@ sealed partial class TerminalPane : ISidePanelSection
         }
         else
         {
-            var text = Ui.Text(_projects.PanelTab switch { "cambios" => L.T("Cambios"), "procesos" => L.T("Procesos"), "historial" => L.T("Historial"), _ => L.T("Ramas") }, 12.5, _ink.Tertiary);
+            var text = Ui.Text(_projects.PanelTab switch { "cambios" => L.T("Cambios"), "procesos" => L.T("Procesos"), "avance" => L.T("Avance"), "historial" => L.T("Historial"), _ => L.T("Ramas") }, 12.5, _ink.Tertiary);
             text.HorizontalAlignment = HorizontalAlignment.Right;
             text.VerticalAlignment = VerticalAlignment.Center;
             title = text;
@@ -252,6 +255,9 @@ sealed partial class TerminalPane : ISidePanelSection
                 _processTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
                 _processTimer.Tick += (_, _) => ShowProcesses();
                 _processTimer.Start();
+                return;
+            case "avance":
+                StartProgress(tab);
                 return;
             case "historial":
                 _deletingSession = null;

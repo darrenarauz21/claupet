@@ -791,10 +791,13 @@ sealed class ExtensionsPanel(IExtensionsHost host, IConsoleSurface console)
         _downloads[entry.Id] = 0;
         var folder = Path.Combine(Manager.Store.Root, "descargas");
         string? path = null, problem = null;
+        // También en la pestaña Avance de la Terminal.
+        var tracker = ProgressTracker.Start(ProgressBoard.KeyFor(ProgressSources.Download, "extension", entry.Id), L.T("Extensión «{0}»", entry.Name.Text));
         try
         {
             path = await CatalogClient.DownloadAsync(entry, folder, new Progress<long>(have => console.Post(() =>
             {
+                tracker.Report((double)have / Math.Max(1, entry.Size));
                 var percent = (int)Math.Clamp(have * 100 / Math.Max(1, entry.Size), 0, 100);
                 if (!_downloads.TryGetValue(entry.Id, out var before) || before == percent) return;
                 _downloads[entry.Id] = percent;
@@ -805,6 +808,11 @@ sealed class ExtensionsPanel(IExtensionsHost host, IConsoleSurface console)
         {
             ErrorLog.Write(ex);
             problem = L.T("No se pudo bajar «{0}»: {1}", entry.Name.Text, ex.Message.TrimEnd('.'));
+        }
+        finally
+        {
+            // También si la descarga se cortó por algo que no se esperaba: la fila no queda en curso.
+            tracker.Finish(path is not null ? ProgressStates.Done : ProgressStates.Failed, problem);
         }
         if (path is not null && quiet && await TryUpdateQuietlyAsync(path, entry)) return;
         console.Post(() =>
