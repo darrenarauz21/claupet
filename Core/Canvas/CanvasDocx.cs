@@ -140,6 +140,13 @@ static class CanvasDocx
                 case CanvasKinds.Image:
                     if (!Image(s.Content.Trim(), s.Title)) Paragraph(Runs(s.Content.Trim(), italic: true));
                     break;
+                case CanvasKinds.Board:
+                    if (s.Preview is not { } preview || !Image(preview, s.Title ?? CanvasKinds.Label(s.Kind)))
+                        Paragraph(Runs(CanvasExport.BoardWithoutPreview, italic: true));
+                    break;
+                case CanvasKinds.Embed:
+                    Paragraph(Runs(CanvasExport.EmbedMissing(s.Content), italic: true));
+                    break;
                 default:
                     Code(s.Content);
                     break;

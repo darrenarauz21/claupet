@@ -36,6 +36,8 @@
     <EmbeddedResource Include="..\Core\Contratos\Paquetes\**\*.md" LogicalName="contratos/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Mermaid (MIT), para los diagramas de Canvas que el dibujo propio no hace (secuencias, Gantt, clases…): sin internet. -->
     <EmbeddedResource Include="..\Console\Mermaid\mermaid.min.js" LogicalName="canvas/mermaid.min.js" />
+    <!-- La pizarra de Canvas: Excalidraw (MIT) armado en Console/Pizarra/web, con sus fuentes (OFL): sin internet. -->
+    <EmbeddedResource Include="..\Console\Pizarra\pagina\**\*" LogicalName="canvas/pizarra/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Las pruebas (Claupet.Tests) ven lo interno de la app. -->
     <InternalsVisibleTo Include="Claupet.Tests" />
   </ItemGroup>

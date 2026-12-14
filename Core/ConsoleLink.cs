@@ -66,6 +66,17 @@ static class ConsoleLink
     /// pasándolo a texto y lo oído (Value; vacío si no entendió nada).
     /// </summary>
     public const int VoiceOff = 0, VoiceListening = 1, VoicePartial = 2, VoiceConverting = 3, VoiceHeard = 4;
+
+    /// <summary>
+    /// El micrófono de la barra de la pizarra (Key de ChatMic y de ChatVoice): lo oído vuelve a la pizarra, no a un chat.
+    /// </summary>
+    public const string BoardVoice = "~pizarra";
+
+    /// <summary>
+    /// Leer en voz alta desde la Console (la explicación de una pizarra): Say (Console → bandeja, Key: un id, Value: el
+    /// texto) lo dice con la voz elegida en Ajustes; Said (bandeja → Console, el mismo Key) avisa que terminó; SayStop corta.
+    /// </summary>
+    public const string Say = "decir", Said = "dicho", SayStop = "decir-parar";
     /// <summary>
     /// El título corto de una sesión del historial: la Console manda su id (Key) y su primer pedido (Value); la bandeja
     /// responde con el mismo id y el título (Value null si el asistente no pudo).

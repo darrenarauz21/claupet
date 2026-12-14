@@ -22,16 +22,18 @@ static class CanvasMcp
     /// <summary>
     /// Las que se usan sin preguntar (no salen del canvas ni de los planes del proyecto). canvas_export escribe archivos: esa se pregunta.
     /// </summary>
-    public static readonly string[] SafeTools = ["canvas_list", "canvas_read", "canvas_create", "canvas_edit", "canvas_open", .. PlanTools.Names, .. SpecialistTools.Names, .. SessionTools.Names, .. ProgressTools.Names];
+    public static readonly string[] SafeTools = ["canvas_list", "canvas_read", "canvas_create", "canvas_edit", "canvas_open", .. BoardTools.Names, .. PlanTools.Names, .. SpecialistTools.Names, .. SessionTools.Names, .. ProgressTools.Names];
 
     const string Instructions =
         "Claupet Canvas is a shared, live document the user sees in Claupet Console while you edit it. Use it when the user " +
         "asks for a canvas, document, artifact, report, page, app, diagram or anything worth keeping and iterating on. " +
-        "A canvas is a list of typed sections (markdown, code, html, diagram, svg, data, image), each with a short id (s1, s2…). " +
+        "A canvas is a list of typed sections (markdown, code, html, diagram, svg, data, image, plan, board, embed), each with a short id (s1, s2…). " +
+        "A canvas has a type: document (the default), desk (HTML/SVG screens on a design desk) or board (a full-screen whiteboard); " +
+        "an 'embed' section shows another canvas inside a document. " +
         "Workflow: canvas_create (or canvas_list + canvas_read), then canvas_edit with small operations instead of rewriting " +
         "everything: 'edit' (find/replace exact text) for changes, 'insert' for new sections, 'replace' only for full rewrites. " +
         "Read the canvas again before editing if the user may have changed it. Answer the user's comments with op 'comment' " +
-        "(parent = comment id) and mark them 'resolve' when done. " + PlanTools.Instructions + SpecialistTools.Instructions + SessionTools.Instructions + ProgressTools.Instructions +
+        "(parent = comment id) and mark them 'resolve' when done. " + BoardTools.Instructions + PlanTools.Instructions + SpecialistTools.Instructions + SessionTools.Instructions + ProgressTools.Instructions +
         // Las reglas de la coordinación (Workspace): así las tiene cualquier agente con este servidor, también fuera de Claupet.
         "\nShared folders: " + Workspace.Rules;
 
@@ -133,6 +135,12 @@ static class CanvasMcp
                     ["sections"] = new JsonObject { ["type"] = "array", ["description"] = "Initial sections, in order.", ["items"] = SectionSchema() },
                     ["open"] = new JsonObject { ["type"] = "boolean", ["description"] = "Tell the user in Claupet Console it is ready, with a button to open it, when your turn ends (default true)." },
                     ["plan"] = Str("Path of a *.plan.json this canvas is about: links them, so the user can jump to the plan's details (optional)."),
+                    ["type"] = new JsonObject
+                    {
+                        ["type"] = "string",
+                        ["enum"] = new JsonArray([.. CanvasTypes.All.Select(t => (JsonNode)t)]),
+                        ["description"] = "document (sections, the default), desk (a design desk of HTML/SVG screens, opened full screen) or board (a full-screen whiteboard: one board section).",
+                    },
                 }, ["title"]),
             Tool("canvas_read",
                 "Read a canvas: every section wrapped in <section id kind language title> tags with its exact content, plus open comments. " +
@@ -145,7 +153,9 @@ static class CanvasMcp
                 "replace {id, content?, title?, language?, kind?} · append {id, content} · delete {id} · move {id, after} · " +
                 "title {title} · comment {section, text, quote?, parent?} · resolve {id: comment id} · " +
                 "plan {content: path of the *.plan.json this canvas is about, shown in Claupet's Projects; empty to unlink}. " +
-                "Kinds: markdown, code (language), html (full page/app, runs sandboxed), diagram (language: mermaid), svg, data (language: json|csv), image (https URL, file path or data URI), plan (a plan JSON: same format as plan_create; drawn as summary, board and timeline).",
+                "Kinds: markdown, code (language), html (full page/app, runs sandboxed), diagram (language: mermaid), svg, data (language: json|csv), image (https URL, file path or data URI), plan (a plan JSON: same format as plan_create; drawn as summary, board and timeline), " +
+                "board (a whiteboard the user draws on: an Excalidraw scene JSON {type: 'excalidraw', elements: [...], appState: {}, files: {}}; empty content makes an empty board), " +
+                "embed (another canvas shown inside this one, by reference: content is its id, e.g. a desk or a board).",
                 new JsonObject
                 {
                     ["id"] = Str("Canvas id."),
@@ -161,6 +171,8 @@ static class CanvasMcp
                     ["path"] = Str("Absolute file path to write (optional)."),
                 }, ["id", "format"]),
             Tool("canvas_open", "Tell the user in Claupet Console that a canvas is ready, with a button to open it (shown when your turn ends).", new JsonObject { ["id"] = Str("Canvas id.") }, ["id"]),
+            // La pizarra: ver, dibujar y cambiar elementos (Core/Canvas/BoardTools.cs).
+            .. BoardTools.Tools(Tool),
             .. PlanTools.Tools(),
             // El avance de los trabajos largos (Core/ProgressTools.cs), en la pestaña Avance.
             .. ProgressTools.Tools(),
@@ -221,7 +233,18 @@ static class CanvasMcp
         {
             var name = p.TryGetProperty("name", out var n) ? n.GetString() : null;
             var args = p.TryGetProperty("arguments", out var a) && a.ValueKind == JsonValueKind.Object ? a : default;
-            try { return Text(Run(name ?? "", args), error: false); }
+            try
+            {
+                // La pizarra, que en board_view también devuelve su imagen.
+                if (BoardTools.Names.Contains(name))
+                {
+                    var (text, png) = BoardTools.Run(name!, args, store, _author, Model);
+                    var result = Text(text, error: false);
+                    if (png is not null) ((JsonArray)result["content"]!).Add(new JsonObject { ["type"] = "image", ["data"] = png, ["mimeType"] = "image/png" });
+                    return result;
+                }
+                return Text(Run(name ?? "", args), error: false);
+            }
             // Lo que el modelo hizo mal vuelve como resultado con error (para que lo corrija), no como error del protocolo.
             catch (CanvasException ex) { return Text(ex.Message, error: true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return Text(ex.Message, error: true); }
@@ -235,14 +258,14 @@ static class CanvasMcp
                 {
                     var list = store.List();
                     if (list.Count == 0) return "No canvases yet. Create one with canvas_create.";
-                    return string.Join('\n', list.Select(c => $"{c.Id}  v{c.Version}  {c.Sections} sections  \"{c.Title}\"  updated {c.Updated:yyyy-MM-dd HH:mm}" + (c.LastAuthor is { } la ? $" by {CanvasJson.AuthorLabel(la)}" : "")));
+                    return string.Join('\n', list.Select(c => $"{c.Id}  {c.Type}  v{c.Version}  {c.Sections} sections  \"{c.Title}\"  updated {c.Updated:yyyy-MM-dd HH:mm}" + (c.LastAuthor is { } la ? $" by {CanvasJson.AuthorLabel(la)}" : "")));
                 }
                 case "canvas_create":
                 {
                     var sections = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("sections", out var s) && s.ValueKind == JsonValueKind.Array
                         ? CanvasOp.ParseAll(s).Select(op => op with { Op = "insert" }).ToList() : null;
                     var model = Model;
-                    var doc = store.Create(Arg(args, "title"), _author, sections, folder, model);
+                    var doc = store.Create(Arg(args, "title"), _author, sections, folder, model, Arg(args, "type"));
                     if (Arg(args, "plan") is { } plan) doc = store.Apply(doc.Id, [new CanvasOp("plan", Content: plan)], _author, model: model).Doc;
                     if (!(args.ValueKind == JsonValueKind.Object && args.TryGetProperty("open", out var open) && open.ValueKind == JsonValueKind.False))
                         store.RequestOpen(doc.Id, session, _author);
@@ -273,7 +296,8 @@ static class CanvasMcp
                 {
                     var id = Required(args, "id");
                     var format = Required(args, "format").ToLowerInvariant();
-                    var doc = store.Load(id) ?? throw new CanvasException($"No canvas {id}.");
+                    // Con lo que tiene insertado (otras mesas, pizarras o documentos), como se ve.
+                    var doc = store.Expanded(store.Load(id) ?? throw new CanvasException($"No canvas {id}."));
                     if (Arg(args, "path") is not { } path) return CanvasExport.To(format, doc);
                     if (!Path.IsPathFullyQualified(path)) throw new CanvasException("path must be absolute.");
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);

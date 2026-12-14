@@ -11,7 +11,7 @@ namespace Claupet;
 /// resúmenes iguales sigan siendo iguales.
 /// </summary>
 sealed record CanvasSummary(string Id, string Title, DateTimeOffset Updated, int Version, int Sections, string? LastAuthor, string? Plan = null,
-    string? Project = null, string Authors = "")
+    string? Project = null, string Authors = "", string Type = CanvasTypes.Document)
 {
     /// <summary>Cada autor con un modelo (o sin él, si no se sabe), del más reciente al más viejo.</summary>
     public IReadOnlyList<(string Author, string? Model)> Entries => Authors.Length == 0 ? []
@@ -31,7 +31,7 @@ sealed record CanvasSummary(string Id, string Title, DateTimeOffset Updated, int
         string.Join('\n', doc.Changes.AsEnumerable().Reverse().Select(c => (c.Author, c.Model))
             .Concat(doc.Sections.OrderByDescending(s => s.Updated).Select(s => (s.Author, s.Model)))
             .Select(e => (e.Author ?? CanvasJson.User) + (e.Model is { Length: > 0 } m ? "\t" + m : ""))
-            .Distinct()));
+            .Distinct()), CanvasTypes.Of(doc));
 }
 
 /// <summary>
@@ -54,9 +54,9 @@ sealed class CanvasStore(string root)
     string FileOf(string id) => Path.Combine(Root, SafeId(id) + Extension);
 
     /// <summary>Un id es lo que se generó aquí (letras, números, guiones): nada que salga de la carpeta.</summary>
-    static string SafeId(string id) =>
-        id.Length is > 0 and <= 64 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
-            ? id : throw new CanvasException(L.T("Id de canvas no válido: {0}", id));
+    static string SafeId(string id) => IsId(id) ? id : throw new CanvasException(L.T("Id de canvas no válido: {0}", id));
+
+    public static bool IsId(string id) => id.Length is > 0 and <= 64 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>
     /// El resumen de cada archivo ya leído, con su fecha y tamaño: la lista solo vuelve a leer (y a interpretar) los que
@@ -95,13 +95,20 @@ sealed class CanvasStore(string root)
     /// Un canvas nuevo, vacío o con sus primeras secciones (las de un modelo: se validan como cualquier insert). model: con
     /// qué modelo trabajaba el agente, si se sabe; queda en el cambio y en las secciones que hizo.
     /// </summary>
-    public CanvasDoc Create(string? title, string? author, IReadOnlyList<CanvasOp>? sections = null, string? folder = null, string? model = null)
+    public CanvasDoc Create(string? title, string? author, IReadOnlyList<CanvasOp>? sections = null, string? folder = null, string? model = null,
+        string? type = null)
     {
+        type ??= CanvasTypes.Document;
+        if (!CanvasTypes.IsValid(type)) throw new CanvasException(L.T("Tipo de canvas «{0}» no válido; puede ser: {1}.", type, string.Join(", ", CanvasTypes.All)));
+        // Una pizarra es una sección board; si no la traen, va vacía.
+        if (type == CanvasTypes.Board && sections?.Any(s => s.Kind == CanvasKinds.Board) != true)
+            sections = [new CanvasOp("insert", Kind: CanvasKinds.Board), .. sections ?? []];
         var now = DateTimeOffset.Now;
         var doc = new CanvasDoc
         {
             Id = NewId(),
-            Title = string.IsNullOrWhiteSpace(title) ? L.T("Canvas sin título") : title.Trim()[..Math.Min(title.Trim().Length, CanvasEngine.MaxTitle)],
+            Title = string.IsNullOrWhiteSpace(title) ? CanvasTypes.Untitled(type) : title.Trim()[..Math.Min(title.Trim().Length, CanvasEngine.MaxTitle)],
+            Type = type == CanvasTypes.Document ? null : type,
             Folder = folder,
             Created = now,
             Updated = now,
@@ -142,6 +149,164 @@ sealed class CanvasStore(string root)
         StampModel(applied.Doc, applied.Sections, model);
         Save(current, applied.Doc, author, now, applied.Summary, applied.Sections, model);
         return applied;
+    });
+
+    /// <summary>
+    /// Lo último que hizo un agente en una pizarra, para deshacerlo: quién (author, o el último agente que la cambió) y sus
+    /// versiones, cada una con la pizarra de antes y de después. Con since (cuándo se le pidió), las suyas desde entonces;
+    /// sin él, las seguidas hasta una pausa de más de 5 minutos. Null si no hay nada de un agente.
+    /// </summary>
+    public (string Author, IReadOnlyList<(string Before, string After)> Steps)? LastAgentWork(string id, string sectionId, string? author, DateTimeOffset? since = null)
+    {
+        if (Load(id) is not { } doc) return null;
+        var changes = doc.Changes.Where(c => c.Sections.Contains(sectionId)).OrderByDescending(c => c.Version).ToList();
+        if (changes.FirstOrDefault(c => c.Author is { } a && a != CanvasJson.User && (author is null || a == author)) is not { } latest) return null;
+        var who = latest.Author!;
+        var group = new List<CanvasChange>();
+        foreach (var change in changes.SkipWhile(c => c != latest))
+        {
+            if (change.Author != who) continue; // la persona u otro agente trabajaban a la vez
+            if (since is { } asked ? change.Time < asked : group.Count > 0 && group[^1].Time - change.Time > TimeSpan.FromMinutes(5)) break;
+            group.Add(change);
+            if (group.Count == 50) break;
+        }
+        var steps = new List<(string Before, string After)>();
+        foreach (var change in group.OrderBy(c => c.Version))
+        {
+            // Sin su versión en el historial no se sabe qué hizo: se salta.
+            if (LoadVersion(id, change.Version)?.Section(sectionId)?.Content is not { } after) continue;
+            var before = change.Version > 1 ? LoadVersion(id, change.Version - 1)?.Section(sectionId)?.Content ?? CanvasBoard.Empty : CanvasBoard.Empty;
+            steps.Add((before, after));
+        }
+        return steps.Count == 0 ? null : (who, steps);
+    }
+
+    /// <summary>Los pedidos de captura de una pizarra: un agente los deja, la Console que la tiene abierta responde con su PNG.</summary>
+    public string CapturesPath => Path.Combine(Root, "capturas");
+
+    /// <summary>Dónde la Console anota su proceso: sin una Console abierta, no hay a quién pedirle una captura.</summary>
+    public string ConsolePidPath => Path.Combine(CapturesPath, "console.pid");
+
+    /// <summary>Si hay una Console abierta (la que anotó su proceso sigue corriendo).</summary>
+    public bool ConsoleOpen()
+    {
+        try
+        {
+            if (!File.Exists(ConsolePidPath) || !int.TryParse(File.ReadAllText(ConsolePidPath).Trim(), out var pid)) return false;
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// Le pide a la Console una captura de una pizarra (of: all, view, selection o area) y espera su PNG en base64 hasta
+    /// timeout. Null si no hay una Console abierta, si no tiene esa pizarra a la vista (responde «.no»: no se espera de más)
+    /// o si no respondió a tiempo.
+    /// </summary>
+    public string? Capture(string id, string? section, string of, (double X, double Y, double W, double H)? area, TimeSpan timeout)
+    {
+        if (!IsId(id) || !ConsoleOpen()) return null;
+        Directory.CreateDirectory(CapturesPath);
+        var request = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        var ask = Path.Combine(CapturesPath, request + ".pedido");
+        var png = Path.Combine(CapturesPath, request + ".png");
+        var no = Path.Combine(CapturesPath, request + ".no");
+        try
+        {
+            File.WriteAllText(ask + ".tmp", JsonSerializer.Serialize(new
+            {
+                canvas = id, section, of,
+                area = area is { } a ? new { x = a.X, y = a.Y, width = a.W, height = a.H } : null,
+            }), new UTF8Encoding(false));
+            File.Move(ask + ".tmp", ask, overwrite: true);
+            var until = DateTime.UtcNow + timeout;
+            while (DateTime.UtcNow < until)
+            {
+                if (File.Exists(png))
+                {
+                    try { return Convert.ToBase64String(File.ReadAllBytes(png)); }
+                    catch (IOException) { } // todavía se está escribiendo
+                }
+                if (File.Exists(no)) return null;
+                Thread.Sleep(80);
+            }
+            return null;
+        }
+        finally
+        {
+            TryDelete(ask);
+            TryDelete(ask + ".tmp");
+            TryDelete(png);
+            TryDelete(no);
+        }
+    }
+
+    /// <summary>
+    /// Cambia la pizarra de un canvas (la sección sectionId, o la primera pizarra) a partir de lo que tiene guardado ahora,
+    /// con el candado tomado: la página y uno o varios agentes no se pisan, cada uno parte de lo último. change recibe el
+    /// contenido de ahora y devuelve el nuevo; si no cambió, no se guarda nada (null). preview, si va, da la imagen que vale
+    /// para el contenido nuevo (o null si ya no vale: entonces la pizarra queda sin imagen hasta que la Console la rehaga).
+    /// </summary>
+    public CanvasApplied? UpdateBoard(string id, string? sectionId, Func<string, string> change, string? author, string? model = null,
+        Func<string, string?>? preview = null) => WithLock(() =>
+    {
+        var current = Load(id) ?? throw new CanvasException(L.T("No hay un canvas {0}.", id));
+        var section = (sectionId is null ? current.Sections.FirstOrDefault(s => s.Kind == CanvasKinds.Board) : current.Section(sectionId))
+            ?? throw new CanvasException(sectionId is null ? L.T("El canvas {0} no tiene pizarra.", id) : L.T("No hay una sección {0}.", sectionId));
+        if (section.Kind != CanvasKinds.Board) throw new CanvasException(L.T("La sección {0} no es una pizarra.", section.Id));
+        var next = change(section.Content);
+        if (next == section.Content) return null;
+        var now = DateTimeOffset.Now;
+        var applied = CanvasEngine.Apply(current, [new CanvasOp("replace", Id: section.Id, Content: next, Preview: preview?.Invoke(next) ?? "")], author, now);
+        StampModel(applied.Doc, applied.Sections, model);
+        Save(current, applied.Doc, author, now, applied.Summary, applied.Sections, model);
+        return applied;
+    });
+
+    /// <summary>
+    /// Para exportar: el canvas con cada canvas insertado reemplazado por lo que se ve de él (la pizarra, las pantallas de
+    /// una mesa o las secciones de un documento), un solo nivel. Uno que ya no está queda igual: la exportación lo avisa.
+    /// </summary>
+    public CanvasDoc Expanded(CanvasDoc doc)
+    {
+        if (!doc.Sections.Any(s => s.Kind == CanvasKinds.Embed)) return doc;
+        var copy = doc.Clone();
+        var sections = new List<CanvasSection>();
+        foreach (var section in copy.Sections)
+        {
+            if (section.Kind != CanvasKinds.Embed || section.Content == doc.Id || !IsId(section.Content) || Load(section.Content) is not { } target)
+            {
+                sections.Add(section);
+                continue;
+            }
+            var desk = CanvasTypes.Of(target) == CanvasTypes.Desk;
+            var first = true;
+            foreach (var inner in target.Sections.Where(s => s.Kind != CanvasKinds.Embed && (!desk || CanvasDesk.IsScreen(s))))
+            {
+                inner.Id = section.Id + "-" + inner.Id;
+                // El nombre del canvas insertado, arriba de lo suyo (el Markdown no lleva título: va su texto).
+                if (first && inner.Title is null && inner.Kind != CanvasKinds.Markdown) inner.Title = target.Title;
+                first = false;
+                sections.Add(inner);
+            }
+        }
+        copy.Sections = sections;
+        return copy;
+    }
+
+    /// <summary>
+    /// Guarda cómo se ve una pizarra (su PNG) sin crear una versión: no es un cambio de nadie, solo lo que la Console dibujó
+    /// del contenido que ya estaba. Si la pizarra cambió mientras tanto (content ya no es el suyo), no se guarda: false.
+    /// </summary>
+    public bool SetPreview(string id, string sectionId, string content, string png) => WithLock(() =>
+    {
+        if (!CanvasBoard.IsPreview(png) || png.Length > CanvasEngine.MaxContent) return false;
+        if (Load(id) is not { } doc || doc.Section(sectionId) is not { Kind: CanvasKinds.Board } section || section.Content != content) return false;
+        if (section.Preview == png) return true;
+        section.Preview = png;
+        Write(doc);
+        return true;
     });
 
     /// <summary>Vuelve a una versión anterior, como un cambio más (la de ahora queda en el historial).</summary>

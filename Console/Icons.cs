@@ -51,6 +51,9 @@ static class Icons
     public const string Docx = "M14,3 H6.5 V21 H17.5 V6.5 Z M14,3 V6.5 H17.5 M9,11 H15 M9,14 H15 M9,17 H12.5";
     public const string Json = "M8,4 C6,4 6,6 6,8 C6,10 5,11 4,12 C5,13 6,14 6,16 C6,18 6,20 8,20 M16,4 C18,4 18,6 18,8 C18,10 19,11 20,12 C19,13 18,14 18,16 C18,18 18,20 16,20";
 
+    /// <summary>Una pizarra con un trazo a mano.</summary>
+    public const string Board = "M3.5,4.5 H20.5 V16.5 H3.5 Z M8.5,20.5 L12,16.5 L15.5,20.5 M7,12.5 C8.5,8.5 10.5,13.5 12.5,10 C14,7.5 15.5,9.5 17,8";
+
     public static string Of(string kind) => kind switch
     {
         CanvasKinds.Markdown => Text,
@@ -61,6 +64,7 @@ static class Icons
         CanvasKinds.Data => Table,
         CanvasKinds.Image => Image,
         CanvasKinds.Plan => PlanTimeline,
+        CanvasKinds.Board => Board,
         _ => Text,
     };
 
