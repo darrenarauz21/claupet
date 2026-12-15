@@ -42,7 +42,7 @@ sealed class CanvasLivePage : NativeControlHost
     public event Action? Failed;
 
     /// <summary>La página que muestra: si no cambió, el canvas la reusa al redibujarse (sin volver a cargarla).</summary>
-    public string Html { get; }
+    public string Html { get; private set; }
 
     /// <summary>
     /// Ocupa todo el lugar que le dan (la mesa de diseño, CanvasDesk) en vez de medir su contenido. Entonces sus
@@ -263,6 +263,17 @@ sealed class CanvasLivePage : NativeControlHost
                 Wheel?.Invoke(Math.Clamp(dy, -4000, 4000));
         }
         catch (JsonException) { }
+    }
+
+    /// <summary>
+    /// Vuelve a cargar su página, que ya se reescribió en el disco con html (la vista previa del editor, al cambiar el
+    /// archivo). Si todavía no arrancó, la cargará así de todas formas.
+    /// </summary>
+    public void Reload(string html)
+    {
+        Html = html;
+        try { _controller?.CoreWebView2.Reload(); }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException) { ErrorLog.Write(ex); }
     }
 
     /// <summary>Le manda un mensaje (JSON) a la mesa; si todavía no está lista, cuando lo esté.</summary>

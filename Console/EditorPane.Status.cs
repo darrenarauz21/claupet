@@ -39,7 +39,7 @@ sealed partial class EditorPane
             BorderBrush = _ink.Hairline,
             BorderThickness = new Thickness(0, 1, 0, 0),
         };
-        Grid.SetRow(_status, 2);
+        Grid.SetRow(_status, 3);
         UpdateStatus();
         return _status;
     }
