@@ -197,10 +197,11 @@ sealed partial class EditorPane : Grid
         }, RoutingStrategies.Tunnel);
         // Los atajos llegan aquí primero, también con el foco en buscar; la ventana manda los que se le escapan.
         AddHandler(KeyDownEvent, (_, e) => HandleKey(e), RoutingStrategies.Tunnel);
-        Grid.SetRow(_body, 2);
+        Grid.SetRow(_middle, 2);
         _stage.Children.Add(_editor);
         _stage.Children.Add(_imageView);
         BuildWork();
+        BuildDock();
         _diskTimer.Tick += (_, _) =>
         {
             if (IsEffectivelyVisible) CheckDisk();
@@ -533,8 +534,17 @@ sealed partial class EditorPane : Grid
         // Lo que cambia el texto, solo con el foco en el texto (no en buscar).
         var inText = _current is not null && _editor.TextArea.IsKeyboardFocusWithin;
         var open = _current is not null;
+        // En la Terminal de abajo las teclas son suyas (Ctrl+W, Ctrl+N…): solo se atiende la que la oculta.
+        if (_dock.IsKeyboardFocusWithin)
+        {
+            if (e.Key != Key.OemTilde || !ctrl || shift || alt) return;
+            ToggleTerminal();
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
+            case Key.OemTilde when ctrl && !shift && !alt: ToggleTerminal(); break;
             case Key.P when ctrl && !shift && !alt: ShowQuickOpen(); break;
             case Key.V when ctrl && shift && !alt && open: CycleView(); break;
             case Key.F when ctrl && shift && !alt: FilesShown?.Invoke(true); break;
@@ -600,7 +610,7 @@ sealed partial class EditorPane : Grid
         Children.Clear();
         Children.Add(Header());
         Children.Add(_crumbs);
-        Children.Add(_body);
+        Children.Add(_middle);
         Children.Add(StatusBar());
         BuildBars();
         BuildQuickOpen();
@@ -615,6 +625,7 @@ sealed partial class EditorPane : Grid
         _editor.TextArea.TextView.CurrentLineBorder = null;
         _editor.TextArea.TextView.NonPrintableCharacterBrush = _colors.Marks;
         _marks.Colors = _colors;
+        ArrangeDock();
         // La vista se rehace con el tema nuevo (el Markdown lo dibuja la Terminal, que lo recibe después).
         _page?.SetBackground(SurfaceColor());
         _previewOf = null;
@@ -774,6 +785,10 @@ sealed partial class EditorPane : Grid
             if (!doc.Image && EditorLanguages.HasPreview(doc.Language))
                 entries.Add(new("view", L.T("Vista previa · Ctrl+Mayús+V"), Selected: doc.View != EditorView.Code));
         }
+        var terminal = Files.State;
+        entries.Add(new("terminal", terminal.TerminalOpen ? L.T("Ocultar la Terminal · Ctrl+ñ") : L.T("Mostrar la Terminal · Ctrl+ñ")));
+        entries.Add(new("terminal-bottom", L.T("Terminal abajo"), Selected: terminal.TerminalOpen && !terminal.TerminalRight));
+        entries.Add(new("terminal-right", L.T("Terminal a la derecha"), Selected: terminal.TerminalOpen && terminal.TerminalRight));
         entries.Add(new("left", L.T("Archivos a la izquierda"), Selected: !Files.OnRight));
         entries.Add(new("right", L.T("Archivos a la derecha"), Selected: Files.OnRight));
         if (_current is not null) entries.Add(new("close", L.T("Cerrar · Ctrl+W")));
@@ -791,6 +806,9 @@ sealed partial class EditorPane : Grid
                 case "wrap": ToggleWrap(); break;
                 case "spaces": ToggleSpaces(); break;
                 case "view" when _current is { } shown: SetView(shown.View == EditorView.Code ? EditorView.Split : EditorView.Code); break;
+                case "terminal": ToggleTerminal(); break;
+                case "terminal-bottom": PlaceTerminal(right: false); break;
+                case "terminal-right": PlaceTerminal(right: true); break;
                 case "left": Files.OnRight = false; break;
                 case "right": Files.OnRight = true; break;
                 case "close" when _current is { } doc: Close(doc); break;

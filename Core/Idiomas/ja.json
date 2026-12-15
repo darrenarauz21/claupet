@@ -2869,5 +2869,10 @@
   "Aquí no se puede ver el HTML: hace falta WebView2.": "ここでは HTML を表示できません: WebView2 が必要です。",
   "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "パネルを移動: ドラッグするか、クリックで反対側へ",
   "A la izquierda": "左",
-  "A la derecha": "右"
+  "A la derecha": "右",
+  "Terminal abajo": "ターミナルを下に",
+  "Terminal a la derecha": "ターミナルを右に",
+  "Abrir en la pestaña de la Terminal": "ターミナルのタブで開く",
+  "Ocultar la Terminal · Ctrl+ñ": "ターミナルを隠す · Ctrl+`",
+  "Mostrar la Terminal · Ctrl+ñ": "ターミナルを表示 · Ctrl+`"
 }
