@@ -1,14 +1,18 @@
 // La página de la pizarra de Claupet Canvas: Excalidraw y el puente con la Console.
 //
-// La Console (CanvasPane) manda {t:"scene", scene, editable, needsPreview, title} con el contenido de la pizarra,
-// {t:"done"}, {t:"flush"} y {t:"shot", id, of, area} (una captura para un agente); la página responde {t:"ready"},
-// {t:"save", scene, png} cuando la persona dibujó, {t:"preview", scene, png} si la pizarra no tenía imagen, {t:"editing",
-// on}, {t:"expand"} (verla entera), {t:"wheel", dy} (la rueda que la pizarra no usó, para que el documento se desplace)
-// y {t:"shot", id, png}. La barra para pedir y «Señalar» tienen sus mensajes en ask.js.
+// La Console (CanvasPane) manda {t:"scene", scene, editable, needsPreview, title, agentLast} con el contenido de la
+// pizarra (agentLast: lo último lo hizo un agente), {t:"saved", ok, reason, message} (si se guardó lo que mandó la
+// página), {t:"done"}, {t:"flush"}, {t:"present"} (empezar la explicación) y {t:"shot", id, of, area} (una captura para
+// un agente); la página responde {t:"ready"}, {t:"save", scene, png} cuando la persona dibujó, {t:"preview", scene, png}
+// si la pizarra no tenía imagen, {t:"editing", on}, {t:"steps", count, by, fresh, presenting} (su explicación),
+// {t:"expand"} (verla entera), {t:"wheel", dy} (la rueda que la pizarra no usó, para que el documento se desplace),
+// {t:"key", k:"j"} (Ctrl+J dentro de un documento), {t:"ai-undo"} (deshacer lo último de la IA) y {t:"shot", id, png}.
+// La barra para pedir y «Señalar» tienen sus mensajes en ask.js.
 //
-// Dos modos (cfg.mode): "inline", dentro de un documento, una tarjeta con su cabecera que con doble clic se dibuja; y
-// "full", la pizarra a pantalla completa, siempre para dibujar, con la barra para pedir. La página nunca sale a
-// internet: las fuentes van al lado (build.mjs) y la vista bloquea todo lo demás.
+// Dos modos (cfg.mode): "inline", dentro de un documento, una tarjeta con su cabecera (o sin ella, cfg.head false, si va
+// insertada: la cabecera es la de Canvas) que con doble clic se dibuja; y "full", la pizarra a pantalla completa, siempre
+// para dibujar, con la barra para pedir. Los textos vienen en cfg.text, ya traducidos. La página nunca sale a internet:
+// las fuentes van al lado (build.mjs) y la vista bloquea todo lo demás.
 import React from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -18,6 +22,7 @@ import {
   convertToExcalidrawElements,
   exportToBlob,
   exportToSvg,
+  hashElementsVersion,
   restoreElements,
   serializeAsJSON,
 } from "@excalidraw/excalidraw";
@@ -31,68 +36,44 @@ import { Player, presentScroll, readSteps, said } from "./present.js";
 const cfg = (() => {
   try { return JSON.parse(document.getElementById("cfg")?.textContent ?? "{}"); } catch { return {}; }
 })();
-const spanish = (cfg.lang ?? "es").startsWith("es");
+// El idioma de la app (es, en, pt, fr, de, ja, zh): el de la voz del sistema y, con su código, el de Excalidraw (sus
+// traducciones vienen dentro del armado).
+const lang = typeof cfg.lang === "string" && cfg.lang ? cfg.lang : "es";
+const excalidrawLang = { es: "es-ES", en: "en", pt: "pt-BR", fr: "fr-FR", de: "de-DE", ja: "ja-JP", zh: "zh-CN" }[lang] ?? "en";
 const full = cfg.mode === "full";
+// Si la página pone su cabecera: dentro de un documento, sí; insertada (cfg.head false), la pone Canvas; a pantalla
+// completa no hay.
+const head = !full && cfg.head !== false;
 // El fondo de una pizarra nueva: el papel claro de Claupet. En oscuro, Excalidraw lo invierte y queda casi como la Console.
 const paper = /^#[0-9a-f]{6}$/i.test(cfg.paper ?? "") ? cfg.paper : "#F8F6F1";
-const text = spanish
-  ? {
-    board: "Pizarra", open: "Abrir", openTip: "Verla a pantalla completa", done: "Listo", empty: "Pizarra vacía", start: "Doble clic para empezar",
-    hint: "Doble clic para dibujar",
-    tools: {
-      selection: "Seleccionar", hand: "Mover la vista", rectangle: "Rectángulo", ellipse: "Elipse", diamond: "Rombo", arrow: "Flecha", line: "Línea",
-      freedraw: "Lápiz", text: "Texto", image: "Imagen", frame: "Marco", eraser: "Borrador", laser: "Puntero láser",
-      style: "Estilo: color, trazo y texto",
-    },
-    ask: "Preguntar", explain: "Explicar", improve: "Mejorar",
-    explainPrompt: "Explícame lo seleccionado paso a paso en la pizarra (board_present): qué es, cómo se relaciona con lo demás y qué le falta.",
-    explainTip: (by, n) => `${by || "La IA"} la explica en ${n === 1 ? "1 paso" : `${n} pasos`}`,
-    of: (i, n) => `${i} de ${n}`, prev: "Anterior · ←", next: "Siguiente · →", pause: "Pausa · Espacio", play: "Seguir · Espacio",
-    replay: "Desde el comienzo", mute: "Sin voz", unmute: "Con voz", exit: "Salir",
-    improvePrompt: "Mejora lo seleccionado: ordénalo, alinéalo y hazlo más claro, sin cambiar lo que dice.",
-    who: "Trabajan en esta pizarra", whoTip: "A quién se le pide", chooseAgents: "Elegir agentes", agents: (n) => `${n} agentes`,
-    newSession: "Nueva sesión para esta pizarra", permission: "necesita su permiso", answer: "Responder", thinking: "pensando…",
-    stop: "Detener", close: "Cerrar", selectionTip: "Va con el pedido: lo que tiene seleccionado",
-    elements: (n) => (n === 1 ? "1 elemento" : `${n} elementos`), here: "Aquí", zone: "Zona", point: "Punto",
-    placeTip: "Va con el pedido: dónde quiere que dibuje", remove: "Quitar",
-    pointTip: "Señalar dónde (clic: un punto; arrastrar: una zona)", pointHint: "Haga clic en un punto o arrastre una zona · Esc para cancelar",
-    send: "Enviar · Enter",
-    mic: "Hablar", micStop: "Terminar", listening: "Escuchando…",
-    undo: "Deshacer", undoTip: "Deshacer lo que hizo en este pedido", undoMenu: "Deshacer lo último de la IA", theAi: "la IA",
-    undone: (by, n) => `Se deshizo lo último de ${by}: ${n === 1 ? "1 elemento" : `${n} elementos`}.`,
-    nothingToUndo: "No hay nada de la IA para deshacer aquí.",
-    undoConflict: (by, n, c) => `${by} cambió ${n === 1 ? "1 elemento" : `${n} elementos`} y ${c === 1 ? "uno se volvió" : `${c} se volvieron`} a tocar después. ¿Qué se deshace?`,
-    undoSafe: "Solo lo demás", undoAll: "Todo", cancel: "Cancelar",
-  }
-  : {
-    board: "Whiteboard", open: "Open", openTip: "Full screen", done: "Done", empty: "Empty whiteboard", start: "Double-click to start",
-    hint: "Double-click to draw",
-    tools: {
-      selection: "Select", hand: "Move the view", rectangle: "Rectangle", ellipse: "Ellipse", diamond: "Diamond", arrow: "Arrow", line: "Line",
-      freedraw: "Pencil", text: "Text", image: "Image", frame: "Frame", eraser: "Eraser", laser: "Laser pointer",
-      style: "Style: color, stroke and text",
-    },
-    ask: "Ask", explain: "Explain", improve: "Improve",
-    explainPrompt: "Explain the selection to me step by step on the whiteboard (board_present): what it is, how it relates to the rest and what it is missing.",
-    explainTip: (by, n) => `${by || "The AI"} explains it in ${n === 1 ? "1 step" : `${n} steps`}`,
-    of: (i, n) => `${i} of ${n}`, prev: "Previous · ←", next: "Next · →", pause: "Pause · Space", play: "Continue · Space",
-    replay: "From the start", mute: "Mute", unmute: "Voice on", exit: "Exit",
-    improvePrompt: "Improve the selection: tidy it, align it and make it clearer, without changing what it says.",
-    who: "Working on this whiteboard", whoTip: "Who you ask", chooseAgents: "Choose agents", agents: (n) => `${n} agents`,
-    newSession: "New session for this whiteboard", permission: "needs your permission", answer: "Answer", thinking: "thinking…",
-    stop: "Stop", close: "Close", selectionTip: "Goes with the request: your selection",
-    elements: (n) => (n === 1 ? "1 element" : `${n} elements`), here: "Here", zone: "Zone", point: "Point",
-    placeTip: "Goes with the request: where you want it drawn", remove: "Remove",
-    pointTip: "Point where (click: a point; drag: a zone)", pointHint: "Click a point or drag a zone · Esc to cancel",
-    send: "Send · Enter",
-    mic: "Speak", micStop: "Finish", listening: "Listening…",
-    undo: "Undo", undoTip: "Undo what it did for this request", undoMenu: "Undo the AI's last change", theAi: "the AI",
-    undone: (by, n) => `Undid ${by}'s last change: ${n === 1 ? "1 element" : `${n} elements`}.`,
-    nothingToUndo: "Nothing from the AI to undo here.",
-    undoConflict: (by, n, c) => `${by} changed ${n === 1 ? "1 element" : `${n} elements`} and ${c === 1 ? "one was" : `${c} were`} changed again afterwards. What should be undone?`,
-    undoSafe: "Only the rest", undoAll: "All of it", cancel: "Cancel",
+
+/**
+ * Los textos de la página: los manda la Console ya traducidos al idioma de la app (CanvasExport.BoardTexts), así hay una
+ * sola fuente. Los que llevan {0}, {1}… se completan aquí; «…1» y «…N» son el singular y el plural.
+ */
+function texts(raw) {
+  const t = raw && typeof raw === "object" ? raw : {};
+  const s = (key) => (typeof t[key] === "string" ? t[key] : key);
+  const fill = (template, ...values) => template.replace(/\{(\d+)\}/g, (hole, i) => (values[+i] === undefined ? hole : String(values[+i])));
+  const out = {};
+  for (const [key, value] of Object.entries(t)) if (typeof value === "string") out[key] = value;
+  const elements = (n) => (n === 1 ? s("elements1") : fill(s("elementsN"), n));
+  return {
+    ...out,
+    tools: t.tools && typeof t.tools === "object" ? t.tools : {},
+    explainTip: (by, n) => fill(s(n === 1 ? "explainTip1" : "explainTipN"), by || s("theAiStart"), n),
+    of: (i, n) => fill(s("of"), i, n),
+    agents: (n) => fill(s("agents"), n),
+    elements,
+    undone: (by, n) => fill(s("undone"), by, elements(n)),
+    undoConflict: (by, n, c) => fill(s(c === 1 ? "undoConflict1" : "undoConflictN"), by, elements(n), c),
+    away: (by) => fill(s("away"), by),
+    notSaved: (why) => fill(s("notSaved"), why),
   };
+}
+const text = texts(cfg.text);
 document.body.classList.add(full ? "full" : "inline");
+if (!full && !head) document.body.classList.add("headless");
 
 const webview = window.chrome?.webview;
 const post = (message) => webview?.postMessage(message);
@@ -125,8 +106,9 @@ function startPresent(from = 0) {
   setStepsInfo({ ...steps, fresh: false });
   setPresentingState(from);
 }
-// Para las pruebas (prueba/puente.mjs): si se está dibujando y si se puede, y si se explica.
-board.state = () => ({ editing, editable, full, presenting });
+// Para las pruebas (prueba/puente.mjs): si se está dibujando y si se puede, si se explica, si Ctrl+Z deshace lo de la IA y
+// si lo último quedó sin guardar.
+board.state = () => ({ editing, editable, full, presenting, agentLast, failed });
 board.present = startPresent;
 
 const sceneOf = (api) => serializeAsJSON(api.getSceneElementsIncludingDeleted(), api.getAppState(), api.getFiles(), "local");
@@ -168,10 +150,30 @@ async function save() {
   }
   const scene = sceneOf(api);
   if (scene === known) return;
+  // Se da por guardado para no mandarlo dos veces; si la Console responde que no se guardó (onSaved), vuelve a no estarlo.
   known = scene;
   unsaved = false;
+  personPending = false;
   setEmptyState(api.getSceneElements().length === 0);
   post({ t: "save", scene, png: await png(api).catch(() => null) });
+}
+
+// Si lo último que se mandó no se guardó (pasa de 4 MB, casi siempre por imágenes): se vuelve a intentar con el próximo
+// cambio, y mientras tanto la página lo avisa.
+let failed = false;
+let setNotSavedState = () => {};
+
+/** Lo que responde la Console al guardar: {t:"saved", ok, reason: size|error, message}. */
+function onSaved(m) {
+  if (m.ok === true) {
+    failed = false;
+    setNotSavedState(null);
+    return;
+  }
+  failed = true;
+  known = null;
+  unsaved = true;
+  setNotSavedState(m.reason === "size" ? text.tooBig : text.notSaved(typeof m.message === "string" ? m.message : ""));
 }
 
 // Lo último que llegó de la Console, tal cual: no se vuelve a cargar lo mismo.
@@ -248,6 +250,10 @@ async function load(message) {
     appState: { viewBackgroundColor: appState.viewBackgroundColor ?? paper, gridSize: appState.gridSize ?? null },
     captureUpdate: CaptureUpdateAction.NEVER,
   });
+  // Ctrl+Z deshace lo de la IA si lo último lo hizo un agente (lo dice la Console) y la persona no cambió nada que
+  // todavía no haya mandado.
+  marked(api);
+  agentLast = message.agentLast === true && !personPending;
   settle(api);
   const count = api.getSceneElements().length;
   setEmptyState(count === 0);
@@ -258,6 +264,55 @@ async function load(message) {
     if (image) post({ t: "preview", scene: message.scene, png: image });
   }
 }
+
+// ── Ctrl+Z: lo último de la IA, en un solo paso ──────────────────────────────────────────
+//
+// Lo de los agentes entra sin pasar por el historial de Excalidraw (CaptureUpdateAction.NEVER): llega por partes, se
+// anima y puede tocar lo de la persona. Deshacerlo es de la Console (CanvasPane.Undo): todo el último pedido del agente de
+// una vez, y pregunta si alguien tocó algo después. Así que, si lo último fue de la IA, Ctrl+Z se lo pide a ella; si la
+// persona cambió algo desde entonces, Ctrl+Z es el de Excalidraw.
+
+// Si lo último que cambió la pizarra lo hizo un agente.
+let agentLast = false;
+// Las versiones de los elementos como se vieron por última vez: si cambian mientras la persona usa la pizarra, lo último
+// ya es suyo.
+let ownVersions = 0;
+// Si la persona cambió algo que todavía no se mandó a guardar (lo que llegue de un agente no es lo último).
+let personPending = false;
+// Mientras la Console responde un deshacer de la IA, otro Ctrl+Z no lo vuelve a pedir.
+let undoing = false;
+// La última vez que la persona usó el mouse o el teclado en la pizarra.
+let active = 0;
+for (const type of ["pointerdown", "pointerup", "keydown", "keyup"]) window.addEventListener(type, () => (active = Date.now()), { capture: true });
+
+/** Anota las versiones de ahora como las de la página (después de cambiar la escena desde aquí). */
+const marked = (api) => { ownVersions = hashElementsVersion(api.getSceneElementsIncludingDeleted()); };
+
+/**
+ * Lo que cambió en Excalidraw mientras la persona usa la pizarra: si cambió algún elemento, lo último ya es suyo. (Sin
+ * mouse ni teclado no se mira: Excalidraw también sube versiones solo, al acomodar lo que llega.)
+ */
+function touchedByPerson(elements) {
+  const hash = hashElementsVersion(elements);
+  if (hash === ownVersions) return;
+  ownVersions = hash;
+  if (Date.now() - active > 1500) return;
+  agentLast = false;
+  personPending = true;
+}
+
+window.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || !(e.code === "KeyZ" || e.key?.toLowerCase() === "z")) return;
+  if (!agentLast || !editing || !editable || presenting !== null || !board.api) return;
+  if (e.target instanceof HTMLElement && e.target.closest("textarea, input, [contenteditable]")) return;
+  const s = board.api.getAppState();
+  if (s.editingTextElement || s.newElement || s.multiElement || s.openDialog) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (undoing) return;
+  undoing = true;
+  post({ t: "ai-undo" });
+}, { capture: true });
 
 /**
  * Lo que hay pasa a ser lo guardado, salvo que quede algo de la persona sin guardar: eso se guarda ahora (con lo que
@@ -294,6 +349,8 @@ function animate(arrived, merged) {
   const units = arrived.filter((e) => !e.containerId);
   if (reduced || units.length === 0) {
     for (const e of units) point(author(e), e);
+    const last = units.at(-1);
+    if (last && board.api) follow(board.api, author(last), last);
     return merged;
   }
   const hidden = new Set();
@@ -339,8 +396,7 @@ async function run() {
     const main = parts[0];
     if (!main) continue;
     point(item.author, main);
-    // Si no se ve y la persona no está tocando la pizarra, la vista va hacia él.
-    if (Date.now() - touched > 4000 && !visible(api, main)) api.scrollToContent(main, { animate: true, duration: 450 });
+    follow(api, item.author, main);
     // Con muchos en cola, más rápido.
     const ms = queue.length > 8 ? 140 : 420;
     await draw(api, parts, ms).catch(() => null);
@@ -357,6 +413,69 @@ function visible(api, e) {
   return e.x + e.width > left && e.x < right && e.y + e.height > top && e.y < bottom;
 }
 
+/**
+ * Lo que dibuja un agente y no se ve: con la persona quieta (4 s sin tocar la pizarra), la vista va hacia allá; si está
+ * usando la pizarra, no se le mueve y un aviso en el borde dice dónde dibuja.
+ */
+function follow(api, name, element) {
+  if (visible(api, element)) return;
+  if (Date.now() - touched > 4000) api.scrollToContent(element, { animate: !reduced, duration: 450 });
+  else away(name, element);
+}
+
+// ── «{agente} dibuja allá»: lo que dibuja fuera de la vista, mientras la persona usa la pizarra ──────────
+
+let setAwayState = () => {};
+let awayTick = () => {};
+let awayTimer = 0;
+
+/** Avisa que ese agente dibuja ese elemento fuera de la vista. El aviso se va solo al rato, o cuando se ve. */
+function away(name, element) {
+  setAwayState({ name: name || text.theAiStart, color: colors[name] ?? "#D97757", id: element.id });
+  clearTimeout(awayTimer);
+  awayTimer = setTimeout(() => setAwayState(null), 9000);
+}
+
+/**
+ * El aviso, en el borde de la vista del lado de lo que dibuja, con una flecha hacia allá: en la línea que va del centro
+ * de la vista al centro del elemento, sin tapar el riel ni la barra para pedir. Al tocarlo, la vista va hacia allá.
+ */
+function Away() {
+  const [state, setState] = React.useState(null);
+  const [, setTick] = React.useState(0);
+  setAwayState = setState;
+  awayTick = () => setTick((n) => n + 1);
+  const api = board.api;
+  const e = state && api ? api.getSceneElements().find((x) => x.id === state.id) : null;
+  if (!e || visible(api, e)) return null;
+  const s = api.getAppState();
+  const z = s.zoom.value;
+  const xs = e.points ? e.points.map((p) => e.x + p[0]) : [e.x, e.x + e.width];
+  const ys = e.points ? e.points.map((p) => e.y + p[1]) : [e.y, e.y + e.height];
+  const tx = ((Math.min(...xs) + Math.max(...xs)) / 2 + s.scrollX) * z;
+  const ty = ((Math.min(...ys) + Math.max(...ys)) / 2 + s.scrollY) * z;
+  const cx = s.width / 2, cy = s.height / 2;
+  const dx = tx - cx, dy = ty - cy;
+  // Hasta dónde puede ir el centro del aviso (mide unos 200 × 34).
+  const left = Math.min(cx, full ? 170 : 120), right = Math.max(cx, s.width - 120);
+  const top = Math.min(cy, full ? 40 : 30), bottom = Math.max(cy, s.height - (full ? 130 : 34));
+  const k = Math.min(
+    dx > 0 ? (right - cx) / dx : dx < 0 ? (left - cx) / dx : Infinity,
+    dy > 0 ? (bottom - cy) / dy : dy < 0 ? (top - cy) / dy : Infinity,
+    1,
+  );
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  return h("button", {
+    className: "cp-away", style: { left: cx + dx * k, top: cy + dy * k, "--cp-away": state.color }, title: text.awayTip,
+    onClick: () => {
+      api.scrollToContent(e, { animate: true, duration: 450 });
+      setState(null);
+    },
+  },
+  h("span", { className: "cp-away-arrow", style: { transform: `rotate(${angle}deg)` } }, icon(arrow)),
+  h("span", null, text.away(state.name)));
+}
+
 /** Muestra esos elementos como estaban (vuelve su opacidad), sin cambiar su versión. */
 function reveal(api, ids) {
   const set = new Set(ids);
@@ -368,6 +487,7 @@ function reveal(api, ids) {
     }),
     captureUpdate: CaptureUpdateAction.NEVER,
   });
+  marked(api);
 }
 
 /** Dibuja el elemento sobre la pizarra, trazo a trazo, en una capa SVG encima del lienzo; luego la capa se va. */
@@ -435,6 +555,8 @@ function selection(ids) {
 const h = React.createElement;
 const icon = (d) => h("svg", { viewBox: "0 0 24 24", "aria-hidden": true }, h("path", { d }));
 const expand = "M9,4 H4 V9 M15,4 H20 V9 M9,20 H4 V15 M15,20 H20 V15";
+const arrow = "M5,12 H19 M13,6 L19,12 L13,18";
+const warn = "M12,4 L21,19.5 H3 Z M12,10 V14 M12,17 H12.01";
 
 // ── Capturas para los agentes (board_screenshot) ─────────────────────────────────────────
 
@@ -537,13 +659,16 @@ function Toast() {
 
 /** Lo que responde la Console al deshacer: {t:"undo", state: done|none|confirm, by, count, conflicts}. */
 function onUndo(m) {
-  const by = typeof m.by === "string" && m.by ? m.by : text.theAi;
+  undoing = false;
+  const named = typeof m.by === "string" && m.by ? m.by : null;
   const count = Number(m.count) || 0;
   const conflicts = Number(m.conflicts) || 0;
-  if (m.state === "done") showToast({ text: text.undone(by, count) });
+  // Hecho o sin nada que deshacer: el próximo Ctrl+Z ya es el de Excalidraw. Si pregunta, sigue siendo de la IA.
+  if (m.state !== "confirm") agentLast = false;
+  if (m.state === "done") showToast({ text: text.undone(named ?? text.theAi, count) });
   else if (m.state === "confirm") {
     showToast({
-      text: text.undoConflict(by, count, conflicts),
+      text: text.undoConflict(named ?? text.theAiStart, count, conflicts),
       actions: [
         { label: text.undoSafe, disabled: count <= conflicts, run: () => post({ t: "undo-confirm", all: false }) },
         { label: text.undoAll, accent: true, run: () => post({ t: "undo-confirm", all: true }) },
@@ -551,6 +676,14 @@ function onUndo(m) {
       ],
     });
   } else showToast({ text: text.nothingToUndo });
+}
+
+/** El aviso de que lo último no se guardó: se queda hasta que se guarde (onSaved). */
+function NotSaved() {
+  const [message, setMessage] = React.useState(null);
+  setNotSavedState = setMessage;
+  React.useLayoutEffect(() => { document.body.classList.toggle("unsaved", !!message); }, [message]);
+  return message ? h("div", { className: "cp-unsaved", role: "alert" }, icon(warn), h("span", null, message)) : null;
 }
 
 let setTitleState = () => {};
@@ -575,8 +708,8 @@ function App() {
     if (on === editing) return;
     editing = on;
     // Excalidraw completa la escena al cargarla (índices, versiones): eso no es un cambio de la persona. Lo que vale
-    // como guardado es lo que hay al empezar a dibujar.
-    if (on && board.api) known = sceneOf(board.api);
+    // como guardado es lo que hay al empezar a dibujar (salvo que lo último no se haya podido guardar).
+    if (on && board.api && !failed) known = sceneOf(board.api);
     document.body.classList.toggle("editing", on);
     setEditing(on);
     post({ t: "editing", on });
@@ -586,6 +719,10 @@ function App() {
   const viewing = !isEditing || from !== null;
   const railed = !viewing;
   React.useLayoutEffect(() => { document.body.classList.toggle("railed", railed); }, [railed]);
+  // La explicación que tiene, para la cabecera de Canvas (la de la pizarra insertada, que no pone la suya).
+  React.useEffect(() => {
+    post({ t: "steps", count: info?.list.length ?? 0, by: info?.by ?? "", fresh: !!info?.fresh, presenting: from !== null });
+  }, [info, from]);
 
   // Las propiedades de Excalidraw no cambian entre vueltas: así no se vuelve a dibujar con cada cambio de lo de encima.
   const excalidraw = React.useMemo(() => h(
@@ -599,23 +736,25 @@ function App() {
         }
       },
       theme: cfg.theme === "light" ? "light" : "dark",
-      langCode: spanish ? "es-ES" : "en",
+      langCode: excalidrawLang,
       viewModeEnabled: viewing,
       zenModeEnabled: viewing,
       validateEmbeddable: () => false,
       UIOptions: {
         canvasActions: { export: false, loadScene: false, saveAsImage: false, saveToActiveFile: false, toggleTheme: null },
       },
-      onChange: (_elements, appState) => {
+      onChange: (elements, appState) => {
         selection(appState.selectedElementIds);
         updateChrome(appState);
         if (!editing) return;
+        touchedByPerson(elements);
         clearTimeout(saveTimer);
         saveTimer = setTimeout(save, 900);
       },
       onScrollChange: () => {
         onScroll();
         presentScroll();
+        awayTick();
       },
     },
     h(
@@ -643,12 +782,15 @@ function App() {
       : null,
     viewing && from === null && !isEmpty && editable && !full ? h("div", { className: "cp-hint" }, text.hint) : null,
     full ? explain("cp-explain") : null,
+    from === null ? h(Away) : null,
+    h(NotSaved),
     h(Toast),
     from !== null && info && board.api
-      ? h(Player, { api: board.api, steps: info.list, start: from, lang: spanish ? "es" : "en", text, post, onExit: () => setPresentingState(null) })
+      ? h(Player, { api: board.api, steps: info.list, start: from, lang, text, post, onExit: () => setPresentingState(null) })
       : null,
   );
-  if (full) return area;
+  // A pantalla completa no hay cabecera; insertada en un documento, la pone Canvas.
+  if (!head) return area;
   // Dentro del documento: la cabecera (Pizarra · título; Explicar si la explicaron, Listo mientras se dibuja, Abrir) y
   // la pizarra abajo.
   return h(React.Fragment, null,
@@ -679,6 +821,16 @@ window.addEventListener("keydown", (e) => {
   setEditingState(false);
 }, { capture: true });
 
+// Ctrl+J con el foco en la página: a pantalla completa, a su barra para pedir (el único lugar para pedir ahí); dentro de
+// un documento, a la Console, que hace lo mismo que con el foco afuera (como la mesa).
+window.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || !(e.code === "KeyJ" || e.key?.toLowerCase() === "j")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (full) askAbout();
+  else post({ t: "key", k: "j" });
+}, { capture: true });
+
 webview?.addEventListener("message", (e) => {
   const message = e.data;
   if (!message || typeof message !== "object") return;
@@ -687,6 +839,9 @@ webview?.addEventListener("message", (e) => {
   else if (message.t === "shot" && typeof message.id === "string") board.ready.then(() => shot(message));
   else if (message.t === "said" && typeof message.id === "string") said(message);
   else if (message.t === "undo") onUndo(message);
+  else if (message.t === "saved") onSaved(message);
+  // «Explicar» en la cabecera de Canvas (la pizarra insertada).
+  else if (message.t === "present") board.ready.then(() => startPresent(0));
   // Un clic en el resto de Canvas: se guarda y se vuelve a ver (a pantalla completa, solo se guarda).
   else if (message.t === "done") { if (full) save(); else setEditingState(false); }
   else if (message.t === "flush") save();

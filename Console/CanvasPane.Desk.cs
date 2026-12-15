@@ -152,7 +152,7 @@ sealed partial class CanvasPane
         add.CornerRadius = new CornerRadius(999);
         buttons.Children.Add(add);
         Border? ask = null;
-        ask = Ui.Press(Ui.Text(L.T("Pedir a la IA"), 13, _ink.Text, FontWeight.Medium), () => AskPopup(ask!, null), (b, on) => b.Background = on ? _ink.Hairline : _ink.Pill, L.T("Pedir a la IA"));
+        ask = Ui.Press(Ui.Text(L.T("Pedir a la IA"), 13, _ink.Text, FontWeight.Medium), () => AskShortcut(ask!), (b, on) => b.Background = on ? _ink.Hairline : _ink.Pill, L.T("Pedir a la IA"));
         ask.Background = _ink.Pill;
         ask.Padding = new Thickness(16, 8);
         ask.CornerRadius = new CornerRadius(999);

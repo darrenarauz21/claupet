@@ -478,7 +478,7 @@ sealed partial class CanvasPane
         if (_doc is { } doc)
         {
             var end = doc.Sections.Count == 0 ? "start" : doc.Sections[^1].Id;
-            commands.Add((Icons.Spark, L.T("Pedir a la IA"), "Ctrl+J", () => AskPopup(_bar, null)));
+            commands.Add((Icons.Spark, L.T("Pedir a la IA"), "Ctrl+J", () => AskShortcut()));
             foreach (var (kind, view, icon, name) in new (string, string?, string, string)[]
             {
                 (CanvasKinds.Markdown, null, Icons.Text, L.T("Texto")), (CanvasKinds.Code, null, Icons.Code, L.T("Código")),

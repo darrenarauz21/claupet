@@ -298,13 +298,7 @@ sealed partial class CanvasPane : Grid
             // Ctrl+J: a la barra de pedir (la de la mesa o la de la pizarra).
             if (e.Key == Key.J && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
-                // En la pizarra con su página, la barra es de la página.
-                if (!_mesa && FullPage() is { } page)
-                {
-                    page.FocusPage();
-                    page.Post("""{"t":"ask-focus"}""");
-                }
-                else _askInput.Focus();
+                FocusAsk();
                 e.Handled = true;
             }
             else if (_mesa && e.Key == Key.Escape && _picking)
@@ -321,10 +315,31 @@ sealed partial class CanvasPane : Grid
         {
             case Key.K: Palette(); break;
             case Key.N: New(); break;
-            case Key.J when _doc is not null: AskPopup(_bar, null); break;
+            case Key.J when _doc is not null: AskShortcut(); break;
             default: return;
         }
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// Pedir a la IA (Ctrl+J, el botón de arriba o Ctrl+K): en la mesa o en la pizarra entera, a su barra (hay un solo lugar
+    /// para pedir); en un documento, el cuadro para pedir sobre el canvas.
+    /// </summary>
+    void AskShortcut(Control? anchor = null)
+    {
+        if (_mesa || FullBoard() is not null) FocusAsk();
+        else if (_doc is not null) AskPopup(anchor ?? _bar, null);
+    }
+
+    /// <summary>El foco a la barra de pedir: la de la página, en la pizarra entera con su página; si no, la de Avalonia.</summary>
+    void FocusAsk()
+    {
+        if (!_mesa && FullPage() is { } page)
+        {
+            page.FocusPage();
+            page.Post("""{"t":"ask-focus"}""");
+        }
+        else _askInput.Focus();
     }
 
     void Reload() => _list = _store.List();
@@ -678,8 +693,12 @@ sealed partial class CanvasPane : Grid
         }
         if (_past is null && !_liveOff && DeskAvailable && CanvasDesk.HasScreens(doc))
             right.Children.Add(IconButton(Icons.Desk, L.T("Mesa de diseño"), EnterMesa, accent: true));
-        ask = IconButton(Icons.Spark, L.T("Pedir a la IA") + " · Ctrl+J", () => AskPopup(ask!, null));
-        right.Children.Add(ask);
+        // En la pizarra entera, pedir es en su barra: el botón la enfoca (sin barra, como en una versión vieja, no va).
+        if (FullBoard() is null || AskTarget() is not null)
+        {
+            ask = IconButton(Icons.Spark, L.T("Pedir a la IA") + " · Ctrl+J", () => AskShortcut(ask!));
+            right.Children.Add(ask);
+        }
         right.Children.Add(IconButton(Icons.History, L.T("Versiones"), ToggleHistory, on: _history));
         right.Children.Add(IconButton(Icons.Play, L.T("Ver en el navegador"), () => Preview(doc, null)));
         export = IconButton(Icons.Export, L.T("Exportar"), () => ExportPopup(export!));

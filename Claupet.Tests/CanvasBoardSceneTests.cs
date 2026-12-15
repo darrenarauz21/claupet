@@ -140,8 +140,10 @@ public sealed class CanvasBoardSceneTests : IDisposable
     {
         var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
         var prompt = BoardTools.Prompt(doc, doc.Sections[0], ["caja"], ["Codex"], "  dibuja el error  ");
-        Assert.StartsWith($"[Claupet Canvas] Pizarra «Flujo» (canvas {doc.Id}, sección s1) · seleccionado: caja.", prompt);
-        Assert.Contains("Trabajan a la vez en esta pizarra: Codex", prompt);
+        // La primera línea es para el modelo: va en inglés, como sus instrucciones y sus herramientas.
+        Assert.StartsWith($"[Claupet Canvas] Whiteboard «Flujo» (canvas {doc.Id}, section s1) · selected: caja.", prompt);
+        Assert.Contains("Also working on this whiteboard: Codex", prompt);
+        Assert.Contains("Answer in the language of the request", prompt);
         Assert.EndsWith("\ndibuja el error", prompt);
     }
 
@@ -150,10 +152,10 @@ public sealed class CanvasBoardSceneTests : IDisposable
     {
         var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
         var zone = BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí", (120.4, -30, 300, 200));
-        Assert.Contains("zona señalada: x=120 y=-30 ancho=300 alto=200 (dibuja ahí: board_draw con area)", zone);
+        Assert.Contains("pointed zone: x=120 y=-30 width=300 height=200 (draw there: board_draw with area)", zone);
         var point = BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí", (50, 60, 0, 0));
-        Assert.Contains("punto señalado: x=50 y=60", point);
-        Assert.DoesNotContain("señalad", BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí"));
+        Assert.Contains("pointed spot: x=50 y=60", point);
+        Assert.DoesNotContain("pointed", BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí"));
     }
 
     [Fact]
