@@ -32,7 +32,7 @@ sealed partial class CanvasPane
     /// </summary>
     readonly record struct BlockKey(
         string Kind, string? Language, string? Title, string Content, string? Author, DateTimeOffset Updated, string? View,
-        TextBox? Editor, bool Flash, string? FlashBy, int OpenComments, bool ReadOnly, Ink Ink, string? Folder, bool LiveOff);
+        TextBox? Editor, bool Flash, string? FlashBy, int OpenComments, bool ReadOnly, Ink Ink, string? Folder, LiveIssue Live);
 
     /// <summary>Las secciones del último dibujo, con lo que tenían: se reusan las que no cambiaron.</summary>
     readonly Dictionary<string, (BlockKey Key, Control Block)> _blocks = [];
@@ -58,7 +58,7 @@ sealed partial class CanvasPane
         var flash = _flash.TryGetValue(section.Id, out var by);
         return new BlockKey(section.Kind, section.Language, section.Title, section.Content, section.Author, section.Updated, view,
             _editing == section.Id ? _editor : null, flash, by, doc.Comments.Count(c => c.SectionId == section.Id && !c.Resolved),
-            _past is not null, _ink, doc.Folder, _liveOff);
+            _past is not null, _ink, doc.Folder, LiveProblem);
     }
 
     Control Document(CanvasDoc doc)
@@ -311,15 +311,15 @@ sealed partial class CanvasPane
             (CanvasKinds.Markdown, _) => Markdown(doc, section.Content),
             (CanvasKinds.Plan, "code") => Code(section.Content, "json"),
             (_, "code") => Code(section.Content, section.Language ?? section.Kind),
-            (CanvasKinds.Html or CanvasKinds.Svg, _) => Live(doc, section) ?? Stage(doc, section),
+            (CanvasKinds.Html or CanvasKinds.Svg, _) => Live(doc, section) ?? WithPageNote(section.Id, Stage(doc, section)),
             // Un flujo, con el dibujo propio; lo demás (secuencias, Gantt, clases…), con Mermaid; sin WebView2, el código.
-            (CanvasKinds.Diagram, _) => Diagram(section.Content, animate: !_seen.Contains(section.Id)) ?? LiveDiagram(doc, section) ?? Code(section.Content, "mermaid"),
+            (CanvasKinds.Diagram, _) => Diagram(section.Content, animate: !_seen.Contains(section.Id)) ?? LiveDiagram(doc, section) ?? WithPageNote(section.Id, Code(section.Content, "mermaid")),
             (CanvasKinds.Data, "chart") => Chart(section.Content, animate: !_seen.Contains(section.Id) || _flash.ContainsKey(section.Id)) ?? CsvGrid(section.Content),
             (CanvasKinds.Data, "table") => CsvGrid(section.Content),
             (CanvasKinds.Data, _) => Code(PrettyJson(section.Content), "json"),
             (CanvasKinds.Image, _) => ImageView(section.Content.Trim()),
             (CanvasKinds.Plan, _) => PlanSection(section.Content, view) ?? Code(section.Content, "json"),
-            (CanvasKinds.Board, _) => LiveBoard(section.Id, doc, section) ?? BoardImage(section),
+            (CanvasKinds.Board, _) => LiveBoard(section.Id, doc, section) ?? BoardOffline(section.Id, section),
             (CanvasKinds.Embed, _) => Inserted(doc, section),
             _ => Code(section.Content, section.Language ?? ""),
         };
@@ -468,7 +468,7 @@ sealed partial class CanvasPane
     /// </summary>
     Control? LiveDiagram(CanvasDoc doc, CanvasSection section)
     {
-        if (_liveOff || !CanvasLivePage.Available || !(section.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!LiveOn || !(section.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase)) return null;
         var text = (_ink.Text as ISolidColorBrush)?.Color is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : "inherit";
         if (!MermaidFileIn(System.IO.Path.Combine(_store.Root, "vista"))) return null;
         return Live(doc, section, CanvasExport.LiveMermaid(section, _ink.Dark, text));
@@ -506,7 +506,7 @@ sealed partial class CanvasPane
     /// </summary>
     Control? Live(CanvasDoc doc, CanvasSection section, string? html = null)
     {
-        if (_liveOff || !CanvasLivePage.Available) return null;
+        if (!LiveOn || _pagesOff.Contains(section.Id)) return null;
         html ??= CanvasExport.Live(section);
         _live.TryGetValue(section.Id, out var before);
         if (before?.Html == html)
@@ -535,12 +535,8 @@ sealed partial class CanvasPane
             var max = Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height);
             _scroll.Offset = new Vector(_scroll.Offset.X, Math.Clamp(_scroll.Offset.Y + dy / 2, 0, max));
         };
-        page.Failed += () =>
-        {
-            if (_liveOff) return;
-            _liveOff = true;
-            Render(keepScroll: true);
-        };
+        page.Failed += LiveFailed;
+        page.PageFailed += () => LivePageFailed(section.Id, page);
         _live[section.Id] = page;
         _liveShown.Add(section.Id);
         return page;

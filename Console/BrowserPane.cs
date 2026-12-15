@@ -474,31 +474,12 @@ sealed partial class BrowserPane : Border
                 break;
             }
             case View.NoEngine:
-            {
-                panel.Children.Add(Ui.Icon(Icons.Warn, _ink.Warn, 28, 1.6));
-                panel.Children.Add(Paragraph(L.T("Falta el motor del Navegador"), _ink.Text, 15, FontWeight.SemiBold));
-                panel.Children.Add(Paragraph(EngineHelp(), _ink.Secondary, 13.5));
-                if (_engineDetail is { Length: > 0 } detail) panel.Children.Add(Paragraph(detail, _ink.Tertiary, 12));
-                if (OperatingSystem.IsWindows())
-                {
-                    var get = Ui.Press(Ui.Text(L.T("Descargar WebView2"), 13, Ink.On(_ink.Accent), FontWeight.SemiBold),
-                        () => Shell.Open(WebView2Download), (b, on) => b.Opacity = on ? 0.88 : 1, L.T("Descargar WebView2"));
-                    get.Background = _ink.Accent;
-                    get.CornerRadius = new CornerRadius(999);
-                    get.Height = 34;
-                    get.Padding = new Thickness(16, 0);
-                    get.HorizontalAlignment = HorizontalAlignment.Center;
-                    get.Margin = new Thickness(0, 4, 0, 0);
-                    panel.Children.Add(get);
-                }
+                // El mismo estado que la pizarra y la mesa de Canvas sin WebView2 (EngineState).
+                panel = EngineState.Build(_ink, Icons.Warn, L.T("Falta el motor del Navegador"), EngineHelp(), _engineDetail, download: OperatingSystem.IsWindows());
                 break;
-            }
         }
         _state.Child = panel;
     }
-
-    /// <summary>La página de Microsoft para instalar WebView2 (se abre en el navegador del sistema).</summary>
-    const string WebView2Download = "https://developer.microsoft.com/microsoft-edge/webview2/";
 
     /// <summary>Qué instalar en cada sistema para que el Navegador tenga motor.</summary>
     static string EngineHelp() =>
