@@ -301,7 +301,11 @@ sealed partial class ConsoleWindow : Window
             _connected = connected;
             // La bandeja manda la lista de chats y la conversación al pedirla.
             if (connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.ChatOpen, Key = _chatId });
-            else Render(rebuild: true);
+            else
+            {
+                _terminal.VoiceLost(); // la bandeja escuchaba: ya no va a contestar
+                Render(rebuild: true);
+            }
         };
         _client.Received += OnMessage;
         // Los títulos cortos del historial los escribe el asistente de la bandeja (sin ella, se ve el pedido recortado).
@@ -309,6 +313,13 @@ sealed partial class ConsoleWindow : Window
         {
             if (!_connected) return false;
             _client.Send(new ConsoleMessage { Type = ConsoleLink.SessionTitle, Key = id, Value = prompt });
+            return true;
+        };
+        // El micrófono de la caja de la Terminal es el de la bandeja (como el del Chat): sin ella, no hay a quién pedírselo.
+        _terminal.AskVoice = (type, key) =>
+        {
+            if (!_connected) return false;
+            _client.Send(new ConsoleMessage { Type = type, Key = key });
             return true;
         };
         // El esqueleto se arma una vez; al cambiar el tema o el idioma se rehacen la barra y el contenido.
@@ -512,6 +523,11 @@ sealed partial class ConsoleWindow : Window
             case ConsoleLink.Chat when message.Chat is { } chat && chat.Id == _chatId:
                 _chat.Show(chat);
                 break;
+            // El micrófono de una pestaña de la Terminal: lo oído vuelve a esa pestaña, no al chat.
+            case ConsoleLink.ChatVoice when ConsoleLink.IsTerminalVoice(message.Key):
+                _terminal.Voice(message);
+                break;
+            // El de la barra de la pizarra: a la pizarra.
             case ConsoleLink.ChatVoice when message.Key == ConsoleLink.BoardVoice:
                 _canvas.Voice(message);
                 break;

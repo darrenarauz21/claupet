@@ -37,9 +37,20 @@ sealed partial class TrayController
             voice.Toggle(); // ya escuchaba para la Console: termina y lo pasa a texto
             return;
         }
-        if (voice.Listening) return; // le hablan a la isla o a la mascota: no se corta
+        if (voice.Listening)
+        {
+            // Le hablan a la isla o a la mascota: no se corta, y se dice por qué no empieza.
+            ConsoleHost.Voice(chat, ConsoleLink.VoiceOff, L.T("El micrófono ya está escuchando a la mascota o a la isla."));
+            return;
+        }
         _micForConsole = chat;
         voice.Toggle();
+    }
+
+    /// <summary>Esc en la caja que pidió el micrófono: deja de escuchar sin pasar nada a texto (OnVoiceCanceled lo avisa).</summary>
+    void IConsoleApp.StopListening(string chat)
+    {
+        if (_voice is { } voice && (_voiceToConsole ?? _micForConsole) == chat) voice.Cancel();
     }
     CancellationTokenSource? _modelDownload, _speechDownload;
     int? _modelPercent, _speechPercent;
@@ -60,7 +71,13 @@ sealed partial class TrayController
             voice.Started += OnVoiceStarted;
             voice.Level += level =>
             {
-                if (_voiceToConsole is not null) return;
+                if (_voiceToConsole is { } chat)
+                {
+                    // La Terminal dibuja la onda con el nivel real (el Chat no la tiene).
+                    if (ConsoleLink.IsTerminalVoice(chat))
+                        ConsoleHost.Voice(chat, ConsoleLink.VoiceLevel, level.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                    return;
+                }
                 if (_voiceToIsland) _island?.SetVoiceLevel(level);
                 else _chatBubble?.SetLevel(level);
             };

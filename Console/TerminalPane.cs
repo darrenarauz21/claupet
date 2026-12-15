@@ -108,11 +108,34 @@ sealed partial class TerminalPane : Grid
 
     /// <summary>
     /// Cuántos bloques de una sesión se dibujan: los últimos. Con todos, cada cambio volvía a acomodar la sesión entera y
-    /// una sesión larga (cientos de pasos) se ponía lenta. Los de antes se ven con «Ver los anteriores».
+    /// una sesión larga (cientos de pasos) se ponía lenta. Los de antes se ven con «Ver los anteriores». Cuentan solo los
+    /// sueltos: los de un subagente van dentro de su paso (StartFor).
     /// </summary>
     const int ShownBlocks = 150;
     /// <summary>Cuántos bloques de más se juntan antes de dejar de dibujar los de arriba (para no hacerlo en cada cambio).</summary>
     const int TrimSlack = 50;
+
+    /// <summary>
+    /// Desde dónde dibujar para que se vean los últimos count bloques sueltos antes de end (sin end, hasta el final). Los
+    /// de un subagente (con Parent) se dibujan dentro de su paso y no cuentan: si contaran, un subagente con muchos pasos
+    /// dejaba fuera de la ventana a su paso y a todo lo de antes, y la sesión se veía vacía.
+    /// </summary>
+    internal static int StartFor(IReadOnlyList<AgentBlock> blocks, int count, int end = -1)
+    {
+        var seen = 0;
+        for (var i = (end < 0 ? blocks.Count : end) - 1; i >= 0; i--)
+            if (blocks[i].Parent is null && ++seen == count) return i;
+        return 0;
+    }
+
+    /// <summary>Cuántos bloques sueltos (sin los de un subagente) hay entre from y end.</summary>
+    static int Loose(IReadOnlyList<AgentBlock> blocks, int from, int end)
+    {
+        var count = 0;
+        for (var i = from; i < end; i++)
+            if (blocks[i].Parent is null) count++;
+        return count;
+    }
 
     readonly List<Tab> _tabs = [];
     /// <summary>El primer bloque de la sesión elegida que se dibuja; arriba de él, el botón de los anteriores.</summary>
@@ -180,11 +203,11 @@ sealed partial class TerminalPane : Grid
             e.Handled = true;
             _ = PasteIntoComposerAsync(tab);
         });
-        // La caja de un agente se acomoda según lo escrito: una línea, o el texto arriba y los botones abajo. Y con «@», la
+        // En la caja de un agente, la flecha de enviar aparece con algo escrito (TerminalPane.Composer.cs). Y con «@», la
         // lista de especialistas.
         _input.TextChanged += (_, _) =>
         {
-            _arrangeComposer?.Invoke();
+            _composerText?.Invoke();
             UpdateMentions();
         };
         // La lista de @ sigue al cursor: si sale del @ que se escribía, se cierra.
@@ -192,9 +215,16 @@ sealed partial class TerminalPane : Grid
         {
             if (e.Property == TextBox.CaretIndexProperty) UpdateMentions();
         };
-        // Ctrl+T: la pestaña nueva, desde cualquier lado de la Terminal (la pantalla completa se lo pasa al programa).
+        // Ctrl+T: la pestaña nueva, desde cualquier lado de la Terminal (la pantalla completa se lo pasa al programa). Esc,
+        // mientras se dicta con el foco fuera de la caja (en el micrófono), cancela el dictado.
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            if (e.Key == Key.Escape && DictatingHere && _dictation == Dictation.Listening)
+            {
+                e.Handled = true;
+                CancelVoice();
+                return;
+            }
             if (e.Key != Key.T || e.KeyModifiers != KeyModifiers.Control) return;
             e.Handled = true;
             ShowNew();
@@ -491,7 +521,7 @@ sealed partial class TerminalPane : Grid
         Grid.SetRow(composer, 2);
         Children.Add(composer);
         var blocks = _current.Agent.Transcript.Blocks;
-        _shownFrom = Math.Max(0, blocks.Count - ShownBlocks);
+        _shownFrom = StartFor(blocks, ShownBlocks);
         ShowBlocks(blocks);
         PaintStatus();
         AddPreview(_current);
@@ -504,21 +534,21 @@ sealed partial class TerminalPane : Grid
         _views.Clear();
         _live.Clear();
         _blocks.Children.Clear();
-        _earlier = _shownFrom > 0 ? Earlier() : null;
+        _earlier = Loose(blocks, 0, _shownFrom) > 0 ? Earlier(blocks) : null;
         if (_earlier is not null) _blocks.Children.Add(_earlier);
         for (var i = _shownFrom; i < blocks.Count; i++)
             if (blocks[i].Parent is null) _blocks.Children.Add(View(blocks[i], appear: false));
         if (blocks.Count == 0) _blocks.Children.Add(Starting());
     }
 
-    /// <summary>«Ver los N anteriores»: dibuja otros tantos de arriba.</summary>
-    Control Earlier()
+    /// <summary>«Ver los N anteriores» (los sueltos, los que se ven): dibuja otros tantos de arriba.</summary>
+    Control Earlier(IReadOnlyList<AgentBlock> blocks)
     {
-        var label = Ui.Text(L.T("Ver los {0} bloques anteriores", _shownFrom), 12, _ink.Tertiary);
+        var label = Ui.Text(L.T("Ver los {0} bloques anteriores", Loose(blocks, 0, _shownFrom)), 12, _ink.Tertiary);
         var press = Ui.Press(label, () =>
         {
             if (_current is not { Shell: null } tab) return;
-            _shownFrom = Math.Max(0, _shownFrom - ShownBlocks);
+            _shownFrom = StartFor(tab.Agent.Transcript.Blocks, ShownBlocks, _shownFrom);
             ShowBlocks(tab.Agent.Transcript.Blocks);
         }, (b, on) => label.Foreground = on ? _ink.Secondary : _ink.Tertiary, L.T("Ver los bloques anteriores"));
         press.HorizontalAlignment = HorizontalAlignment.Center;
@@ -531,8 +561,8 @@ sealed partial class TerminalPane : Grid
     /// <summary>Con la sesión al final, los bloques de arriba que sobran dejan de dibujarse (siguen con «Ver los anteriores»).</summary>
     void TrimBlocks(IReadOnlyList<AgentBlock> blocks)
     {
-        if (blocks.Count - _shownFrom <= ShownBlocks + TrimSlack) return;
-        var from = blocks.Count - ShownBlocks;
+        if (Loose(blocks, _shownFrom, blocks.Count) <= ShownBlocks + TrimSlack) return;
+        var from = StartFor(blocks, ShownBlocks);
         var gone = new List<Control>();
         for (var i = _shownFrom; i < from; i++)
         {
@@ -543,7 +573,7 @@ sealed partial class TerminalPane : Grid
         if (_earlier is not null) gone.Add(_earlier);
         _blocks.Children.RemoveAll(gone);
         _shownFrom = from;
-        _earlier = Earlier();
+        _earlier = Earlier(blocks);
         _blocks.Children.Insert(0, _earlier);
         // Un grupo de pasos MCP que quedó cortado: el primero que se ve pasa a ser su encabezado.
         if (_shownFrom < blocks.Count && McpRun(blocks[_shownFrom]) is { } run) RefreshMcpRun(run, appear: false);
@@ -582,6 +612,13 @@ sealed partial class TerminalPane : Grid
             e.Handled = ShellKey(shell, e);
             return;
         }
+        // Mientras se dicta, Esc cancela; Intro no envía y Ctrl+V no pega (la caja espera lo oído).
+        if (DictatingHere)
+        {
+            if (e.Key == Key.Escape && _dictation == Dictation.Listening) CancelVoice();
+            if (e.Key is Key.Escape or Key.Enter || (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control)) e.Handled = true;
+            return;
+        }
         // Con la lista de @ a la vista, las flechas, Intro, Tab y Esc son de ella.
         if (MentionKey(e))
         {
@@ -613,6 +650,8 @@ sealed partial class TerminalPane : Grid
             SubmitShell(shell);
             return;
         }
+        // Mientras se dicta, no: la caja espera lo oído (la flecha y el Intro no envían).
+        if (DictatingHere) return;
         // Una corrida que se mira en vivo: el especialista sigue trabajando en su proceso; lo escrito queda en la caja.
         if (_current is { WatchRun: not null } watching)
         {
@@ -655,11 +694,6 @@ sealed partial class TerminalPane : Grid
     }
 
     /// <summary>Llegaron eventos de una sesión: se cambian solo sus bloques (y la lista, si cambió su estado).</summary>
-    /// <summary>La etiqueta de permisos de la pestaña que se ve.</summary>
-    TextBlock? _modeText;
-    /// <summary>La etiqueta del modelo y el esfuerzo de la pestaña que se ve (cambia también al elegir un especialista).</summary>
-    TextBlock? _modelText;
-
     void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
     {
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
@@ -683,7 +717,7 @@ sealed partial class TerminalPane : Grid
         if (changed.Any(b => b.Kind is AgentBlockKind.Done or AgentBlockKind.Ask)) tab.QuietSince = Clock();
         // La lista se rehace solo si cambió lo que muestra de la pestaña: con cada pedazo de texto la rehacía entera.
         var listChanged = ListStateChanged(tab);
-        if (tab == _current && !_creating && _modeText is { } modeText) modeText.Text = ModeText(tab);
+        if (tab == _current && !_creating) _paintMode?.Invoke();
         if (tab != _current || _creating)
         {
             if (listChanged) RenderList();

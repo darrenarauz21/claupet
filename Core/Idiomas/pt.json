@@ -2930,5 +2930,13 @@
   "Terminal a la derecha": "Terminal à direita",
   "Abrir en la pestaña de la Terminal": "Abrir na aba do Terminal",
   "Ocultar la Terminal · Ctrl+ñ": "Ocultar o Terminal · Ctrl+`",
-  "Mostrar la Terminal · Ctrl+ñ": "Mostrar o Terminal · Ctrl+`"
+  "Mostrar la Terminal · Ctrl+ñ": "Mostrar o Terminal · Ctrl+`",
+  "Intro envía · Mayús+Intro, otra línea · Esc interrumpe o cancela el dictado": "Enter envia · Shift+Enter, nova linha · Esc interrompe ou cancela o ditado",
+  "Cuenta: {0}": "Conta: {0}",
+  "Especialista: {0}": "Especialista: {0}",
+  "ninguno": "nenhum",
+  "Modelo: {0}": "Modelo: {0}",
+  "Terminar (Esc cancela)": "Concluir (Esc cancela)",
+  "Para dictar hace falta Claupet abierto en la bandeja.": "Para ditar, o Claupet precisa estar aberto na bandeja.",
+  "El micrófono ya está escuchando a la mascota o a la isla.": "O microfone já está ouvindo para o mascote ou a ilha."
 }

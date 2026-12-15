@@ -2930,5 +2930,13 @@
   "Terminal a la derecha": "Terminal à droite",
   "Abrir en la pestaña de la Terminal": "Ouvrir dans son onglet du Terminal",
   "Ocultar la Terminal · Ctrl+ñ": "Masquer le Terminal · Ctrl+ù",
-  "Mostrar la Terminal · Ctrl+ñ": "Afficher le Terminal · Ctrl+ù"
+  "Mostrar la Terminal · Ctrl+ñ": "Afficher le Terminal · Ctrl+ù",
+  "Intro envía · Mayús+Intro, otra línea · Esc interrumpe o cancela el dictado": "Enter envoie · Shift+Enter, nouvelle ligne · Esc interrompt ou annule la dictée",
+  "Cuenta: {0}": "Compte : {0}",
+  "Especialista: {0}": "Spécialiste : {0}",
+  "ninguno": "aucun",
+  "Modelo: {0}": "Modèle : {0}",
+  "Terminar (Esc cancela)": "Terminer (Esc annule)",
+  "Para dictar hace falta Claupet abierto en la bandeja.": "Pour dicter, Claupet doit être ouvert dans la zone de notification.",
+  "El micrófono ya está escuchando a la mascota o a la isla.": "Le micro écoute déjà pour la mascotte ou l'îlot."
 }

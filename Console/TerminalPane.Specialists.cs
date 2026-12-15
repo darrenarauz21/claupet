@@ -31,29 +31,40 @@ sealed partial class TerminalPane
     /// <summary>Los especialistas elegidos en la caja: el equipo o el único.</summary>
     static IReadOnlyList<Specialist> Chosen(Tab tab) => tab.Team.Count > 1 ? tab.Team : tab.Role is { } role ? [role] : [];
 
-    /// <summary>La etiqueta de la caja: su color si hay uno; tocarla abre la lista (la de una pestaña abierta como especialista es fija).</summary>
-    Border RoleChip(Tab tab)
+    /// <summary>
+    /// La etiqueta de la barra de la caja: su ícono y su nombre; con uno elegido, el ícono en su color y un fondo suave de
+    /// ese color. Tocarla abre la lista (la de una pestaña abierta como especialista es fija). Angosta, sin especialista
+    /// queda solo el ícono y el nombre del elegido se acorta; muy angosta, también el elegido queda en su ícono (el nombre,
+    /// en el tooltip). Devuelve también cómo repintarla (al cambiar el ancho); changed corre al elegir otro.
+    /// </summary>
+    (Border Chip, Action Repaint) RoleChip(Tab tab, Action changed)
     {
-        var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Center };
-        void Paint()
-        {
-            var role = tab.Agent.Options.Specialist ?? Chosen(tab).FirstOrDefault();
-            dot.Background = role is null ? _ink.Tertiary : Brush(role.Color);
-            dot.Opacity = role is null ? 0.5 : 1;
-        }
+        var own = tab.Agent.Options.Specialist;
+        var icon = Ui.Icon(Icons.Specialist, _ink.Secondary, 15, 1.8);
+        var label = BarLabel(RoleText(tab));
         Border? chip = null;
-        TextBlock? text = null;
-        chip = Pick(RoleText(tab), tab.Agent.Options.Specialist is not null ? null : () => RoleMenu(chip!, tab, () =>
+        void Paint(Border b, bool hover)
         {
-            text!.Text = RoleText(tab);
-            Paint();
-        }), dot);
-        text = chip.Child is StackPanel { Children: [.., TextBlock label] } ? label : null;
-        Paint();
-        ToolTip.SetTip(chip, tab.Agent.Options.Specialist is { } own
-            ? L.T("Esta pestaña se abrió como el especialista «{0}».", own.Name)
-            : L.T("Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril."));
-        return chip;
+            hover &= own is null;
+            var color = (own ?? Chosen(tab).FirstOrDefault())?.Color;
+            label.Text = RoleText(tab);
+            label.IsVisible = color is not null ? !ComposerTiny : !ComposerNarrow;
+            label.MaxWidth = ComposerNarrow ? 100 : 180;
+            label.Foreground = color is not null || hover ? _ink.Text : _ink.Secondary;
+            Stroke(icon, color is not null ? Brush(color) : hover ? _ink.Text : _ink.Secondary);
+            b.Background = color is not null ? Ui.Translucent(Brush(color), hover ? 0.2 : 0.14) : hover ? _ink.Pill : Brushes.Transparent;
+            Ui.AutomationName(b, L.T("Especialista: {0}", color is null ? L.T("ninguno") : RoleText(tab)));
+            var about = own is not null
+                ? L.T("Esta pestaña se abrió como el especialista «{0}».", own.Name)
+                : L.T("Con uno, esta sesión trabaja como él desde el próximo pedido. Con varios, cada pedido va a todos a la vez, cada uno en su carril.");
+            ToolTip.SetTip(b, color is not null && own is null ? $"{RoleText(tab)}. {about}" : about);
+        }
+        chip = BarChip(BarRow(icon, label), own is not null ? null : () => RoleMenu(chip!, tab, () =>
+        {
+            Paint(chip!, chip!.IsPointerOver);
+            changed();
+        }), Paint);
+        return (chip, () => Paint(chip, chip.IsPointerOver));
     }
 
     /// <summary>
@@ -160,7 +171,7 @@ sealed partial class TerminalPane
                 if (role.Model is { } model) agent.SetModel(model);
                 if (role.Effort is { } effort) agent.SetEffort(effort);
             }
-            if (tab == _current && _modelText is { } label) label.Text = ModelAndEffort(tab);
+            if (tab == _current) _paintModel?.Invoke();
         }
         if (!quiet) agent.Transcript.Notice(role is null
             ? L.T("Sin especialista: desde el próximo pedido trabaja como siempre.")
