@@ -479,11 +479,12 @@ sealed partial class TerminalPane : Grid
             BuildShell(_current);
             return;
         }
-        RowDefinitions = new RowDefinitions("46,*,Auto");
-        _side = _projects.PanelOpen ? SidePanel(_current) : null;
+        // Acoplada en el editor: sin la cabecera de la sesión ni el panel de la derecha (TerminalPane.Dock.cs).
+        RowDefinitions = new RowDefinitions(_docked ? "0,*,Auto" : "46,*,Auto");
+        _side = _projects.PanelOpen && !_docked ? SidePanel(_current) : null;
         ColumnDefinitions = new ColumnDefinitions(_side is not null && !_sideOutside ? "*,Auto" : "*");
         if (_side is not null && !_sideOutside) PutSideInside(_side);
-        Children.Add(SessionHeader(_current));
+        if (!_docked) Children.Add(SessionHeader(_current));
         Grid.SetRow(_scroll, 1);
         Children.Add(_scroll);
         var composer = Composer(_current);
