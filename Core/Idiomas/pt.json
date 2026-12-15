@@ -2784,5 +2784,19 @@
   "ancho × alto": "largura × altura",
   "Usar": "Usar",
   "«{0}» no es un tamaño. Escriba el ancho y el alto, entre {1} y {2} píxeles, por ejemplo 1280 × 800.": "“{0}” não é um tamanho. Digite a largura e a altura, entre {1} e {2} pixels, por exemplo 1280 × 800.",
-  "Consola de la página": "Console da página"
+  "Consola de la página": "Console da página",
+  "Abrir rápido · Ctrl+P": "Abrir rápido · Ctrl+P",
+  "Archivos a la izquierda": "Arquivos à esquerda",
+  "Archivos a la derecha": "Arquivos à direita",
+  "Vista previa · Ctrl+Mayús+V": "Pré-visualização · Ctrl+Shift+V",
+  "Vista previa: doble clic la deja fija": "Pré-visualização: clique duas vezes para mantê-la aberta",
+  "Código y vista previa": "Código e pré-visualização",
+  "Solo la vista previa": "Só a pré-visualização",
+  "Código y vista previa · Ctrl+Mayús+V": "Código e pré-visualização · Ctrl+Shift+V",
+  "Solo la vista previa · Ctrl+Mayús+V": "Só a pré-visualização · Ctrl+Shift+V",
+  "La vista previa es para Markdown y HTML.": "A pré-visualização é para Markdown e HTML.",
+  "Aquí no se puede ver el HTML: hace falta WebView2.": "Não é possível mostrar o HTML aqui: é preciso o WebView2.",
+  "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "Mover o painel: arraste-o ou clique para trocar de lado",
+  "A la izquierda": "À esquerda",
+  "A la derecha": "À direita"
 }

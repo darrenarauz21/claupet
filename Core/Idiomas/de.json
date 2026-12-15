@@ -2784,5 +2784,19 @@
   "ancho × alto": "Breite × Höhe",
   "Usar": "Verwenden",
   "«{0}» no es un tamaño. Escriba el ancho y el alto, entre {1} y {2} píxeles, por ejemplo 1280 × 800.": "„{0}“ ist keine Größe. Geben Sie Breite und Höhe zwischen {1} und {2} Pixeln ein, zum Beispiel 1280 × 800.",
-  "Consola de la página": "Konsole der Seite"
+  "Consola de la página": "Konsole der Seite",
+  "Abrir rápido · Ctrl+P": "Schnell öffnen · Strg+P",
+  "Archivos a la izquierda": "Dateien links",
+  "Archivos a la derecha": "Dateien rechts",
+  "Vista previa · Ctrl+Mayús+V": "Vorschau · Strg+Umschalt+V",
+  "Vista previa: doble clic la deja fija": "Vorschau: Doppelklick hält sie offen",
+  "Código y vista previa": "Code und Vorschau",
+  "Solo la vista previa": "Nur Vorschau",
+  "Código y vista previa · Ctrl+Mayús+V": "Code und Vorschau · Strg+Umschalt+V",
+  "Solo la vista previa · Ctrl+Mayús+V": "Nur Vorschau · Strg+Umschalt+V",
+  "La vista previa es para Markdown y HTML.": "Die Vorschau gibt es für Markdown und HTML.",
+  "Aquí no se puede ver el HTML: hace falta WebView2.": "HTML kann hier nicht angezeigt werden: WebView2 fehlt.",
+  "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "Bereich verschieben: ziehen oder klicken, um die Seite zu wechseln",
+  "A la izquierda": "Links",
+  "A la derecha": "Rechts"
 }

@@ -2786,5 +2786,19 @@
   "ancho × alto": "width × height",
   "Usar": "Use",
   "«{0}» no es un tamaño. Escriba el ancho y el alto, entre {1} y {2} píxeles, por ejemplo 1280 × 800.": "“{0}” isn't a size. Type the width and height, between {1} and {2} pixels, for example 1280 × 800.",
-  "Consola de la página": "Page console"
+  "Consola de la página": "Page console",
+  "Abrir rápido · Ctrl+P": "Quick open · Ctrl+P",
+  "Archivos a la izquierda": "Files on the left",
+  "Archivos a la derecha": "Files on the right",
+  "Vista previa · Ctrl+Mayús+V": "Preview · Ctrl+Shift+V",
+  "Vista previa: doble clic la deja fija": "Preview: double-click to keep it open",
+  "Código y vista previa": "Code and preview",
+  "Solo la vista previa": "Preview only",
+  "Código y vista previa · Ctrl+Mayús+V": "Code and preview · Ctrl+Shift+V",
+  "Solo la vista previa · Ctrl+Mayús+V": "Preview only · Ctrl+Shift+V",
+  "La vista previa es para Markdown y HTML.": "Preview is for Markdown and HTML.",
+  "Aquí no se puede ver el HTML: hace falta WebView2.": "HTML can’t be shown here: it needs WebView2.",
+  "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "Move the panel: drag it, or click to switch sides",
+  "A la izquierda": "On the left",
+  "A la derecha": "On the right"
 }

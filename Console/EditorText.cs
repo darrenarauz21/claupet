@@ -12,11 +12,16 @@ using AvaloniaEdit.Highlighting;
 static class EditorLanguages
 {
     public const string Text = "text", Markdown = "markdown", Plain = "plain";
+    /// <summary>El nombre que AvaloniaEdit le da a HTML.</summary>
+    public const string Html = "HTML";
 
     /// <summary>Los de AvaloniaEdit que no se ofrecen: variantes internas o los que ya están como Markdown.</summary>
     static readonly string[] Hidden = ["XmlDoc", "MarkDown", "MarkDownWithFontSize"];
 
     public static bool IsDocument(string language) => language is Text or Markdown;
+
+    /// <summary>Los que tienen vista previa en el editor: Markdown y HTML.</summary>
+    public static bool HasPreview(string language) => language is Markdown or Html;
 
     /// <summary>El que toca por la extensión: .md, Markdown; .txt o sin extensión, Texto; otra conocida, su lenguaje.</summary>
     public static string ForPath(string? path)
@@ -57,7 +62,7 @@ static class EditorLanguages
         "TSQL" => ("--", null),
         "TeX" => ("%", null),
         "CSS" => ("/*", "*/"),
-        "XML" or "HTML" or "ASP/XHTML" or Markdown => ("<!--", "-->"),
+        "XML" or Html or "ASP/XHTML" or Markdown => ("<!--", "-->"),
         _ => null,
     };
 }

@@ -23,6 +23,10 @@ sealed class EditorExplorerState
     public bool Visible { get; set; } = true;
     /// <summary>«Abiertos» plegado arriba del árbol.</summary>
     public bool OpenFolded { get; set; }
+    /// <summary>El ancho del panel, que se cambia arrastrando su borde.</summary>
+    public double Width { get; set; } = EditorFiles.DefaultWidth;
+    /// <summary>El panel va a la derecha del editor en vez de a la izquierda.</summary>
+    public bool Right { get; set; }
 
     /// <summary>Otro archivo en vez del de la persona: las pruebas no tocan su estado.</summary>
     internal static string? FileForTests { get; set; }
@@ -55,7 +59,8 @@ sealed class EditorExplorerState
 /// </summary>
 sealed partial class EditorFiles
 {
-    public const double Width = 264;
+    /// <summary>El ancho del panel: el de siempre y entre cuánto se puede arrastrar su borde.</summary>
+    public const double DefaultWidth = 264, MinWidth = 230, MaxWidth = 420;
 
     const string NewFileIcon = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M12.5,11 V17 M9.5,14 H15.5";
     const string NewFolderIcon = Icons.FileFolder + " M12,10 V16 M9,13 H15";
@@ -63,6 +68,8 @@ sealed partial class EditorFiles
 
     /// <summary>Se eligió un archivo: abrirlo (y, si viene, ir a esa línea).</summary>
     public event Action<string, int?>? OpenRequested;
+    /// <summary>Un clic en un archivo del árbol: abrirlo en la pestaña de vista previa (la cursiva, que el próximo reemplaza).</summary>
+    public event Action<string>? PreviewRequested;
     /// <summary>Cambió lo de arriba (el modo, el proyecto, la rama): la Console vuelve a poner Header.</summary>
     public event Action? HeaderChanged;
     /// <summary>Un aviso corto para el editor; con deshacer, lleva el botón «Deshacer».</summary>
@@ -71,6 +78,8 @@ sealed partial class EditorFiles
     public event Action<string, string>? Moved;
     /// <summary>Algo se fue a la Papelera: el editor cierra sus pestañas sin cambios.</summary>
     public event Action<string>? Trashed;
+    /// <summary>El panel cambió de lado: la Console lo vuelve a poner.</summary>
+    public event Action? PlaceChanged;
 
     /// <summary>Los proyectos que se ofrecen al cambiar de carpeta (los vinculados de la Terminal).</summary>
     public Func<IReadOnlyList<string>>? Projects { get; set; }
@@ -145,6 +154,28 @@ sealed partial class EditorFiles
         {
             _state.Visible = value;
             _state.Save();
+        }
+    }
+    /// <summary>El ancho del panel (se cambia arrastrando su borde y se recuerda).</summary>
+    public double PanelWidth
+    {
+        get => Math.Clamp(_state.Width, MinWidth, MaxWidth);
+        set
+        {
+            _state.Width = Math.Clamp(value, MinWidth, MaxWidth);
+            _state.Save();
+        }
+    }
+    /// <summary>El panel va a la derecha del editor (desde ⋯ o arrastrando su ícono de puntos); se recuerda.</summary>
+    public bool OnRight
+    {
+        get => _state.Right;
+        set
+        {
+            if (_state.Right == value) return;
+            _state.Right = value;
+            _state.Save();
+            PlaceChanged?.Invoke();
         }
     }
     public bool SearchMode => _searchMode;
@@ -320,16 +351,17 @@ sealed partial class EditorFiles
         segs.Children.Add(Segment(Icons.Search, L.T("Buscar en los archivos · Ctrl+Mayús+F"), _searchMode, () => ShowSearch()));
         seg.Child = segs;
         top.Children.Add(seg);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
         if (!_searchMode && _root is not null)
         {
-            var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
             tools.Children.Add(Tool(NewFileIcon, L.T("Archivo nuevo"), () => StartNew(folder: false)));
             tools.Children.Add(Tool(NewFolderIcon, L.T("Carpeta nueva"), () => StartNew(folder: true)));
             tools.Children.Add(Tool(Icons.UpDown, L.T("Plegar todo"), CollapseAll));
             tools.Children.Add(Tool(EyeIcon, _state.ShowIgnored ? L.T("Ocultar lo ignorado por .gitignore") : L.T("Mostrar lo ignorado por .gitignore"), ToggleIgnored, on: _state.ShowIgnored));
-            Grid.SetColumn(tools, 2);
-            top.Children.Add(tools);
         }
+        tools.Children.Add(PlaceGrip());
+        Grid.SetColumn(tools, 2);
+        top.Children.Add(tools);
         panel.Children.Add(top);
         panel.Children.Add(ProjectRow());
         if (_searchMode && _root is not null) panel.Children.Add(SearchFields());
@@ -773,7 +805,8 @@ sealed partial class EditorFiles
         });
     }
 
-    void Activate(ProjectEntry entry)
+    /// <summary>Una carpeta se abre o se cierra; un archivo se abre: fijo (pin) o en la pestaña de vista previa.</summary>
+    void Activate(ProjectEntry entry, bool pin)
     {
         _selected = entry.Path;
         if (entry.Folder)
@@ -786,7 +819,8 @@ sealed partial class EditorFiles
         else
         {
             Render();
-            OpenRequested?.Invoke(entry.Path, null);
+            if (pin) OpenRequested?.Invoke(entry.Path, null);
+            else PreviewRequested?.Invoke(entry.Path);
         }
     }
 
@@ -794,11 +828,15 @@ sealed partial class EditorFiles
 
     Border? _dropTarget;
 
-    /// <summary>Clic abre (o abre y cierra la carpeta), clic derecho trae el menú y arrastrar sobre una carpeta mueve.</summary>
+    /// <summary>
+    /// Clic abre en la vista previa (o abre y cierra la carpeta), doble clic lo deja fijo, clic derecho trae el menú y
+    /// arrastrar sobre una carpeta mueve.
+    /// </summary>
     void Drag(Border row, ProjectEntry entry)
     {
         Point? start = null;
         var dragging = false;
+        var clicks = 1;
         row.PointerPressed += (_, e) =>
         {
             var point = e.GetCurrentPoint(row);
@@ -812,6 +850,7 @@ sealed partial class EditorFiles
             }
             if (!point.Properties.IsLeftButtonPressed) return;
             start = e.GetPosition(_rows);
+            clicks = e.ClickCount;
             dragging = false;
             e.Pointer.Capture(row);
             e.Handled = true;
@@ -834,7 +873,8 @@ sealed partial class EditorFiles
             ShowDrop(null);
             if (!dragging)
             {
-                Activate(entry);
+                // El segundo clic de un doble clic no vuelve a cerrar la carpeta; en un archivo, lo deja fijo.
+                if (clicks < 2 || !entry.Folder) Activate(entry, pin: clicks >= 2);
                 return;
             }
             dragging = false;
@@ -896,7 +936,7 @@ sealed partial class EditorFiles
                 if (current.Folder && _expanded.Remove(current.Path)) { SaveExpanded(); Render(); }
                 else if (_visible.FindIndex(v => Same(v.Entry.Path, Path.GetDirectoryName(current.Path)!)) is var parent and >= 0) Select(parent);
                 break;
-            case Avalonia.Input.Key.Enter when current is not null: Activate(current); break;
+            case Avalonia.Input.Key.Enter when current is not null: Activate(current, pin: true); break;
             case Avalonia.Input.Key.F2 when current is not null: StartRename(current.Path); break;
             case Avalonia.Input.Key.Delete when current is not null: ToTrash(current.Path); break;
             default: return;

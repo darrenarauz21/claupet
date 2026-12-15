@@ -67,7 +67,8 @@ sealed partial class EditorPane
         var card = Card(stack, 16);
         card.Padding = new Thickness(8);
         _quick.Child = card;
-        if (!_stage.Children.Contains(_quick)) _stage.Children.Add(_quick);
+        Grid.SetColumnSpan(_quick, 2);
+        if (!_work.Children.Contains(_quick)) _work.Children.Add(_quick);
     }
 
     public bool QuickOpenVisible => _quick.IsVisible;
@@ -79,10 +80,10 @@ sealed partial class EditorPane
         _quickSelected = 0;
         _quickIndex = [];
         _quick.IsVisible = true;
-        if (_body.Child != _stage)
+        if (_body.Child != _work)
         {
             _editor.IsVisible = _current is { Image: false }; // sin archivos abiertos también se puede
-            _body.Child = _stage;
+            _body.Child = _work;
         }
         DrawQuick();
         Dispatcher.UIThread.Post(() => _quickBox.Focus(), DispatcherPriority.Loaded);

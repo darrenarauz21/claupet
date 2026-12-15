@@ -43,7 +43,8 @@ sealed partial class ConsoleWindow : Window
     IReadOnlyList<SettingsPage> _trayPages = [];
     /// <summary>El campo «Buscar en Ajustes» de arriba de la lista: Ctrl+K abre la búsqueda encima de él.</summary>
     Control? _searchField;
-    readonly Grid _body = new() { ColumnDefinitions = new ColumnDefinitions("60,210,*"), Margin = new Thickness(0, 0, 10, 10) };
+    /// <summary>El riel, la columna de la izquierda, la vista y, si el editor lleva sus archivos a la derecha, la de la derecha.</summary>
+    readonly Grid _body = new() { ColumnDefinitions = new ColumnDefinitions("60,210,*,0"), Margin = new Thickness(0, 0, 10, 10) };
     readonly Border _header = new();
     readonly Border _rail = new();
     readonly Border _asideTop = new();
@@ -79,7 +80,7 @@ sealed partial class ConsoleWindow : Window
     bool _canvasFiles = true;
     /// <summary>Cómo estaba la lista de canvas antes de abrir la mesa de diseño.</summary>
     bool _canvasFilesBeforeMesa = true;
-    /// <summary>El borde de la lista de la Terminal, que se arrastra para ensancharla (la Terminal recuerda la medida).</summary>
+    /// <summary>El borde de la lista de la Terminal o de los archivos del editor, que se arrastra para ensancharla (cada uno recuerda la medida).</summary>
     readonly Border _grip = new()
     {
         Width = 9,
@@ -239,6 +240,8 @@ sealed partial class ConsoleWindow : Window
             else _editor.Files.ShowFiles();
         };
         _editor.Files.HeaderChanged += () => { if (_mode == Mode.Editor && _editorFiles) _asideTop.Child = _editor.Files.Header(); };
+        _editor.Files.PlaceChanged += () => { if (_mode == Mode.Editor) Render(rebuild: true); };
+        _editor.MarkdownView = (text, folder) => _terminal.MarkdownView(text, folder);
         _terminal.TabsChanged += () => { if (_mode == Mode.Terminal) _asideTop.Child = _terminal.Header(); };
         _terminal.ListChanged += () => { if (_mode == Mode.Terminal) Render(rebuild: true); };
         // Ctrl+Shift+K busca en toda la Console, desde cualquier sección; Ctrl+K, en Ajustes (en Canvas y en Proyectos, en
@@ -542,19 +545,18 @@ sealed partial class ConsoleWindow : Window
             _canvasNotices.SetInk(_ink);
             _projects.SetInk(_ink);
             _specialists.SetInk(_ink);
-            _body.ColumnDefinitions[1].Width = new GridLength(_mode switch
+            var width = _mode switch
             {
                 Mode.Chat => 250,
                 Mode.Terminal => _terminal.ListWidth,
-                Mode.Editor => _editorFiles ? EditorFiles.Width : 0,
+                Mode.Editor => _editorFiles ? _editor.Files.PanelWidth : 0,
                 Mode.Canvas => _canvasFiles ? 260 : 0,
                 Mode.Projects => _projectsList ? 264 : 0,
                 Mode.Specialists => 272,
                 _ => 210,
-            });
-            // Sin columna (el editor con los archivos ocultos), nada de ella asoma.
-            _aside.IsVisible = _body.ColumnDefinitions[1].Width.Value > 0;
-            _grip.IsVisible = _mode == Mode.Terminal && _terminal.ListWidth > TerminalProjects.MinWidth - 1;
+            };
+            PlaceAside(width, right: _mode == Mode.Editor && _editor.Files.OnRight);
+            _grip.IsVisible = _mode == Mode.Terminal && _terminal.ListWidth > TerminalProjects.MinWidth - 1 || _mode == Mode.Editor && _editorFiles;
             ((Border)_grip.Child!).Background = _ink.Accent;
             _asideTop.Child = _mode switch { Mode.Chat => ChatsHeader(), Mode.Terminal => _terminal.Header(), Mode.Editor => _editor.Files.Header(), Mode.Canvas => CanvasHeader(), Mode.Projects => ProjectsHeader(), Mode.Specialists => SpecialistsHeader(), _ => _heading };
             _asideScroll.Content = _mode switch { Mode.Chat => _chatList, Mode.Terminal => _terminal.List, Mode.Editor => _editor.Files.Body, Mode.Canvas => _canvasList, Mode.Projects => _projects.List, Mode.Specialists => _specialists.List, _ => _sections };
@@ -736,7 +738,31 @@ sealed partial class ConsoleWindow : Window
         });
     }
 
-    /// <summary>Arrastrar el borde cambia el ancho de la lista (entre TerminalProjects.MinWidth y MaxWidth); al soltar, se guarda.</summary>
+    /// <summary>
+    /// La columna de al lado de la vista, con ese ancho: a la izquierda, junto al riel, o a la derecha (los archivos del
+    /// editor, si se pidió). Su borde para arrastrar va del lado de la vista. Sin ancho, nada de ella asoma.
+    /// </summary>
+    void PlaceAside(double width, bool right)
+    {
+        _body.ColumnDefinitions[1].Width = new GridLength(right ? 0 : width);
+        _body.ColumnDefinitions[AsideRight].Width = new GridLength(right ? width : 0);
+        Grid.SetColumn(_aside, right ? AsideRight : AsideLeft);
+        Grid.SetColumn(_grip, right ? AsideRight : AsideLeft);
+        _aside.Margin = right ? new Thickness(10, 6, 0, 0) : new Thickness(4, 6, 10, 0);
+        _grip.HorizontalAlignment = right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        _grip.Margin = right ? new Thickness(1, 0, 0, 0) : new Thickness(0, 0, 1, 0);
+        _aside.IsVisible = width > 0;
+    }
+
+    /// <summary>Las columnas de _body donde puede ir la de al lado.</summary>
+    const int AsideLeft = 1, AsideRight = 3;
+
+    int AsideColumn => Grid.GetColumn(_aside);
+
+    /// <summary>
+    /// Arrastrar el borde cambia el ancho de la columna (la lista de la Terminal o los archivos del editor, cada una entre
+    /// su mínimo y su máximo); al soltar, se guarda.
+    /// </summary>
     void Grip()
     {
         double? from = null;
@@ -748,15 +774,18 @@ sealed partial class ConsoleWindow : Window
         {
             if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed) return;
             from = e.GetPosition(_body).X;
-            width = _body.ColumnDefinitions[1].Width.Value;
+            width = _body.ColumnDefinitions[AsideColumn].Width.Value;
             e.Pointer.Capture(_grip);
             e.Handled = true;
         };
         _grip.PointerMoved += (_, e) =>
         {
             if (from is not { } start) return;
-            var next = Math.Clamp(width + e.GetPosition(_body).X - start, TerminalProjects.MinWidth, TerminalProjects.MaxWidth);
-            _body.ColumnDefinitions[1].Width = new GridLength(next);
+            // A la derecha, el borde está a su izquierda: hacia la izquierda la ensancha.
+            var moved = e.GetPosition(_body).X - start;
+            if (AsideColumn == AsideRight) moved = -moved;
+            var (min, max) = _mode == Mode.Editor ? (EditorFiles.MinWidth, EditorFiles.MaxWidth) : (TerminalProjects.MinWidth, TerminalProjects.MaxWidth);
+            _body.ColumnDefinitions[AsideColumn].Width = new GridLength(Math.Clamp(width + moved, min, max));
         };
         _grip.PointerReleased += (_, e) =>
         {
@@ -764,7 +793,9 @@ sealed partial class ConsoleWindow : Window
             from = null;
             e.Pointer.Capture(null);
             line.Opacity = 0;
-            _terminal.SetListWidth(_body.ColumnDefinitions[1].Width.Value);
+            var now = _body.ColumnDefinitions[AsideColumn].Width.Value;
+            if (_mode == Mode.Editor) _editor.Files.PanelWidth = now;
+            else _terminal.SetListWidth(now);
         };
     }
 
