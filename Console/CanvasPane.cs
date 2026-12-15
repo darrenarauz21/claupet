@@ -268,10 +268,15 @@ sealed partial class CanvasPane : Grid
     {
         if (EnsureLoaded(id))
         {
+            OpenDesk();
             ListChanged?.Invoke();
             return;
         }
-        if (_doc?.Id == id) return;
+        if (_doc?.Id == id)
+        {
+            OpenDesk();
+            return;
+        }
         SaveEditing(); // lo que se estaba escribiendo se guarda: el clic en la lista no pasa por el documento
         LeavePast();
         if (_mesa) LeaveMesa();
@@ -281,9 +286,17 @@ sealed partial class CanvasPane : Grid
         _views.Clear();
         _scroll.Offset = default;
         Render();
-        // Una mesa de trabajo se abre en la mesa, a pantalla completa (una pizarra ya se ve entera en Render).
-        if (_doc is { } doc && CanvasTypes.Of(doc) == CanvasTypes.Desk) EnterMesa();
+        OpenDesk();
         ListChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Una mesa de trabajo se abre en la mesa, a pantalla completa (una pizarra ya se ve entera en Render). También si es
+    /// la primera que se abre o la que ya se veía: si no, quedaba su documento, vacío.
+    /// </summary>
+    void OpenDesk()
+    {
+        if (!_mesa && BoardsEnabled && _doc is { } doc && CanvasTypes.Of(doc) == CanvasTypes.Desk) EnterMesa();
     }
 
     /// <summary>Un canvas nuevo, con una sección de texto lista para escribir.</summary>
@@ -293,7 +306,7 @@ sealed partial class CanvasPane : Grid
     /// <summary>Los atajos mientras se ve Canvas: Ctrl+K (comandos), Ctrl+N (nuevo), Ctrl+J (pedir a la IA).</summary>
     public void HandleKey(KeyEventArgs e)
     {
-        if (_mesa || FullBoard() is not null)
+        if ((_mesa || FullBoard() is not null) && !ShowsBoardsOff())
         {
             // Ctrl+J: a la barra de pedir (la de la mesa o la de la pizarra).
             if (e.Key == Key.J && e.KeyModifiers.HasFlag(KeyModifiers.Control))
@@ -562,9 +575,17 @@ sealed partial class CanvasPane : Grid
     void Render(bool keepScroll = false)
     {
         var offset = _scroll.Offset;
-        var mesa = ShowingMesa();
+        // Con la pizarra y la mesa apagadas (Ajustes › Canvas), la mesa no queda abierta.
+        if (_mesa && !BoardsEnabled)
+        {
+            LeaveMesa();
+            return;
+        }
+        // Una pizarra o una mesa apagadas: el aviso para encenderlas, en lugar de su vista.
+        var off = ShowsBoardsOff();
+        var mesa = !off && ShowingMesa();
         // Una pizarra a pantalla completa: la de un canvas pizarra o la sección que se pidió ver entera.
-        var board = mesa ? null : FullBoard();
+        var board = mesa || off ? null : FullBoard();
         _bar.Child = Bar();
         var shown = _past ?? _doc;
         _liveShown.Clear();
@@ -576,7 +597,7 @@ sealed partial class CanvasPane : Grid
             ForgetBlocks(); // otro canvas: nada de lo dibujado se reusa
             _blocksOf = shown?.Id;
         }
-        _scroll.Content = mesa || board is not null ? null : shown is null ? Empty() : Document(shown);
+        _scroll.Content = off ? BoardsOffState() : mesa || board is not null ? null : shown is null ? Empty() : Document(shown);
         if (mesa) RenderDesk(_doc!);
         if (board is { } full)
         {
@@ -676,7 +697,8 @@ sealed partial class CanvasPane : Grid
             link = IconButton(Icons.Link, doc.Plan is null ? L.T("Ligar a un plan") : L.T("Cambiar el plan ligado"), () => _ = LinkMenuAsync(link!), on: doc.Plan is not null);
             right.Children.Add(link);
         }
-        if (_past is null && !_liveOff && DeskAvailable && CanvasDesk.HasScreens(doc))
+        // También en una mesa de trabajo sin pantallas: es lo que la vuelve a abrir. Con la mesa apagada, no.
+        if (_past is null && !_liveOff && DeskAvailable && BoardsEnabled && CanMesa(doc))
             right.Children.Add(IconButton(Icons.Desk, L.T("Mesa de diseño"), EnterMesa, accent: true));
         ask = IconButton(Icons.Spark, L.T("Pedir a la IA") + " · Ctrl+J", () => AskPopup(ask!, null));
         right.Children.Add(ask);

@@ -219,8 +219,10 @@ sealed partial class CanvasPane
             item.CornerRadius = new CornerRadius(9);
             return item;
         }
-        stack.Children.Add(Row(CanvasTypes.Board, L.T("Pizarra nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Board, after); }));
-        stack.Children.Add(Row(CanvasTypes.Desk, L.T("Mesa de trabajo nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Desk, after); }));
+        if (Offers(CanvasTypes.Board))
+            stack.Children.Add(Row(CanvasTypes.Board, L.T("Pizarra nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Board, after); }));
+        if (Offers(CanvasTypes.Desk))
+            stack.Children.Add(Row(CanvasTypes.Desk, L.T("Mesa de trabajo nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Desk, after); }));
         stack.Children.Add(Row(CanvasTypes.Document, L.T("Un canvas que ya existe…"), b => InsertExisting(b, after)));
         Popover(anchor, stack, new Thickness(4));
     }
@@ -469,12 +471,9 @@ sealed partial class CanvasPane
     /// <summary>La paleta de comandos: escribir para filtrar, flechas y Enter.</summary>
     void Palette()
     {
-        var commands = new List<(string Icon, string Name, string? Keys, Action Run)>
-        {
-            (Icons.Plus, L.T("Canvas nuevo"), "Ctrl+N", New),
-            (Icons.Desk, L.T("Mesa de trabajo nueva"), null, () => New(CanvasTypes.Desk)),
-            (Icons.Board, L.T("Pizarra nueva"), null, () => New(CanvasTypes.Board)),
-        };
+        var commands = new List<(string Icon, string Name, string? Keys, Action Run)> { (Icons.Plus, L.T("Canvas nuevo"), "Ctrl+N", New) };
+        if (Offers(CanvasTypes.Desk)) commands.Add((Icons.Desk, L.T("Mesa de trabajo nueva"), null, () => New(CanvasTypes.Desk)));
+        if (Offers(CanvasTypes.Board)) commands.Add((Icons.Board, L.T("Pizarra nueva"), null, () => New(CanvasTypes.Board)));
         if (_doc is { } doc)
         {
             var end = doc.Sections.Count == 0 ? "start" : doc.Sections[^1].Id;
@@ -488,8 +487,8 @@ sealed partial class CanvasPane
                 (CanvasKinds.Plan, null, Icons.PlanTimeline, L.T("Plan")),
             })
                 commands.Add((icon, "+ " + name, null, () => AddSection(kind, end, view)));
-            commands.Add((Icons.Board, "+ " + L.T("Pizarra nueva"), null, () => InsertNew(CanvasTypes.Board, end)));
-            commands.Add((Icons.Desk, "+ " + L.T("Mesa de trabajo nueva"), null, () => InsertNew(CanvasTypes.Desk, end)));
+            if (Offers(CanvasTypes.Board)) commands.Add((Icons.Board, "+ " + L.T("Pizarra nueva"), null, () => InsertNew(CanvasTypes.Board, end)));
+            if (Offers(CanvasTypes.Desk)) commands.Add((Icons.Desk, "+ " + L.T("Mesa de trabajo nueva"), null, () => InsertNew(CanvasTypes.Desk, end)));
             commands.Add((Icons.History, L.T("Versiones"), null, ToggleHistory));
             commands.Add((Icons.Play, L.T("Ver en el navegador"), null, () => Preview(doc, null)));
             commands.Add((Icons.Pdf, L.T("Exportar a PDF"), null, () => _ = SaveAsAsync(doc, "pdf")));

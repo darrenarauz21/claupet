@@ -54,8 +54,8 @@ static partial class McpSteps
         ["claupet-canvas/session_list"] = (Sessions, "viendo las otras sesiones", "vio las otras sesiones"),
         ["claupet-canvas/session_read"] = (Sessions, "leyendo otra sesión", "leyó otra sesión"),
         ["claupet-canvas/session_send"] = (Sessions, "escribiéndole a otra sesión", "le escribió a otra sesión"),
-        ["claupet-canvas/board_read"] = (Board, "leyendo la pizarra", "leyó la pizarra"),
-        ["claupet-canvas/board_add"] = (Board, "anotando en la pizarra", "anotó en la pizarra"),
+        ["claupet-canvas/board_read"] = (Board, "leyendo la pizarra del proyecto", "leyó la pizarra del proyecto"),
+        ["claupet-canvas/board_add"] = (Board, "anotando en la pizarra del proyecto", "anotó en la pizarra del proyecto"),
         // La pizarra de dibujo de Canvas (Core/Canvas/BoardTools.cs): otra cosa que la pizarra del proyecto.
         ["claupet-canvas/board_view"] = (Whiteboard, "mirando la pizarra", "miró la pizarra"),
         ["claupet-canvas/board_screenshot"] = (Whiteboard, "capturando la pizarra", "capturó la pizarra"),

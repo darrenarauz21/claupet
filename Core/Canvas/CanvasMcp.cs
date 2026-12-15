@@ -62,6 +62,22 @@ static class CanvasMcp
         /// <summary>El modelo con que trabaja ahora la sesión que abrió este servidor (lo anota la Console), o null.</summary>
         string? Model => CanvasAgentModel.Read(session);
 
+        /// <summary>
+        /// Si la pizarra está encendida (Ajustes › Canvas): se lee en cada llamada, así el cambio vale sin reiniciar al
+        /// agente. La pizarra del proyecto (board_read y board_add, de SessionTools) es otra cosa y no depende de esto.
+        /// </summary>
+        internal Func<bool> BoardsEnabled { get; init; } = () => CanvasOptions.Load().Boards;
+
+        /// <summary>
+        /// Con la pizarra apagada, ninguna operación crea una sección de pizarra: ni insertarla ni cambiar otra a ese tipo
+        /// (canvas_edit, o las secciones de canvas_create). Las que ya están en un documento no se tocan.
+        /// </summary>
+        void RefuseNewBoards(IEnumerable<CanvasOp>? ops)
+        {
+            if (ops?.Any(op => op.Op is "insert" or "replace" && op.Kind == CanvasKinds.Board) == true && !BoardsEnabled())
+                throw new CanvasException(CanvasOptions.BoardsOffCreate);
+        }
+
         /// <summary>Atiende una línea; devuelve la respuesta, o null si era una notificación.</summary>
         public string? Handle(string line)
         {
@@ -235,9 +251,10 @@ static class CanvasMcp
             var args = p.TryGetProperty("arguments", out var a) && a.ValueKind == JsonValueKind.Object ? a : default;
             try
             {
-                // La pizarra, que en board_view también devuelve su imagen.
+                // La pizarra, que en board_view también devuelve su imagen. Apagada en Ajustes › Canvas, se le dice al agente.
                 if (BoardTools.Names.Contains(name))
                 {
+                    if (!BoardsEnabled()) return Text(CanvasOptions.BoardsOff, error: true);
                     var (text, png) = BoardTools.Run(name!, args, store, _author, Model);
                     var result = Text(text, error: false);
                     if (png is not null) ((JsonArray)result["content"]!).Add(new JsonObject { ["type"] = "image", ["data"] = png, ["mimeType"] = "image/png" });
@@ -262,8 +279,11 @@ static class CanvasMcp
                 }
                 case "canvas_create":
                 {
+                    // Una pizarra o una mesa de trabajo, con la pizarra apagada en Ajustes › Canvas: se le dice al agente.
+                    if (Arg(args, "type") is CanvasTypes.Board or CanvasTypes.Desk && !BoardsEnabled()) throw new CanvasException(CanvasOptions.BoardsOffCreate);
                     var sections = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("sections", out var s) && s.ValueKind == JsonValueKind.Array
                         ? CanvasOp.ParseAll(s).Select(op => op with { Op = "insert" }).ToList() : null;
+                    RefuseNewBoards(sections);
                     var model = Model;
                     var doc = store.Create(Arg(args, "title"), _author, sections, folder, model, Arg(args, "type"));
                     if (Arg(args, "plan") is { } plan) doc = store.Apply(doc.Id, [new CanvasOp("plan", Content: plan)], _author, model: model).Doc;
@@ -287,6 +307,7 @@ static class CanvasMcp
                     // Algunos clientes mandan el arreglo como texto JSON.
                     using var parsed = opsElement.ValueKind == JsonValueKind.String ? JsonDocument.Parse(opsElement.GetString()!) : null;
                     var ops = CanvasOp.ParseAll(parsed?.RootElement ?? opsElement);
+                    RefuseNewBoards(ops);
                     int? baseVersion = args.TryGetProperty("base_version", out var b) && b.TryGetInt32(out var bv) ? bv : null;
                     var applied = store.Apply(id, ops, _author, baseVersion, Model);
                     return $"OK: {applied.Summary}. Canvas {id} is now version {applied.Doc.Version}. Sections: " +

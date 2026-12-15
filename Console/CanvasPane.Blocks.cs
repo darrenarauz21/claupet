@@ -319,7 +319,7 @@ sealed partial class CanvasPane
             (CanvasKinds.Data, _) => Code(PrettyJson(section.Content), "json"),
             (CanvasKinds.Image, _) => ImageView(section.Content.Trim()),
             (CanvasKinds.Plan, _) => PlanSection(section.Content, view) ?? Code(section.Content, "json"),
-            (CanvasKinds.Board, _) => LiveBoard(section.Id, doc, section) ?? BoardImage(section),
+            (CanvasKinds.Board, _) => BoardOrOff(section.Id, doc, section),
             (CanvasKinds.Embed, _) => Inserted(doc, section),
             _ => Code(section.Content, section.Language ?? ""),
         };

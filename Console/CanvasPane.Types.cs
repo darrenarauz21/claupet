@@ -49,11 +49,17 @@ sealed partial class CanvasPane
         };
     }
 
-    /// <summary>El «+» de la lista: los tipos, cada uno con su ícono y qué es.</summary>
+    /// <summary>El «+» de la lista: los tipos que se ofrecen, cada uno con su ícono y qué es; si es uno solo, lo crea.</summary>
     public void NewMenu(Control anchor)
     {
+        var types = CanvasTypes.All.Where(Offers).ToList();
+        if (types.Count == 1)
+        {
+            New(types[0]);
+            return;
+        }
         var list = new StackPanel { Spacing = 2, Width = 300 };
-        foreach (var type in CanvasTypes.All)
+        foreach (var type in types)
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
             var tile = TypeTile(type);
@@ -138,7 +144,7 @@ sealed partial class CanvasPane
         switch (type)
         {
             case CanvasTypes.Board when target.Sections.FirstOrDefault(s => s.Kind == CanvasKinds.Board) is { } board:
-                stack.Children.Add(LiveBoard(section.Id, target, board) ?? BoardImage(board));
+                stack.Children.Add(BoardOrOff(section.Id, target, board));
                 break;
             case CanvasTypes.Desk:
                 var screens = CanvasDesk.Screens(target).ToList();

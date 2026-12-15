@@ -35,6 +35,9 @@ sealed partial class ConsoleWindow : Window
         return text;
     }
 
+    /// <summary>Los ajustes de Canvas (Ajustes › Canvas): de la Console, como la letra.</summary>
+    readonly CanvasOptions _canvasOptions = CanvasOptions.Load();
+
     readonly ConsoleClient _client = new();
     readonly Grid _root = new() { RowDefinitions = new RowDefinitions("48,*") };
     /// <summary>El tamaño del texto: agranda toda la ventana (ConsoleText.Scale).</summary>
@@ -146,8 +149,9 @@ sealed partial class ConsoleWindow : Window
         _scroll.SizeChanged += (_, e) => _view.Width = Math.Clamp(e.NewSize.Width - 64, 0, 700);
         _view.Action += (key, value) =>
         {
-            // La letra y el tamaño son de la Console: no van a la bandeja.
+            // La letra, el tamaño y los de Canvas son de la Console: no van a la bandeja.
             if (key is ConsoleText.FontKey or ConsoleText.ScaleKey) TextOptions(key);
+            else if (key == CanvasOptions.BoardsKey) ToggleBoards();
             else _client.Send(new ConsoleMessage { Type = ConsoleLink.Action, Key = key, Value = value });
         };
         _view.Navigate += Select;
@@ -164,7 +168,9 @@ sealed partial class ConsoleWindow : Window
             var sent = _terminal.AskAgent(text, folder);
             if (!sent) SetMode(Mode.Terminal);
             return sent;
-        }, sessions: sessions);
+        }, sessions: sessions) { BoardsEnabled = _canvasOptions.Boards };
+        // «Encender» en el aviso de una pizarra o una mesa apagada: queda guardado, como en Ajustes › Canvas.
+        _canvas.BoardsTurnedOn += () => SetBoards(true);
         _browser = CreateBrowser();
         // Las capturas de pizarra que piden los agentes (board_screenshot).
         _canvas.ServeShots();
@@ -304,6 +310,7 @@ sealed partial class ConsoleWindow : Window
             else
             {
                 _terminal.VoiceLost(); // la bandeja escuchaba: ya no va a contestar
+                _canvas.VoiceLost();
                 Render(rebuild: true);
             }
         };
@@ -469,7 +476,7 @@ sealed partial class ConsoleWindow : Window
                 }
                 rebuild |= _pages.Count == 0;
                 _trayPages = message.Pages ?? [];
-                _pages = _text.With(_trayPages);
+                _pages = Pages();
                 ShowUpdate(message.Update, rebuild);
                 if (rebuild) Render(rebuild: true);
                 else (_stateGuard ??= new PressGuard(_aside, () => Render(false))).Run();
@@ -762,7 +769,7 @@ sealed partial class ConsoleWindow : Window
                 // Todo se arma de nuevo con la letra nueva (como al cambiar de tema).
                 _heading.FontFamily = Ink.Display;
                 _ink = Ink.For(IsDark());
-                _pages = _text.With(_trayPages);
+                _pages = Pages();
                 Render(rebuild: true);
             });
             return;
@@ -774,9 +781,30 @@ sealed partial class ConsoleWindow : Window
             _text.Scale = ConsoleText.Nearest(scale);
             _text.Save();
             _zoom.LayoutTransform = new ScaleTransform(_text.Scale, _text.Scale);
-            _pages = _text.With(_trayPages);
+            _pages = Pages();
             Render(rebuild: false);
         });
+    }
+
+    /// <summary>
+    /// Las secciones de la bandeja con lo de la Console: la letra y el tamaño en Apariencia, y la sección Canvas. Sin las de
+    /// la bandeja (todavía no llegaron), ninguna: la vista sigue esperándola.
+    /// </summary>
+    IReadOnlyList<SettingsPage> Pages() => _trayPages.Count == 0 ? [] : _canvasOptions.With(_text.With(_trayPages));
+
+    void ToggleBoards() => SetBoards(!_canvasOptions.Boards);
+
+    /// <summary>
+    /// Enciende o apaga la pizarra y la mesa (Ajustes › Canvas, o «Encender» en el aviso de Canvas): se guarda, y Canvas
+    /// deja de ofrecerlas y de mostrarlas (o vuelve).
+    /// </summary>
+    void SetBoards(bool on)
+    {
+        _canvasOptions.Boards = on;
+        _canvasOptions.Save();
+        _canvas.BoardsEnabled = on;
+        _pages = Pages();
+        Render(rebuild: false);
     }
 
     /// <summary>
