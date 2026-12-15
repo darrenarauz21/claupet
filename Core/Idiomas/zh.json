@@ -2874,5 +2874,13 @@
   "Terminal a la derecha": "终端在右侧",
   "Abrir en la pestaña de la Terminal": "在终端标签页中打开",
   "Ocultar la Terminal · Ctrl+ñ": "隐藏终端 · Ctrl+`",
-  "Mostrar la Terminal · Ctrl+ñ": "显示终端 · Ctrl+`"
+  "Mostrar la Terminal · Ctrl+ñ": "显示终端 · Ctrl+`",
+  "Intro envía · Mayús+Intro, otra línea · Esc interrumpe o cancela el dictado": "Enter 发送 · Shift+Enter 换行 · Esc 中断或取消听写",
+  "Cuenta: {0}": "账户：{0}",
+  "Especialista: {0}": "专家：{0}",
+  "ninguno": "无",
+  "Modelo: {0}": "模型：{0}",
+  "Terminar (Esc cancela)": "结束（Esc 取消）",
+  "Para dictar hace falta Claupet abierto en la bandeja.": "要听写，需要在托盘中打开 Claupet。",
+  "El micrófono ya está escuchando a la mascota o a la isla.": "麦克风正在为宠物或灵动岛聆听。"
 }

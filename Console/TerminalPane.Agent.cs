@@ -129,6 +129,7 @@ sealed partial class TerminalPane
         }
         _interrupt.IsVisible = t.Busy && tab.Agent.Running;
         _send.Opacity = tab.Agent.Running ? 1 : 0.45;
+        if (tab.Shell is null) PaintSend();
         _ended.IsVisible = tab.Shell?.Ended ?? tab.Agent.Ended;
     }
 
@@ -137,192 +138,16 @@ sealed partial class TerminalPane
     /// <summary>
     /// La caja de abajo es una sola para todas las pestañas y cada una la acomoda a su manera: antes de ponerla en otra se
     /// le quita lo que le dejó la anterior. La de un shell la pone en la columna 1, que en la de Claude Code es la de la
-    /// cuenta y el modelo, y la caja quedaba encima de ellos; la de Claude Code, angosta, la deja ocupando tres columnas.
+    /// cuenta y el modelo, y la caja quedaba encima de ellos. La de un agente, mientras se dicta, la deja invisible y de
+    /// solo lectura (TerminalPane.Voice.cs).
     /// </summary>
     void ResetInput()
     {
         foreach (var property in new AvaloniaProperty[]
-            { Grid.RowProperty, Grid.ColumnProperty, Grid.RowSpanProperty, Grid.ColumnSpanProperty, MarginProperty, MinWidthProperty, VerticalAlignmentProperty })
+            { Grid.RowProperty, Grid.ColumnProperty, Grid.RowSpanProperty, Grid.ColumnSpanProperty, MarginProperty, MinWidthProperty,
+              VerticalAlignmentProperty, OpacityProperty, TextBox.IsReadOnlyProperty, TextBox.VerticalContentAlignmentProperty })
             _input.ClearValue(property);
-        _arrangeComposer = null;
-    }
-
-    /// <summary>Vuelve a acomodar la caja de la pestaña de un agente según lo escrito (la de un shell no tiene).</summary>
-    Action? _arrangeComposer;
-
-    /// <summary>Lo que ocupa lo escrito en una sola línea, con la letra de la caja.</summary>
-    double TextWidth(string text) => text.Length == 0 ? 0
-        : new Avalonia.Media.TextFormatting.TextLayout(text, new Typeface(_input.FontFamily, _input.FontStyle, _input.FontWeight), _input.FontSize, null)
-            .WidthIncludingTrailingWhitespace;
-
-    /// <summary>Para las pruebas: si la cuenta, el modelo y el envío están en la barra de abajo (y no al lado de lo escrito).</summary>
-    internal bool ComposerStacked { get; private set; }
-
-    Control Composer(Tab tab)
-    {
-        var agent = tab.Agent;
-        var claude = agent.Options.Kind == AgentKinds.Claude;
-        ResetInput();
-        _input.AcceptsReturn = true;
-        _input.TextWrapping = TextWrapping.Wrap;
-        _input.MinHeight = 22;
-        _input.MaxHeight = 180;
-        Plain(_input);
-        _input.FontFamily = Ink.Sans;
-        _input.FontSize = 13.5;
-        _input.PlaceholderText = L.T("Escriba a {0}…", AgentKinds.Label(agent.Options.Kind));
-        _input.VerticalAlignment = VerticalAlignment.Center;
-        _input.Margin = new Thickness(8, 0, 4, 0);
-        Ui.AutomationName(_input, L.T("Mensaje para {0}", AgentKinds.Label(agent.Options.Kind)));
-        // Las teclas, al pasar el cursor por la caja (no una línea más debajo).
-        ToolTip.SetTip(_input, L.T("Intro envía · Mayús+Intro, otra línea · Esc interrumpe"));
-
-        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), MinHeight = 34 };
-        _input.MinWidth = 160;
-        line.Children.Add(_input);
-
-        // La cuenta (cambiarla sigue la conversación con esa cuenta), el modelo con el esfuerzo y los permisos: se tocan para cambiarlos.
-        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
-        if (claude)
-        {
-            var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = Added, VerticalAlignment = VerticalAlignment.Center };
-            Border? account = null;
-            account = Pick(tab.Account, () => AccountMenu(account!, tab), dot);
-            ToolTip.SetTip(account, L.T("La cuenta de esta pestaña. Elija otra para seguir esta misma conversación con ella."));
-            chips.Children.Add(account);
-        }
-        else chips.Children.Add(Pick(AgentKinds.Label(agent.Options.Kind), null));
-        // El especialista con que trabaja esta misma sesión (TerminalPane.Specialists.cs).
-        chips.Children.Add(RoleChip(tab));
-        TextBlock? modelText = null;
-        Border? model = null;
-        model = Pick(ModelAndEffort(tab), () => ModelMenu(model!, tab, () => modelText!.Text = ModelAndEffort(tab)));
-        modelText = model.Child is StackPanel { Children: [.., TextBlock label] } ? label : null;
-        _modelText = modelText;
-        ToolTip.SetTip(model, L.T("El modelo y el esfuerzo de esta pestaña: valen desde el turno siguiente."));
-        chips.Children.Add(model);
-        _modeText = null;
-        // OpenCode no tiene modos de permiso como Claude Code, Codex, Gemini o Copilot: lo que anuncia por ACP
-        // (build, plan) son sus agentes, así que aquí no se ofrece el selector.
-        if (agent.Driver.Modes.Count > 0 && agent.Options.Kind != AgentKinds.OpenCode)
-        {
-            TextBlock? modeText = null;
-            Border? modeChip = null;
-            var followable = agent.Options.Kind == AgentKinds.Claude;
-            modeChip = Pick(ModeText(tab), () =>
-            {
-                var current = agent.Transcript.PermissionMode ?? agent.Options.PermissionMode ?? "default";
-                var modes = agent.Driver.Modes.Select(m => new DropList.Entry(m, ModeLabel(m), !tab.FollowsSession && m == current));
-                DropList.Show(modeChip!, _ink,
-                    (followable ? modes.Prepend(new DropList.Entry(SessionModeChoice, L.T("el de la sesión"), tab.FollowsSession)) : modes).ToList(), picked =>
-                    {
-                        if (picked is null) return;
-                        tab.FollowsSession = picked == SessionModeChoice;
-                        // Volver a la sesión es volver al modo con el que abrió; si aún no abrió, ya es ese.
-                        var send = tab.FollowsSession ? agent.Transcript.SessionMode : picked;
-                        if (send is not null) agent.SetPermissionMode(send);
-                        modeText!.Text = tab.FollowsSession && send is not null ? $"{L.T("de la sesión")} · {ModeLabel(send)}"
-                            : tab.FollowsSession ? L.T("el de la sesión") : ModeLabel(picked);
-                    });
-            });
-            modeText = modeChip.Child is StackPanel { Children: [.., TextBlock text] } ? text : null;
-            _modeText = modeText;
-            ToolTip.SetTip(modeChip, L.T("Los permisos de esta pestaña"));
-            chips.Children.Add(modeChip);
-        }
-        Grid.SetColumn(chips, 1);
-        line.Children.Add(chips);
-        var hint = Ui.Text(L.T("Intro envía"), 11.5, _ink.Tertiary);
-        hint.VerticalAlignment = VerticalAlignment.Center;
-        hint.Margin = new Thickness(6, 0, 4, 0);
-        Grid.SetColumn(hint, 2);
-        line.Children.Add(hint);
-        var arrow = Ui.Icon(Icons.Send, _ink.Tertiary, 15, 2);
-        _send = Ui.Press(arrow, Submit, (b, on) =>
-        {
-            b.Background = on ? _ink.Pill : Brushes.Transparent;
-            ((Avalonia.Controls.Shapes.Path)arrow.Child!).Stroke = on ? _ink.Accent : _ink.Tertiary;
-        }, L.T("Enviar"));
-        _send.Width = 30;
-        _send.Height = 30;
-        _send.CornerRadius = new CornerRadius(9);
-        _send.VerticalAlignment = VerticalAlignment.Center;
-        ToolTip.SetTip(_send, L.T("Enviar (Intro)"));
-        Grid.SetColumn(_send, 3);
-        line.Children.Add(_send);
-
-        // Lo escrito en una línea: todo en una fila. Con más de una (o angosta, con el panel de la derecha abierto o una
-        // ventana chica), lo escrito ocupa todo el ancho y la cuenta, el modelo, los permisos y el envío bajan a una barra
-        // debajo, como en un chat: antes quedaban flotando a media altura de un texto largo y le quitaban ancho. Con un
-        // margen, para que no salte de un lado al otro justo en el borde de la línea.
-        double width = 0;
-        (bool Stacked, bool Narrow)? applied = null;
-        void Arrange()
-        {
-            var narrow = width < 600;
-            var text = _input.Text ?? "";
-            bool stacked;
-            if (narrow || text.Contains('\n') || text.Length > 400) stacked = true;
-            else
-            {
-                // Lo que queda para escribir al lado de los botones (la caja tiene 6 de cada lado y lo escrito, 12 de margen).
-                var room = width - 12 - 12 - chips.DesiredSize.Width - hint.DesiredSize.Width - _send.Width;
-                var needed = TextWidth(text) + 8;
-                stacked = ComposerStacked ? needed > room - 24 : needed > room;
-            }
-            ComposerStacked = stacked;
-            if (applied == (stacked, narrow)) return;
-            applied = (stacked, narrow);
-            Grid.SetColumnSpan(_input, stacked ? 4 : 1);
-            _input.Margin = stacked ? new Thickness(8, 4, 4, 2) : new Thickness(8, 0, 4, 0);
-            Grid.SetRow(chips, stacked ? 1 : 0);
-            Grid.SetColumn(chips, stacked ? 0 : 1);
-            chips.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
-            chips.Margin = stacked ? new Thickness(2, 2, 0, 0) : default;
-            Grid.SetRow(hint, stacked ? 1 : 0);
-            hint.IsVisible = !narrow;
-            Grid.SetRow(_send, stacked ? 1 : 0);
-        }
-        var card = new Card(_ink, 12)
-        {
-            Margin = new Thickness(12, 0, 12, 12),
-            Padding = new Thickness(6, 4),
-            MinHeight = 42,
-            Child = line,
-        };
-        card.SizeChanged += (_, e) =>
-        {
-            width = e.NewSize.Width;
-            Arrange();
-        };
-        _arrangeComposer = Arrange;
-        var resumable = agent.Transcript.SessionId is not null || agent.Options.Resume is not null;
-        _ended = EndedBar(agent.Paused
-                ? tab.Hibernated
-                    ? L.T("En pausa por estar quieta: se retoma al abrirla.")
-                    : L.T("En pausa desde que se cerró Claupet Console: lo que escriba no llega hasta retomarla.")
-                : L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla."),
-            claude && resumable ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab));
-        _ended.IsVisible = agent.Ended;
-        width = Bounds.Width > 0 ? Bounds.Width - InsideSideWidth - 24 : 800;
-        Arrange();
-        var holder = new StackPanel();
-        holder.Children.Add(_ended);
-        // Arriba de la caja: cuándo se le pedirá que siga después del límite de uso, las corridas de los especialistas que
-        // llamó esta pestaña, lo traído de otras sesiones para su próximo pedido y la lista de @ o # mientras se escribe.
-        foreach (var bar in new Control[] { _limitBar, _runsBar, _contextBar, _mentionBar })
-        {
-            if (bar.Parent is Panel old) old.Children.Remove(bar);
-            holder.Children.Add(bar);
-        }
-        WatchRuns();
-        WatchInbox();
-        DrawLimit();
-        DrawRuns();
-        DrawContext();
-        HideMentions();
-        holder.Children.Add(card);
-        return holder;
+        _composerText = null;
     }
 
     /// <summary>Una etiqueta fija (la terminal de la caja de un shell).</summary>
@@ -337,35 +162,15 @@ sealed partial class TerminalPane
     /// <summary>«Opus 5.5 · alto»: el modelo que contestó (o el elegido) y el esfuerzo.</summary>
     static string ModelAndEffort(Tab tab)
     {
-        var model = tab.Agent.Transcript.Model is { } used ? Format.ModelChoice(used)
-            : tab.Agent.Options.Model is { } chosen ? Format.ModelChoice(chosen)
-            : L.T("modelo por defecto");
+        var model = ModelName(tab);
         return tab.Agent.Effort is { } effort ? $"{model} · {EffortLabel(effort)}" : model;
     }
 
-    /// <summary>Una etiqueta de la caja: texto chico que se resalta al pasar el mouse y, si hace algo, abre su lista.</summary>
-    Border Pick(string text, Action? onClick, Control? lead = null)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
-        if (lead is not null) row.Children.Add(lead);
-        var label = Ui.Text(text, 12, _ink.Secondary);
-        label.TextTrimming = TextTrimming.CharacterEllipsis;
-        label.MaxWidth = 180;
-        label.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(label);
-        var chip = onClick is null
-            ? new Border { Child = row }
-            : Ui.Press(row, onClick, (b, on) =>
-            {
-                b.Background = on ? _ink.Pill : Brushes.Transparent;
-                label.Foreground = on ? _ink.Text : _ink.Secondary;
-            }, text);
-        chip.Height = 24;
-        chip.Padding = new Thickness(7, 0);
-        chip.CornerRadius = new CornerRadius(7);
-        chip.VerticalAlignment = VerticalAlignment.Center;
-        return chip;
-    }
+    /// <summary>«Opus 5.5»: el modelo que contestó, el elegido o «modelo por defecto».</summary>
+    static string ModelName(Tab tab) =>
+        tab.Agent.Transcript.Model is { } used ? Format.ModelChoice(used)
+        : tab.Agent.Options.Model is { } chosen ? Format.ModelChoice(chosen)
+        : L.T("modelo por defecto");
 
     /// <summary>
     /// La cuenta de la pestaña: con otra, la misma conversación sigue con esa cuenta (se pasa a su carpeta y se retoma en

@@ -40,6 +40,8 @@ interface IConsoleApp
     /// y lo oído se le cuentan con ConsoleHost.Voice.
     /// </summary>
     void ListenFor(string chat) { }
+    /// <summary>Si escucha para ese chat o esa pestaña de la Terminal, deja de escuchar sin pasarlo a texto (Esc).</summary>
+    void StopListening(string chat) { }
     /// <summary>El modelo que dice la cabecera del chat.</summary>
     string ChatModel { get; }
     bool ReadAloud { get; }
@@ -145,6 +147,9 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
                 break;
             case ConsoleLink.ChatMic when message.Key is { Length: > 0 } listen:
                 app.ListenFor(listen);
+                break;
+            case ConsoleLink.ChatMicCancel when message.Key is { Length: > 0 } stop:
+                app.StopListening(stop);
                 break;
             case ConsoleLink.ChatStop when message.Key is { Length: > 0 } id:
                 if (id == ConsoleLink.QuickChat) app.StopQuick();
