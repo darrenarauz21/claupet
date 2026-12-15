@@ -16,8 +16,8 @@ sealed partial class CanvasPane
     readonly Dictionary<string, (string Key, DateTime Since)> _shotPages = [];
 
     /// <summary>
-    /// Empieza a atender capturas: anota el proceso (sin una Console abierta, el agente no pide) y mira la carpeta. Lo llama
-    /// la ventana de la Console; las pruebas, cuando lo prueban.
+    /// Empieza a atender capturas: anota el proceso (sin una Console abierta, el agente no pide), si puede mostrar pizarras
+    /// (NoteBoards) y mira la carpeta. Lo llama la ventana de la Console; las pruebas, cuando lo prueban.
     /// </summary>
     public void ServeShots()
     {
@@ -30,6 +30,9 @@ sealed partial class CanvasPane
             _shots.Created += (_, e) => Dispatcher.UIThread.Post(() => OnShotAsked(e.FullPath));
             _shots.Renamed += (_, e) => Dispatcher.UIThread.Post(() => OnShotAsked(e.FullPath));
             _shots.EnableRaisingEvents = true;
+            // Si puede mostrar pizarras: lo que quedó de una Console anterior se reemplaza.
+            _boardsNoted = null;
+            NoteBoards();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -46,7 +49,10 @@ sealed partial class CanvasPane
         try
         {
             if (File.Exists(_store.ConsolePidPath) && File.ReadAllText(_store.ConsolePidPath).Trim() == Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            {
                 File.Delete(_store.ConsolePidPath);
+                _store.NoteConsoleBoards(LiveIssue.None);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

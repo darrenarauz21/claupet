@@ -49,29 +49,53 @@ sealed partial class CanvasPane
         };
     }
 
-    /// <summary>El «+» de la lista: los tipos, cada uno con su ícono y qué es.</summary>
+    /// <summary>
+    /// El «+» de la lista: los tipos que se ofrecen (Offers: apagadas en Ajustes, la pizarra y la mesa no salen), cada uno
+    /// con su ícono y qué es; si es uno solo, lo crea. Los que este equipo no puede mostrar (TypeOff) van deshabilitados,
+    /// con el motivo en vez de qué es.
+    /// </summary>
     public void NewMenu(Control anchor)
     {
-        var list = new StackPanel { Spacing = 2, Width = 300 };
-        foreach (var type in CanvasTypes.All)
+        var types = CanvasTypes.All.Where(Offers).ToList();
+        if (types.Count == 1)
         {
+            New(types[0]);
+            return;
+        }
+        var list = new StackPanel { Spacing = 2, Width = 300 };
+        foreach (var type in types)
+        {
+            var off = TypeOff(type);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
             var tile = TypeTile(type);
             tile.Margin = new Thickness(0, 0, 12, 0);
             row.Children.Add(tile);
             var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(Ui.Text(CanvasTypes.Label(type), 14, _ink.Text, FontWeight.SemiBold));
-            var about = Ui.Text(TypeDescription(type), 12, _ink.Tertiary);
+            var about = Ui.Text(off ?? TypeDescription(type), 12, _ink.Tertiary);
             about.TextWrapping = TextWrapping.Wrap;
             text.Children.Add(about);
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
-            var item = Ui.Press(row, () => { ClosePopover(); New(type); }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, CanvasTypes.Label(type));
+            var name = off is null ? CanvasTypes.Label(type) : $"{CanvasTypes.Label(type)} · {off}";
+            var item = Ui.Press(row, () => { ClosePopover(); New(type); }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
             item.Padding = new Thickness(8, 8);
             item.CornerRadius = new CornerRadius(10);
+            if (off is not null) Unavailable(item, off);
             list.Children.Add(item);
         }
         Popover(anchor, list, new Thickness(6));
+    }
+
+    /// <summary>Una opción de menú que aquí no se puede: atenuada, sin responder al mouse ni al teclado, y con su motivo al pasar.</summary>
+    static void Unavailable(Control item, string why)
+    {
+        item.IsEnabled = false;
+        item.Opacity = 0.5;
+        item.Cursor = Avalonia.Input.Cursor.Default;
+        // Deshabilitada no muestra su ayuda si no se le pide: la lleva igual, por si se le acerca el mouse.
+        ToolTip.SetTip(item, why);
+        ToolTip.SetShowOnDisabled(item, true);
     }
 
     /// <summary>Uno nuevo de ese tipo, abierto en su vista y con el título listo para cambiar.</summary>
@@ -135,8 +159,9 @@ sealed partial class CanvasPane
         switch (type)
         {
             case CanvasTypes.Board when target.Sections.FirstOrDefault(s => s.Kind == CanvasKinds.Board) is { } board:
-                var live = LiveBoard(section.Id, target, board, head: false);
-                stack.Children.Add(live ?? BoardImage(board));
+                // Apagada en Ajustes, el aviso (manda); encendida sin página, su estado o su imagen de solo lectura.
+                var live = BoardsEnabled ? LiveBoard(section.Id, target, board, head: false) : null;
+                stack.Children.Add(live ?? (BoardsEnabled ? BoardOffline(section.Id, board) : BoardsOffState(compact: true)));
                 if (live is not null)
                 {
                     var key = section.Id;

@@ -41,8 +41,6 @@ sealed partial class CanvasPane
 
     public bool InMesa => _mesa;
 
-    static bool DeskAvailable => CanvasLivePage.Available;
-
     void InitDesk()
     {
         Grid.SetRow(_deskArea, 1);
@@ -50,15 +48,19 @@ sealed partial class CanvasPane
         if (_sessions is not null) _sessions.Changed += () => { if (_mesa || FullBoard() is not null) RenderAsk(); };
     }
 
-    /// <summary>Abre la mesa con las pantallas del canvas que se ve (una mesa de trabajo, aunque todavía no tenga ninguna).</summary>
+    /// <summary>
+    /// Abre la mesa con las pantallas del canvas que se ve (una mesa de trabajo, aunque todavía no tenga ninguna). Sin
+    /// página viva no se abre: la mesa de trabajo se ve como documento, con el motivo arriba (DeskOffline).
+    /// </summary>
     public void EnterMesa()
     {
         EnsureLoaded();
-        if (_doc is not { } doc || !CanMesa(doc) || !DeskAvailable || _liveOff) return;
+        if (_doc is not { } doc || !CanMesa(doc) || !LiveOn) return;
         SaveEditing();
         LeavePast();
         if (_history) ToggleHistory();
         _mesa = true;
+        _deskOff = false; // al volver a abrir la mesa, su página se intenta de nuevo
         _deskSel = CanvasDesk.Screens(doc).FirstOrDefault()?.Id;
         MesaChanged?.Invoke(true);
         Render();
@@ -67,7 +69,7 @@ sealed partial class CanvasPane
     /// <summary>Si la mesa tiene qué mostrar: pantallas, o es una mesa de trabajo (vacía, invita a agregar la primera).</summary>
     static bool CanMesa(CanvasDoc doc) => CanvasDesk.HasScreens(doc) || CanvasTypes.Of(doc) == CanvasTypes.Desk;
 
-    /// <summary>La mesa de trabajo sin pantallas: qué es y cómo se empieza.</summary>
+    /// <summary>Lo que va en la mesa en vez de su página: sin pantallas, qué es y cómo se empieza; sin sus archivos, el motivo.</summary>
     Control? _deskEmpty;
 
     public void LeaveMesa()
@@ -93,7 +95,7 @@ sealed partial class CanvasPane
     bool ShowingMesa()
     {
         if (!_mesa) return false;
-        if (_doc is { } doc && _past is null && !_liveOff && DeskAvailable && CanMesa(doc)) return true;
+        if (_doc is { } doc && _past is null && LiveOn && CanMesa(doc)) return true;
         _mesa = false;
         DropDesk();
         Dispatcher.UIThread.Post(() => MesaChanged?.Invoke(false));
@@ -113,10 +115,26 @@ sealed partial class CanvasPane
             return;
         }
         if (_deskSel is null || doc.Section(_deskSel) is not { } s || !CanvasDesk.IsScreen(s)) _deskSel = CanvasDesk.Screens(doc).First().Id;
+        if (_deskOff)
+        {
+            // La página se cayó o no estuvo lista a tiempo: la mesa sigue abierta, con su estado y «Reintentar».
+            DropDesk();
+            _deskEmpty = DeskState(LiveIssue.PageFailed, RetryDesk);
+            _deskArea.Children.Insert(0, _deskEmpty);
+            RenderAsk();
+            return;
+        }
         if (_desk is null || _deskDoc != doc.Id)
         {
             DropDesk();
-            if (CreateDesk(doc) is not { } page) return;
+            if (CreateDesk(doc) is not { } page)
+            {
+                // Sin sus archivos no queda un lugar vacío: el motivo, con «Reintentar».
+                _deskEmpty = DeskState(LiveIssue.Files);
+                _deskArea.Children.Insert(0, _deskEmpty);
+                RenderAsk();
+                return;
+            }
             _desk = page;
             _deskDoc = doc.Id;
             _deskVersion = doc.Version;
@@ -178,14 +196,10 @@ sealed partial class CanvasPane
             ErrorLog.Write(ex);
             return null;
         }
-        var page = new CanvasLivePage(file, html, 0, PageBackground(), () => _overlaysOn, fill: true);
+        var page = new CanvasLivePage(file, html, 0, PageBackground(), () => _overlaysOn, fill: true, watchReady: true);
         page.Message += OnDeskMessage;
-        page.Failed += () =>
-        {
-            if (_liveOff) return;
-            _liveOff = true;
-            Render();
-        };
+        page.Failed += LiveFailed;
+        page.PageFailed += () => DeskPageFailed(page);
         return page;
     }
 
@@ -252,7 +266,10 @@ sealed partial class CanvasPane
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,*,Auto"), Height = 56, Margin = new Thickness(12, 0, 14, 0) };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(IconButton(Icons.Back, L.T("Volver al documento"), LeaveMesa));
+        // Una mesa de trabajo no tiene documento al que volver (quedaba uno vacío): en su lugar, la lista de canvas, que la
+        // mesa esconde al abrirse.
+        if (CanvasTypes.Of(doc) == CanvasTypes.Desk) left.Children.Add(IconButton(Icons.Canvas, L.T("Lista"), () => ListToggled?.Invoke()));
+        else left.Children.Add(IconButton(Icons.Back, L.T("Volver al documento"), LeaveMesa));
         left.Children.Add(IconButton(Icons.Side, L.T("Pantallas"), () =>
         {
             _rail = !_rail;

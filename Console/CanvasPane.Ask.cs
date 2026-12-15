@@ -15,7 +15,8 @@ using Avalonia.Threading;
 /// la Terminal a la vez (cada una con su modelo y su color); lo seleccionado viaja como contexto. Arriba de la barra, una
 /// tarjeta por sesión dice qué está haciendo y, al terminar, qué respondió; lo que dibujan aparece en la pizarra en vivo.
 /// En la pizarra con su página, la barra la dibuja la página (ask.js) con lo que le manda AskState; aquí se atiende lo que
-/// pide. En la mesa (y donde no hay página) es de Avalonia.
+/// pide. En la mesa es de Avalonia. Donde la pizarra no tiene página (otro sistema, sin WebView2) es de solo lectura y no
+/// lleva barra.
 /// </summary>
 sealed partial class CanvasPane
 {
@@ -172,12 +173,16 @@ sealed partial class CanvasPane
         }.ToJsonString();
     }
 
-    /// <summary>Dónde va la barra: la mesa que se ve, o la pizarra que se ve entera (con su sección); null si ninguna.</summary>
+    /// <summary>
+    /// Dónde va la barra: la mesa que se ve, o la pizarra que se ve entera con su página (con su sección); null si ninguna.
+    /// Una pizarra sin página es de solo lectura: lo pedido no se vería dibujar, así que no lleva barra. Con la pizarra
+    /// apagada tampoco: se ve el aviso, sin barra.
+    /// </summary>
     (CanvasDoc Doc, Panel Area, CanvasSection? Board)? AskTarget()
     {
-        if (_past is not null || _sessions is null) return null;
+        if (_past is not null || _sessions is null || ShowsBoardsOff()) return null;
         if (_mesa && _doc is { } desk) return (desk, _deskArea, null);
-        if (FullBoard() is { } board) return (board.Doc, _boardArea, board.Section);
+        if (FullBoard() is { } board && FullPage() is not null) return (board.Doc, _boardArea, board.Section);
         return null;
     }
 
@@ -208,6 +213,7 @@ sealed partial class CanvasPane
         var stack = new StackPanel { Spacing = 8 };
         foreach (var session in sessions)
             if (SessionCard(session) is { } card) stack.Children.Add(card);
+        if (_barMicNote is { } note) stack.Children.Add(BarMicNote(note));
         stack.Children.Add(Composer(doc, target.Board, sessions));
         _askBox.Child = stack;
         if (_askBox.Parent != target.Area)
@@ -302,11 +308,11 @@ sealed partial class CanvasPane
 
     /// <summary>
     /// La barra: a quién se le pide, lo seleccionado (en la pizarra, sus elementos; en la mesa, la pantalla o el elemento
-    /// señalado, con el botón para señalar), la caja para escribir y enviar. board es null en la mesa.
+    /// señalado, con el botón para señalar), la caja para escribir, el micrófono y enviar. board es null en la mesa.
     /// </summary>
     Control Composer(CanvasDoc doc, CanvasSection? board, List<CanvasSession> sessions)
     {
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto,Auto") };
         // A quién: las caras de las sesiones elegidas y su nombre (o cuántas son).
         var who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = -6, VerticalAlignment = VerticalAlignment.Center };
         foreach (var session in sessions.Take(3))
@@ -396,6 +402,13 @@ sealed partial class CanvasPane
         Grid.SetColumn(_askInput, 2);
         row.Children.Add(_askInput);
 
+        // El micrófono, el mismo de la pizarra (ConsoleLink.BoardVoice): lo oído queda en la caja, sin enviarse.
+        var mic = IconButton(Icons.Mic, _barListening ? L.T("Terminar") : L.T("Hablar"), () => Listen(MicTarget.Bar), size: 34, glyph: 16, on: _barListening);
+        mic.VerticalAlignment = VerticalAlignment.Bottom;
+        mic.Margin = new Thickness(0, 0, 4, 0);
+        Grid.SetColumn(mic, 3);
+        row.Children.Add(mic);
+
         var send = Ui.Press(Ui.Icon(Icons.Send, Ink.On(_ink.Accent), 15, 2), SendAsk, (b, on) => b.Opacity = on ? 0.9 : 1, L.T("Enviar") + " · Enter");
         send.Width = 34;
         send.Height = 34;
@@ -403,7 +416,7 @@ sealed partial class CanvasPane
         send.Background = _ink.Accent;
         send.VerticalAlignment = VerticalAlignment.Bottom;
         ToolTip.SetTip(send, sessions.Count == 0 ? L.T("Abrir una sesión y enviar") : L.T("Enviar") + " · Enter");
-        Grid.SetColumn(send, 3);
+        Grid.SetColumn(send, 4);
         row.Children.Add(send);
 
         return new Border
@@ -484,6 +497,8 @@ sealed partial class CanvasPane
     {
         if (_askInput.Text?.Trim() is not { Length: > 0 } text || !SendAsk(text, null)) return;
         _askInput.Text = "";
+        // Un aviso del micrófono (no entendió, falta la bandeja) ya no viene al caso; mientras escucha, sigue.
+        if (!_barListening) _barMicNote = null;
         RenderAsk();
     }
 

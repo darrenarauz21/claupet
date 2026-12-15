@@ -202,8 +202,18 @@ static class CanvasExport
             """;
     }
 
-    /// <summary>Lo que se muestra de una pizarra que todavía no tiene imagen (la hace la Console al mostrarla).</summary>
-    internal static string BoardWithoutPreview => L.T("Pizarra sin imagen todavía: ábrala en Claupet Canvas y vuelva a exportar.");
+    /// <summary>
+    /// Lo que se muestra de una pizarra que todavía no tiene imagen (la hace la Console al mostrarla). Donde este equipo no
+    /// puede dibujarla (LiveIssues.Here), no se pide abrirla aquí.
+    /// </summary>
+    internal static string BoardWithoutPreview => BoardWithoutPreviewFor(LiveIssues.Here());
+
+    internal static string BoardWithoutPreviewFor(LiveIssue here) => here switch
+    {
+        LiveIssue.OtherSystem => L.T("Pizarra sin imagen todavía: por ahora, su imagen se hace al abrirla en Claupet para Windows."),
+        LiveIssue.NoWebView2 => L.T("Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita WebView2."),
+        _ => L.T("Pizarra sin imagen todavía: ábrala en Claupet Canvas y vuelva a exportar."),
+    };
 
     /// <summary>Lo que se muestra de un canvas insertado que ya no está.</summary>
     internal static string EmbedMissing(string id) => L.T("Aquí iba el canvas {0}, que ya no está.", id);

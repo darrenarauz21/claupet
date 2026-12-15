@@ -199,6 +199,41 @@ sealed class CanvasStore(string root)
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException) { return false; }
     }
 
+    /// <summary>Dónde la Console anota por qué no puede mostrar pizarras (un LiveIssue); sin el archivo, puede.</summary>
+    public string ConsoleBoardsPath => Path.Combine(CapturesPath, "console.pizarras");
+
+    /// <summary>La Console anota si puede mostrar pizarras (None: puede), para que los agentes lo sepan (BoardsOff).</summary>
+    public void NoteConsoleBoards(LiveIssue issue)
+    {
+        try
+        {
+            if (issue == LiveIssue.None)
+            {
+                if (File.Exists(ConsoleBoardsPath)) File.Delete(ConsoleBoardsPath);
+                return;
+            }
+            Directory.CreateDirectory(CapturesPath);
+            File.WriteAllText(ConsoleBoardsPath, issue.ToString(), new UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// Por qué no se ven las pizarras: lo que anotó la Console abierta o, sin una abierta, lo de este equipo
+    /// (LiveIssues.Here: otro sistema, sin WebView2). None si se ven.
+    /// </summary>
+    public LiveIssue BoardsOff()
+    {
+        if (!ConsoleOpen()) return LiveIssues.Here();
+        try
+        {
+            return File.Exists(ConsoleBoardsPath) && Enum.TryParse<LiveIssue>(File.ReadAllText(ConsoleBoardsPath).Trim(), out var issue) && Enum.IsDefined(issue)
+                ? issue
+                : LiveIssue.None;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return LiveIssue.None; }
+    }
+
     /// <summary>
     /// Le pide a la Console una captura de una pizarra (of: all, view, selection o area) y espera su PNG en base64 hasta
     /// timeout. Null si no hay una Console abierta, si no tiene esa pizarra a la vista (responde «.no»: no se espera de más)

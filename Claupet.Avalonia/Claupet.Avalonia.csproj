@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Claupet</AssemblyName>
     <RootNamespace>Claupet</RootNamespace>
-    <Version>2.8.1</Version>
+    <Version>2.8.2</Version>
     <AssemblyTitle>Claupet</AssemblyTitle>
     <Product>Claupet</Product>
     <ApplicationIcon>..\app.ico</ApplicationIcon>
@@ -38,6 +38,9 @@
     <EmbeddedResource Include="..\Console\Mermaid\mermaid.min.js" LogicalName="canvas/mermaid.min.js" />
     <!-- La pizarra de Canvas: Excalidraw (MIT) armado en Console/Pizarra/web, con sus fuentes (OFL): sin internet. -->
     <EmbeddedResource Include="..\Console\Pizarra\pagina\**\*" LogicalName="canvas/pizarra/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Las licencias de esas fuentes (OFL 1.1, MIT de Comic Shanns y el aviso de Liberation): fuera de pagina/, que
+         build.mjs rehace entera. La app lo deja al lado de LICENCIAS.txt. -->
+    <EmbeddedResource Include="..\Console\Pizarra\LICENCIAS-FUENTES.txt" LogicalName="canvas/pizarra/LICENCIAS-FUENTES.txt" />
     <!-- Las pruebas (Claupet.Tests) ven lo interno de la app. -->
     <InternalsVisibleTo Include="Claupet.Tests" />
   </ItemGroup>
