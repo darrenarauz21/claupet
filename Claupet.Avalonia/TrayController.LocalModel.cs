@@ -135,8 +135,12 @@ sealed partial class TrayController
         _localError = null;
         _localPercent = 0;
         PushSettings();
+        // También en la pestaña Avance de la Terminal.
+        var tracker = ProgressTracker.Start("download-local-model", L.T("Modelo local"), choice.Name);
+        var (state, why) = (ProgressStates.Done, (string?)null);
         var progress = new Progress<double>(p =>
         {
+            tracker.Report(p);
             var percent = (int)(p * 100);
             if (_localDownload != cancel || percent == _localPercent) return;
             _localPercent = percent;
@@ -147,14 +151,16 @@ sealed partial class TrayController
             _localServer.Stop(); // al terminar se borran los otros modelos: ninguno puede estar abierto
             await LocalModel.DownloadAsync(choice, progress, cancel.Token, gpu: WantsGpu);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { (state, why) = (ProgressStates.Stopped, L.T("Se canceló")); }
         catch (Exception ex)
         {
             ErrorLog.Write(ex);
             _localError = ex is IOException ? ex.Message.TrimEnd('.') : L.T("el servidor no respondió");
+            (state, why) = (ProgressStates.Failed, _localError);
         }
         finally
         {
+            tracker.Finish(state, why);
             _localDownload = null;
             _localPercent = null;
             cancel.Dispose();

@@ -71,6 +71,11 @@ sealed class AgentBlock
     public int Removed { get; set; }
     public long Tokens { get; set; }
     public IReadOnlyList<TodoItem> Todos { get; set; } = [];
+    /// <summary>Los datos de un paso MCP (McpSteps.Args): sobre qué trabaja, en pares clave y valor.</summary>
+    public IReadOnlyList<KeyValuePair<string, string>> Args { get; set; } = [];
+    /// <summary>Cuándo empezó y cuándo terminó un paso (lo que tardó).</summary>
+    public DateTimeOffset? Started { get; set; }
+    public DateTimeOffset? Finished { get; set; }
 
     // Un permiso: a qué pedido responde, a qué paso pertenece y lo que hace falta para contestarlo.
     public string? RequestId { get; init; }
@@ -220,8 +225,18 @@ sealed partial class AgentTranscript
         catch (JsonException) { return []; }
     }
 
+    /// <summary>
+    /// La hora del evento que se lee: la que trae la línea (el historial de Claude Code la guarda) o, si no la trae (lo
+    /// que llega en vivo), la de ahora. Así lo que tardó un paso es cierto también al reabrir una sesión.
+    /// </summary>
+    DateTimeOffset _eventTime;
+
+    DateTimeOffset EventTime() => _eventTime == default ? Clock() : _eventTime;
+
     void Apply(JsonElement r, List<AgentBlock> changed)
     {
+        _eventTime = Json.Str(r, "timestamp") is { } stamp && DateTimeOffset.TryParse(stamp, global::System.Globalization.CultureInfo.InvariantCulture,
+            global::System.Globalization.DateTimeStyles.AssumeUniversal, out var at) ? at : default;
         // Lo que escribe un subagente llega con el paso que lo delegó: va a su carril.
         _parent = Json.Str(r, "parent_tool_use_id") is { Length: > 0 } parent ? parent : null;
         // Un subagente en segundo plano que escribe sigue vivo (AgentTranscript.Tasks.cs).
@@ -474,7 +489,7 @@ sealed partial class AgentTranscript
                     else
                     {
                         var step = StepFor(id, name, changed);
-                        step.Text = AgentSteps.Target(name, input, Cwd);
+                        AgentSteps.Describe(step, name, input, Cwd);
                         Touch(step, changed);
                     }
                     break;
@@ -494,6 +509,7 @@ sealed partial class AgentTranscript
             StepResult(Json.Str(part, "tool_use_id"), failed, r);
             if (Step(Json.Str(part, "tool_use_id")) is not { } step) continue;
             if (step.State != StepState.Denied) step.State = failed ? StepState.Failed : StepState.Done;
+            step.Finished ??= EventTime();
             step.Output = FirstLines(ResultText(part));
             if (r.TryGetProperty("tool_use_result", out var detail) && detail.ValueKind == JsonValueKind.Object) Changes(step, detail);
             Touch(step, changed);
@@ -717,6 +733,7 @@ sealed partial class AgentTranscript
     AgentBlock Add(AgentBlock block, List<AgentBlock>? changed = null)
     {
         block.Parent ??= _parent;
+        if (block.Kind == AgentBlockKind.Step) block.Started ??= EventTime();
         _blocks.Add(block);
         if (changed is not null) Touch(block, changed);
         return block;
@@ -733,7 +750,11 @@ static class AgentSteps
 {
     /// <summary>El verbo de un paso según cómo va: el compactado dice que está compactando mientras gira.</summary>
     public static string Verb(AgentBlock step) =>
-        step is { Tool: AgentTranscript.CompactTool, State: StepState.Running } ? L.T("compactando la conversación") : Verb(step.Tool);
+        step is { Tool: AgentTranscript.CompactTool, State: StepState.Running } ? L.T("compactando la conversación")
+        // Un paso MCP: lo que hace mientras corre (o espera un permiso) y lo que hizo al terminar.
+        : McpSteps.Parse(step.Tool) is (string server, string tool)
+            ? step.State is StepState.Running or StepState.Waiting ? McpSteps.Label(server, tool).Running : McpSteps.Label(server, tool).Done
+        : Verb(step.Tool);
 
     public static string Verb(string? tool) => tool switch
     {
@@ -749,6 +770,7 @@ static class AgentSteps
         "AskUserQuestion" => L.T("preguntó"),
         AgentTranscript.CompactTool => L.T("compactó la conversación"),
         null => L.T("usó una herramienta"),
+        _ when McpSteps.Parse(tool) is (string server, string name) => McpSteps.Label(server, name).Done,
         _ => tool,
     };
 
@@ -784,6 +806,18 @@ static class AgentSteps
             return value.RootElement.GetString();
         }
         catch (JsonException) { return null; }
+    }
+
+    /// <summary>
+    /// Sobre qué trabaja un paso, con su entrada completa: el texto de Target y, si es un paso MCP, sus datos (Args), que
+    /// también arman el texto cuando la herramienta no trae descripción ni ruta.
+    /// </summary>
+    public static void Describe(AgentBlock step, string? tool, JsonElement input, string? cwd)
+    {
+        step.Text = Target(tool, input, cwd);
+        if (McpSteps.Parse(tool) is not (string server, string name)) return;
+        step.Args = McpSteps.Args(server, name, input);
+        if (step.Text.Length == 0) step.Text = string.Join(" · ", McpSteps.Chips(step.Args));
     }
 
     /// <summary>Sobre qué trabaja: la ruta (relativa a la carpeta de la sesión), el comando, lo que busca.</summary>

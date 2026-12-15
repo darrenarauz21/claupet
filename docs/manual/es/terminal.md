@@ -122,6 +122,7 @@ con su porcentaje; al pasar el mouse, también el uso de la sesión de 5 horas d
 | **Pensando** | Tres puntos que se mueven mientras piensa; al terminar, «Pensó · 1.234 tokens». |
 | **La respuesta** | El texto, con los bloques de código aparte. |
 | **Un paso** | Qué hizo («Leyó», «Editó», «Creó», «Ejecutó», «Buscó», «Delegó»…) y sobre qué, con las líneas sumadas y quitadas (`+12 −3`). Un clic abre su diff o lo que devolvió. |
+| **Un paso de una herramienta MCP** | El servidor con su ícono (Canvas, Planes, Especialistas, Avance, Contratos o el nombre de la extensión), lo que hace («Editando el canvas» mientras trabaja, «Editó el canvas» al terminar), sus datos como etiquetas y lo que tardó. Un clic muestra todos sus datos y lo que devolvió; si falló, el motivo se ve sin abrirlo. Los pasos seguidos del mismo servidor van juntos y, al terminar, se resumen en una línea que se abre con un clic. |
 | **La lista de tareas** | En una línea, la que hace y cuántas van («2 de 5»). Un clic la abre: ☑ hecha, ◐ en curso, ☐ pendiente. |
 | **Un permiso o una pregunta** | Con **?** en ámbar y «pide permiso» hasta que responda. |
 | **El cierre del turno** | ✓ y cuánto tardó, los turnos y el costo si el agente lo informa; o ✕ con el error. |
@@ -298,13 +299,18 @@ El borde de la lista se arrastra para ensancharla, y el botón de arriba la camb
 
 ## El panel Ramas, Cambios y Procesos
 
-El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a la derecha con tres pestañas:
+El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a la derecha con estas pestañas:
 
 | Pestaña | Qué muestra |
 |---|---|
 | **Ramas** | Las ramas del repositorio, qué agente trabaja en cada una, si tiene worktree, lo que falta por commit y si su remota ya no está. Toque la rama actual o una con worktree para abrir ahí una sesión. |
 | **Cambios** | Los archivos sin commit con sus líneas sumadas y quitadas. Toque uno para ver su diff. |
 | **Procesos** | Lo que abrió cada sesión, con su memoria. **Detener** corta el proceso y lo que abrió. Se actualiza cada 3 segundos. |
+| **Avance** | Cómo va lo que tiene porcentaje, sin preguntarle al agente: las descargas de Claupet (modelo local, voces, extensiones, actualización), los comandos en segundo plano que imprimen su avance (barras de descarga, `45 %`, `12/25`), lo que el agente informa con `progress_update` (con sus etapas) y lo que un script informa con `cpt progress`. Toque lo de otra sesión para ir a su pestaña. Se actualiza cada 2 segundos. |
+
+> [!TIP]
+> Un script puede informar su avance con `cpt progress "<título>" <40 | 3/25 | done | failed> [detalle]`. Si lo corre un
+> agente de la Terminal, sale en la sesión de ese agente.
 
 <p align="center">
   <img src="../../capturas/manual/terminal-panel-ramas.png" alt="La pestaña Ramas del panel" width="48%">

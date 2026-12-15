@@ -98,7 +98,7 @@ sealed partial class TerminalPane
 
     static string StepLine(AgentBlock step)
     {
-        var verb = AgentSteps.Verb(step.Tool);
+        var verb = AgentSteps.Verb(step);
         verb = verb.Length > 0 ? char.ToUpper(verb[0]) + verb[1..] : verb;
         return step.Text.Length > 0 ? $"{verb} {step.Text}" : verb;
     }
