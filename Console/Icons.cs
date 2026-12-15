@@ -118,6 +118,12 @@ static class Icons
     public const string Speaker = "M11,5 L6,9 H3 V15 H6 L11,19 Z M15.5,8.5 A5,5 0 0 1 15.5,15.5 M18.5,5.5 A9,9 0 0 1 18.5,18.5";
     public const string Bot = "M7,8 H17 A3,3 0 0 1 20,11 V17 A3,3 0 0 1 17,20 H7 A3,3 0 0 1 4,17 V11 A3,3 0 0 1 7,8 Z M12,4 V8 M9,14 V14.5 M15,14 V14.5";
     public const string Bolt = "M13,2 L4,14 H11 L10,22 L19,10 H12 Z";
+    // La caja de escribir (la Terminal y el Chat): adjuntar, el modelo, el especialista y los modos de permisos.
+    public const string Attach = "M20,11.5 L12.5,19 A5,5 0 0 1 5.5,12 L13,4.5 A3.5,3.5 0 0 1 18,9.5 L10.5,17 A2,2 0 0 1 7.5,14 L14.5,7";
+    public const string Model = "M8.5,6 H15.5 A2.5,2.5 0 0 1 18,8.5 V15.5 A2.5,2.5 0 0 1 15.5,18 H8.5 A2.5,2.5 0 0 1 6,15.5 V8.5 A2.5,2.5 0 0 1 8.5,6 Z M10,2.5 V5.5 M14,2.5 V5.5 M10,18.5 V21.5 M14,18.5 V21.5 M2.5,10 H5.5 M2.5,14 H5.5 M18.5,10 H21.5 M18.5,14 H21.5";
+    public static readonly string Specialist = Circle(10, 8, 3.5) + "M3.5,20 A6.5,6.5 0 0 1 16.5,20 M19,3 V8 M16.5,5.5 H21.5";
+    public static readonly string Ask = Circle(12, 12, 9) + "M9.6,9.4 A2.5,2.5 0 1 1 13,11.8 C12.4,12.1 12,12.6 12,13.3 V13.7 M12,17 H12.01";
+    public const string Plan = "M7,4 H17 A2,2 0 0 1 19,6 V19 A2,2 0 0 1 17,21 H7 A2,2 0 0 1 5,19 V6 A2,2 0 0 1 7,4 Z M9,3.5 H15 V5.5 H9 Z M9,10 H15 M9,14 H15 M9,18 H12";
     public static readonly string Paw = Circle(7, 10, 2) + Circle(17, 10, 2) + Circle(10, 5.5, 1.8) + Circle(14, 5.5, 1.8)
         + "M8,17 C8,14 10,12 12,12 C14,12 16,14 16,17 C16,20 14,20 12,20 C10,20 8,20 8,17 Z";
     public static readonly string Music = "M9,18 V5 L21,3 V16 " + Circle(6, 18, 3) + Circle(18, 16, 3);

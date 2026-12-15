@@ -2930,5 +2930,13 @@
   "Terminal a la derecha": "ターミナルを右に",
   "Abrir en la pestaña de la Terminal": "ターミナルのタブで開く",
   "Ocultar la Terminal · Ctrl+ñ": "ターミナルを隠す · Ctrl+`",
-  "Mostrar la Terminal · Ctrl+ñ": "ターミナルを表示 · Ctrl+`"
+  "Mostrar la Terminal · Ctrl+ñ": "ターミナルを表示 · Ctrl+`",
+  "Intro envía · Mayús+Intro, otra línea · Esc interrumpe o cancela el dictado": "Enter で送信 · Shift+Enter で改行 · Esc で中断または音声入力を取り消し",
+  "Cuenta: {0}": "アカウント: {0}",
+  "Especialista: {0}": "スペシャリスト: {0}",
+  "ninguno": "なし",
+  "Modelo: {0}": "モデル: {0}",
+  "Terminar (Esc cancela)": "終了 (Esc で取り消し)",
+  "Para dictar hace falta Claupet abierto en la bandeja.": "音声入力には、トレイで Claupet を開いておく必要があります。",
+  "El micrófono ya está escuchando a la mascota o a la isla.": "マイクはすでにマスコットまたはアイランドの聞き取り中です。"
 }

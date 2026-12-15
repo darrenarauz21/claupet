@@ -2930,5 +2930,13 @@
   "Terminal a la derecha": "Terminal on the right",
   "Abrir en la pestaña de la Terminal": "Open in its Terminal tab",
   "Ocultar la Terminal · Ctrl+ñ": "Hide the Terminal · Ctrl+`",
-  "Mostrar la Terminal · Ctrl+ñ": "Show the Terminal · Ctrl+`"
+  "Mostrar la Terminal · Ctrl+ñ": "Show the Terminal · Ctrl+`",
+  "Intro envía · Mayús+Intro, otra línea · Esc interrumpe o cancela el dictado": "Enter sends · Shift+Enter, new line · Esc interrupts or cancels dictation",
+  "Cuenta: {0}": "Account: {0}",
+  "Especialista: {0}": "Specialist: {0}",
+  "ninguno": "none",
+  "Modelo: {0}": "Model: {0}",
+  "Terminar (Esc cancela)": "Finish (Esc cancels)",
+  "Para dictar hace falta Claupet abierto en la bandeja.": "To dictate, Claupet needs to be open in the tray.",
+  "El micrófono ya está escuchando a la mascota o a la isla.": "The microphone is already listening for the pet or the island."
 }

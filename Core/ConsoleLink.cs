@@ -61,11 +61,23 @@ static class ConsoleLink
     /// </summary>
     public const string ChatMic = "chat-microfono", ChatVoice = "chat-voz";
 
+    /// <summary>Console → bandeja (Key: la de ChatMic): deja de escuchar sin pasar nada a texto (Esc); responde VoiceOff.</summary>
+    public const string ChatMicCancel = "chat-microfono-cancelar";
+
     /// <summary>
     /// Cómo va la voz (Token de ChatVoice): apagada (con un aviso, si algo faltó), escuchando, lo que va entendiendo,
-    /// pasándolo a texto y lo oído (Value; vacío si no entendió nada).
+    /// pasándolo a texto y lo oído (Value; vacío si no entendió nada). VoiceLevel: el nivel del micrófono (Value, de 0 a 1,
+    /// con punto), cada 100 ms mientras escucha; solo para la Terminal, que lo dibuja como onda.
     /// </summary>
-    public const int VoiceOff = 0, VoiceListening = 1, VoicePartial = 2, VoiceConverting = 3, VoiceHeard = 4;
+    public const int VoiceOff = 0, VoiceListening = 1, VoicePartial = 2, VoiceConverting = 3, VoiceHeard = 4, VoiceLevel = 5;
+
+    /// <summary>
+    /// La clave de ChatMic y ChatVoice cuando el micrófono es el de una pestaña de la Terminal (y no un chat): lo oído
+    /// vuelve a esa pestaña.
+    /// </summary>
+    public const string TerminalVoice = "terminal:";
+
+    public static bool IsTerminalVoice(string? key) => key?.StartsWith(TerminalVoice, StringComparison.Ordinal) == true;
 
     /// <summary>
     /// El micrófono de la barra de la pizarra (Key de ChatMic y de ChatVoice): lo oído vuelve a la pizarra, no a un chat.
@@ -77,6 +89,7 @@ static class ConsoleLink
     /// texto) lo dice con la voz elegida en Ajustes; Said (bandeja → Console, el mismo Key) avisa que terminó; SayStop corta.
     /// </summary>
     public const string Say = "decir", Said = "dicho", SayStop = "decir-parar";
+
     /// <summary>
     /// El título corto de una sesión del historial: la Console manda su id (Key) y su primer pedido (Value); la bandeja
     /// responde con el mismo id y el título (Value null si el asistente no pudo).

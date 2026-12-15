@@ -180,11 +180,11 @@ sealed partial class TerminalPane : Grid
             e.Handled = true;
             _ = PasteIntoComposerAsync(tab);
         });
-        // La caja de un agente se acomoda según lo escrito: una línea, o el texto arriba y los botones abajo. Y con «@», la
+        // En la caja de un agente, la flecha de enviar aparece con algo escrito (TerminalPane.Composer.cs). Y con «@», la
         // lista de especialistas.
         _input.TextChanged += (_, _) =>
         {
-            _arrangeComposer?.Invoke();
+            _composerText?.Invoke();
             UpdateMentions();
         };
         // La lista de @ sigue al cursor: si sale del @ que se escribía, se cierra.
@@ -192,9 +192,16 @@ sealed partial class TerminalPane : Grid
         {
             if (e.Property == TextBox.CaretIndexProperty) UpdateMentions();
         };
-        // Ctrl+T: la pestaña nueva, desde cualquier lado de la Terminal (la pantalla completa se lo pasa al programa).
+        // Ctrl+T: la pestaña nueva, desde cualquier lado de la Terminal (la pantalla completa se lo pasa al programa). Esc,
+        // mientras se dicta con el foco fuera de la caja (en el micrófono), cancela el dictado.
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            if (e.Key == Key.Escape && DictatingHere && _dictation == Dictation.Listening)
+            {
+                e.Handled = true;
+                CancelVoice();
+                return;
+            }
             if (e.Key != Key.T || e.KeyModifiers != KeyModifiers.Control) return;
             e.Handled = true;
             ShowNew();
@@ -582,6 +589,13 @@ sealed partial class TerminalPane : Grid
             e.Handled = ShellKey(shell, e);
             return;
         }
+        // Mientras se dicta, Esc cancela; Intro no envía y Ctrl+V no pega (la caja espera lo oído).
+        if (DictatingHere)
+        {
+            if (e.Key == Key.Escape && _dictation == Dictation.Listening) CancelVoice();
+            if (e.Key is Key.Escape or Key.Enter || (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control)) e.Handled = true;
+            return;
+        }
         // Con la lista de @ a la vista, las flechas, Intro, Tab y Esc son de ella.
         if (MentionKey(e))
         {
@@ -613,6 +627,8 @@ sealed partial class TerminalPane : Grid
             SubmitShell(shell);
             return;
         }
+        // Mientras se dicta, no: la caja espera lo oído (la flecha y el Intro no envían).
+        if (DictatingHere) return;
         // Una corrida que se mira en vivo: el especialista sigue trabajando en su proceso; lo escrito queda en la caja.
         if (_current is { WatchRun: not null } watching)
         {
@@ -655,11 +671,6 @@ sealed partial class TerminalPane : Grid
     }
 
     /// <summary>Llegaron eventos de una sesión: se cambian solo sus bloques (y la lista, si cambió su estado).</summary>
-    /// <summary>La etiqueta de permisos de la pestaña que se ve.</summary>
-    TextBlock? _modeText;
-    /// <summary>La etiqueta del modelo y el esfuerzo de la pestaña que se ve (cambia también al elegir un especialista).</summary>
-    TextBlock? _modelText;
-
     void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
     {
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
@@ -683,7 +694,7 @@ sealed partial class TerminalPane : Grid
         if (changed.Any(b => b.Kind is AgentBlockKind.Done or AgentBlockKind.Ask)) tab.QuietSince = Clock();
         // La lista se rehace solo si cambió lo que muestra de la pestaña: con cada pedazo de texto la rehacía entera.
         var listChanged = ListStateChanged(tab);
-        if (tab == _current && !_creating && _modeText is { } modeText) modeText.Text = ModeText(tab);
+        if (tab == _current && !_creating) _paintMode?.Invoke();
         if (tab != _current || _creating)
         {
             if (listChanged) RenderList();
