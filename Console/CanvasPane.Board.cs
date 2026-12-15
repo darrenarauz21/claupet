@@ -144,7 +144,7 @@ sealed partial class CanvasPane
                 AnswerShot(shot, Str("png"));
                 break;
             case "ask-mic" when key == FullKey:
-                Listen();
+                Listen(MicTarget.Page);
                 break;
             case "say":
                 Say(key, Str("id"), Str("text"));

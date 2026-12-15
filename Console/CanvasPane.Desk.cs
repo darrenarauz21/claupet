@@ -266,7 +266,10 @@ sealed partial class CanvasPane
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,*,Auto"), Height = 56, Margin = new Thickness(12, 0, 14, 0) };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(IconButton(Icons.Back, L.T("Volver al documento"), LeaveMesa));
+        // Una mesa de trabajo no tiene documento al que volver (quedaba uno vacío): en su lugar, la lista de canvas, que la
+        // mesa esconde al abrirse.
+        if (CanvasTypes.Of(doc) == CanvasTypes.Desk) left.Children.Add(IconButton(Icons.Canvas, L.T("Lista"), () => ListToggled?.Invoke()));
+        else left.Children.Add(IconButton(Icons.Back, L.T("Volver al documento"), LeaveMesa));
         left.Children.Add(IconButton(Icons.Side, L.T("Pantallas"), () =>
         {
             _rail = !_rail;

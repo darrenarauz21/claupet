@@ -222,8 +222,11 @@ sealed partial class CanvasPane
             if (off is not null) Unavailable(item, off);
             return item;
         }
-        stack.Children.Add(Row(CanvasTypes.Board, L.T("Pizarra nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Board, after); }, TypeOff(CanvasTypes.Board)));
-        stack.Children.Add(Row(CanvasTypes.Desk, L.T("Mesa de trabajo nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Desk, after); }, TypeOff(CanvasTypes.Desk)));
+        // Apagadas en Ajustes no se ofrecen; encendidas, si este equipo no las puede mostrar, deshabilitadas con su motivo.
+        if (Offers(CanvasTypes.Board))
+            stack.Children.Add(Row(CanvasTypes.Board, L.T("Pizarra nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Board, after); }, TypeOff(CanvasTypes.Board)));
+        if (Offers(CanvasTypes.Desk))
+            stack.Children.Add(Row(CanvasTypes.Desk, L.T("Mesa de trabajo nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Desk, after); }, TypeOff(CanvasTypes.Desk)));
         stack.Children.Add(Row(CanvasTypes.Document, L.T("Un canvas que ya existe…"), b => InsertExisting(b, after)));
         Popover(anchor, stack, new Thickness(4));
     }
@@ -478,8 +481,8 @@ sealed partial class CanvasPane
         var commands = new List<(string Icon, string Name, string? Keys, Action Run, string? Off)>();
         void Add(string icon, string name, string? keys, Action run, string? off = null) => commands.Add((icon, name, keys, run, off));
         Add(Icons.Plus, L.T("Canvas nuevo"), "Ctrl+N", New);
-        Add(Icons.Desk, L.T("Mesa de trabajo nueva"), null, () => New(CanvasTypes.Desk), TypeOff(CanvasTypes.Desk));
-        Add(Icons.Board, L.T("Pizarra nueva"), null, () => New(CanvasTypes.Board), TypeOff(CanvasTypes.Board));
+        if (Offers(CanvasTypes.Desk)) Add(Icons.Desk, L.T("Mesa de trabajo nueva"), null, () => New(CanvasTypes.Desk), TypeOff(CanvasTypes.Desk));
+        if (Offers(CanvasTypes.Board)) Add(Icons.Board, L.T("Pizarra nueva"), null, () => New(CanvasTypes.Board), TypeOff(CanvasTypes.Board));
         if (_doc is { } doc)
         {
             var end = doc.Sections.Count == 0 ? "start" : doc.Sections[^1].Id;
@@ -493,8 +496,8 @@ sealed partial class CanvasPane
                 (CanvasKinds.Plan, null, Icons.PlanTimeline, L.T("Plan")),
             })
                 Add(icon, "+ " + name, null, () => AddSection(kind, end, view));
-            Add(Icons.Board, "+ " + L.T("Pizarra nueva"), null, () => InsertNew(CanvasTypes.Board, end), TypeOff(CanvasTypes.Board));
-            Add(Icons.Desk, "+ " + L.T("Mesa de trabajo nueva"), null, () => InsertNew(CanvasTypes.Desk, end), TypeOff(CanvasTypes.Desk));
+            if (Offers(CanvasTypes.Board)) Add(Icons.Board, "+ " + L.T("Pizarra nueva"), null, () => InsertNew(CanvasTypes.Board, end), TypeOff(CanvasTypes.Board));
+            if (Offers(CanvasTypes.Desk)) Add(Icons.Desk, "+ " + L.T("Mesa de trabajo nueva"), null, () => InsertNew(CanvasTypes.Desk, end), TypeOff(CanvasTypes.Desk));
             Add(Icons.History, L.T("Versiones"), null, ToggleHistory);
             Add(Icons.Play, L.T("Ver en el navegador"), null, () => Preview(doc, null));
             Add(Icons.Pdf, L.T("Exportar a PDF"), null, () => _ = SaveAsAsync(doc, "pdf"));
