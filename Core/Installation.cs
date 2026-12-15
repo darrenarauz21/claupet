@@ -247,12 +247,18 @@ static class Installation
             }
     }
 
+    /// <summary>Cuánto se espera antes de borrar: lo que tarda este proceso en terminar y soltar el .exe.</summary>
+    const int RemovalDelaySeconds = 3;
+
     /// <summary>Borra, cuando este proceso ya terminó, lo que puso la instalación y la carpeta si quedó vacía.</summary>
     internal static void ScheduleRemoval(string folder)
     {
         var files = new[] { ExeName, ExeName + Staged, ExeName + UpdateInstaller.Previous, IconName }
             .Select(name => $"del /f /q \"{Path.Combine(folder, name)}\" 2>nul");
-        var command = "ping -n 4 127.0.0.1 >nul & " + string.Join(" & ", files) + $" & rmdir \"{folder}\" 2>nul";
+        // La espera va con Start-Sleep de PowerShell (viene con Windows) y no con ping: ping depende de la red y, si la de
+        // este equipo no le responde, cada intento espera 4 s (se vieron casi 20 s en vez de 3).
+        var command = $"powershell -NoProfile -NonInteractive -Command Start-Sleep -Seconds {RemovalDelaySeconds} & "
+            + string.Join(" & ", files) + $" & rmdir \"{folder}\" 2>nul";
         try
         {
             Process.Start(new ProcessStartInfo("cmd.exe", "/d /c " + command)
