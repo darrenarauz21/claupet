@@ -306,7 +306,9 @@ sealed partial class CanvasPane : Grid
     /// <summary>Los atajos mientras se ve Canvas: Ctrl+K (comandos), Ctrl+N (nuevo), Ctrl+J (pedir a la IA).</summary>
     public void HandleKey(KeyEventArgs e)
     {
-        if ((_mesa || FullBoard() is not null) && !ShowsBoardsOff())
+        // La pizarra entera sin su página es de solo lectura, sin barra para pedir: valen los atajos del documento. Apagada,
+        // se ve el aviso: también.
+        if ((_mesa || (FullBoard() is not null && FullPage() is not null)) && !ShowsBoardsOff())
         {
             // Ctrl+J: a la barra de pedir (la de la mesa o la de la pizarra).
             if (e.Key == Key.J && e.KeyModifiers.HasFlag(KeyModifiers.Control))
@@ -595,9 +597,13 @@ sealed partial class CanvasPane : Grid
         if (shown?.Id != _blocksOf)
         {
             ForgetBlocks(); // otro canvas: nada de lo dibujado se reusa
+            _pagesOff.Clear(); // ni lo que se había caído: sus páginas se intentan de nuevo
             _blocksOf = shown?.Id;
         }
         _scroll.Content = off ? BoardsOffState() : mesa || board is not null ? null : shown is null ? Empty() : Document(shown);
+        // Una mesa de trabajo donde no hay página viva: como documento, con el motivo arriba (vacía no queda en blanco).
+        // Apagada manda el aviso de apagada.
+        if (!off && _scroll.Content is Panel column && shown is not null && DeskOffline(shown) is { } offline) column.Children.Insert(0, offline);
         if (mesa) RenderDesk(_doc!);
         if (board is { } full)
         {
@@ -697,8 +703,8 @@ sealed partial class CanvasPane : Grid
             link = IconButton(Icons.Link, doc.Plan is null ? L.T("Ligar a un plan") : L.T("Cambiar el plan ligado"), () => _ = LinkMenuAsync(link!), on: doc.Plan is not null);
             right.Children.Add(link);
         }
-        // También en una mesa de trabajo sin pantallas: es lo que la vuelve a abrir. Con la mesa apagada, no.
-        if (_past is null && !_liveOff && DeskAvailable && BoardsEnabled && CanMesa(doc))
+        // También en una mesa de trabajo sin pantallas: es lo que la vuelve a abrir. Con la mesa apagada o sin página viva, no.
+        if (_past is null && LiveOn && BoardsEnabled && CanMesa(doc))
             right.Children.Add(IconButton(Icons.Desk, L.T("Mesa de diseño"), EnterMesa, accent: true));
         ask = IconButton(Icons.Spark, L.T("Pedir a la IA") + " · Ctrl+J", () => AskPopup(ask!, null));
         right.Children.Add(ask);

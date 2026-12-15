@@ -15,7 +15,8 @@ using Avalonia.Threading;
 /// la Terminal a la vez (cada una con su modelo y su color); lo seleccionado viaja como contexto. Arriba de la barra, una
 /// tarjeta por sesión dice qué está haciendo y, al terminar, qué respondió; lo que dibujan aparece en la pizarra en vivo.
 /// En la pizarra con su página, la barra la dibuja la página (ask.js) con lo que le manda AskState; aquí se atiende lo que
-/// pide. En la mesa (y donde no hay página) es de Avalonia.
+/// pide. En la mesa es de Avalonia. Donde la pizarra no tiene página (otro sistema, sin WebView2) es de solo lectura y no
+/// lleva barra.
 /// </summary>
 sealed partial class CanvasPane
 {
@@ -173,14 +174,15 @@ sealed partial class CanvasPane
     }
 
     /// <summary>
-    /// Dónde va la barra: la mesa que se ve, o la pizarra que se ve entera (con su sección); null si ninguna (también con
-    /// la pizarra apagada: se ve el aviso, sin barra).
+    /// Dónde va la barra: la mesa que se ve, o la pizarra que se ve entera con su página (con su sección); null si ninguna.
+    /// Una pizarra sin página es de solo lectura: lo pedido no se vería dibujar, así que no lleva barra. Con la pizarra
+    /// apagada tampoco: se ve el aviso, sin barra.
     /// </summary>
     (CanvasDoc Doc, Panel Area, CanvasSection? Board)? AskTarget()
     {
         if (_past is not null || _sessions is null || ShowsBoardsOff()) return null;
         if (_mesa && _doc is { } desk) return (desk, _deskArea, null);
-        if (FullBoard() is { } board) return (board.Doc, _boardArea, board.Section);
+        if (FullBoard() is { } board && FullPage() is not null) return (board.Doc, _boardArea, board.Section);
         return null;
     }
 

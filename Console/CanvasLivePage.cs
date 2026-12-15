@@ -38,8 +38,22 @@ sealed class CanvasLivePage : NativeControlHost
 
     /// <summary>La rueda que la sección no usó, en píxeles: el canvas se desplaza eso.</summary>
     public event Action<double>? Wheel;
-    /// <summary>WebView2 no arrancó: el canvas vuelve al botón del navegador.</summary>
+    /// <summary>
+    /// El motor no arrancó (no se pudo crear el entorno de WebView2 o la ventana de la página): el canvas apaga todas las
+    /// páginas vivas.
+    /// </summary>
     public event Action? Failed;
+
+    /// <summary>
+    /// Esta página sola se cayó (ProcessFailed) o, si se mira (watchReady), no estuvo lista a tiempo: solo ella vuelve a lo
+    /// de sin página viva, con «Reintentar»; las demás siguen.
+    /// </summary>
+    public event Action? PageFailed;
+
+    /// <summary>Lo que se le da a la pizarra entera y a la mesa para avisar que están listas («ready») desde que arrancan.</summary>
+    public static readonly TimeSpan ReadyWait = TimeSpan.FromSeconds(10);
+
+    readonly bool _watchReady;
 
     /// <summary>La página que muestra: si no cambió, el canvas la reusa al redibujarse (sin volver a cargarla).</summary>
     public string Html { get; private set; }
@@ -64,8 +78,11 @@ sealed class CanvasLivePage : NativeControlHost
     /// <param name="file">La página ya escrita (CanvasExport.Live), que se carga desde el disco.</param>
     /// <param name="above">Lo que flota encima en ese momento: esa parte no se tapa.</param>
     /// <param name="host">Si va: el host virtual que sirve la carpeta de file; la página se abre como https://host/archivo.</param>
-    public CanvasLivePage(string file, string html, double height, Color background, Func<IEnumerable<Control>> above, bool fill = false, string? host = null)
+    /// <param name="watchReady">Con fill: si la página no dice «ready» dentro de ReadyWait, cuenta como que falló.</param>
+    public CanvasLivePage(string file, string html, double height, Color background, Func<IEnumerable<Control>> above, bool fill = false, string? host = null,
+        bool watchReady = false)
     {
+        _watchReady = fill && watchReady;
         if (host is not null)
         {
             _host = host;
@@ -89,6 +106,12 @@ sealed class CanvasLivePage : NativeControlHost
 
     /// <summary>Si se puede: Windows con WebView2 (viene con Windows 11 y con Edge en Windows 10).</summary>
     public static bool Available => OperatingSystem.IsWindows() && (_available ??= Probe());
+
+    /// <summary>Por qué no se puede en este equipo (None si se puede): otro sistema, o Windows sin WebView2.</summary>
+    public static LiveIssue Issue => !OperatingSystem.IsWindows() ? LiveIssue.OtherSystem : Available ? LiveIssue.None : LiveIssue.NoWebView2;
+
+    /// <summary>«Reintentar»: la próxima vez se vuelve a mirar si está WebView2 (se pudo instalar con la Console abierta).</summary>
+    public static void Recheck() => _available = null;
 
     static bool Probe()
     {
@@ -162,6 +185,7 @@ sealed class CanvasLivePage : NativeControlHost
 
     async Task StartAsync(IntPtr hwnd)
     {
+        if (_watchReady) WatchReady(hwnd);
         try
         {
             var engine = await Engine();
@@ -206,6 +230,15 @@ sealed class CanvasLivePage : NativeControlHost
             web.DownloadStarting += (_, e) => e.Cancel = true;
             web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             web.WebMessageReceived += OnMessage;
+            // Si el motor o la página se cierran, no queda un rectángulo vacío: el canvas vuelve a lo de sin página viva.
+            web.ProcessFailed += (_, e) =>
+            {
+                if (!Fatal(e.ProcessFailedKind)) return;
+                ErrorLog.Write(new InvalidOperationException($"WebView2: {e.ProcessFailedKind} ({e.Reason})"));
+                // Sin su proceso, ese motor ya no sirve: el próximo arranque hace otro.
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) _engine = null;
+                if (hwnd == _hwnd) Dispatcher.UIThread.Post(FailPage);
+            };
             if (_host is { } host && _hostFolder is { } folder)
             {
                 web.SetVirtualHostNameToFolderMapping(host, folder, CoreWebView2HostResourceAccessKind.Deny);
@@ -227,6 +260,24 @@ sealed class CanvasLivePage : NativeControlHost
             if (hwnd == _hwnd) Failed?.Invoke();
         }
     }
+
+    /// <summary>
+    /// Si la página quedó sin su proceso (el motor entero o el de la página): los demás (la GPU, un iframe…) se rehacen
+    /// solos o no tocan a la página.
+    /// </summary>
+    internal static bool Fatal(CoreWebView2ProcessFailedKind kind) =>
+        kind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited;
+
+    /// <summary>La página que no avisa que está lista a tiempo (la pizarra entera, la mesa) cuenta como que falló.</summary>
+    void WatchReady(IntPtr hwnd) => DispatcherTimer.RunOnce(() =>
+    {
+        if (hwnd != _hwnd || _ready) return;
+        ErrorLog.Write(new TimeoutException($"La página viva no estuvo lista en {ReadyWait.TotalSeconds:0} s: {_page}"));
+        FailPage();
+    }, ReadyWait);
+
+    /// <summary>Esta página se cayó o no estuvo lista a tiempo (las pruebas lo provocan desde aquí).</summary>
+    internal void FailPage() => PageFailed?.Invoke();
 
     bool Ours(string uri) => Uri.TryCreate(uri, UriKind.Absolute, out var other)
         && Uri.Compare(other, _page, UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;

@@ -175,7 +175,7 @@ sealed partial class CanvasPane
     /// Los tipos de sección en una cuadrícula de íconos («Gráfico» es una tabla CSV que se ve como barras) y, debajo, otro
     /// canvas para insertar: una pizarra o una mesa de trabajo nuevas, o uno que ya existe.
     /// </summary>
-    void KindsPopup(Control anchor, string? after)
+    internal void KindsPopup(Control anchor, string? after)
     {
         var items = new (string Kind, string? View, string Icon, string Name)[]
         {
@@ -206,23 +206,27 @@ sealed partial class CanvasPane
         }
         stack.Children.Add(new Border { Height = 1, Background = _ink.Hairline, Margin = new Thickness(6, 2) });
         stack.Children.Add(new TextBlock { Text = L.T("Insertar"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = _ink.Tertiary, Margin = new Thickness(8, 2, 8, 0) });
-        Control Row(string type, string label, Action<Control> action)
+        // Una pizarra o una mesa que este equipo no puede mostrar: deshabilitada, con el motivo debajo.
+        Control Row(string type, string label, Action<Control> action, string? off = null)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             row.Children.Add(TypeTile(type, 26));
-            var text = Ui.Text(label, 13, _ink.Text);
-            text.VerticalAlignment = VerticalAlignment.Center;
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(Ui.Text(label, 13, _ink.Text));
+            if (off is not null) text.Children.Add(Ui.Text(off, 11.5, _ink.Tertiary));
             row.Children.Add(text);
             Border? item = null;
-            item = Ui.Press(row, () => action(item!), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, label);
+            item = Ui.Press(row, () => action(item!), (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, off is null ? label : $"{label} · {off}");
             item.Padding = new Thickness(8, 5);
             item.CornerRadius = new CornerRadius(9);
+            if (off is not null) Unavailable(item, off);
             return item;
         }
+        // Apagadas en Ajustes no se ofrecen; encendidas, si este equipo no las puede mostrar, deshabilitadas con su motivo.
         if (Offers(CanvasTypes.Board))
-            stack.Children.Add(Row(CanvasTypes.Board, L.T("Pizarra nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Board, after); }));
+            stack.Children.Add(Row(CanvasTypes.Board, L.T("Pizarra nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Board, after); }, TypeOff(CanvasTypes.Board)));
         if (Offers(CanvasTypes.Desk))
-            stack.Children.Add(Row(CanvasTypes.Desk, L.T("Mesa de trabajo nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Desk, after); }));
+            stack.Children.Add(Row(CanvasTypes.Desk, L.T("Mesa de trabajo nueva"), _ => { ClosePopover(); InsertNew(CanvasTypes.Desk, after); }, TypeOff(CanvasTypes.Desk)));
         stack.Children.Add(Row(CanvasTypes.Document, L.T("Un canvas que ya existe…"), b => InsertExisting(b, after)));
         Popover(anchor, stack, new Thickness(4));
     }
@@ -468,16 +472,21 @@ sealed partial class CanvasPane
 
     // ── Ctrl+K ──────────────────────────────────────────────────────────────────────────
 
-    /// <summary>La paleta de comandos: escribir para filtrar, flechas y Enter.</summary>
-    void Palette()
+    /// <summary>
+    /// La paleta de comandos: escribir para filtrar, flechas y Enter. La pizarra y la mesa, donde este equipo no las puede
+    /// mostrar, salen deshabilitadas con su motivo (las flechas y Enter las saltan).
+    /// </summary>
+    internal void Palette()
     {
-        var commands = new List<(string Icon, string Name, string? Keys, Action Run)> { (Icons.Plus, L.T("Canvas nuevo"), "Ctrl+N", New) };
-        if (Offers(CanvasTypes.Desk)) commands.Add((Icons.Desk, L.T("Mesa de trabajo nueva"), null, () => New(CanvasTypes.Desk)));
-        if (Offers(CanvasTypes.Board)) commands.Add((Icons.Board, L.T("Pizarra nueva"), null, () => New(CanvasTypes.Board)));
+        var commands = new List<(string Icon, string Name, string? Keys, Action Run, string? Off)>();
+        void Add(string icon, string name, string? keys, Action run, string? off = null) => commands.Add((icon, name, keys, run, off));
+        Add(Icons.Plus, L.T("Canvas nuevo"), "Ctrl+N", New);
+        if (Offers(CanvasTypes.Desk)) Add(Icons.Desk, L.T("Mesa de trabajo nueva"), null, () => New(CanvasTypes.Desk), TypeOff(CanvasTypes.Desk));
+        if (Offers(CanvasTypes.Board)) Add(Icons.Board, L.T("Pizarra nueva"), null, () => New(CanvasTypes.Board), TypeOff(CanvasTypes.Board));
         if (_doc is { } doc)
         {
             var end = doc.Sections.Count == 0 ? "start" : doc.Sections[^1].Id;
-            commands.Add((Icons.Spark, L.T("Pedir a la IA"), "Ctrl+J", () => AskPopup(_bar, null)));
+            Add(Icons.Spark, L.T("Pedir a la IA"), "Ctrl+J", () => AskPopup(_bar, null));
             foreach (var (kind, view, icon, name) in new (string, string?, string, string)[]
             {
                 (CanvasKinds.Markdown, null, Icons.Text, L.T("Texto")), (CanvasKinds.Code, null, Icons.Code, L.T("Código")),
@@ -486,19 +495,19 @@ sealed partial class CanvasPane
                 (CanvasKinds.Svg, null, Icons.Svg, "SVG"), (CanvasKinds.Image, null, Icons.Image, L.T("Imagen")),
                 (CanvasKinds.Plan, null, Icons.PlanTimeline, L.T("Plan")),
             })
-                commands.Add((icon, "+ " + name, null, () => AddSection(kind, end, view)));
-            if (Offers(CanvasTypes.Board)) commands.Add((Icons.Board, "+ " + L.T("Pizarra nueva"), null, () => InsertNew(CanvasTypes.Board, end)));
-            if (Offers(CanvasTypes.Desk)) commands.Add((Icons.Desk, "+ " + L.T("Mesa de trabajo nueva"), null, () => InsertNew(CanvasTypes.Desk, end)));
-            commands.Add((Icons.History, L.T("Versiones"), null, ToggleHistory));
-            commands.Add((Icons.Play, L.T("Ver en el navegador"), null, () => Preview(doc, null)));
-            commands.Add((Icons.Pdf, L.T("Exportar a PDF"), null, () => _ = SaveAsAsync(doc, "pdf")));
-            commands.Add((Icons.Docx, L.T("Exportar a Word"), null, () => _ = SaveAsAsync(doc, "docx")));
-            commands.Add((Icons.Copy, L.T("Copiar como Markdown"), null, () => CopyMarkdown(doc)));
+                Add(icon, "+ " + name, null, () => AddSection(kind, end, view));
+            if (Offers(CanvasTypes.Board)) Add(Icons.Board, "+ " + L.T("Pizarra nueva"), null, () => InsertNew(CanvasTypes.Board, end), TypeOff(CanvasTypes.Board));
+            if (Offers(CanvasTypes.Desk)) Add(Icons.Desk, "+ " + L.T("Mesa de trabajo nueva"), null, () => InsertNew(CanvasTypes.Desk, end), TypeOff(CanvasTypes.Desk));
+            Add(Icons.History, L.T("Versiones"), null, ToggleHistory);
+            Add(Icons.Play, L.T("Ver en el navegador"), null, () => Preview(doc, null));
+            Add(Icons.Pdf, L.T("Exportar a PDF"), null, () => _ = SaveAsAsync(doc, "pdf"));
+            Add(Icons.Docx, L.T("Exportar a Word"), null, () => _ = SaveAsAsync(doc, "docx"));
+            Add(Icons.Copy, L.T("Copiar como Markdown"), null, () => CopyMarkdown(doc));
         }
         foreach (var summary in _list.Take(8))
         {
             var id = summary.Id;
-            commands.Add((Icons.Canvas, summary.Title, null, () => Select(id)));
+            Add(Icons.Canvas, summary.Title, null, () => Select(id));
         }
 
         var stack = new StackPanel { Width = 480 };
@@ -516,15 +525,26 @@ sealed partial class CanvasPane
         stack.Children.Add(new ScrollViewer { Content = results, MaxHeight = 360 });
         var shown = commands;
         var selected = 0;
+        // La siguiente que se puede elegir, desde from en esa dirección (las deshabilitadas se saltan); from si no hay otra.
+        int Step(int from, int step)
+        {
+            for (var n = 1; n <= shown.Count; n++)
+            {
+                var at = ((from + step * n) % shown.Count + shown.Count) % shown.Count;
+                if (shown[at].Off is null) return at;
+            }
+            return from;
+        }
         void Draw()
         {
             var filter = query.Text?.Trim() ?? "";
             shown = commands.Where(c => filter.Length == 0 || c.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToList();
             selected = Math.Clamp(selected, 0, Math.Max(0, shown.Count - 1));
+            if (shown.Count > 0 && shown[selected].Off is not null) selected = Step(selected, 1);
             results.Children.Clear();
             for (var i = 0; i < shown.Count; i++)
             {
-                var (icon, name, keys, run) = shown[i];
+                var (icon, name, keys, run, off) = shown[i];
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
                 var glyph = Ui.Icon(icon, _ink.Secondary, 16);
                 glyph.Margin = new Thickness(0, 0, 12, 0);
@@ -532,17 +552,25 @@ sealed partial class CanvasPane
                 var label = Ui.Text(name, 14, _ink.Text);
                 Grid.SetColumn(label, 1);
                 row.Children.Add(label);
-                if (keys is not null)
+                if (off is not null)
+                {
+                    var why = Ui.Text(off, 11.5, _ink.Tertiary);
+                    why.Margin = new Thickness(10, 0, 0, 0);
+                    Grid.SetColumn(why, 2);
+                    row.Children.Add(why);
+                }
+                else if (keys is not null)
                 {
                     var kbd = new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1), Child = new TextBlock { Text = keys, FontFamily = Ink.Mono, FontSize = 11, Foreground = _ink.Tertiary } };
                     Grid.SetColumn(kbd, 2);
                     row.Children.Add(kbd);
                 }
                 var action = run;
-                var item = Ui.Press(row, () => { ClosePopover(); action(); }, null, name);
+                var item = Ui.Press(row, () => { ClosePopover(); action(); }, null, off is null ? name : $"{name} · {off}");
                 item.Padding = new Thickness(12, 9);
                 item.CornerRadius = new CornerRadius(10);
-                item.Background = i == selected ? _ink.Pill : Brushes.Transparent;
+                item.Background = i == selected && off is null ? _ink.Pill : Brushes.Transparent;
+                if (off is not null) Unavailable(item, off);
                 var index = i;
                 item.PointerEntered += (_, _) => { selected = index; foreach (var (child, j) in results.Children.OfType<Border>().Select((c, j) => (c, j))) child.Background = j == selected ? _ink.Pill : Brushes.Transparent; };
                 results.Children.Add(item);
@@ -553,9 +581,14 @@ sealed partial class CanvasPane
         {
             switch (e.Key)
             {
-                case Key.Down when shown.Count > 0: selected = (selected + 1) % shown.Count; Draw(); break;
-                case Key.Up when shown.Count > 0: selected = (selected - 1 + shown.Count) % shown.Count; Draw(); break;
-                case Key.Enter when shown.Count > 0: var run = shown[selected].Run; ClosePopover(); run(); break;
+                case Key.Down when shown.Count > 0: selected = Step(selected, 1); Draw(); break;
+                case Key.Up when shown.Count > 0: selected = Step(selected, -1); Draw(); break;
+                case Key.Enter when shown.Count > 0:
+                    if (shown[selected].Off is not null) break; // ninguna se puede (todas las que quedan están deshabilitadas)
+                    var run = shown[selected].Run;
+                    ClosePopover();
+                    run();
+                    break;
                 case Key.Escape: ClosePopover(); break;
                 default: return;
             }

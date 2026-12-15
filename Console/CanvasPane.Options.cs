@@ -46,9 +46,12 @@ sealed partial class CanvasPane
     bool ShowsBoardsOff() => !BoardsEnabled && (_past ?? _doc) is { } doc
         && (CanvasTypes.Of(doc) is CanvasTypes.Board or CanvasTypes.Desk || _expanded is not null);
 
-    /// <summary>Una pizarra dentro de un documento (suya o insertada): viva, su imagen donde no hay vista web o, apagada, el aviso.</summary>
+    /// <summary>
+    /// Una pizarra dentro de un documento (suya o insertada): viva; sin página, su estado por causa o su imagen de solo
+    /// lectura (BoardOffline); apagada, el aviso, que manda sobre lo de la página.
+    /// </summary>
     Control BoardOrOff(string key, CanvasDoc target, CanvasSection section) =>
-        BoardsEnabled ? LiveBoard(key, target, section) ?? BoardImage(section) : BoardsOffState(compact: true);
+        BoardsEnabled ? LiveBoard(key, target, section) ?? BoardOffline(key, section) : BoardsOffState(compact: true);
 
     /// <summary>Enciende la pizarra y la mesa desde el aviso, sin ir a Ajustes.</summary>
     void TurnOnBoards()
