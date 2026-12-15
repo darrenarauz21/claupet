@@ -42,6 +42,10 @@ interface IConsoleApp
     void ListenFor(string chat) { }
     /// <summary>Si escucha para ese chat o esa pestaña de la Terminal, deja de escuchar sin pasarlo a texto (Esc).</summary>
     void StopListening(string chat) { }
+    /// <summary>Lo dice con la voz elegida en Ajustes; finished corre al terminar (o al cortarse), en cualquier hilo.</summary>
+    void Say(string text, Action finished) => finished();
+    /// <summary>Corta lo que se esté diciendo.</summary>
+    void StopSaying() { }
     /// <summary>El modelo que dice la cabecera del chat.</summary>
     string ChatModel { get; }
     bool ReadAloud { get; }
@@ -150,6 +154,15 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
                 break;
             case ConsoleLink.ChatMicCancel when message.Key is { Length: > 0 } stop:
                 app.StopListening(stop);
+                break;
+            case ConsoleLink.Say when message.Key is { Length: > 0 } say && message.Value is { Length: > 0 } spoken:
+                app.Say(spoken.Length > 2000 ? spoken[..2000] : spoken, () => app.Post(() =>
+                {
+                    if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.Said, Key = say });
+                }));
+                break;
+            case ConsoleLink.SayStop:
+                app.StopSaying();
                 break;
             case ConsoleLink.ChatStop when message.Key is { Length: > 0 } id:
                 if (id == ConsoleLink.QuickChat) app.StopQuick();

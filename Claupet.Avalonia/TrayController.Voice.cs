@@ -235,6 +235,14 @@ sealed partial class TrayController
     // ── Leer en voz alta ────────────────────────────────────────────────────────────────────
 
     /// <summary>
+    /// Lo que pide leer Claupet Console (la explicación de una pizarra), con la voz elegida en Ajustes aunque «Leer en voz
+    /// alta» esté apagado: ahí lo pidió la persona con el botón de la voz.
+    /// </summary>
+    void IConsoleApp.Say(string text, Action finished) => (_readAloud ??= new ReadAloud()).Say(text, _settings.ReadAloudVoice, finished: finished);
+
+    void IConsoleApp.StopSaying() => _readAloud?.Stop();
+
+    /// <summary>
     /// Lee la respuesta en voz alta, si se pidió (Ajustes › Asistente › Voz). show corre en el hilo de la interfaz
     /// cuando la voz empieza a sonar, para mostrar el texto a la vez; sin voz, enseguida.
     /// </summary>

@@ -33,7 +33,7 @@ static partial class McpSteps
     public static bool IsMcp(string? tool) => Parse(tool) is not null;
 
     // Las partes de Claupet y los contratos: su nombre, ícono y color.
-    const string Canvas = "canvas", Plans = "plan", Specialists = "specialist", Sessions = "session", Board = "board", Progress = "progress", Contracts = "contracts";
+    const string Canvas = "canvas", Plans = "plan", Specialists = "specialist", Sessions = "session", Board = "board", Whiteboard = "whiteboard", Progress = "progress", Contracts = "contracts";
 
     /// <summary>Las herramientas propias: de qué parte son y qué hacen (claves en español; L.T las traduce).</summary>
     static readonly Dictionary<string, (string Part, string Running, string Done)> Known = new()
@@ -56,6 +56,12 @@ static partial class McpSteps
         ["claupet-canvas/session_send"] = (Sessions, "escribiéndole a otra sesión", "le escribió a otra sesión"),
         ["claupet-canvas/board_read"] = (Board, "leyendo la pizarra", "leyó la pizarra"),
         ["claupet-canvas/board_add"] = (Board, "anotando en la pizarra", "anotó en la pizarra"),
+        // La pizarra de dibujo de Canvas (Core/Canvas/BoardTools.cs): otra cosa que la pizarra del proyecto.
+        ["claupet-canvas/board_view"] = (Whiteboard, "mirando la pizarra", "miró la pizarra"),
+        ["claupet-canvas/board_screenshot"] = (Whiteboard, "capturando la pizarra", "capturó la pizarra"),
+        ["claupet-canvas/board_draw"] = (Whiteboard, "dibujando en la pizarra", "dibujó en la pizarra"),
+        ["claupet-canvas/board_edit"] = (Whiteboard, "cambiando la pizarra", "cambió la pizarra"),
+        ["claupet-canvas/board_present"] = (Whiteboard, "preparando la explicación", "preparó la explicación"),
         ["claupet-canvas/progress_update"] = (Progress, "publicando el avance", "publicó el avance"),
         ["contratos/contract_list"] = (Contracts, "viendo los contratos", "vio los contratos"),
         ["contratos/contract_search"] = (Contracts, "buscando en los contratos", "buscó en los contratos"),
@@ -109,7 +115,8 @@ static partial class McpSteps
         Plans => L.T("Planes"),
         Specialists => L.T("Especialistas"),
         Sessions => L.T("Sesiones"),
-        Board => L.T("Pizarra"),
+        Board => L.T("Pizarra del proyecto"),
+        Whiteboard => L.T("Pizarra"),
         Progress => L.T("Avance"),
         _ => L.T("Contratos"),
     };

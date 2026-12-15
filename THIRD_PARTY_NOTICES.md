@@ -19,6 +19,10 @@ incluyen las bibliotecas de esta lista, cada una con su propia licencia.
 | Microsoft.Web.WebView2 (las secciones HTML y SVG vivas de Claupet Canvas y los permisos, las descargas y las herramientas de desarrollo del Navegador, en Windows; solo su núcleo) | 1.0.4314.35 | BSD-3-Clause, © Microsoft Corporation | https://aka.ms/webview |
 | Avalonia.Controls.WebView (el Navegador de Claupet Console, con el motor web de cada sistema) | 12.1.2 | MIT, © AvaloniaUI OÜ | https://github.com/AvaloniaUI/Avalonia.Controls.WebView |
 | Mermaid (los diagramas de Claupet Canvas que no son de flujo; su licencia va en `Console/Mermaid/LICENSE`) | 12.4.0 | MIT, © Knut Sveidqvist | https://github.com/mermaid-js/mermaid |
+| Excalidraw (la pizarra de Claupet Canvas, armada en `Console/Pizarra/pagina`; los avisos de sus partes van en `LICENCIAS.txt`) | 0.18.1 | MIT, © Excalidraw | https://github.com/excalidraw/excalidraw |
+| mermaid-to-excalidraw (de Mermaid a elementos de la pizarra) | 3.6.0 | MIT, © Excalidraw | https://github.com/excalidraw/mermaid-to-excalidraw |
+| pele (lee Mermaid para el conversor) | 1.13.0 | MIT, © kepano | https://github.com/obsidianmd/pele |
+| React y React DOM (dentro de la pizarra) | 19.3.1 | MIT, © Meta Platforms, Inc. and affiliates | https://github.com/facebook/react |
 | SkiaSharp (con Skia) | 3.119.4 | MIT, © Microsoft Corporation (Skia: BSD-3-Clause) | https://github.com/mono/SkiaSharp |
 | HarfBuzzSharp (con HarfBuzz) | 8.3.1.3 | MIT, © Microsoft Corporation (HarfBuzz: Old MIT) | https://github.com/mono/SkiaSharp |
 | ANGLE (Avalonia.Angle.Windows.Natives) | 2.1.27548.20260419 | BSD-3-Clause, © The ANGLE Project Authors | https://chromium.googlesource.com/angle/angle |

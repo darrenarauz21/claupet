@@ -377,6 +377,7 @@ sealed partial class TerminalPane : Grid
         _creating = false;
         _input.Text = tab.Draft;
         Build();
+        WatchStepProgress();
         RenderList();
         _input.Focus();
         // Se pausó sola: al volver a ella se retoma, sin pedirlo.
@@ -731,6 +732,8 @@ sealed partial class TerminalPane : Grid
         }
         // Los grupos de pasos MCP: el que suma un paso, el que termina o el que se resume al pasar a otra cosa.
         if (changed.Count > 0) RefreshMcpRuns(blocks, changed);
+        // Un comando que quedó en segundo plano: su avance, en su paso.
+        WatchStepProgress();
         if (atEnd) TrimBlocks(blocks);
         PaintStatus();
         // Sin bloques (llegó el uso o el contexto) no se rehace: con cada línea del stream la rehacía y el botón bajo el
