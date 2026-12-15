@@ -48,8 +48,9 @@ sealed partial class EditorPane
             }
             else _tabs.Children.Add(Tab(doc));
         }
-        _tools.IsVisible = _current is not null && !_confirm.IsVisible;
-        if (_current is null && _body.Child == _stage) _body.Child = Start();
+        _tools.IsVisible = !_confirm.IsVisible;
+        if (_current is null && _body.Child == _work) _body.Child = Start();
+        RenderCrumbs();
         UpdateStatus();
         if (_openGroup is { } open)
         {
@@ -76,6 +77,7 @@ sealed partial class EditorPane
         var title = Ui.Text(doc.Title, 13, current ? _ink.Text : _ink.Tertiary);
         title.MaxWidth = 180;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (doc.Preview) title.FontStyle = FontStyle.Italic;
         row.Children.Add(title);
         // El punto de «sin guardar» y la × comparten lugar: al pasar el puntero, la ×.
         var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = _ink.Accent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -104,14 +106,20 @@ sealed partial class EditorPane
         tab.Padding = new Thickness(14, 0, 8, 0);
         tab.CornerRadius = new CornerRadius(999);
         if (current) tab.Background = _ink.Pill;
-        ToolTip.SetTip(tab, (doc.Path ?? doc.Title) + "\n" + L.T("Clic derecho: agrupar · clic del medio: cerrar"));
-        // Clic del medio: cerrar; derecho: los grupos. Arrastrar sobre un grupo: agregarla.
+        ToolTip.SetTip(tab, (doc.Path ?? doc.Title) + "\n" + (doc.Preview ? L.T("Vista previa: doble clic la deja fija") + "\n" : "")
+            + L.T("Clic derecho: agrupar · clic del medio: cerrar"));
+        // Doble clic: la deja fija; clic del medio: cerrar; derecho: los grupos. Arrastrar sobre un grupo: agregarla.
         Point? pressedAt = null;
         PointerPressedEventArgs? pressed = null;
         tab.AddHandler(PointerPressedEvent, (_, e) =>
         {
             var point = e.GetCurrentPoint(tab);
-            if (point.Properties.IsMiddleButtonPressed)
+            if (e.ClickCount == 2 && point.Properties.IsLeftButtonPressed && doc.Preview)
+            {
+                Pin(doc);
+                e.Handled = true;
+            }
+            else if (point.Properties.IsMiddleButtonPressed)
             {
                 Close(doc);
                 e.Handled = true;
@@ -403,11 +411,20 @@ sealed partial class EditorPane
 
     // ── Agrupar ─────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>La pone en el grupo, junto a las demás del grupo (las pestañas de un grupo van seguidas).</summary>
+    /// <summary>La pestaña de vista previa queda fija: el próximo clic en el árbol abre otra al lado.</summary>
+    void Pin(EditorDoc doc)
+    {
+        if (!doc.Preview) return;
+        doc.Preview = false;
+        Refresh();
+    }
+
+    /// <summary>La pone en el grupo, junto a las demás del grupo (las pestañas de un grupo van seguidas). Agrupada queda fija.</summary>
     internal void AddToGroup(EditorDoc doc, string group)
     {
         var was = doc.Group;
         doc.Group = group;
+        doc.Preview = false;
         var last = _docs.FindLastIndex(d => d.Group == group && d != doc);
         if (last >= 0)
         {

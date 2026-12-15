@@ -2855,5 +2855,19 @@
   "Resumir los pasos": "Résumer les étapes",
   "Ocultar los datos": "Masquer les détails",
   "Ver los datos y lo que devolvió": "Voir les détails et ce qu'il a renvoyé",
-  "devolvió": "a renvoyé"
+  "devolvió": "a renvoyé",
+  "Abrir rápido · Ctrl+P": "Ouverture rapide · Ctrl+P",
+  "Archivos a la izquierda": "Fichiers à gauche",
+  "Archivos a la derecha": "Fichiers à droite",
+  "Vista previa · Ctrl+Mayús+V": "Aperçu · Ctrl+Maj+V",
+  "Vista previa: doble clic la deja fija": "Aperçu : double-cliquez pour le garder ouvert",
+  "Código y vista previa": "Code et aperçu",
+  "Solo la vista previa": "Aperçu seul",
+  "Código y vista previa · Ctrl+Mayús+V": "Code et aperçu · Ctrl+Maj+V",
+  "Solo la vista previa · Ctrl+Mayús+V": "Aperçu seul · Ctrl+Maj+V",
+  "La vista previa es para Markdown y HTML.": "L’aperçu est disponible pour Markdown et HTML.",
+  "Aquí no se puede ver el HTML: hace falta WebView2.": "Impossible d’afficher le HTML ici : WebView2 est nécessaire.",
+  "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "Déplacer le panneau : faites-le glisser ou cliquez pour changer de côté",
+  "A la izquierda": "À gauche",
+  "A la derecha": "À droite"
 }

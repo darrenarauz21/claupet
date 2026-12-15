@@ -2855,5 +2855,19 @@
   "Resumir los pasos": "汇总步骤",
   "Ocultar los datos": "隐藏详情",
   "Ver los datos y lo que devolvió": "查看详情和返回内容",
-  "devolvió": "返回"
+  "devolvió": "返回",
+  "Abrir rápido · Ctrl+P": "快速打开 · Ctrl+P",
+  "Archivos a la izquierda": "文件在左侧",
+  "Archivos a la derecha": "文件在右侧",
+  "Vista previa · Ctrl+Mayús+V": "预览 · Ctrl+Shift+V",
+  "Vista previa: doble clic la deja fija": "预览：双击可固定",
+  "Código y vista previa": "代码和预览",
+  "Solo la vista previa": "仅预览",
+  "Código y vista previa · Ctrl+Mayús+V": "代码和预览 · Ctrl+Shift+V",
+  "Solo la vista previa · Ctrl+Mayús+V": "仅预览 · Ctrl+Shift+V",
+  "La vista previa es para Markdown y HTML.": "预览仅适用于 Markdown 和 HTML。",
+  "Aquí no se puede ver el HTML: hace falta WebView2.": "此处无法显示 HTML：需要 WebView2。",
+  "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "移动面板：拖动它，或点击换到另一侧",
+  "A la izquierda": "左侧",
+  "A la derecha": "右侧"
 }

@@ -2855,5 +2855,19 @@
   "Resumir los pasos": "ステップをまとめる",
   "Ocultar los datos": "詳細を隠す",
   "Ver los datos y lo que devolvió": "詳細と返された内容を表示",
-  "devolvió": "返された内容"
+  "devolvió": "返された内容",
+  "Abrir rápido · Ctrl+P": "クイックオープン · Ctrl+P",
+  "Archivos a la izquierda": "ファイルを左に",
+  "Archivos a la derecha": "ファイルを右に",
+  "Vista previa · Ctrl+Mayús+V": "プレビュー · Ctrl+Shift+V",
+  "Vista previa: doble clic la deja fija": "プレビュー: ダブルクリックで固定",
+  "Código y vista previa": "コードとプレビュー",
+  "Solo la vista previa": "プレビューのみ",
+  "Código y vista previa · Ctrl+Mayús+V": "コードとプレビュー · Ctrl+Shift+V",
+  "Solo la vista previa · Ctrl+Mayús+V": "プレビューのみ · Ctrl+Shift+V",
+  "La vista previa es para Markdown y HTML.": "プレビューは Markdown と HTML のみです。",
+  "Aquí no se puede ver el HTML: hace falta WebView2.": "ここでは HTML を表示できません: WebView2 が必要です。",
+  "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "パネルを移動: ドラッグするか、クリックで反対側へ",
+  "A la izquierda": "左",
+  "A la derecha": "右"
 }
