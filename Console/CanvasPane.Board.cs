@@ -40,14 +40,17 @@ sealed partial class CanvasPane
     string? _expanded;
 
     /// <summary>
-    /// La página de la pizarra (key: de qué lugar es), o null donde no se puede (otro sistema, sin WebView2, o si falló):
-    /// ahí se ve su imagen. La página no cambia con el dibujo, así que se reusa siempre; si el contenido cambió, se le manda.
+    /// La página de la pizarra (key: de qué lugar es), o null donde no se puede (otro sistema, sin WebView2, si falló o si
+    /// no se pudieron dejar sus archivos): ahí va BoardOffline. La página no cambia con el dibujo, así que se reusa siempre;
+    /// si el contenido cambió, se le manda.
     /// </summary>
     Control? LiveBoard(string key, CanvasDoc target, CanvasSection section, bool full = false)
     {
-        if (_liveOff || !CanvasLivePage.Available) return null;
+        if (!LiveOn || _pagesOff.Contains(key)) return null;
         var dir = System.IO.Path.Combine(_store.Root, "vista");
-        if (!BoardFilesIn(dir)) return null;
+        var ready = BoardFilesIn(dir);
+        SetBoardFilesOff(!ready);
+        if (!ready) return null;
         var html = CanvasExport.LiveBoard(L.Language, DeskTheme(), Hex(Ink.On(_ink.Accent)), full);
         _boardTarget[key] = (target.Id, section.Id);
         _live.TryGetValue(key, out var before);
@@ -69,28 +72,21 @@ sealed partial class CanvasPane
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             ErrorLog.Write(ex);
+            SetBoardFilesOff(true);
             return null;
         }
-        var page = new CanvasLivePage(file, html, full ? 0 : BoardHeight, PageBackground(), () => _overlaysOn, fill: true, host: BoardHost);
+        // La pizarra entera tiene un plazo para estar lista; la de adentro del documento, no (puede cargar sin verse).
+        var page = new CanvasLivePage(file, html, full ? 0 : BoardHeight, PageBackground(), () => _overlaysOn, fill: true, host: BoardHost, watchReady: full);
         if (!full) page.Height = BoardHeight;
         page.Message += m => OnBoardMessage(key, m);
-        page.Failed += () =>
-        {
-            if (_liveOff) return;
-            _liveOff = true;
-            Render(keepScroll: true);
-        };
+        page.Failed += LiveFailed;
+        page.PageFailed += () => LivePageFailed(key, page);
         _boardScene.Remove(key);
         _boardDrawing.Remove(key);
         _live[key] = page;
         _liveShown.Add(key);
         return page;
     }
-
-    /// <summary>Donde no hay vista web: la imagen que dejó la pizarra, o un aviso si todavía no tiene.</summary>
-    Control BoardImage(CanvasSection section) => CanvasBoard.IsPreview(section.Preview)
-        ? ImageView(section.Preview!)
-        : new TextBlock { Text = L.T("Esta pizarra se dibuja en Claupet para Windows por ahora."), FontSize = 13.5, Foreground = _ink.Tertiary, FontStyle = FontStyle.Italic, TextWrapping = TextWrapping.Wrap };
 
     /// <summary>La sección que muestra esa página, como está ahora (del documento que se ve o de su canvas, si es otro).</summary>
     CanvasSection? BoardSectionOf(string key)
@@ -261,7 +257,7 @@ sealed partial class CanvasPane
             SendBoard(page, FullKey, section);
             return;
         }
-        var view = LiveBoard(FullKey, doc, section, full: true) ?? BoardImage(section);
+        var view = LiveBoard(FullKey, doc, section, full: true) ?? BoardOffline(FullKey, section, full: true);
         _boardArea.Children.Clear();
         _boardArea.Children.Add(view);
     }

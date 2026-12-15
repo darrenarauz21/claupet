@@ -168,6 +168,23 @@ static class BoardTools
         return [.. v.EnumerateArray()];
     }
 
+    /// <summary>
+    /// Por qué la Console no puede mostrar pizarras, para decírselo al agente (en inglés, como los demás mensajes de las
+    /// herramientas); null si puede.
+    /// </summary>
+    internal static string? Hidden(LiveIssue issue) => issue switch
+    {
+        // Una página sola que se cayó no es de toda la Console: las demás pizarras se siguen viendo.
+        LiveIssue.None or LiveIssue.PageFailed => null,
+        LiveIssue.OtherSystem => "Claupet Console can't show whiteboards on this system yet (only on Windows for now)",
+        LiveIssue.NoWebView2 => "Claupet Console can't show whiteboards on this computer: Microsoft WebView2 isn't installed",
+        LiveIssue.Files => "Claupet Console can't show whiteboards right now: it couldn't prepare the whiteboard files",
+        _ => "Claupet Console can't show whiteboards right now: WebView2 couldn't start (the user can retry)",
+    };
+
+    /// <summary>Lo que se suma a lo que dibujó o cambió el agente si la Console no lo puede mostrar.</summary>
+    static string Unseen(string? hidden) => hidden is null ? "" : $" Note: {hidden}, so the user won't see this change live; it is saved in the canvas.";
+
     /// <summary>Hace lo pedido. Devuelve el texto para el agente y, en board_view, la imagen (PNG en base64) si la hay.</summary>
     public static (string Text, string? Png) Run(string tool, JsonElement args, CanvasStore store, string? author, string? model)
     {
@@ -182,11 +199,14 @@ static class BoardTools
                 var board = (section is null ? doc.Sections.FirstOrDefault(s => s.Kind == CanvasKinds.Board) : doc.Section(section))
                     ?? throw new CanvasException(section is null ? $"El canvas {id} no tiene pizarra." : $"No hay una sección {section}.");
                 if (board.Kind != CanvasKinds.Board) throw new CanvasException($"La sección {board.Id} no es una pizarra.");
-                // La imagen en vivo, si la Console la tiene abierta; si no, la última que guardó.
-                var image = store.Capture(doc.Id, board.Id, "all", null, TimeSpan.FromSeconds(3))
+                // La imagen en vivo, si la Console la tiene abierta (y la puede mostrar); si no, la última que guardó.
+                var hidden = Hidden(store.BoardsOff());
+                var image = (hidden is null ? store.Capture(doc.Id, board.Id, "all", null, TimeSpan.FromSeconds(3)) : null)
                     ?? (CanvasBoard.IsPreview(board.Preview) ? board.Preview![CanvasBoard.PreviewPrefix.Length..] : null);
-                var text = $"Board {doc.Id}/{board.Id} \"{doc.Title}\" v{doc.Version}, {CanvasBoard.Count(board.Content)} elements" +
-                    (image is null ? " (no image yet: the user hasn't opened it since the last change)" : "") + ":\n" + CanvasBoardScene.Describe(board.Content);
+                var note = hidden is null
+                    ? image is null ? " (no image yet: the user hasn't opened it since the last change)" : ""
+                    : image is null ? $" (no image: {hidden})" : $" (last saved image; {hidden}, so changes won't show live)";
+                var text = $"Board {doc.Id}/{board.Id} \"{doc.Title}\" v{doc.Version}, {CanvasBoard.Count(board.Content)} elements{note}:\n" + CanvasBoardScene.Describe(board.Content);
                 return (text, image);
             }
             case "board_screenshot":
@@ -196,6 +216,8 @@ static class BoardTools
                 var area = AreaOf(args, "area");
                 if (of == "area" && area is null) throw new CanvasException("of=area necesita area (x, y, width, height).");
                 if (store.Load(id) is null) throw new CanvasException($"No hay un canvas {id}. Use canvas_list.");
+                // Donde no se puede mostrar, no se le pide a la Console (no respondería) ni se espera.
+                if (Hidden(store.BoardsOff()) is { } hidden) return ($"No screenshot: {hidden}. Use board_view for its elements.", null);
                 var image = store.Capture(id, section, of, area, TimeSpan.FromSeconds(8));
                 return image is null
                     ? ("No screenshot: the user doesn't have that board open in Claupet Console right now (or nothing is there). Use board_view for its elements.", null)
@@ -214,7 +236,7 @@ static class BoardTools
                     ids = made;
                     return content;
                 }, author, model);
-                return ($"Drew {ids.Count} element(s): {string.Join(", ", ids)}. Canvas {id} is now version {applied?.Doc.Version}.", null);
+                return ($"Drew {ids.Count} element(s): {string.Join(", ", ids)}. Canvas {id} is now version {applied?.Doc.Version}.{Unseen(Hidden(store.BoardsOff()))}", null);
             }
             case "board_edit":
             {
@@ -229,7 +251,7 @@ static class BoardTools
                     ids = touched;
                     return content;
                 }, author, model);
-                return ($"Changed {ids.Count} element(s): {string.Join(", ", ids)}. Canvas {id} is now version {applied?.Doc.Version}.", null);
+                return ($"Changed {ids.Count} element(s): {string.Join(", ", ids)}. Canvas {id} is now version {applied?.Doc.Version}.{Unseen(Hidden(store.BoardsOff()))}", null);
             }
             case "board_present":
             {
@@ -241,9 +263,10 @@ static class BoardTools
                             ? [.. ids.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!)]
                             : null)).ToList();
                 var applied = store.UpdateBoard(id, section, current => CanvasBoardScene.Present(current, steps, who), author, model);
+                var unseen = Unseen(Hidden(store.BoardsOff()));
                 return (steps.Count == 0
-                    ? $"Removed the explanation. Canvas {id} is now version {applied?.Doc.Version}."
-                    : $"Saved an explanation with {steps.Count} step(s). The user plays it with «Explicar» (it starts on its own if they have the board open). Canvas {id} is now version {applied?.Doc.Version}.", null);
+                    ? $"Removed the explanation. Canvas {id} is now version {applied?.Doc.Version}.{unseen}"
+                    : $"Saved an explanation with {steps.Count} step(s). The user plays it with «Explicar» (it starts on its own if they have the board open). Canvas {id} is now version {applied?.Doc.Version}.{unseen}", null);
             }
             default:
                 throw new CanvasException($"Unknown tool: {tool}");

@@ -177,6 +177,9 @@ cada una con su tipo:
 | **SVG**, **Datos** (JSON o CSV, que se ve como tabla o gráfico) e **Imagen** | Gráficos, tablas y resultados, imágenes. |
 | **Plan** | Etapas y tareas con resumen, tablero y cronograma. |
 
+**Pizarra y mesa de trabajo.** Por ahora funcionan solo en Claupet para Windows y necesitan WebView2. En macOS y
+Linux se ven en solo lectura. Se pueden apagar en **Ajustes › Canvas**.
+
 **Con los agentes.** Pídale a un agente de la [Terminal](terminal.md) «hazlo en un canvas»: Claude Code, Codex, Gemini
 CLI y Copilot reciben Claupet Canvas al abrirse (es un servidor MCP), con el modelo que usen. El canvas aparece en la
 lista de Canvas y se actualiza mientras el agente lo edita; lo que acaba de cambiar se marca un momento. La Console no
