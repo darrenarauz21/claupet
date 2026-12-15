@@ -14,9 +14,12 @@ npm run build
 - Deja en `../pagina/` lo que va dentro de Claupet (recursos `canvas/pizarra/…`): `pizarra.js`, `pizarra.css`, las
   fuentes (sin Xiaolai, que pesa 13 MB) y `LICENCIAS.txt`. Esa carpeta se guarda en el repositorio, como Mermaid, para
   que compilar la app no necesite Node: después de cambiar algo aquí, hay que armar y guardar `../pagina/` también.
-- En `salida/` quedan además `index.html`, `index-full.html` (a pantalla completa) e `index-csp.html`, las páginas de
-  las pruebas.
+- En `salida/` quedan además `index.html`, `index-full.html` (a pantalla completa), `index-insertada.html` (sin su
+  cabecera), `index-ja.html` (en japonés) e `index-csp.html`, las páginas de las pruebas.
 - `src/claupet.css` le da el aspecto de la Console; los colores los pone Canvas con las variables `--cp-*`.
+- Los textos no están en la página: los manda la Console ya traducidos (`CanvasExport.BoardTexts`, con `L.T` y
+  `Core/Idiomas`). Las páginas de prueba usan los de español de `prueba/textos.json`; si cambia un texto en
+  `BoardTexts`, se cambia también ahí (lo revisa `CanvasBoardPageTests`, en `Claupet.Tests`).
 - `build.mjs` cambia dos cosas de Excalidraw: quita su respaldo de fuentes en esm.sh (la página nunca sale a internet) y
   baja los tamaños en que pasa a su interfaz de teléfono (una pizarra dentro de un documento quedaba ahí). Si una versión
   nueva cambia esos textos, el armado se corta.
