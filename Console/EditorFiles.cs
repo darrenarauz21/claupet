@@ -27,6 +27,11 @@ sealed class EditorExplorerState
     public double Width { get; set; } = EditorFiles.DefaultWidth;
     /// <summary>El panel va a la derecha del editor en vez de a la izquierda.</summary>
     public bool Right { get; set; }
+    /// <summary>La Terminal dentro del editor (EditorPane.Dock.cs): si se ve, si va a la derecha y cuánto mide.</summary>
+    public bool TerminalOpen { get; set; }
+    public bool TerminalRight { get; set; }
+    public double TerminalHeight { get; set; } = EditorPane.DockHeight;
+    public double TerminalWidth { get; set; } = EditorPane.DockWidth;
 
     /// <summary>Otro archivo en vez del de la persona: las pruebas no tocan su estado.</summary>
     internal static string? FileForTests { get; set; }
@@ -178,6 +183,8 @@ sealed partial class EditorFiles
             PlaceChanged?.Invoke();
         }
     }
+    /// <summary>Cómo está el panel (y la Terminal del editor, que se guarda con él).</summary>
+    internal EditorExplorerState State => _state;
     public bool SearchMode => _searchMode;
     /// <summary>La lista que va en la columna (el árbol o los resultados).</summary>
     public Control Body => _body;

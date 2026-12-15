@@ -2869,5 +2869,10 @@
   "Aquí no se puede ver el HTML: hace falta WebView2.": "此处无法显示 HTML：需要 WebView2。",
   "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "移动面板：拖动它，或点击换到另一侧",
   "A la izquierda": "左侧",
-  "A la derecha": "右侧"
+  "A la derecha": "右侧",
+  "Terminal abajo": "终端在下方",
+  "Terminal a la derecha": "终端在右侧",
+  "Abrir en la pestaña de la Terminal": "在终端标签页中打开",
+  "Ocultar la Terminal · Ctrl+ñ": "隐藏终端 · Ctrl+`",
+  "Mostrar la Terminal · Ctrl+ñ": "显示终端 · Ctrl+`"
 }

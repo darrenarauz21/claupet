@@ -242,6 +242,15 @@ sealed partial class ConsoleWindow : Window
         _editor.Files.HeaderChanged += () => { if (_mode == Mode.Editor && _editorFiles) _asideTop.Child = _editor.Files.Header(); };
         _editor.Files.PlaceChanged += () => { if (_mode == Mode.Editor) Render(rebuild: true); };
         _editor.MarkdownView = (text, folder) => _terminal.MarkdownView(text, folder);
+        // La Terminal del editor es esta misma Terminal (EditorPane.Dock.cs): se la lleva y se la devuelve.
+        _editor.TerminalTabs = _terminal.DockTabs;
+        _editor.TerminalChanged += () =>
+        {
+            PlaceTerminal();
+            if (_editor.TerminalShown) _terminal.FocusInput();
+            else _editor.FocusText();
+        };
+        _editor.TerminalOpened += () => SetMode(Mode.Terminal);
         _terminal.TabsChanged += () => { if (_mode == Mode.Terminal) _asideTop.Child = _terminal.Header(); };
         _terminal.ListChanged += () => { if (_mode == Mode.Terminal) Render(rebuild: true); };
         // Ctrl+Shift+K busca en toda la Console, desde cualquier sección; Ctrl+K, en Ajustes (en Canvas y en Proyectos, en
@@ -567,6 +576,7 @@ sealed partial class ConsoleWindow : Window
         PlaceBrowser();
 
         // La Terminal, el editor y Canvas no necesitan a la bandeja. El Navegador va al lado (ConsoleWindow.Browser.cs).
+        PlaceTerminal();
         if (_mode == Mode.Terminal)
         {
             if (_main.Child != _terminal) _main.Child = _terminal;
@@ -832,6 +842,18 @@ sealed partial class ConsoleWindow : Window
     /// <summary>Se ve Ajustes › Consumo, y su página.</summary>
     bool _usageSettings;
     ScrollViewer? _usagePage;
+
+    /// <summary>
+    /// La Terminal va dentro del editor si se pidió ahí (la misma, con sus sesiones, no una copia); en cualquier otra vista
+    /// vuelve a ser suya, para que la vista Terminal la pueda mostrar.
+    /// </summary>
+    void PlaceTerminal()
+    {
+        var docked = _mode == Mode.Editor && _editor.TerminalShown;
+        if (docked) _editor.HoldTerminal(_terminal);
+        else _editor.ReleaseTerminal();
+        _terminal.Docked = docked;
+    }
 
     void SetMode(Mode mode)
     {

@@ -2871,5 +2871,10 @@
   "Aquí no se puede ver el HTML: hace falta WebView2.": "HTML can’t be shown here: it needs WebView2.",
   "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "Move the panel: drag it, or click to switch sides",
   "A la izquierda": "On the left",
-  "A la derecha": "On the right"
+  "A la derecha": "On the right",
+  "Terminal abajo": "Terminal at the bottom",
+  "Terminal a la derecha": "Terminal on the right",
+  "Abrir en la pestaña de la Terminal": "Open in its Terminal tab",
+  "Ocultar la Terminal · Ctrl+ñ": "Hide the Terminal · Ctrl+`",
+  "Mostrar la Terminal · Ctrl+ñ": "Show the Terminal · Ctrl+`"
 }

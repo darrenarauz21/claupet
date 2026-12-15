@@ -2869,5 +2869,10 @@
   "Aquí no se puede ver el HTML: hace falta WebView2.": "Não é possível mostrar o HTML aqui: é preciso o WebView2.",
   "Mover el panel: arrástrelo o haga clic para pasarlo al otro lado": "Mover o painel: arraste-o ou clique para trocar de lado",
   "A la izquierda": "À esquerda",
-  "A la derecha": "À direita"
+  "A la derecha": "À direita",
+  "Terminal abajo": "Terminal embaixo",
+  "Terminal a la derecha": "Terminal à direita",
+  "Abrir en la pestaña de la Terminal": "Abrir na aba do Terminal",
+  "Ocultar la Terminal · Ctrl+ñ": "Ocultar o Terminal · Ctrl+`",
+  "Mostrar la Terminal · Ctrl+ñ": "Mostrar o Terminal · Ctrl+`"
 }
