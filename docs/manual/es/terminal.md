@@ -121,7 +121,7 @@ con su porcentaje; al pasar el mouse, también el uso de la sesión de 5 horas d
 | **El pedido** | Lo que usted escribió, con **›** adelante y en negrita. |
 | **Pensando** | Tres puntos que se mueven mientras piensa; al terminar, «Pensó · 1.234 tokens». |
 | **La respuesta** | El texto, con los bloques de código aparte. |
-| **Un paso** | Qué hizo («Leyó», «Editó», «Creó», «Ejecutó», «Buscó», «Delegó»…) y sobre qué, con las líneas sumadas y quitadas (`+12 −3`). Un clic abre su diff o lo que devolvió. |
+| **Un paso** | Qué hizo («Leyó», «Editó», «Creó», «Ejecutó», «Buscó», «Delegó»…) y sobre qué, con las líneas sumadas y quitadas (`+12 −3`). Un clic abre su diff o lo que devolvió. Un comando en segundo plano que imprime su avance muestra debajo el porcentaje, lo que falta y una barra que se mueve sola. |
 | **Un paso de una herramienta MCP** | El servidor con su ícono (Canvas, Planes, Especialistas, Avance, Contratos o el nombre de la extensión), lo que hace («Editando el canvas» mientras trabaja, «Editó el canvas» al terminar), sus datos como etiquetas y lo que tardó. Un clic muestra todos sus datos y lo que devolvió; si falló, el motivo se ve sin abrirlo. Los pasos seguidos del mismo servidor van juntos y, al terminar, se resumen en una línea que se abre con un clic. |
 | **La lista de tareas** | En una línea, la que hace y cuántas van («2 de 5»). Un clic la abre: ☑ hecha, ◐ en curso, ☐ pendiente. |
 | **Un permiso o una pregunta** | Con **?** en ámbar y «pide permiso» hasta que responda. |

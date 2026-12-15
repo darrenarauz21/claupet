@@ -1,0 +1,427 @@
+/* La pizarra con el aspecto de Claupet Console. Los colores los pone Canvas (CanvasExport.LiveBoard) con las variables
+   --cp-*, las del tema elegido; estos son los del tema oscuro de Claupet, para las páginas de prueba. */
+:root {
+  --cp-window: #262624;
+  --cp-raised: #2F2F2C;
+  --cp-pill: #3A3A37;
+  --cp-line: rgba(255, 255, 255, .07);
+  --cp-text: #F5F4EF;
+  --cp-sec: #BFBDB5;
+  --cp-ter: #9A988F;
+  --cp-accent: #D97757;
+  --cp-on-accent: #1E1E1C;
+  --cp-font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html, body, #root { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+#root { position: relative; box-sizing: border-box; }
+
+/* Dentro del documento: un marco fino; mientras se dibuja, del color del acento. */
+body.inline #root { border: 1px solid var(--cp-line); border-radius: 12px; overflow: hidden; }
+body.inline.editing #root::after {
+  content: ""; position: absolute; inset: 0; z-index: 30; pointer-events: none;
+  border: 2px solid var(--cp-accent); border-radius: 12px;
+}
+
+.excalidraw, .excalidraw.theme--dark {
+  --ui-font: var(--cp-font);
+  --color-primary: var(--cp-accent);
+  --color-primary-darker: color-mix(in srgb, var(--cp-accent) 86%, black);
+  --color-primary-darkest: color-mix(in srgb, var(--cp-accent) 74%, black);
+  --color-primary-hover: color-mix(in srgb, var(--cp-accent) 86%, white);
+  --color-brand-hover: var(--color-primary-hover);
+  --color-brand-active: var(--color-primary-darker);
+  --color-primary-light: color-mix(in srgb, var(--cp-accent) 22%, var(--cp-raised));
+  --color-primary-light-darker: color-mix(in srgb, var(--cp-accent) 30%, var(--cp-raised));
+  --color-surface-primary-container: color-mix(in srgb, var(--cp-accent) 20%, var(--cp-raised));
+  --color-on-primary-container: var(--cp-text);
+  --color-selection: var(--cp-accent);
+  --select-highlight-color: var(--cp-accent);
+  --focus-highlight-color: var(--cp-accent);
+  --link-color: var(--cp-accent);
+  --island-bg-color: var(--cp-raised);
+  --popup-bg-color: var(--cp-raised);
+  --color-surface-lowest: var(--cp-window);
+  --color-surface-low: var(--cp-raised);
+  --color-surface-mid: var(--cp-raised);
+  --color-surface-high: var(--cp-pill);
+  --color-on-surface: var(--cp-text);
+  --color-border-outline-variant: var(--cp-line);
+  --dialog-border-color: var(--cp-line);
+  --default-border-color: var(--cp-line);
+  --input-bg-color: var(--cp-window);
+  --input-border-color: var(--cp-line);
+  --input-hover-bg-color: var(--cp-raised);
+  --button-gray-1: var(--cp-pill);
+  --button-gray-2: var(--cp-raised);
+  --button-gray-3: var(--cp-window);
+  --popup-text-color: var(--cp-sec);
+  --text-primary-color: var(--cp-text);
+  --keybinding-color: var(--cp-ter);
+  --scrollbar-thumb: var(--cp-pill);
+  --color-slider-track: var(--cp-pill);
+  --shadow-island: 0 1px 2px rgba(0, 0, 0, .16), 0 10px 28px rgba(0, 0, 0, .16);
+}
+.excalidraw .Island { border: 1px solid var(--cp-line); }
+
+/* La biblioteca en línea no va (no sale a internet). */
+.default-sidebar-trigger { display: none !important; }
+
+/* Vacía y sin dibujar: qué es y cómo se empieza. */
+.claupet-empty { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
+.claupet-empty div { text-align: center; color: var(--cp-ter); font: 13px var(--cp-font); }
+.claupet-empty strong { display: block; margin-bottom: 4px; color: var(--cp-sec); font-size: 14px; font-weight: 600; }
+
+/* Lo que dibuja un agente, trazo a trazo, encima del lienzo (después queda en Excalidraw). */
+.claupet-drawing { position: absolute; z-index: 15; pointer-events: none; transform-origin: 0 0; }
+.claupet-drawing svg { display: block; overflow: visible; }
+
+/* ── La barra para pedir (pizarra a pantalla completa): abajo al centro, entre el zoom y la ayuda de Excalidraw ── */
+.cp-ask {
+  position: absolute; left: 50%; bottom: 16px; z-index: 10; transform: translateX(-50%);
+  width: min(600px, calc(100% - 520px)); display: flex; flex-direction: column; gap: 8px;
+  font: 13px var(--cp-font); color: var(--cp-text);
+}
+/* Angosta: sube encima del zoom y la ayuda, de lado a lado. */
+@media (max-width: 1000px) { .cp-ask { width: calc(100% - 32px); bottom: 68px; } }
+/* «Volver al contenido» de Excalidraw sube encima de la barra. */
+body.asking .excalidraw .scroll-back-to-content { bottom: calc(var(--cp-ask-h, 60px) + 28px); }
+
+.cp-composer, .cp-reply-card, .cp-menu {
+  background: var(--cp-raised); border: 1px solid var(--cp-line);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 12px 32px rgba(0, 0, 0, .22);
+}
+.cp-composer {
+  display: flex; align-items: flex-end; gap: 6px; padding: 6px; border-radius: 24px;
+  transition: border-color .15s ease-out;
+}
+.cp-composer:focus-within { border-color: color-mix(in srgb, var(--cp-accent) 55%, transparent); }
+.cp-composer > * { flex: none; }
+.cp-composer textarea {
+  flex: 1 1 auto; min-width: 80px; min-height: 20px; max-height: 120px; margin: 0 4px 0 6px; padding: 7px 2px;
+  border: 0; outline: 0; resize: none; background: transparent; color: var(--cp-text); font: 13.5px/20px var(--cp-font);
+  field-sizing: content;
+}
+.cp-composer textarea::placeholder { color: var(--cp-ter); }
+
+.cp-ask svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-ask button { font: inherit; color: inherit; cursor: pointer; }
+.cp-ask button:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+
+.cp-who {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 6px; border: 0; border-radius: 999px;
+  background: var(--cp-pill); font-weight: 500 !important; font-size: 12.5px !important;
+}
+.cp-who:hover { background: color-mix(in srgb, var(--cp-pill) 80%, var(--cp-text)); }
+.cp-who svg { width: 11px; height: 11px; color: var(--cp-ter); }
+.cp-faces { display: inline-flex; }
+.cp-faces .cp-avatar { border-radius: 11px; border: 2px solid var(--cp-raised); margin-left: -6px; }
+.cp-faces .cp-avatar:first-child { margin-left: 0; }
+.cp-avatar {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; box-sizing: border-box;
+  color: #fff; font: 600 11px var(--cp-font); flex: none;
+}
+.cp-avatar.plus { background: var(--cp-pill); color: var(--cp-accent); }
+
+.cp-icon {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--cp-sec) !important;
+}
+.cp-icon:hover { background: var(--cp-pill); color: var(--cp-text) !important; }
+.cp-icon.on { background: color-mix(in srgb, var(--cp-accent) 22%, transparent); color: var(--cp-accent) !important; }
+.cp-icon.small { width: 24px; height: 24px; }
+.cp-icon.small svg { width: 12px; height: 12px; }
+
+.cp-tag {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-bottom: 4px; padding: 0 9px;
+  border-radius: 999px; background: color-mix(in srgb, var(--cp-accent) 16%, transparent); color: var(--cp-accent); font-size: 12px;
+}
+.cp-tag svg { width: 12px; height: 12px; }
+.cp-tag-x { display: inline-grid; place-items: center; padding: 2px; border: 0; background: none; color: inherit !important; }
+.cp-tag-x svg { width: 9px; height: 9px; }
+
+.cp-send {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 17px;
+  background: var(--cp-accent); color: var(--cp-on-accent) !important; transition: opacity .15s ease-out, transform .15s ease-out;
+}
+.cp-send svg { width: 15px; height: 15px; stroke-width: 2; }
+.cp-send:hover:not(:disabled) { filter: brightness(1.06); }
+.cp-send:active:not(:disabled) { transform: scale(.94); }
+.cp-send:disabled { opacity: .45; cursor: default; }
+
+/* Lo que hace cada sesión, arriba de la barra: trabajando, una píldora corta; al terminar, su respuesta. */
+.cp-statuses { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.cp-status {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 30px; padding: 0 6px 0 12px; box-sizing: border-box;
+  border-radius: 999px; background: var(--cp-raised); border: 1px solid var(--cp-line); color: var(--cp-ter); font-size: 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .2); animation: cp-in .22s cubic-bezier(.2, .8, .2, 1); white-space: nowrap;
+}
+.cp-status b { color: var(--cp-text); font-weight: 600; }
+.cp-status > span:not(.cp-spin):not(.cp-status-sep) { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--cp-text); }
+.cp-status-sep { color: var(--cp-ter); }
+.cp-status button { height: 22px; padding: 0 8px; border: 0; border-radius: 999px; background: none; color: var(--cp-ter) !important; font-size: 12px !important; }
+.cp-status button:hover { background: var(--cp-pill); color: var(--cp-text) !important; }
+.cp-status.warn { color: var(--cp-accent); }
+.cp-status.warn svg { width: 13px; height: 13px; }
+.cp-status.warn > span { color: var(--cp-accent) !important; }
+.cp-status.warn button { color: var(--cp-accent) !important; font-weight: 600 !important; }
+.cp-spin {
+  width: 12px; height: 12px; flex: none; border-radius: 50%; box-sizing: border-box;
+  border: 1.6px solid color-mix(in srgb, var(--cp-ter) 35%, transparent); border-top-color: var(--cp-accent);
+  animation: cp-spin .8s linear infinite;
+}
+.cp-reply-card { padding: 9px 8px 10px 12px; border-radius: 14px; animation: cp-in .22s cubic-bezier(.2, .8, .2, 1); }
+.cp-reply-head { display: flex; align-items: center; gap: 8px; }
+.cp-reply-head b { flex: 1; font-weight: 600; font-size: 12.5px; }
+.cp-reply {
+  margin-top: 6px; max-height: 96px; overflow: auto; color: var(--cp-sec); font-size: 13px; line-height: 19px;
+  white-space: pre-wrap; user-select: text;
+}
+.cp-dot { width: 8px; height: 8px; margin: 0 2px 0 4px; border-radius: 50%; flex: none; }
+
+/* El micrófono: escuchando, del acento y latiendo; arriba de la barra, lo que va entendiendo o un aviso. */
+.cp-icon.cp-mic.on { background: var(--cp-accent); color: var(--cp-on-accent) !important; animation: cp-listen 1.4s ease-out infinite; }
+.cp-note {
+  align-self: center; max-width: 100%; padding: 5px 12px; border-radius: 999px; box-sizing: border-box;
+  background: var(--cp-raised); border: 1px solid var(--cp-line); color: var(--cp-sec); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 8px 22px rgba(0, 0, 0, .2);
+}
+.cp-note.on { color: var(--cp-accent); }
+
+/* Deshacer lo que hizo una sesión, junto a su respuesta. */
+.cp-undo {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 0; border-radius: 999px;
+  background: var(--cp-pill); color: var(--cp-sec) !important; font-size: 12px !important;
+}
+.cp-undo:hover { color: var(--cp-text) !important; }
+.cp-undo svg { width: 12px; height: 12px; }
+
+/* Un aviso arriba al centro (lo que pasó al deshacer, o la pregunta). */
+.cp-toast {
+  position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 14; display: flex; align-items: center; gap: 10px;
+  max-width: min(560px, calc(100% - 32px)); padding: 8px 8px 8px 14px; box-sizing: border-box; border-radius: 14px;
+  background: var(--cp-raised); border: 1px solid var(--cp-line); color: var(--cp-text); font: 13px/18px var(--cp-font);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 14px 34px rgba(0, 0, 0, .28); animation: cp-drop .22s cubic-bezier(.2, .8, .2, 1);
+}
+.cp-toast > span { padding: 4px 0; }
+.cp-toast-actions { display: flex; gap: 4px; flex: none; }
+.cp-toast button {
+  height: 28px; padding: 0 11px; border: 0; border-radius: 999px; background: var(--cp-pill); color: var(--cp-text);
+  font: 500 12.5px var(--cp-font); cursor: pointer; white-space: nowrap;
+}
+.cp-toast button.accent { background: var(--cp-accent); color: var(--cp-on-accent); font-weight: 600; }
+.cp-toast button:disabled { opacity: .4; cursor: default; }
+.cp-toast button:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+body.full .cp-toast { top: 64px; }
+@keyframes cp-drop { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes cp-listen {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cp-accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .cp-icon.cp-mic.on, .cp-toast { animation: none; } }
+.cp-who-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A quién se le pide. */
+.cp-menu {
+  align-self: flex-start; min-width: 280px; max-width: 320px; max-height: 50vh; overflow: auto; padding: 5px;
+  border-radius: 12px; animation: cp-in .16s ease-out;
+}
+.cp-menu-title { margin: 4px 8px; color: var(--cp-ter); font-size: 11.5px; font-weight: 600; }
+.cp-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px;
+  background: none; text-align: left;
+}
+.cp-menu-item:hover { background: var(--cp-pill); }
+.cp-menu-item .cp-avatar { width: 24px; height: 24px; border-radius: 8px; }
+.cp-menu-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.cp-menu-text small { color: var(--cp-ter); font-size: 11.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-check {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px;
+  border: 1.5px solid var(--cp-ter);
+}
+.cp-check.on { background: var(--cp-accent); border-color: var(--cp-accent); color: var(--cp-on-accent); }
+.cp-check svg { width: 12px; height: 12px; stroke-width: 2.2; }
+.cp-menu-line { height: 1px; margin: 4px 8px; background: var(--cp-line); }
+
+/* ── Señalar: un clic, un punto; arrastrar, una zona. La marca queda en su lugar de la pizarra. ── */
+.cp-pointing { position: absolute; inset: 0; z-index: 9; cursor: crosshair; touch-action: none; }
+.cp-pointing-hint {
+  position: absolute; top: 72px; left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 999px;
+  background: var(--cp-raised); border: 1px solid var(--cp-line); color: var(--cp-sec); font: 12.5px var(--cp-font);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2); pointer-events: none; white-space: nowrap;
+}
+.cp-place {
+  position: absolute; z-index: 8; box-sizing: border-box; pointer-events: none; border-radius: 6px;
+  border: 2px dashed var(--cp-accent); background: color-mix(in srgb, var(--cp-accent) 8%, transparent);
+}
+.cp-place > span {
+  position: absolute; left: -2px; top: -24px; padding: 2px 8px; border-radius: 6px 6px 6px 0;
+  background: var(--cp-accent); color: var(--cp-on-accent); font: 600 11px var(--cp-font); white-space: nowrap;
+}
+.cp-point {
+  position: absolute; z-index: 8; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none;
+  background: var(--cp-accent); animation: cp-pulse 1.6s ease-out infinite;
+}
+
+@keyframes cp-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes cp-spin { to { transform: rotate(360deg); } }
+@keyframes cp-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cp-accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 16px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-status, .cp-reply-card, .cp-menu, .cp-point, .cp-selbar { animation: none; }
+  .cp-spin { animation-duration: 2.4s; }
+}
+
+/* ── El riel de herramientas, a la izquierda (la barra de arriba de Excalidraw no se usa) ── */
+body.railed .excalidraw .App-menu_top .shapes-section { display: none; }
+/* El menú y las propiedades de lo elegido van al lado del riel; las propiedades, solo con «Estilo». */
+body.railed .excalidraw .App-menu_top__left { margin-left: 52px; }
+body.railed:not(.styles) .excalidraw .App-menu__left { display: none; }
+/* Dentro del documento, sin dibujar: ni el menú ni el zoom, salvo al pasar el mouse (el zoom). */
+body.inline:not(.editing) .excalidraw .App-menu_top { display: none; }
+body.inline:not(.editing) .excalidraw .layer-ui__wrapper__footer-left { opacity: 0; transition: opacity .16s ease-out; }
+body.inline:not(.editing):hover .excalidraw .layer-ui__wrapper__footer-left { opacity: 1; }
+.cp-rail {
+  position: absolute; left: 16px; top: 16px; z-index: 6; display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  border-radius: 14px; background: var(--cp-raised); border: 1px solid var(--cp-line);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 10px 28px rgba(0, 0, 0, .16);
+}
+.cp-rail-tool {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 9px;
+  background: transparent; color: var(--cp-sec); cursor: pointer; transition: background-color .12s ease-out, color .12s ease-out;
+}
+.cp-rail-tool:hover { background: var(--cp-pill); color: var(--cp-text); }
+.cp-rail-tool.on { background: color-mix(in srgb, var(--cp-accent) 22%, transparent); color: var(--cp-accent); }
+.cp-rail-tool:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 1px; }
+.cp-rail-tool svg, .cp-selbar svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cp-rail-line { height: 1px; margin: 3px 6px; background: var(--cp-line); }
+body.inline .cp-rail { top: 12px; left: 12px; }
+body.inline .cp-rail-tool { width: 32px; height: 32px; }
+
+/* Abajo a la izquierda: el zoom y deshacer, compactos. */
+body.railed .excalidraw .layer-ui__wrapper__footer-left { --lg-button-size: 2rem; --lg-icon-size: 1rem; }
+body.railed .excalidraw .zoom-actions, body.railed .excalidraw .undo-redo-buttons { border-radius: 999px; overflow: hidden; box-shadow: 0 0 0 1px var(--cp-line); }
+body.railed .excalidraw .zoom-actions .reset-zoom-button { font-size: .75rem !important; }
+body.railed .excalidraw .help-icon { --lg-button-size: 2rem; border-radius: 999px; }
+
+/* ── La barra sobre lo seleccionado ── */
+.cp-selbar {
+  position: absolute; z-index: 7; display: flex; gap: 2px; padding: 3px; transform: translateX(-50%);
+  border-radius: 999px; background: var(--cp-raised); border: 1px solid var(--cp-line);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 10px 26px rgba(0, 0, 0, .22); animation: cp-in .16s ease-out; white-space: nowrap;
+}
+.cp-selbar button {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 999px;
+  background: none; color: var(--cp-text); font: 500 12.5px var(--cp-font); cursor: pointer;
+}
+.cp-selbar button:hover { background: var(--cp-pill); }
+.cp-selbar button:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 1px; }
+.cp-selbar .cp-selbar-ask { background: var(--cp-accent); color: var(--cp-on-accent); font-weight: 600; }
+.cp-selbar .cp-selbar-ask:hover { background: var(--cp-accent); filter: brightness(1.06); }
+.cp-selbar svg { width: 14px; height: 14px; }
+.cp-selbar .cp-selbar-more { width: 30px; padding: 0; justify-content: center; color: var(--cp-sec); }
+.cp-selbar .cp-selbar-more svg { stroke-width: 2.6; }
+.cp-selbar .cp-selbar-more.on { color: var(--cp-accent); background: color-mix(in srgb, var(--cp-accent) 18%, transparent); }
+
+/* ── Dentro del documento: una tarjeta con su cabecera (Pizarra · título, Abrir) y la pizarra abajo ── */
+body.inline #root { display: flex; flex-direction: column; background: var(--cp-raised); }
+.cp-head {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 16px; box-sizing: border-box;
+  font: 13px var(--cp-font); color: var(--cp-ter);
+}
+.cp-head b { color: var(--cp-text); font-weight: 600; }
+.cp-head .cp-head-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-head button {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: var(--cp-pill); color: var(--cp-text); font: 500 12.5px var(--cp-font); cursor: pointer;
+}
+.cp-head button:hover { background: color-mix(in srgb, var(--cp-pill) 80%, var(--cp-text)); }
+.cp-head button.accent { background: var(--cp-accent); color: var(--cp-on-accent); font-weight: 600; }
+.cp-head button:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+.cp-head svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-board { position: relative; flex: 1; min-height: 0; margin: 0 6px 6px; border-radius: 10px; overflow: hidden; }
+body.full .cp-board { margin: 0; border-radius: 0; height: 100%; }
+.cp-hint {
+  position: absolute; right: 12px; bottom: 10px; z-index: 5; color: var(--cp-ter); font: 12px var(--cp-font); pointer-events: none;
+  opacity: .85;
+}
+
+/* ── Explicar: el botón (en la cabecera; a pantalla completa, arriba a la derecha) ── */
+.cp-explain {
+  position: absolute; top: 16px; right: 16px; z-index: 6; display: inline-flex; align-items: center; gap: 7px; height: 34px;
+  padding: 0 14px 0 12px; border: 1px solid var(--cp-line); border-radius: 999px; background: var(--cp-raised); color: var(--cp-text);
+  font: 600 12.5px var(--cp-font); cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 10px 26px rgba(0, 0, 0, .2);
+}
+.cp-explain:hover { background: var(--cp-pill); }
+.cp-explain svg, .cp-head-explain svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+.cp-explain:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+/* Una explicación nueva: el botón late hasta que se ve. */
+.cp-explain.new, .cp-head .cp-head-explain.new { background: var(--cp-accent); color: var(--cp-on-accent); border-color: transparent; animation: cp-call 1.8s ease-out infinite; }
+
+/* ── Explicar: lo que se ve mientras se reproduce ── */
+body.presenting .cp-ask, body.presenting .cp-selbar, body.presenting .cp-place, body.presenting .cp-point,
+body.presenting .cp-hint, body.presenting .cp-explain { display: none; }
+/* Los botones de Excalidraw se fuerzan a «visibles»: se esconden con la opacidad de su contenedor. */
+body.presenting .excalidraw .layer-ui__wrapper__footer-left, body.presenting .excalidraw .layer-ui__wrapper__footer-right,
+body.presenting .excalidraw .App-menu_top { opacity: 0; pointer-events: none !important; }
+.cp-present { position: absolute; inset: 0; z-index: 12; pointer-events: none; font-family: var(--cp-font); }
+.cp-dim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cp-dim > rect { fill: rgba(10, 10, 9, .42); }
+.cp-spot {
+  position: absolute; box-sizing: border-box; border-radius: 12px; border: 2px solid var(--cp-accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--cp-accent) 22%, transparent), 0 0 28px 6px color-mix(in srgb, var(--cp-accent) 30%, transparent);
+  animation: cp-spot-in .45s cubic-bezier(.2, .8, .2, 1);
+}
+.cp-caption {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100% - 48px));
+  padding: 11px 18px; border-radius: 12px; background: rgba(16, 16, 15, .9); color: #F5F4EF; text-align: center;
+  font-size: 13.5px; line-height: 20px; box-shadow: 0 12px 32px rgba(0, 0, 0, .3); animation: cp-caption-in .32s cubic-bezier(.2, .8, .2, 1);
+}
+.cp-player {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+  max-width: calc(100% - 32px); padding: 6px 8px; box-sizing: border-box; border-radius: 999px; pointer-events: auto;
+  background: var(--cp-raised); border: 1px solid var(--cp-line); color: var(--cp-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 14px 36px rgba(0, 0, 0, .28);
+}
+.cp-player svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.cp-pbtn, .cp-pplay, .cp-pexit { display: inline-grid; place-items: center; border: 0; cursor: pointer; font-family: inherit; }
+.cp-pbtn { width: 32px; height: 32px; border-radius: 999px; background: transparent; color: var(--cp-sec); }
+.cp-pbtn:hover:not(:disabled) { background: var(--cp-pill); color: var(--cp-text); }
+.cp-pbtn:disabled { opacity: .35; cursor: default; }
+.cp-pbtn.off { color: var(--cp-ter); }
+.cp-pplay { width: 34px; height: 34px; border-radius: 17px; background: var(--cp-accent); color: var(--cp-on-accent); }
+.cp-pplay svg { width: 14px; height: 14px; stroke-width: 2.2; }
+.cp-pplay:hover { filter: brightness(1.06); }
+.cp-player button:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+.cp-pinfo { display: flex; flex-direction: column; gap: 6px; min-width: 160px; max-width: 280px; padding: 0 6px; }
+.cp-pline { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.cp-pline small { color: var(--cp-ter); font-size: 11px; }
+.cp-pline b { overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; }
+.cp-segs { display: flex; gap: 4px; }
+.cp-seg { position: relative; flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--cp-text) 16%, transparent); }
+.cp-seg > span { position: absolute; inset: 0 auto 0 0; background: var(--cp-accent); border-radius: 2px; }
+.cp-pexit {
+  grid-auto-flow: column; gap: 6px; height: 32px; padding: 0 6px 0 10px; border-radius: 999px; background: transparent;
+  color: var(--cp-sec); font-size: 12.5px;
+}
+.cp-pexit:hover { background: var(--cp-pill); color: var(--cp-text); }
+.cp-pexit kbd {
+  padding: 1px 6px; border-radius: 5px; border: 1px solid var(--cp-line); background: var(--cp-window); color: var(--cp-ter);
+  font: 10.5px var(--cp-font);
+}
+/* Dentro del documento, más compacto. */
+body.inline .cp-caption { top: 12px; font-size: 13px; padding: 9px 14px; }
+body.inline .cp-player { bottom: 12px; }
+body.inline .cp-pinfo { min-width: 120px; }
+
+@keyframes cp-spot-in { from { opacity: 0; transform: scale(1.06); } }
+@keyframes cp-caption-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes cp-call {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cp-accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 12px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-spot, .cp-caption, .cp-explain.new, .cp-head .cp-head-explain.new { animation: none; }
+}

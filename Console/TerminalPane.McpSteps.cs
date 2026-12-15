@@ -26,6 +26,7 @@ sealed partial class TerminalPane
         "canvas" => "M7,3 H17 A2.5,2.5 0 0 1 19.5,5.5 V18.5 A2.5,2.5 0 0 1 17,21 H7 A2.5,2.5 0 0 1 4.5,18.5 V5.5 A2.5,2.5 0 0 1 7,3 Z M8.5,8 H15.5 M8.5,12 H15.5 M8.5,16 H13",
         "plan" => "M4,5.5 H20 V19 H4 Z M4,10 H20 M9.5,10 V19 M14.5,10 V19",
         "specialist" => "M12,4.5 A3.6,3.6 0 1 1 11.99,4.5 Z M4.5,20 C5.7,16.4 8.5,14.6 12,14.6 C15.5,14.6 18.3,16.4 19.5,20",
+        "whiteboard" => Icons.Board,
         "session" or "board" => "M5,5 H19 A2,2 0 0 1 21,7 V15 A2,2 0 0 1 19,17 H10 L6,20.5 V17 H5 A2,2 0 0 1 3,15 V7 A2,2 0 0 1 5,5 Z",
         "progress" => "M5,19 V14 M10,19 V9 M15,19 V12 M20,19 V5",
         "contracts" => "M12,3 L20,6 V12 C20,16.5 16.6,20 12,21 C7.4,20 4,16.5 4,12 V6 Z M8.5,12 L11,14.5 L15.5,9.5",
@@ -41,6 +42,7 @@ sealed partial class TerminalPane
             "plan" => (0x7DD3A8, 0x1E7A4C),
             "specialist" => (0xF2B84B, 0x8A5A00),
             "session" or "board" => (0xF0A0C0, 0xA23B66),
+            "whiteboard" => (0xA3E635, 0x4D7C0F),
             "progress" => (0x60A5FA, 0x2563B8),
             "contracts" => (0x4FD1C5, 0x0F766E),
             "extension" => (0xA78BFA, 0x6D4FD1),
@@ -60,7 +62,7 @@ sealed partial class TerminalPane
         void Learned(string server) => Dispatcher.UIThread.Post(() =>
         {
             foreach (var block in _views.Keys.Where(b => McpSteps.Parse(b.Tool) is (string s, string) && s == server).ToList())
-                Rerender(block, appear: false);
+                Redraw(block);
         });
         AttachedToVisualTree += (_, _) => McpToolCatalog.Learned += Learned;
         DetachedFromVisualTree += (_, _) => McpToolCatalog.Learned -= Learned;
@@ -275,7 +277,7 @@ sealed partial class TerminalPane
             var press = Ui.Press(row, () =>
             {
                 if (!_mcpDetail.Remove(block)) _mcpDetail.Add(block);
-                Rerender(block, appear: false);
+                Redraw(block);
             }, (b, on) => b.Background = on ? _ink.Pill : McpBackground(state), verbText);
             press.CornerRadius = new CornerRadius(7);
             press.Margin = new Thickness(-6, 0, 0, 0);
@@ -412,13 +414,6 @@ sealed partial class TerminalPane
         return span.TotalSeconds < 10 ? span.TotalSeconds.ToString("0.0", CultureInfo.CurrentCulture) + " s" : Format.Duration(span);
     }
 
-    /// <summary>Vuelve a dibujar un bloque en su lugar.</summary>
-    void Rerender(AgentBlock block, bool appear)
-    {
-        if (!_views.TryGetValue(block, out var old) || _blocks.Children.IndexOf(old) is not (var index and >= 0)) return;
-        _blocks.Children[index] = View(block, appear);
-    }
-
     /// <summary>Si un paso va escondido dentro de un grupo resumido (todos menos el primero).</summary>
     bool McpHidden(AgentBlock block) => McpRun(block) is { } run && run[0] != block && McpCollapsed(run);
 
@@ -428,7 +423,7 @@ sealed partial class TerminalPane
     /// </summary>
     void RefreshMcpRun(List<AgentBlock> run, bool appear, bool headDrawn = false)
     {
-        if (!headDrawn) Rerender(run[0], appear: false);
+        if (!headDrawn) Redraw(run[0]);
         if (_views.TryGetValue(run[0], out var head)) head.IsVisible = true;
         var hidden = McpCollapsed(run);
         foreach (var member in run.Skip(1))

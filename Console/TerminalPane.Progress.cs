@@ -90,17 +90,38 @@ sealed partial class TerminalPane
                         string.Join("\n", block.Lines.TakeLast(40))));
                 continue;
             }
-            var transcript = t.Agent.Transcript;
-            foreach (var task in transcript.Tasks)
+            foreach (var (key, task, step, file) in BackgroundCommands(t))
             {
-                if (!task.Background || task.State != StepState.Running) continue;
-                var step = transcript.StepById(task.StepId);
-                if (ProgressParser.CommandOutput(step?.Output) is not { } file) continue;
-                var title = task.Description.Length > 0 ? task.Description : step?.Text is { Length: > 0 } text ? text : Title(t);
-                sources.Add(new("command-" + KeyOf(t) + "-" + task.Id, title, t, file, null));
+                var title = task.Description.Length > 0 ? task.Description : step.Text is { Length: > 0 } text ? text : Title(t);
+                sources.Add(new(key, title, t, file, null));
             }
         }
         return sources;
+    }
+
+    /// <summary>
+    /// Los comandos que una sesión dejó en segundo plano y siguen corriendo, con el paso que los lanzó y el archivo donde
+    /// Claude Code guarda lo que imprimen. Los leen la pestaña Avance y el chat (TerminalPane.StepProgress.cs).
+    /// </summary>
+    IEnumerable<(string Key, AgentTask Task, AgentBlock Step, string File)> BackgroundCommands(Tab tab)
+    {
+        var transcript = tab.Agent.Transcript;
+        foreach (var task in transcript.Tasks)
+        {
+            if (!task.Background || task.State != StepState.Running) continue;
+            if (transcript.StepById(task.StepId) is not { } step || ProgressParser.CommandOutput(step.Output) is not { } file) continue;
+            yield return ("command-" + KeyOf(tab) + "-" + task.Id, task, step, file);
+        }
+    }
+
+    /// <summary>
+    /// El porcentaje de un comando: el que acaba de leerse o, si sus últimas líneas no lo dicen, el último que dijo. Null
+    /// si nunca dijo cuánto va.
+    /// </summary>
+    double? CommandPercent(string key, double? read)
+    {
+        if (read is { } now) return _commandPercent[key] = now;
+        return _commandPercent.TryGetValue(key, out var before) ? before : null;
     }
 
     /// <summary>Junta el tablero con lo leído de los comandos. Un comando que nunca dijo cuánto va no se muestra (está en Procesos).</summary>
@@ -110,10 +131,7 @@ sealed partial class TerminalPane
         var now = DateTimeOffset.Now;
         foreach (var (source, parsed) in read)
         {
-            var percent = parsed?.Percent;
-            if (percent is { } known) _commandPercent[source.Key] = known;
-            else if (_commandPercent.TryGetValue(source.Key, out var before)) percent = before;
-            else continue;
+            if (CommandPercent(source.Key, parsed?.Percent) is not { } percent) continue;
             items.Add(new(source.Key, source.Title, parsed?.Line, percent, parsed?.Remaining, ProgressStates.Running, ProgressSources.Command, [], source.Tab, now));
         }
         // Los comandos que ya no corren se olvidan.

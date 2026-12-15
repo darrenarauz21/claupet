@@ -16,11 +16,12 @@ namespace Claupet;
 /// - comment: un comentario (Text) sobre Section (Quote, si es sobre un pedazo; Parent, si responde a otro).
 /// - resolve: marca el comentario Id como resuelto.
 /// - plan: liga el canvas a un plan (Content: la ruta de un *.plan.json; relativa, a la carpeta del canvas). Vacío: lo desliga.
+/// Preview (solo insert y replace de una pizarra) es cómo se ve, en PNG. La pone la Console, nunca un modelo: Parse no lo lee.
 /// </summary>
 sealed record CanvasOp(
     string Op, string? Id = null, string? After = null, string? Kind = null, string? Language = null, string? Title = null,
     string? Content = null, string? Find = null, string? Replace = null, bool All = false, string? Section = null,
-    string? Quote = null, string? Text = null, string? Parent = null)
+    string? Quote = null, string? Text = null, string? Parent = null, string? Preview = null)
 {
     public static readonly string[] Names = ["insert", "replace", "edit", "append", "delete", "move", "title", "comment", "resolve", "plan"];
 
@@ -104,6 +105,7 @@ static class CanvasEngine
                     Author = author,
                     Updated = now,
                 };
+                Settle(section, changed: true, op.Preview);
                 doc.Sections.Insert(Position(doc, op.After), section);
                 touched.Add(section.Id);
                 return L.T("agregó {0}", section.Id);
@@ -121,6 +123,7 @@ static class CanvasEngine
                 if (op.Content is { } content) section.Content = Content(content);
                 if (op.Title is not null) section.Title = Title(op.Title);
                 if (op.Language is not null) section.Language = Clean(op.Language);
+                Settle(section, changed: op.Content is not null || op.Kind is not null, op.Preview);
                 return Touch(section, author, now, touched, L.T("reescribió {0}", section.Id));
             }
             case "edit":
@@ -140,12 +143,14 @@ static class CanvasEngine
                 if (count > 1 && !op.All)
                     throw new CanvasException(L.T("Ese texto está {0} veces en {1}: agregue más contexto para que sea único, o all: true.", count, section.Id));
                 section.Content = Content(op.All ? section.Content.Replace(find, replace, StringComparison.Ordinal) : ReplaceOnce(section.Content, find, replace));
+                Settle(section, changed: true, preview: null);
                 return Touch(section, author, now, touched, L.T("editó {0}", section.Id));
             }
             case "append":
             {
                 var section = Find(doc, op.Id);
                 section.Content = Content(section.Content + (op.Content ?? ""));
+                Settle(section, changed: true, preview: null);
                 return Touch(section, author, now, touched, L.T("editó {0}", section.Id));
             }
             case "delete":
@@ -222,6 +227,30 @@ static class CanvasEngine
             default:
                 throw new CanvasException(L.T("Operación «{0}» desconocida; puede ser: {1}.", op.Op, string.Join(", ", CanvasOp.Names)));
         }
+    }
+
+    /// <summary>
+    /// Una pizarra tiene que seguir siendo una escena (si no, la operación se rechaza), y su vista previa vale solo para el
+    /// contenido con que se hizo: un cambio sin vista nueva la borra. Otro tipo de sección no lleva vista previa.
+    /// </summary>
+    static void Settle(CanvasSection section, bool changed, string? preview)
+    {
+        // Un canvas insertado es solo el id del otro.
+        if (section.Kind == CanvasKinds.Embed && changed)
+        {
+            var id = section.Content.Trim();
+            if (!CanvasStore.IsId(id)) throw new CanvasException(L.T("Un canvas insertado lleva el id de otro canvas (como 20261207-a3e0a6)."));
+            section.Content = id;
+        }
+        if (section.Kind != CanvasKinds.Board)
+        {
+            section.Preview = null;
+            return;
+        }
+        if (changed) section.Content = CanvasBoard.Normalize(section.Content);
+        // Una vista que no es PNG o que pasa del máximo no se guarda; el dibujo sí (la vista se rehace al mostrarla).
+        if (preview is not null) section.Preview = CanvasBoard.IsPreview(preview) && preview.Length <= MaxContent ? preview : null;
+        else if (changed) section.Preview = null;
     }
 
     static string Touch(CanvasSection section, string? author, DateTimeOffset now, List<string> touched, string summary)

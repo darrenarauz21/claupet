@@ -121,6 +121,7 @@ sealed partial class CanvasPane
             CanvasKinds.Code or CanvasKinds.Data => Math.Clamp(lines * 20 + 42, 60, 470),
             CanvasKinds.Html or CanvasKinds.Svg => 400,
             CanvasKinds.Plan => 420,
+            CanvasKinds.Board => BoardHeight,
             _ => 300,
         };
     }
@@ -318,6 +319,8 @@ sealed partial class CanvasPane
             (CanvasKinds.Data, _) => Code(PrettyJson(section.Content), "json"),
             (CanvasKinds.Image, _) => ImageView(section.Content.Trim()),
             (CanvasKinds.Plan, _) => PlanSection(section.Content, view) ?? Code(section.Content, "json"),
+            (CanvasKinds.Board, _) => LiveBoard(section.Id, doc, section) ?? BoardImage(section),
+            (CanvasKinds.Embed, _) => Inserted(doc, section),
             _ => Code(section.Content, section.Language ?? ""),
         };
         if (views.Length < 2) return content;
