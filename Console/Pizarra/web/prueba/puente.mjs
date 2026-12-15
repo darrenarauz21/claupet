@@ -129,7 +129,7 @@ test("los botones, la pizarra vacía y la pantalla completa", async (t) => {
       assert.ok(await until(`document.querySelector(".claupet-empty")?.textContent.includes("Pizarra vacía")`));
     });
 
-    await t.test("la cabecera dice qué es; doble clic dibuja con el riel, «Listo» termina y «Abrir» la pide entera", async () => {
+    await t.test("la cabecera dice qué es; doble clic dibuja con el riel, «Hecho» termina y «Abrir» la pide entera", async () => {
       await host({ t: "scene", scene: empty, editable: true, needsPreview: false, title: "Flujo de pago" });
       assert.ok(await until(`document.querySelector(".cp-head")?.textContent.includes("Flujo de pago")`));
       assert.equal(await run(`!!document.querySelector(".cp-rail")`), false, "sin dibujar no va el riel");
@@ -138,7 +138,7 @@ test("los botones, la pizarra vacía y la pantalla completa", async (t) => {
       assert.ok(await until(`document.body.classList.contains("editing") && !document.querySelector(".claupet-empty") && !!document.querySelector(".cp-rail")`));
       // La barra de arriba de Excalidraw no se ve: el riel la reemplaza.
       assert.equal(await run(`getComputedStyle(document.querySelector(".excalidraw .shapes-section")).display`), "none");
-      await run(`[...document.querySelectorAll(".cp-head button")].find((b) => b.textContent === "Listo").click()`);
+      await run(`[...document.querySelectorAll(".cp-head button")].find((b) => b.textContent === "Hecho").click()`);
       assert.ok(await until(`${sent("editing")}.at(-1)?.on === false`));
       await run(`[...document.querySelectorAll(".cp-head button")].find((b) => b.textContent.includes("Abrir")).click()`);
       assert.ok(await until(`${sent("expand")}.length === 1`));

@@ -68,14 +68,20 @@ for (const name of await readdir(fonts)) {
 }
 
 // La ruta de las fuentes tiene que ser completa: con file:// el origen es "null" y Excalidraw no resuelve "./".
-// Las páginas de prueba: como la de la app (CanvasExport.LiveBoard), con los colores de la hoja por defecto.
-const head = (csp, mode = "inline") =>
+// Las páginas de prueba: como la de la app (CanvasExport.LiveBoard), con los colores de la hoja por defecto y los textos en
+// español que manda la Console (prueba/textos.json; una prueba de Claupet.Tests revisa que sean los mismos).
+const textos = JSON.parse(await readFile(path.join(here, "prueba", "textos.json"), "utf8"));
+const head = (csp, { mode = "inline", lang = "es", head: withHead = true } = {}) =>
   `<!doctype html><html><head><meta charset="utf-8">${csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : ""}` +
-  `<link rel="stylesheet" href="pizarra.css"><script type="application/json" id="cfg">{"lang":"es","theme":"dark","mode":"${mode}"}</script>` +
+  `<link rel="stylesheet" href="pizarra.css"><script type="application/json" id="cfg">` +
+  JSON.stringify({ lang, theme: "dark", mode, head: withHead, text: textos }).replace(/</g, "\\u003c") + `</script>` +
   `<script>window.EXCALIDRAW_ASSET_PATH = new URL("./", location.href).href;</script></head>`;
 const body = `<body><div id="root"></div><script src="pizarra.js"></script></body></html>`;
 await writeFile(path.join(out, "index.html"), head(null) + body);
-await writeFile(path.join(out, "index-full.html"), head(null, "full") + body);
+await writeFile(path.join(out, "index-full.html"), head(null, { mode: "full" }) + body);
+// Insertada en un documento (sin su cabecera) y en japonés (Excalidraw en su idioma).
+await writeFile(path.join(out, "index-insertada.html"), head(null, { head: false }) + body);
+await writeFile(path.join(out, "index-ja.html"), head(null, { mode: "full", lang: "ja" }) + body);
 const csp = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:";
 await writeFile(path.join(out, "index-csp.html"), head(csp) + body);
 

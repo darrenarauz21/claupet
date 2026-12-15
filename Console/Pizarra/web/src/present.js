@@ -116,8 +116,8 @@ const saveSound = (on) => { try { localStorage.setItem(soundKey, on ? "1" : "0")
 const lengthOf = (text) => Math.min(12000, Math.max(3000, 1200 + text.length * 55));
 
 /**
- * El reproductor. steps: la explicación; start: desde qué paso; lang: "es" o "en"; onExit: al salir (la vista vuelve a
- * como estaba).
+ * El reproductor. steps: la explicación; start: desde qué paso; lang: el idioma de la app (es, en, pt, fr, de, ja, zh),
+ * el de la voz del sistema si hace falta; onExit: al salir (la vista vuelve a como estaba).
  */
 export function Player({ api, steps, start, lang, text, post, onExit }) {
   // Con la Console al otro lado se puede pedir la voz de Claupet; si no, la del sistema (si hay una local).

@@ -108,11 +108,34 @@ sealed partial class TerminalPane : Grid
 
     /// <summary>
     /// Cuántos bloques de una sesión se dibujan: los últimos. Con todos, cada cambio volvía a acomodar la sesión entera y
-    /// una sesión larga (cientos de pasos) se ponía lenta. Los de antes se ven con «Ver los anteriores».
+    /// una sesión larga (cientos de pasos) se ponía lenta. Los de antes se ven con «Ver los anteriores». Cuentan solo los
+    /// sueltos: los de un subagente van dentro de su paso (StartFor).
     /// </summary>
     const int ShownBlocks = 150;
     /// <summary>Cuántos bloques de más se juntan antes de dejar de dibujar los de arriba (para no hacerlo en cada cambio).</summary>
     const int TrimSlack = 50;
+
+    /// <summary>
+    /// Desde dónde dibujar para que se vean los últimos count bloques sueltos antes de end (sin end, hasta el final). Los
+    /// de un subagente (con Parent) se dibujan dentro de su paso y no cuentan: si contaran, un subagente con muchos pasos
+    /// dejaba fuera de la ventana a su paso y a todo lo de antes, y la sesión se veía vacía.
+    /// </summary>
+    internal static int StartFor(IReadOnlyList<AgentBlock> blocks, int count, int end = -1)
+    {
+        var seen = 0;
+        for (var i = (end < 0 ? blocks.Count : end) - 1; i >= 0; i--)
+            if (blocks[i].Parent is null && ++seen == count) return i;
+        return 0;
+    }
+
+    /// <summary>Cuántos bloques sueltos (sin los de un subagente) hay entre from y end.</summary>
+    static int Loose(IReadOnlyList<AgentBlock> blocks, int from, int end)
+    {
+        var count = 0;
+        for (var i = from; i < end; i++)
+            if (blocks[i].Parent is null) count++;
+        return count;
+    }
 
     readonly List<Tab> _tabs = [];
     /// <summary>El primer bloque de la sesión elegida que se dibuja; arriba de él, el botón de los anteriores.</summary>
@@ -498,7 +521,7 @@ sealed partial class TerminalPane : Grid
         Grid.SetRow(composer, 2);
         Children.Add(composer);
         var blocks = _current.Agent.Transcript.Blocks;
-        _shownFrom = Math.Max(0, blocks.Count - ShownBlocks);
+        _shownFrom = StartFor(blocks, ShownBlocks);
         ShowBlocks(blocks);
         PaintStatus();
         AddPreview(_current);
@@ -511,21 +534,21 @@ sealed partial class TerminalPane : Grid
         _views.Clear();
         _live.Clear();
         _blocks.Children.Clear();
-        _earlier = _shownFrom > 0 ? Earlier() : null;
+        _earlier = Loose(blocks, 0, _shownFrom) > 0 ? Earlier(blocks) : null;
         if (_earlier is not null) _blocks.Children.Add(_earlier);
         for (var i = _shownFrom; i < blocks.Count; i++)
             if (blocks[i].Parent is null) _blocks.Children.Add(View(blocks[i], appear: false));
         if (blocks.Count == 0) _blocks.Children.Add(Starting());
     }
 
-    /// <summary>«Ver los N anteriores»: dibuja otros tantos de arriba.</summary>
-    Control Earlier()
+    /// <summary>«Ver los N anteriores» (los sueltos, los que se ven): dibuja otros tantos de arriba.</summary>
+    Control Earlier(IReadOnlyList<AgentBlock> blocks)
     {
-        var label = Ui.Text(L.T("Ver los {0} bloques anteriores", _shownFrom), 12, _ink.Tertiary);
+        var label = Ui.Text(L.T("Ver los {0} bloques anteriores", Loose(blocks, 0, _shownFrom)), 12, _ink.Tertiary);
         var press = Ui.Press(label, () =>
         {
             if (_current is not { Shell: null } tab) return;
-            _shownFrom = Math.Max(0, _shownFrom - ShownBlocks);
+            _shownFrom = StartFor(tab.Agent.Transcript.Blocks, ShownBlocks, _shownFrom);
             ShowBlocks(tab.Agent.Transcript.Blocks);
         }, (b, on) => label.Foreground = on ? _ink.Secondary : _ink.Tertiary, L.T("Ver los bloques anteriores"));
         press.HorizontalAlignment = HorizontalAlignment.Center;
@@ -538,8 +561,8 @@ sealed partial class TerminalPane : Grid
     /// <summary>Con la sesión al final, los bloques de arriba que sobran dejan de dibujarse (siguen con «Ver los anteriores»).</summary>
     void TrimBlocks(IReadOnlyList<AgentBlock> blocks)
     {
-        if (blocks.Count - _shownFrom <= ShownBlocks + TrimSlack) return;
-        var from = blocks.Count - ShownBlocks;
+        if (Loose(blocks, _shownFrom, blocks.Count) <= ShownBlocks + TrimSlack) return;
+        var from = StartFor(blocks, ShownBlocks);
         var gone = new List<Control>();
         for (var i = _shownFrom; i < from; i++)
         {
@@ -550,7 +573,7 @@ sealed partial class TerminalPane : Grid
         if (_earlier is not null) gone.Add(_earlier);
         _blocks.Children.RemoveAll(gone);
         _shownFrom = from;
-        _earlier = Earlier();
+        _earlier = Earlier(blocks);
         _blocks.Children.Insert(0, _earlier);
         // Un grupo de pasos MCP que quedó cortado: el primero que se ve pasa a ser su encabezado.
         if (_shownFrom < blocks.Count && McpRun(blocks[_shownFrom]) is { } run) RefreshMcpRun(run, appear: false);

@@ -8,7 +8,7 @@
     "build": "node build.mjs",
     "spike": "node prueba/spike.mjs",
     "foto": "node prueba/foto.mjs",
-    "test": "node --test prueba/puente.mjs prueba/voz.mjs"
+    "test": "node --test prueba/puente.mjs prueba/voz.mjs prueba/pagina.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
