@@ -77,6 +77,6 @@ sealed partial class CanvasPane
         }
         Reload();
         ListChanged?.Invoke();
-        if (applied.Doc.Section(target.Section) is { } saved && _live.TryGetValue(key, out var page)) SendBoard(page, key, saved);
+        if (applied.Doc.Section(target.Section) is { } saved && _live.TryGetValue(key, out var page)) SendBoard(page, key, applied.Doc, saved);
     }
 }

@@ -17,7 +17,8 @@ static class BoardTools
         "watches. Use board_view first (its image and every element with its id), then board_draw to add simple pieces " +
         "(rectangle, ellipse, diamond, text, arrow, line, frame; a shape's 'text' is its label; an arrow goes 'from' one " +
         "element id 'to' another; pass the zone the user pointed at as 'area') and board_edit to move, resize, recolor, " +
-        "relabel or delete by id. Omit x/y and pieces are placed in 'area', next to 'near' or to the right of the drawing. " +
+        "relabel or delete by id. Never change or delete what the user drew (by=user) without asking them first. " +
+        "Omit x/y and pieces are placed in 'area', next to 'near' or to the right of the drawing. " +
         "Several agents may draw on the same board at once: read it again before editing, change only what you were asked " +
         "to, and prefer adding over rewriting. board_screenshot takes a picture of the board as the user has it open: what " +
         "they see now (view), all of it, their selection or an area; use it to check your drawing. When asked to explain a " +
@@ -26,21 +27,24 @@ static class BoardTools
 
     /// <summary>
     /// El pedido que va a una sesión desde la barra de la pizarra: en la primera línea, qué pizarra, lo seleccionado y quiénes
-    /// más trabajan en ella a la vez (para que se repartan y no se pisen); después, lo que escribió la persona.
+    /// más trabajan en ella a la vez (para que se repartan y no se pisen); después, lo que escribió la persona. La primera
+    /// línea es solo para el modelo (la barra no la muestra): va en inglés, como Instructions y las herramientas, y le pide
+    /// responder en el idioma del pedido, que es el de la persona.
     /// </summary>
     public static string Prompt(CanvasDoc doc, CanvasSection section, IReadOnlyList<string> selected, IReadOnlyList<string> others, string text,
         (double X, double Y, double W, double H)? place = null)
     {
-        var head = $"[Claupet Canvas] Pizarra «{doc.Title}» (canvas {doc.Id}, sección {section.Id})";
-        if (selected.Count > 0) head += $" · seleccionado: {string.Join(", ", selected.Take(20))}";
+        var head = $"[Claupet Canvas] Whiteboard «{doc.Title}» (canvas {doc.Id}, section {section.Id})";
+        if (selected.Count > 0) head += $" · selected: {string.Join(", ", selected.Take(20))}";
         // Donde la persona quiere que se dibuje: una zona o un punto (en unidades de la pizarra).
         if (place is { } p)
             head += p.W > 0 || p.H > 0
-                ? FormattableString.Invariant($" · zona señalada: x={p.X:0} y={p.Y:0} ancho={p.W:0} alto={p.H:0} (dibuja ahí: board_draw con area)")
-                : FormattableString.Invariant($" · punto señalado: x={p.X:0} y={p.Y:0} (dibuja ahí: board_draw con area)");
-        head += ". Mírala con board_view y dibuja con board_draw o cambia con board_edit (claupet-canvas): se ve en vivo.";
+                ? FormattableString.Invariant($" · pointed zone: x={p.X:0} y={p.Y:0} width={p.W:0} height={p.H:0} (draw there: board_draw with area)")
+                : FormattableString.Invariant($" · pointed spot: x={p.X:0} y={p.Y:0} (draw there: board_draw with area)");
+        head += ". Look at it with board_view, then draw with board_draw or change it with board_edit (claupet-canvas): the user sees it live.";
         if (others.Count > 0)
-            head += $" Trabajan a la vez en esta pizarra: {string.Join(", ", others)}. Repártanse el espacio, no borren ni rehagan lo de otro.";
+            head += $" Also working on this whiteboard: {string.Join(", ", others)}. Share the space; do not delete or redo what others drew.";
+        head += " Answer in the language of the request below.";
         return head + "\n" + text.Trim();
     }
 
@@ -124,12 +128,22 @@ static class BoardTools
                 ["text"] = Str("New text (a text element, or a shape's label)."),
                 ["color"] = Str("New stroke color."), ["fill"] = Str("New fill."),
                 ["delete"] = new JsonObject { ["type"] = "boolean", ["description"] = "Delete it (and its label)." },
+                ["confirmed"] = new JsonObject
+                {
+                    ["type"] = "boolean",
+                    ["description"] = "Only after the user agreed in the conversation: lets this change touch an element the user drew " +
+                        "(by=user in board_view) or a label they wrote. Never set it on your own.",
+                },
             },
             ["required"] = new JsonArray("id"),
         };
         var edit = Target();
         edit["changes"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["items"] = change };
-        yield return tool("board_edit", "Change elements of a whiteboard by id: move, resize, recolor, relabel or delete.", edit, ["canvas", "changes"]);
+        yield return tool("board_edit",
+            "Change elements of a whiteboard by id: move, resize, recolor, relabel or delete. What the user drew (by=user in " +
+            "board_view) is theirs: ask them in the conversation before changing or deleting it, and only if they agree send " +
+            "those changes with confirmed: true. Without it, those changes are refused with an error that lists them, and the " +
+            "rest is applied.", edit, ["canvas", "changes"]);
 
         var step = new JsonObject
         {
@@ -167,6 +181,12 @@ static class BoardTools
         if (v.ValueKind != JsonValueKind.Array) throw new CanvasException($"{name} es una lista.");
         return [.. v.EnumerateArray()];
     }
+
+    /// <summary>Lo que se le dice al agente de los elementos que no tocó por ser de la persona.</summary>
+    static string UserDrawn(IReadOnlyList<string> ids) =>
+        $"Not changed: {string.Join(", ", ids)}. The user drew these elements (or their labels): never change or delete the " +
+        "user's drawing without asking. Ask the user in the conversation first, and only if they agree, send those changes " +
+        "again with \"confirmed\": true.";
 
     /// <summary>
     /// Por qué la Console no puede mostrar pizarras, para decírselo al agente (en inglés, como los demás mensajes de las
@@ -243,15 +263,20 @@ static class BoardTools
                 var changes = List(args, "changes").Select(e => new CanvasBoardScene.Change(
                     Text(e, "id") ?? throw new CanvasException("Cada cambio lleva id."), Number(e, "x"), Number(e, "y"), Number(e, "width"),
                     Number(e, "height"), Text(e, "text"), Text(e, "color"), Text(e, "fill"),
-                    e.TryGetProperty("delete", out var d) && d.ValueKind == JsonValueKind.True)).ToList();
-                IReadOnlyList<string> ids = [];
+                    e.TryGetProperty("delete", out var d) && d.ValueKind == JsonValueKind.True,
+                    e.TryGetProperty("confirmed", out var ok) && ok.ValueKind == JsonValueKind.True)).ToList();
+                IReadOnlyList<string> ids = [], refused = [];
                 var applied = store.UpdateBoard(id, section, current =>
                 {
-                    var (content, touched) = CanvasBoardScene.Edit(current, changes, who);
-                    ids = touched;
-                    return content;
+                    var (content, touched, theirs) = CanvasBoardScene.Edit(current, changes, who);
+                    (ids, refused) = (touched, theirs);
+                    // Si todo era de la persona, no se guarda nada.
+                    return touched.Count == 0 ? current : content;
                 }, author, model);
-                return ($"Changed {ids.Count} element(s): {string.Join(", ", ids)}. Canvas {id} is now version {applied?.Doc.Version}.{Unseen(Hidden(store.BoardsOff()))}", null);
+                var done = $"Changed {ids.Count} element(s): {string.Join(", ", ids)}. Canvas {id} is now version {applied?.Doc.Version}.{Unseen(Hidden(store.BoardsOff()))}";
+                // Lo de la persona que no se tocó vuelve como error, junto con lo que sí se hizo, para que el agente le pregunte.
+                if (refused.Count > 0) throw new CanvasException((ids.Count == 0 ? "Nothing was changed." : done) + " " + UserDrawn(refused));
+                return (done, null);
             }
             case "board_present":
             {

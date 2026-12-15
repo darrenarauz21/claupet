@@ -39,6 +39,45 @@ static class CanvasBoard
     static CanvasException Invalid() =>
         new(L.T("Una pizarra es una escena de Excalidraw en JSON: un objeto con elements (una lista), y appState y files (objetos) si van."));
 
+    /// <summary>
+    /// Si el último cambio de esa sección lo hizo un agente (y no la persona): entonces, en la página, Ctrl+Z deshace lo de
+    /// la IA en vez de lo último de la persona.
+    /// </summary>
+    public static bool LastByAgent(CanvasDoc doc, string sectionId) =>
+        doc.Changes.Where(c => c.Sections.Contains(sectionId)).MaxBy(c => c.Version)?.Author is { } author && author != CanvasJson.User;
+
+    /// <summary>
+    /// Cómo fue guardar lo que dibujó la persona: lo aplicado (null si no cambió nada o si no se guardó), si se guardó y,
+    /// si no, si fue por el tamaño (TooBig) o por otra cosa (Error, el mensaje).
+    /// </summary>
+    public sealed record Saved(CanvasApplied? Applied, bool Ok, bool TooBig, string? Error)
+    {
+        /// <summary>Lo que la Console le responde a la página: {t:"saved", ok, reason: size|error, message}.</summary>
+        public string Reply => JsonSerializer.Serialize(new { t = "saved", ok = Ok, reason = Ok ? null : TooBig ? "size" : "error", message = Ok || TooBig ? null : Error });
+    }
+
+    /// <summary>
+    /// Guarda lo que dibujó la persona como un cambio suyo, unido elemento por elemento con lo guardado (lo que un agente
+    /// dibujó mientras tanto no se pierde). La imagen vale si la unión no trajo nada nuevo. Si no se puede guardar (pasa del
+    /// máximo de una sección, casi siempre por imágenes grandes), no cambia nada y lo dice: la página no da lo suyo por
+    /// guardado y avisa.
+    /// </summary>
+    public static Saved SaveDrawn(CanvasStore store, string id, string sectionId, string scene, string png)
+    {
+        var size = 0;
+        try
+        {
+            var applied = store.UpdateBoard(id, sectionId, current =>
+            {
+                var merged = CanvasBoardScene.Merge(current, scene);
+                size = merged.Length;
+                return merged;
+            }, CanvasJson.User, preview: merged => CanvasBoardScene.SameElements(merged, scene) ? png : null);
+            return new Saved(applied, true, false, null);
+        }
+        catch (CanvasException ex) { return new Saved(null, false, size > CanvasEngine.MaxContent, ex.Message); }
+    }
+
     /// <summary>Cuántos elementos se ven (sin los borrados); 0 si el contenido no se lee.</summary>
     public static int Count(string content)
     {

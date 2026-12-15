@@ -127,8 +127,9 @@ sealed partial class CanvasPane
     // ── Insertado en un documento ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// Una mesa, una pizarra u otro documento dentro de este: arriba, qué es y «Abrir»; abajo, la pizarra viva (se dibuja
-    /// aquí mismo), las pantallas de la mesa o el comienzo del documento.
+    /// Una mesa, una pizarra u otro documento dentro de este: arriba, qué es y «Abrir» (en una pizarra, también «Explicar»
+    /// si la explicaron y «Hecho» mientras se dibuja: es su única cabecera); abajo, la pizarra viva (se dibuja aquí mismo),
+    /// las pantallas de la mesa o el comienzo del documento.
     /// </summary>
     Control Inserted(CanvasDoc doc, CanvasSection section)
     {
@@ -149,20 +150,26 @@ sealed partial class CanvasPane
         name.Children.Add(Ui.Text(CanvasTypes.Label(type), 11.5, _ink.Tertiary));
         Grid.SetColumn(name, 1);
         head.Children.Add(name);
-        var open = Ui.Press(Ui.Text(type == CanvasTypes.Desk ? L.T("Abrir la mesa") : L.T("Abrir"), 12.5, _ink.Text, FontWeight.Medium),
-            () => Select(target.Id), (b, on) => b.Background = on ? _ink.Hairline : _ink.Pill, L.T("Abrir"));
-        open.Padding = new Thickness(12, 5);
-        open.CornerRadius = new CornerRadius(999);
-        open.Background = _ink.Pill;
-        open.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(open, 2);
-        head.Children.Add(open);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        actions.Children.Add(HeadPill(type == CanvasTypes.Desk ? L.T("Abrir la mesa") : L.T("Abrir"), () => Select(target.Id)));
+        Grid.SetColumn(actions, 2);
+        head.Children.Add(actions);
         stack.Children.Add(head);
 
         switch (type)
         {
             case CanvasTypes.Board when target.Sections.FirstOrDefault(s => s.Kind == CanvasKinds.Board) is { } board:
-                stack.Children.Add(BoardOrOff(section.Id, target, board));
+                // Apagada en Ajustes, el aviso (manda); encendida sin página, su estado o su imagen de solo lectura.
+                var live = BoardsEnabled ? LiveBoard(section.Id, target, board, head: false) : null;
+                stack.Children.Add(live ?? (BoardsEnabled ? BoardOffline(section.Id, board) : BoardsOffState(compact: true)));
+                if (live is not null)
+                {
+                    var key = section.Id;
+                    void Fill() => BoardHead(actions, key, target.Id);
+                    _boardHeads[key] = Fill;
+                    Fill();
+                }
+                else _boardHeads.Remove(section.Id);
                 break;
             case CanvasTypes.Desk:
                 var screens = CanvasDesk.Screens(target).ToList();
@@ -197,6 +204,46 @@ sealed partial class CanvasPane
             Padding = new Thickness(12),
             Child = stack,
         };
+    }
+
+    /// <summary>Un botón de la cabecera de lo insertado: una píldora con su texto (del acento, si es lo principal) y su ícono si va.</summary>
+    Border HeadPill(string label, Action action, bool accent = false, string? icon = null, string? tip = null)
+    {
+        var color = accent ? Ink.On(_ink.Accent) : _ink.Text;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        if (icon is not null) row.Children.Add(Ui.Icon(icon, color, 11));
+        row.Children.Add(Ui.Text(label, 12.5, color, accent ? FontWeight.SemiBold : FontWeight.Medium));
+        var rest = accent ? _ink.Accent : _ink.Pill;
+        var pill = Ui.Press(row, action, (b, on) => b.Background = accent ? rest : on ? _ink.Hairline : rest, tip ?? label);
+        pill.Padding = new Thickness(12, 5);
+        pill.CornerRadius = new CornerRadius(999);
+        pill.Background = rest;
+        pill.VerticalAlignment = VerticalAlignment.Center;
+        if (tip is not null) ToolTip.SetTip(pill, tip);
+        return pill;
+    }
+
+    /// <summary>
+    /// Los botones de la cabecera de una pizarra insertada (key: su página): «Explicar» si tiene explicación (del acento si
+    /// es nueva) y no se está viendo, «Hecho» mientras se dibuja y «Abrir». Se rehacen cuando la página cuenta algo.
+    /// </summary>
+    void BoardHead(StackPanel actions, string key, string target)
+    {
+        actions.Children.Clear();
+        var drawing = _boardDrawing.Contains(key);
+        if (!drawing && _boardSteps.TryGetValue(key, out var steps) && !steps.Playing)
+        {
+            var who = steps.By.Length > 0 ? steps.By : L.T("La IA");
+            var tip = steps.Count == 1 ? L.T("{0} la explica en 1 paso", who) : L.T("{0} la explica en {1} pasos", who, steps.Count);
+            actions.Children.Add(HeadPill(L.T("Explicar"), () =>
+            {
+                // Con el foco en la página, sus teclas (Esc, las flechas, Espacio) manejan la explicación.
+                if (_live.TryGetValue(key, out var page)) page.FocusPage();
+                PostBoard(key, new { t = "present" });
+            }, accent: steps.Fresh, icon: Icons.Play, tip: tip));
+        }
+        if (drawing) actions.Children.Add(HeadPill(L.T("Hecho"), () => PostBoard(key, new { t = "done" }), accent: true, tip: L.T("Hecho") + " · Esc"));
+        actions.Children.Add(HeadPill(L.T("Abrir"), () => Select(target), tip: L.T("Verla a pantalla completa")));
     }
 
     /// <summary>Una mesa o una pizarra nueva, insertada en el documento después de after.</summary>

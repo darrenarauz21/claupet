@@ -266,15 +266,20 @@ static class CanvasExport
     /// desde un host virtual (no file://, para que sus fuentes y su exportación sean del mismo origen) y con una CSP que no
     /// la deja salir a internet. Lleva los colores del tema de la Console (su hoja, src/claupet.css, los usa) y el modo:
     /// dentro de un documento o a pantalla completa. No lleva la escena: Canvas se la manda por mensajes, así la página no
-    /// cambia al dibujar.
+    /// cambia al dibujar. Sí lleva sus textos, ya traducidos (BoardTexts): la página no tiene los suyos. head en false: va
+    /// insertada en un documento, donde la cabecera es la de Canvas (CanvasPane.Inserted), y la página no pone la suya.
+    /// translate es para las pruebas (otro idioma sin cambiar el de la app); si no va, L.T.
     /// </summary>
-    public static string LiveBoard(string language, CanvasDesk.Theme theme, string onAccent, bool full)
+    public static string LiveBoard(string language, CanvasDesk.Theme theme, string onAccent, bool full, bool head = true,
+        Func<string, string>? translate = null)
     {
         // Los colores vienen de la app, pero igual se limpian: solo #hex o rgba(…) de números.
         static string Color(string value, string fallback) =>
             System.Text.RegularExpressions.Regex.IsMatch(value, @"^(#[0-9A-Fa-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},[0-9.]{1,5}\))$") ? value : fallback;
         var lang = new string(language.Where(char.IsAsciiLetter).Take(8).ToArray()) is { Length: > 0 } l ? l : "es";
-        var cfg = JsonSerializer.Serialize(new { lang, theme = theme.Dark ? "dark" : "light", mode = full ? "full" : "inline" });
+        Func<string, string> t = translate ?? L.T;
+        // Los textos van con <, > y & escapados (lo hace JsonSerializer): no cierran el guion.
+        var cfg = JsonSerializer.Serialize(new { lang, theme = theme.Dark ? "dark" : "light", mode = full ? "full" : "inline", head = full || head, text = BoardTexts(t) });
         var vars = $"--cp-window:{Color(theme.Back, "#262624")};--cp-raised:{Color(theme.Raised, "#2F2F2C")};--cp-pill:{Color(theme.Pill, "#3A3A37")};"
             + $"--cp-line:{Color(theme.Line, "rgba(255,255,255,0.07)")};--cp-text:{Color(theme.Text, "#F5F4EF")};--cp-sec:{Color(theme.Secondary, "#BFBDB5")};"
             + $"--cp-ter:{Color(theme.Tertiary, "#9A988F")};--cp-accent:{Color(theme.Accent, "#D97757")};--cp-on-accent:{Color(onAccent, "#1E1E1C")}";
@@ -297,6 +302,51 @@ static class CanvasExport
             </html>
             """;
     }
+
+    /// <summary>
+    /// Los textos de la página de la pizarra, traducidos con t (L.T en la app). Los que llevan {0}, {1}… los completa la
+    /// página; los de «1 …» y «{0} …» son el singular y el plural. Los pedidos de «Explicar» y «Mejorar» van también en el
+    /// idioma de la persona: el agente responde en el idioma del pedido, y lo que responde (los subtítulos de la
+    /// explicación, que además se leen en voz alta) es para ella. Los nombres de las herramientas (board_present) no se
+    /// traducen.
+    /// </summary>
+    public static Dictionary<string, object> BoardTexts(Func<string, string> t) => new()
+    {
+        ["board"] = t("Pizarra"), ["open"] = t("Abrir"), ["openTip"] = t("Verla a pantalla completa"), ["done"] = t("Hecho"),
+        ["empty"] = t("Pizarra vacía"), ["start"] = t("Doble clic para empezar"), ["hint"] = t("Doble clic para dibujar"),
+        ["tools"] = new Dictionary<string, string>
+        {
+            ["selection"] = t("Seleccionar"), ["hand"] = t("Mover la vista"), ["rectangle"] = t("Rectángulo"), ["ellipse"] = t("Elipse"),
+            ["diamond"] = t("Rombo"), ["arrow"] = t("Flecha"), ["line"] = t("Línea"), ["freedraw"] = t("Lápiz"), ["text"] = t("Texto"),
+            ["image"] = t("Imagen"), ["frame"] = t("Marco"), ["eraser"] = t("Borrador"), ["laser"] = t("Puntero láser"),
+            ["style"] = t("Estilo: color, trazo y texto"),
+        },
+        ["ask"] = t("Preguntar"), ["explain"] = t("Explicar"), ["improve"] = t("Mejorar"),
+        ["explainPrompt"] = t("Explícame lo seleccionado paso a paso en la pizarra (board_present): qué es, cómo se relaciona con lo demás y qué le falta."),
+        ["improvePrompt"] = t("Mejora lo seleccionado: ordénalo, alinéalo y hazlo más claro, sin cambiar lo que dice."),
+        ["explainTip1"] = t("{0} la explica en 1 paso"), ["explainTipN"] = t("{0} la explica en {1} pasos"),
+        ["of"] = t("{0} de {1}"), ["prev"] = t("Anterior") + " · ←", ["next"] = t("Siguiente") + " · →",
+        ["pause"] = t("Pausar") + " · " + t("Espacio"), ["play"] = t("Seguir") + " · " + t("Espacio"), ["replay"] = t("Desde el comienzo"),
+        ["mute"] = t("Sin voz"), ["unmute"] = t("Con voz"), ["exit"] = t("Salir de la explicación"),
+        ["who"] = t("Trabajan en esta pizarra"), ["whoTip"] = t("A quién se le pide"), ["chooseAgents"] = t("Elegir agentes"), ["agents"] = t("{0} agentes"),
+        ["newSession"] = t("Nueva sesión para esta pizarra"), ["permission"] = t("necesita su permiso"), ["answer"] = t("Responder"),
+        ["thinking"] = t("pensando…"), ["stop"] = t("Detener"), ["close"] = t("Cerrar"),
+        ["selectionTip"] = t("Va con el pedido: lo que tiene seleccionado en la pizarra"),
+        ["elements1"] = t("1 elemento"), ["elementsN"] = t("{0} elementos"), ["here"] = t("Aquí"), ["zone"] = t("Zona"), ["point"] = t("Punto"),
+        ["placeTip"] = t("Va con el pedido: dónde quiere que dibuje"), ["remove"] = t("Quitar"),
+        ["pointTip"] = t("Señalar dónde (clic: un punto; arrastrar: una zona)"),
+        ["pointHint"] = t("Haga clic en un punto o arrastre una zona · Esc para cancelar"),
+        ["send"] = t("Enviar") + " · Enter", ["mic"] = t("Hablar"), ["micStop"] = t("Terminar"), ["listening"] = t("Escuchando…"),
+        ["undo"] = t("Deshacer"), ["undoTip"] = t("Deshacer lo que hizo en este pedido"), ["undoMenu"] = t("Deshacer lo último de la IA"),
+        ["theAi"] = t("la IA"), ["theAiStart"] = t("La IA"),
+        ["undone"] = t("Se deshizo lo último de {0}: {1}."), ["nothingToUndo"] = t("No hay nada de la IA para deshacer aquí."),
+        ["undoConflict1"] = t("{0} cambió {1} y uno se volvió a tocar después. ¿Qué se deshace?"),
+        ["undoConflictN"] = t("{0} cambió {1} y {2} se volvieron a tocar después. ¿Qué se deshace?"),
+        ["undoSafe"] = t("Solo lo demás"), ["undoAll"] = t("Todo"), ["cancel"] = t("Cancelar"),
+        ["away"] = t("{0} dibuja allá"), ["awayTip"] = t("Llevar la vista allá"),
+        ["tooBig"] = string.Format(System.Globalization.CultureInfo.CurrentCulture,t("La pizarra pasa de {0} MB y lo último no se guardó. Quite o achique imágenes."), CanvasEngine.MaxContent >> 20),
+        ["notSaved"] = t("Lo último de la pizarra no se guardó: {0}"),
+    };
 
     /// <summary>
     /// Un diagrama de Mermaid que el dibujo propio de Canvas no hace (secuencias, Gantt, clases, estados…), vivo dentro de

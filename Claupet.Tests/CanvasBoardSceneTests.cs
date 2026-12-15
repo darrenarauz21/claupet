@@ -81,7 +81,7 @@ public sealed class CanvasBoardSceneTests : IDisposable
     public void LosCambiosSubenLaVersionYMuevenLaEtiqueta()
     {
         var (content, _) = CanvasBoardScene.Draw(CanvasBoard.Empty, [new("rectangle", Id: "caja", X: 0, Y: 0, Text: "Hola")], "Claude Code");
-        var (moved, touched) = CanvasBoardScene.Edit(content, [new("caja", X: 100, Text: "Chao")], "Codex");
+        var (moved, touched, _) = CanvasBoardScene.Edit(content, [new("caja", X: 100, Text: "Chao")], "Codex");
         Assert.Contains("caja", touched);
         var caja = Element(moved, "caja");
         Assert.Equal(100, caja["x"]!.GetValue<double>());
@@ -91,7 +91,7 @@ public sealed class CanvasBoardSceneTests : IDisposable
         Assert.Equal("Chao", label["text"]!.GetValue<string>());
         Assert.Equal(100, label["x"]!.GetValue<double>());
 
-        var (gone, _) = CanvasBoardScene.Edit(moved, [new("caja", Delete: true)], "Codex");
+        var (gone, _, _) = CanvasBoardScene.Edit(moved, [new("caja", Delete: true)], "Codex");
         Assert.True(Element(gone, "caja")["isDeleted"]!.GetValue<bool>());
         Assert.Equal("(empty board)", CanvasBoardScene.Describe(gone));
         Assert.Throws<CanvasException>(() => CanvasBoardScene.Edit(gone, [new("caja", X: 1)], "Codex"));
@@ -140,8 +140,10 @@ public sealed class CanvasBoardSceneTests : IDisposable
     {
         var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
         var prompt = BoardTools.Prompt(doc, doc.Sections[0], ["caja"], ["Codex"], "  dibuja el error  ");
-        Assert.StartsWith($"[Claupet Canvas] Pizarra «Flujo» (canvas {doc.Id}, sección s1) · seleccionado: caja.", prompt);
-        Assert.Contains("Trabajan a la vez en esta pizarra: Codex", prompt);
+        // La primera línea es para el modelo: va en inglés, como sus instrucciones y sus herramientas.
+        Assert.StartsWith($"[Claupet Canvas] Whiteboard «Flujo» (canvas {doc.Id}, section s1) · selected: caja.", prompt);
+        Assert.Contains("Also working on this whiteboard: Codex", prompt);
+        Assert.Contains("Answer in the language of the request", prompt);
         Assert.EndsWith("\ndibuja el error", prompt);
     }
 
@@ -150,10 +152,10 @@ public sealed class CanvasBoardSceneTests : IDisposable
     {
         var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
         var zone = BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí", (120.4, -30, 300, 200));
-        Assert.Contains("zona señalada: x=120 y=-30 ancho=300 alto=200 (dibuja ahí: board_draw con area)", zone);
+        Assert.Contains("pointed zone: x=120 y=-30 width=300 height=200 (draw there: board_draw with area)", zone);
         var point = BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí", (50, 60, 0, 0));
-        Assert.Contains("punto señalado: x=50 y=60", point);
-        Assert.DoesNotContain("señalad", BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí"));
+        Assert.Contains("pointed spot: x=50 y=60", point);
+        Assert.DoesNotContain("pointed", BoardTools.Prompt(doc, doc.Sections[0], [], [], "aquí"));
     }
 
     [Fact]
@@ -210,11 +212,12 @@ public sealed class CanvasBoardSceneTests : IDisposable
     public void DeshacerLoDeLaIANoPisaLoQueLaPersonaTocoDespuesSinConfirmar()
     {
         var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
-        // La persona dibuja lo suyo; el agente dibuja dos piezas y le mueve la suya; después, la persona mueve una del agente.
+        // La persona dibuja lo suyo; el agente dibuja dos piezas y le mueve la suya (con su confirmación); después, la persona
+        // mueve una del agente.
         _store.UpdateBoard(doc.Id, null, c => CanvasBoardScene.Draw(c, [new("rectangle", Id: "mio", X: 0, Y: 0)], CanvasJson.User).Content, CanvasJson.User);
         using (var draw = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","elements":[{"type":"rectangle","id":"uno","text":"Uno"},{"type":"rectangle","id":"dos"}]}"""))
             BoardTools.Run("board_draw", draw.RootElement, _store, "Claude Code", null);
-        using (var move = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","changes":[{"id":"mio","x":500}]}"""))
+        using (var move = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","changes":[{"id":"mio","x":500,"confirmed":true}]}"""))
             BoardTools.Run("board_edit", move.RootElement, _store, "Claude Code", null);
         _store.UpdateBoard(doc.Id, null, c => CanvasBoardScene.Edit(c, [new("dos", Y: 900)], CanvasJson.User).Content, CanvasJson.User);
 
@@ -242,6 +245,85 @@ public sealed class CanvasBoardSceneTests : IDisposable
         // Sin nada de un agente, no hay qué deshacer; y lo pedido después de su trabajo, tampoco.
         Assert.Null(_store.LastAgentWork(doc.Id, "s1", "Codex"));
         Assert.Null(_store.LastAgentWork(doc.Id, "s1", "Claude Code", DateTimeOffset.UtcNow.AddMinutes(1)));
+    }
+
+    /// <summary>Un board_edit que tiene que fallar: devuelve el error con el que responde la herramienta al agente.</summary>
+    CanvasException EditRefused(string canvas, string changes, string author = "Claude Code")
+    {
+        using var args = JsonDocument.Parse($$"""{"canvas":"{{canvas}}","changes":{{changes}}}""");
+        return Assert.Throws<CanvasException>(() => BoardTools.Run("board_edit", args.RootElement, _store, author, null));
+    }
+
+    string EditDone(string canvas, string changes, string author = "Claude Code")
+    {
+        using var args = JsonDocument.Parse($$"""{"canvas":"{{canvas}}","changes":{{changes}}}""");
+        return BoardTools.Run("board_edit", args.RootElement, _store, author, null).Text;
+    }
+
+    string Saved(string canvas) => _store.Load(canvas)!.Sections[0].Content;
+
+    [Fact]
+    public void BoardEditNoTocaLoQueDibujoLaPersonaSinSuConfirmacion()
+    {
+        var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
+        // Lo que la persona dibujó en la página no lleva claupetAuthor.
+        _store.UpdateBoard(doc.Id, null, c => CanvasBoardScene.Merge(c, Scene(("mio", 1, 0))), CanvasJson.User);
+        using (var draw = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","elements":[{"type":"rectangle","id":"suyo","x":400,"y":0}]}"""))
+            BoardTools.Run("board_draw", draw.RootElement, _store, "Claude Code", null);
+
+        // Borrar lo de la persona y mover lo del agente en el mismo pedido: lo del agente se aplica; lo de la persona, no,
+        // y el error le dice al agente que primero le pregunte.
+        var error = EditRefused(doc.Id, """[{"id":"mio","delete":true},{"id":"suyo","x":700}]""");
+        Assert.StartsWith("Changed 1 element(s): suyo.", error.Message);
+        Assert.Contains("Not changed: mio.", error.Message);
+        Assert.Contains("\"confirmed\": true", error.Message);
+        var saved = Saved(doc.Id);
+        Assert.False(Element(saved, "mio")["isDeleted"]?.GetValue<bool>() ?? false);
+        Assert.Equal(1, Element(saved, "mio")["version"]!.GetValue<long>());
+        Assert.Equal(700, Element(saved, "suyo")["x"]!.GetValue<double>());
+
+        // Solo lo de la persona: no se guarda nada (el canvas no sube de versión).
+        var version = _store.Load(doc.Id)!.Version;
+        Assert.StartsWith("Nothing was changed. Not changed: mio.", EditRefused(doc.Id, """[{"id":"mio","x":300,"color":"red"}]""").Message);
+        Assert.Equal(version, _store.Load(doc.Id)!.Version);
+        Assert.Equal(0, Element(Saved(doc.Id), "mio")["x"]!.GetValue<double>());
+
+        // Con la confirmación de la persona, sí; y sigue siendo suyo: lo siguiente también se le pregunta.
+        Assert.StartsWith("Changed 1 element(s): mio.", EditDone(doc.Id, """[{"id":"mio","x":300,"confirmed":true}]"""));
+        Assert.Equal(300, Element(Saved(doc.Id), "mio")["x"]!.GetValue<double>());
+        Assert.Contains("mio  rectangle  x=300 y=0 w=10 h=10  by=user", CanvasBoardScene.Describe(Saved(doc.Id)));
+        EditRefused(doc.Id, """[{"id":"mio","delete":true}]""");
+        EditDone(doc.Id, """[{"id":"mio","delete":true,"confirmed":true}]""");
+        Assert.True(Element(Saved(doc.Id), "mio")["isDeleted"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void LaEtiquetaQueEscribioLaPersonaEnUnaFormaDelAgenteTambienEsSuya()
+    {
+        var doc = _store.Create("Flujo", CanvasJson.User, type: CanvasTypes.Board);
+        using (var draw = JsonDocument.Parse($$"""{"canvas":"{{doc.Id}}","elements":[{"type":"rectangle","id":"caja","x":0,"y":0,"text":"Hola"}]}"""))
+            BoardTools.Run("board_draw", draw.RootElement, _store, "Codex", null);
+        // La persona reescribió la etiqueta en la página: queda como suya, sin claupetAuthor.
+        _store.UpdateBoard(doc.Id, null, c =>
+        {
+            var scene = JsonNode.Parse(c)!.AsObject();
+            var label = scene["elements"]!.AsArray().OfType<JsonObject>().Single(e => e["containerId"]?.GetValue<string>() == "caja");
+            label.Remove("customData");
+            label["version"] = label["version"]!.GetValue<long>() + 1;
+            return scene.ToJsonString();
+        }, CanvasJson.User);
+        JsonObject Label() => Elements(Saved(doc.Id)).OfType<JsonObject>().Single(e => e["containerId"]?.GetValue<string>() == "caja");
+
+        // Cambiarle el texto o borrar la forma (que se lleva la etiqueta): sin confirmar, no.
+        Assert.Contains("Not changed: caja.", EditRefused(doc.Id, """[{"id":"caja","text":"Chao"}]""", "Codex").Message);
+        Assert.Equal("Hola", Label()["text"]!.GetValue<string>());
+        EditRefused(doc.Id, """[{"id":"caja","delete":true}]""", "Codex");
+        Assert.False(Element(Saved(doc.Id), "caja")["isDeleted"]?.GetValue<bool>() ?? false);
+
+        // Moverla sí: la etiqueta va con su forma y sigue siendo de la persona.
+        EditDone(doc.Id, """[{"id":"caja","x":100}]""", "Codex");
+        Assert.Equal(100, Label()["x"]!.GetValue<double>());
+        Assert.Null(Label()["customData"]?[CanvasBoardScene.AuthorKey]);
     }
 
     [Fact]

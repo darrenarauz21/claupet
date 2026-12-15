@@ -96,10 +96,17 @@ static class CanvasBoardScene
         string? Text = null, string? From = null, string? To = null, string? Color = null, string? Fill = null,
         double? FontSize = null, string? Style = null, string? Device = null);
 
-    /// <summary>Un cambio de un agente sobre un elemento que ya está.</summary>
+    /// <summary>
+    /// Un cambio de un agente sobre un elemento que ya está. Confirmed: la persona aceptó en la conversación que se toque
+    /// algo suyo; sin eso, lo de ella no se cambia (Edit).
+    /// </summary>
     public sealed record Change(
         string Id, double? X = null, double? Y = null, double? Width = null, double? Height = null, string? Text = null,
-        string? Color = null, string? Fill = null, bool Delete = false);
+        string? Color = null, string? Fill = null, bool Delete = false, bool Confirmed = false);
+
+    /// <summary>Si un elemento es de la persona: lo dibujó en la página (sin claupetAuthor) o lleva su autor.</summary>
+    static bool ByPerson(JsonObject e) =>
+        !(e["customData"] is JsonObject data && data[AuthorKey] is JsonValue v && v.TryGetValue<string>(out var who) && who != CanvasJson.User);
 
     static readonly string[] Shapes = ["rectangle", "ellipse", "diamond"];
     public static readonly string[] Types = ["rectangle", "ellipse", "diamond", "text", "arrow", "line", "frame"];
@@ -354,8 +361,12 @@ static class CanvasBoardScene
 
     static JsonArray Bound(JsonObject e) => e["boundElements"] as JsonArray ?? (JsonArray)(e["boundElements"] = new JsonArray());
 
-    /// <summary>Lo que cambia un agente en elementos que ya están (mover, tamaño, texto, color, borrar). Devuelve la escena y los ids tocados.</summary>
-    public static (string Content, IReadOnlyList<string> Ids) Edit(string content, IReadOnlyList<Change> changes, string author)
+    /// <summary>
+    /// Lo que cambia un agente en elementos que ya están (mover, tamaño, texto, color, borrar). Devuelve la escena, los ids
+    /// tocados y los que no se tocaron por ser de la persona: lo suyo, o la etiqueta que escribió en una forma si el cambio
+    /// la reescribe o la borra, solo se cambia con Confirmed. El resto del pedido se aplica igual.
+    /// </summary>
+    public static (string Content, IReadOnlyList<string> Ids, IReadOnlyList<string> Refused) Edit(string content, IReadOnlyList<Change> changes, string author)
     {
         if (changes.Count == 0) throw new CanvasException("changes está vacío.");
         var scene = Parse(content);
@@ -363,12 +374,15 @@ static class CanvasBoardScene
         var byId = elements.Where(e => IdOf(e) is not null).ToDictionary(e => IdOf(e)!);
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var touched = new List<string>();
+        var refused = new List<string>();
+        var agent = author != CanvasJson.User;
         void Bump(JsonObject e)
         {
             e["version"] = Num(e, "version") + 1;
             e["versionNonce"] = Random32();
             e["updated"] = now;
-            e["customData"] = new JsonObject { [AuthorKey] = author };
+            // Lo de la persona sigue siendo suyo aunque un agente lo cambie con su permiso: la próxima vez también se le pregunta.
+            if (!agent || !ByPerson(e)) e["customData"] = new JsonObject { [AuthorKey] = author };
             if (IdOf(e) is { } id && !touched.Contains(id)) touched.Add(id);
         }
         foreach (var change in changes)
@@ -376,6 +390,14 @@ static class CanvasBoardScene
             if (!byId.TryGetValue(change.Id, out var e) || Deleted(e)) throw new CanvasException($"No hay un elemento {change.Id} en la pizarra (board_view los muestra).");
             var bound = Bound(e).OfType<JsonObject>().Where(b => b["type"]?.GetValue<string>() == "text").Select(IdOf).OfType<string>()
                 .Select(id => byId.GetValueOrDefault(id)).OfType<JsonObject>().ToList();
+            // Las etiquetas que este cambio borra o reescribe (moverlas con su forma no las cambia).
+            IEnumerable<JsonObject> labels = change.Delete ? bound
+                : change.Text is null || e["type"]?.GetValue<string>() == "text" ? [] : bound.Take(1);
+            if (agent && !change.Confirmed && (ByPerson(e) || labels.Any(ByPerson)))
+            {
+                if (!refused.Contains(change.Id)) refused.Add(change.Id);
+                continue;
+            }
             if (change.Delete)
             {
                 e["isDeleted"] = true;
@@ -408,7 +430,7 @@ static class CanvasBoardScene
                 }
             Bump(e);
         }
-        return (scene.ToJsonString(Compact), touched);
+        return (scene.ToJsonString(Compact), touched, refused);
     }
 
     /// <summary>
