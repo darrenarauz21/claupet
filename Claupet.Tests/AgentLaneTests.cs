@@ -66,6 +66,61 @@ public sealed class AgentLaneTests
     }
 
     [Fact]
+    public void UnSubagenteConMuchosPasosNoDejaVaciaLaSesion() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(dir.Path), a => a()), "cuenta");
+        var t = tab.Agent.Transcript;
+        t.Ask("revisa el proyecto");
+        t.Apply("""{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"task-1","name":"Agent","input":{"description":"Buscar los tests"}}]}}""");
+        void SubStep(int i) => t.Apply($$$"""{"type":"assistant","parent_tool_use_id":"task-1","message":{"id":"sub-{{{i}}}","content":[{"type":"tool_use","id":"g-{{{i}}}","name":"Grep","input":{"pattern":"p{{{i}}}"}}]}}""");
+        // Más pasos del subagente que los bloques que se dibujan de una vez (antes contaban y dejaban fuera al paso padre).
+        for (var i = 0; i < 200; i++) SubStep(i);
+        var pane = new TerminalPane();
+        var window = new Window { Width = 1200, Height = 800, Content = pane };
+        window.Show();
+        pane.Add(tab);
+        Headless.Frame(window);
+        string[] Shown() => [.. window.GetVisualDescendants().OfType<TextBlock>().Where(b => b.IsEffectivelyVisible).Select(b => b.Text ?? "")];
+        try
+        {
+            Assert.Contains("revisa el proyecto", Shown());
+            Assert.Contains("Buscar los tests", Shown());
+            // Sin bloques sueltos de antes, no hay «Ver los N bloques anteriores» (el «Ver los N pasos» del carril sí).
+            var earlier = new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(L.T("Ver los {0} bloques anteriores", 999)).Replace("999", @"\d+") + "$");
+            Assert.DoesNotContain(Shown(), x => earlier.IsMatch(x));
+
+            // Siguen llegando pasos con la sesión al final: recortar los de arriba tampoco saca al paso padre.
+            for (var i = 200; i < 320; i++)
+            {
+                var changed = t.Apply($$$"""{"type":"assistant","parent_tool_use_id":"task-1","message":{"id":"sub-{{{i}}}","content":[{"type":"tool_use","id":"g-{{{i}}}","name":"Grep","input":{"pattern":"p{{{i}}}"}}]}}""");
+                typeof(TerminalPane).GetMethod("OnChanged", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(pane, [tab, changed]);
+            }
+            Headless.Frame(window);
+            Assert.Contains("revisa el proyecto", Shown());
+            Assert.Contains("Buscar los tests", Shown());
+        }
+        finally
+        {
+            pane.CloseAll();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void LaVentanaCuentaSoloLosBloquesSueltos()
+    {
+        var t = Delegated();
+        for (var i = 0; i < 10; i++)
+            t.Apply($$$"""{"type":"assistant","parent_tool_use_id":"task-1","message":{"id":"sub-{{{i}}}","content":[{"type":"tool_use","id":"g-{{{i}}}","name":"Grep","input":{"pattern":"p{{{i}}}"}}]}}""");
+        // Sueltos: lo pedido (0) y el paso que delegó (1); los 10 del subagente van después y no cuentan.
+        Assert.Equal(0, TerminalPane.StartFor(t.Blocks, 2));
+        Assert.Equal(1, TerminalPane.StartFor(t.Blocks, 1));
+        Assert.Equal(0, TerminalPane.StartFor(t.Blocks, 150)); // menos que la ventana: desde el principio
+        Assert.Equal(0, TerminalPane.StartFor(t.Blocks, 1, end: 1)); // hacia atrás desde el paso: lo pedido
+    }
+
+    [Fact]
     public void LaTerminalMuestraElCarrilDebajoDelPasoQueDelego() => Headless.Run(() =>
     {
         using var dir = new TempDir();
