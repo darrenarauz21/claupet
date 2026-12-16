@@ -19,7 +19,7 @@ using Microsoft.Web.WebView2.Core;
 /// Avalonia no recorta las ventanas nativas: esta se recorta sola a lo visible del canvas y deja ver lo que flota
 /// encima (el aviso, la línea de las versiones…), con una región de Windows.
 /// </summary>
-sealed class CanvasLivePage : NativeControlHost
+sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
 {
     /// <summary>El alto de la sección: entre esto y Tallest, según su contenido; más alta, se desplaza por dentro.</summary>
     const double Shortest = 60, Tallest = 2400;
@@ -57,6 +57,9 @@ sealed class CanvasLivePage : NativeControlHost
 
     /// <summary>La página que muestra: si no cambió, el canvas la reusa al redibujarse (sin volver a cargarla).</summary>
     public string Html { get; private set; }
+
+    /// <summary>El control que va en el panel: ella misma.</summary>
+    public Control View => this;
 
     /// <summary>
     /// Ocupa todo el lugar que le dan (la mesa de diseño, CanvasDesk) en vez de medir su contenido. Entonces sus

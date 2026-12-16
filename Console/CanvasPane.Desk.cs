@@ -27,7 +27,7 @@ sealed partial class CanvasPane
     readonly CanvasSessions? _sessions;
     readonly Grid _deskArea = new() { IsVisible = false };
     bool _mesa, _rail = true, _picking;
-    CanvasLivePage? _desk;
+    ICanvasLivePage? _desk;
     string? _deskDoc, _deskSel;
     int _deskVersion, _deskWidth = 1280;
     string _deskView = "desk";
@@ -83,7 +83,7 @@ sealed partial class CanvasPane
 
     void DropDesk()
     {
-        if (_desk is { } desk) _deskArea.Children.Remove(desk);
+        if (_desk is { } desk) _deskArea.Children.Remove(desk.View);
         _desk = null;
         _deskDoc = null;
         _picking = false;
@@ -138,7 +138,7 @@ sealed partial class CanvasPane
             _desk = page;
             _deskDoc = doc.Id;
             _deskVersion = doc.Version;
-            _deskArea.Children.Insert(0, page);
+            _deskArea.Children.Insert(0, page.View);
         }
         else if (_deskVersion != doc.Version)
         {
@@ -180,7 +180,7 @@ sealed partial class CanvasPane
         return new Border { Background = _ink.Surface, Child = panel };
     }
 
-    CanvasLivePage? CreateDesk(CanvasDoc doc)
+    ICanvasLivePage? CreateDesk(CanvasDoc doc)
     {
         var html = CanvasDesk.Page(doc, DeskTheme(), _deskSel);
         string file;
@@ -196,7 +196,7 @@ sealed partial class CanvasPane
             ErrorLog.Write(ex);
             return null;
         }
-        var page = new CanvasLivePage(file, html, 0, PageBackground(), () => _overlaysOn, fill: true, watchReady: true);
+        var page = CanvasLive.Create(file, html, 0, PageBackground(), () => _overlaysOn, fill: true, watchReady: true);
         page.Message += OnDeskMessage;
         page.Failed += LiveFailed;
         page.PageFailed += () => DeskPageFailed(page);

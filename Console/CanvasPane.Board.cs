@@ -77,7 +77,7 @@ sealed partial class CanvasPane
             _liveShown.Add(key);
             before.SetBackground(PageBackground()); // el tema pudo cambiar
             SendBoard(before, key, target, section);
-            return Detach(before);
+            return Detach(before.View);
         }
         string file;
         try
@@ -94,7 +94,7 @@ sealed partial class CanvasPane
             return null;
         }
         // La pizarra entera tiene un plazo para estar lista; la de adentro del documento, no (puede cargar sin verse).
-        var page = new CanvasLivePage(file, html, full ? 0 : BoardHeight, PageBackground(), () => _overlaysOn, fill: true, host: BoardHost, watchReady: full);
+        var page = CanvasLive.Create(file, html, full ? 0 : BoardHeight, PageBackground(), () => _overlaysOn, fill: true, host: BoardHost, watchReady: full);
         if (!full) page.Height = BoardHeight;
         page.Message += m => OnBoardMessage(key, m);
         page.Failed += LiveFailed;
@@ -104,7 +104,7 @@ sealed partial class CanvasPane
         _boardSteps.Remove(key);
         _live[key] = page;
         _liveShown.Add(key);
-        return page;
+        return page.View;
     }
 
     /// <summary>El canvas y la sección que muestra esa página, como están ahora (del documento que se ve o de su canvas, si es otro).</summary>
@@ -119,7 +119,7 @@ sealed partial class CanvasPane
     CanvasSection? BoardSectionOf(string key) => BoardOf(key)?.Section;
 
     /// <summary>Le manda a la página el contenido de su pizarra (doc: el canvas de donde sale), si no es lo que ya tiene (y si se puede dibujar).</summary>
-    void SendBoard(CanvasLivePage page, string key, CanvasDoc doc, CanvasSection section)
+    void SendBoard(ICanvasLivePage page, string key, CanvasDoc doc, CanvasSection section)
     {
         var editable = _past is null;
         var mark = (editable ? "e:" : "r:") + section.Content;
@@ -284,7 +284,7 @@ sealed partial class CanvasPane
     void RenderFullBoard(CanvasDoc doc, CanvasSection section)
     {
         // Ya está, con la misma página: solo se le manda lo nuevo.
-        if (_live.TryGetValue(FullKey, out var page) && page.Parent == _boardArea && _boardTarget.TryGetValue(FullKey, out var target)
+        if (_live.TryGetValue(FullKey, out var page) && page.View.Parent == _boardArea && _boardTarget.TryGetValue(FullKey, out var target)
             && target == (doc.Id, section.Id) && page.Html == CanvasExport.LiveBoard(L.Language, DeskTheme(), Hex(Ink.On(_ink.Accent)), full: true))
         {
             _liveShown.Add(FullKey);
