@@ -1,0 +1,28 @@
+# Flujo de ramas: los cambios entran a development y main solo recibe development.
+# El ruleset de main exige que este chequeo pase antes de fusionar.
+name: Ramas
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  main-solo-desde-development:
+    name: main solo desde development
+    runs-on: ubuntu-latest
+    steps:
+      - name: Revisar la rama de origen
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" = "development" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
+            echo "PR de development a main: correcto."
+            exit 0
+          fi
+          echo "::error::main solo recibe PR desde development. Cambie la base de este PR a development (rama de origen: $HEAD_REPO:$HEAD_REF)."
+          exit 1
