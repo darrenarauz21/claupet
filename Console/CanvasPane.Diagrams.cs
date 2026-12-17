@@ -35,7 +35,7 @@ sealed partial class CanvasPane
     }
 
     /// <summary>Le pide a la página que convierta los diagramas que esperan en su pizarra (no en una versión vieja).</summary>
-    void AskDiagrams(CanvasLivePage page, CanvasSection section)
+    void AskDiagrams(ICanvasLivePage page, CanvasSection section)
     {
         if (_past is not null) return;
         foreach (var diagram in CanvasBoardScene.Diagrams(section.Content))
