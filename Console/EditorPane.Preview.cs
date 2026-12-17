@@ -25,7 +25,7 @@ sealed partial class EditorPane
     readonly Grid _crumbs = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Height = 34, Margin = new Thickness(20, 0, 14, 0) };
     readonly DispatcherTimer _previewTimer = new() { Interval = PreviewDelay };
     /// <summary>La página del HTML que se ve, si es uno.</summary>
-    CanvasLivePage? _page;
+    ICanvasLivePage? _page;
     /// <summary>De qué archivo es la vista que se ve: si es otro, se rehace entera.</summary>
     EditorDoc? _previewOf;
 
@@ -106,7 +106,7 @@ sealed partial class EditorPane
 
     void ShowHtml(EditorDoc doc, string text)
     {
-        if (!CanvasLivePage.Available)
+        if (!CanvasLive.Available)
         {
             _page = null;
             _preview.Child = NoPage(doc);
@@ -133,7 +133,7 @@ sealed partial class EditorPane
             same.Reload(html);
             return;
         }
-        var page = new CanvasLivePage(file, html, 0, SurfaceColor(), Covers, fill: true);
+        var page = CanvasLive.Create(file, html, 0, SurfaceColor(), Covers, fill: true);
         page.Failed += () =>
         {
             if (_page != page) return;
@@ -141,7 +141,7 @@ sealed partial class EditorPane
             _preview.Child = NoPage(doc);
         };
         _page = page;
-        _preview.Child = page;
+        _preview.Child = page.View;
     }
 
     Color SurfaceColor() => (_ink.Surface as ISolidColorBrush)?.Color ?? Colors.Transparent;

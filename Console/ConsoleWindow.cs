@@ -382,6 +382,7 @@ sealed partial class ConsoleWindow : Window
             _terminal.CloseAll();
             _browser.Shutdown();
             _canvas.Close();
+            CanvasLive.Shutdown();
             _client.Dispose();
             _shut = true;
             // Se cerró para actualizarse: la nueva espera a que este proceso termine (--restart) y abre donde estaba.

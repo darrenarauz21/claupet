@@ -29,7 +29,7 @@ static class Program
 
         // Si este equipo puede dibujar pizarras (WebView2 en Windows): lo usan las exportaciones y, sin una Console abierta,
         // las herramientas board_* del servidor MCP. Se mira recién cuando se necesita.
-        LiveIssues.Here = () => CanvasLivePage.Issue;
+        LiveIssues.Here = () => CanvasLive.Issue;
         // --canvas-mcp: Claupet Canvas como servidor MCP por stdio, para los agentes (sin ventanas ni bandeja).
         if (args.Contains(CanvasMcp.Flag)) return CanvasMcp.Run();
 
