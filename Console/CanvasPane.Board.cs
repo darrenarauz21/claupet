@@ -134,6 +134,8 @@ sealed partial class CanvasPane
             // El color de cada agente que dibujó (el de su avatar): su cursor y su trazo van de ese color.
             colors = CanvasBoardScene.Authors(section.Content).ToDictionary(a => a, a => Hex(AuthorColor(a))),
         }));
+        // Los diagramas Mermaid que dejó un agente: los convierte la página (CanvasPane.Diagrams).
+        if (editable) AskDiagrams(page, section);
     }
 
     /// <summary>Lo que la persona tiene seleccionado en cada pizarra (ids de elementos), para el pedido a la IA.</summary>
@@ -152,7 +154,11 @@ sealed partial class CanvasPane
                 _boardDrawing.Remove(key);
                 _boardSteps.Remove(key);
                 RefreshBoardHead(key);
-                if (BoardOf(key) is { } shown) SendBoard(page, key, shown.Doc, shown.Section);
+                if (BoardOf(key) is { } shown)
+                {
+                    ForgetDiagrams(shown.Section);
+                    SendBoard(page, key, shown.Doc, shown.Section);
+                }
                 if (key == FullKey)
                 {
                     _askPosted = null;
@@ -206,6 +212,10 @@ sealed partial class CanvasPane
             case "selection" when m.TryGetProperty("ids", out var ids) && ids.ValueKind == JsonValueKind.Array:
                 _boardSelection[key] = [.. ids.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!).Take(50)];
                 if (key == FullKey) RenderAsk();
+                break;
+            case "mermaid" when Str("id") is { } diagram:
+                // Un diagrama Mermaid de un agente, ya convertido por la página (o su error).
+                OnDiagram(key, target, diagram, Str("result"), Str("error"));
                 break;
             case "save" when _past is null && Str("scene") is { } scene:
                 SaveBoard(key, target, scene, Str("png") ?? "");

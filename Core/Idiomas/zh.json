@@ -3012,5 +3012,15 @@
   "Llevar la vista allá": "将视图移到那里",
   "La pizarra pasa de {0} MB y lo último no se guardó. Quite o achique imágenes.": "白板超过 {0} MB，最近的更改没有保存。请删除或缩小图片。",
   "Lo último de la pizarra no se guardó: {0}": "白板最近的更改没有保存：{0}",
-  "Salir de la explicación": "退出讲解"
+  "Salir de la explicación": "退出讲解",
+  "Diagrama Mermaid": "Mermaid 图表",
+  "Insertar diagrama Mermaid": "插入 Mermaid 图表",
+  "Pegue o escriba un diagrama Mermaid: flowchart, sequenceDiagram, classDiagram…": "粘贴或输入 Mermaid 图表：flowchart、sequenceDiagram、classDiagram…",
+  "La vista previa aparece aquí.": "预览显示在这里。",
+  "El diagrama tiene un error: {0}": "图表有错误：{0}",
+  "El diagrama no tiene nada que dibujar.": "图表中没有可绘制的内容。",
+  "Este tipo de diagrama entra como imagen, no como elementos editables.": "此类图表将作为图片插入，而不是可编辑的元素。",
+  "Lo que pegó parece un diagrama Mermaid: puede insertarlo como elementos editables.": "您粘贴的内容看起来是 Mermaid 图表：可以将其作为可编辑的元素插入。",
+  "Pegar como texto": "作为文本粘贴",
+  "{0} no pudo dibujar su diagrama Mermaid: {1}": "{0} 无法绘制其 Mermaid 图表：{1}"
 }

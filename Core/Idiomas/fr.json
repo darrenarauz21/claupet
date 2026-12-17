@@ -3012,5 +3012,15 @@
   "Llevar la vista allá": "Amener la vue là-bas",
   "La pizarra pasa de {0} MB y lo último no se guardó. Quite o achique imágenes.": "Le tableau blanc dépasse {0} Mo et les dernières modifications n'ont pas été enregistrées. Retirez ou réduisez des images.",
   "Lo último de la pizarra no se guardó: {0}": "Les dernières modifications du tableau blanc n'ont pas été enregistrées : {0}",
-  "Salir de la explicación": "Sortir"
+  "Salir de la explicación": "Sortir",
+  "Diagrama Mermaid": "Diagramme Mermaid",
+  "Insertar diagrama Mermaid": "Insérer un diagramme Mermaid",
+  "Pegue o escriba un diagrama Mermaid: flowchart, sequenceDiagram, classDiagram…": "Collez ou écrivez un diagramme Mermaid : flowchart, sequenceDiagram, classDiagram…",
+  "La vista previa aparece aquí.": "L'aperçu s'affiche ici.",
+  "El diagrama tiene un error: {0}": "Le diagramme contient une erreur : {0}",
+  "El diagrama no tiene nada que dibujar.": "Le diagramme n'a rien à dessiner.",
+  "Este tipo de diagrama entra como imagen, no como elementos editables.": "Ce type de diagramme est inséré comme image, pas comme éléments modifiables.",
+  "Lo que pegó parece un diagrama Mermaid: puede insertarlo como elementos editables.": "Ce que vous avez collé ressemble à un diagramme Mermaid : vous pouvez l'insérer comme éléments modifiables.",
+  "Pegar como texto": "Coller comme texte",
+  "{0} no pudo dibujar su diagrama Mermaid: {1}": "{0} n'a pas pu dessiner son diagramme Mermaid : {1}"
 }

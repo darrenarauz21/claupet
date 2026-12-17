@@ -377,6 +377,52 @@ body.full .cp-board { margin: 0; border-radius: 0; height: 100%; }
   opacity: .85;
 }
 
+/* ── El cuadro de Mermaid: el texto a la izquierda, la vista previa a la derecha (abajo si es angosto) ── */
+.cp-mermaid-back {
+  position: absolute; inset: 0; z-index: 16; display: grid; place-items: center; padding: 16px; box-sizing: border-box;
+  background: rgba(10, 10, 9, .32); font: 13px var(--cp-font); color: var(--cp-text);
+}
+.cp-mermaid {
+  display: flex; flex-direction: column; gap: 10px; width: min(760px, 100%); max-height: 100%; padding: 12px 12px 10px;
+  box-sizing: border-box; border-radius: 14px; background: var(--cp-raised); border: 1px solid var(--cp-line);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 14px 36px rgba(0, 0, 0, .3); animation: cp-in .18s cubic-bezier(.2, .8, .2, 1);
+}
+.cp-mermaid-head { padding: 0 4px; }
+.cp-mermaid-head b { font-weight: 600; font-size: 13.5px; }
+.cp-mermaid-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0; height: min(320px, calc(100vh - 170px)); }
+.cp-mermaid-body textarea {
+  min-width: 0; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--cp-line); border-radius: 10px; outline: 0;
+  resize: none; background: var(--cp-window); color: var(--cp-text); font: 12.5px/18px "Cascadia Mono", Consolas, monospace; tab-size: 4;
+  font-variant-ligatures: none; /* «-->» se ve tal cual, no como una flecha */
+}
+.cp-mermaid-body textarea:focus { border-color: color-mix(in srgb, var(--cp-accent) 55%, transparent); }
+.cp-mermaid-body textarea::placeholder { color: var(--cp-ter); font-family: var(--cp-font); }
+.cp-mermaid-preview {
+  position: relative; min-width: 0; display: grid; place-items: center; overflow: hidden; border-radius: 10px;
+  border: 1px dashed var(--cp-line); background: var(--cp-window);
+}
+.cp-mermaid-preview > span { position: absolute; padding: 0 16px; color: var(--cp-ter); text-align: center; }
+.cp-mermaid-svg { display: grid; place-items: center; width: 100%; height: 100%; padding: 8px; box-sizing: border-box; }
+.cp-mermaid-svg svg { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
+.cp-mermaid-foot { display: flex; align-items: center; gap: 6px; }
+.cp-mermaid-note { flex: 1; min-width: 0; padding: 0 4px; color: var(--cp-ter); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.cp-mermaid-note.error { color: var(--cp-accent); }
+.cp-mermaid-foot button {
+  flex: none; height: 30px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--cp-pill); color: var(--cp-text);
+  font: 500 12.5px var(--cp-font); cursor: pointer; white-space: nowrap;
+}
+.cp-mermaid-foot button:hover:not(:disabled) { background: color-mix(in srgb, var(--cp-pill) 80%, var(--cp-text)); }
+.cp-mermaid-foot button.accent { background: var(--cp-accent); color: var(--cp-on-accent); font-weight: 600; }
+.cp-mermaid-foot button.accent:hover:not(:disabled) { background: var(--cp-accent); filter: brightness(1.06); }
+.cp-mermaid-foot button:disabled { opacity: .45; cursor: default; }
+.cp-mermaid-foot button:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+/* Angosto (o dentro de un documento, que es bajo): uno arriba del otro. */
+@media (max-width: 620px) {
+  .cp-mermaid-body { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+}
+body.inline .cp-mermaid-body { height: min(260px, calc(100vh - 190px)); }
+@media (prefers-reduced-motion: reduce) { .cp-mermaid { animation: none; } }
+
 /* ── Explicar: el botón (en la cabecera; a pantalla completa, arriba a la derecha) ── */
 .cp-explain {
   position: absolute; top: 16px; right: 16px; z-index: 6; display: inline-flex; align-items: center; gap: 7px; height: 34px;

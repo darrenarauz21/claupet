@@ -140,6 +140,11 @@ sealed class CanvasChange
     public DateTimeOffset Time { get; set; }
     public string Summary { get; set; } = "";
     public List<string> Sections { get; set; } = [];
+    /// <summary>
+    /// Un cambio de un agente en una pizarra que no cambió el dibujo (un diagrama Mermaid que espera, un error anotado,
+    /// una explicación): no cuenta para «deshacer lo de la IA», que deshace su último cambio visible. Null si cambió algo.
+    /// </summary>
+    public bool? Unseen { get; set; }
 }
 
 /// <summary>

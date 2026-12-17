@@ -59,8 +59,10 @@ static class CanvasBoardScene
             .Select(x => x.Element.DeepClone()).ToArray();
         var result = (JsonObject)b.DeepClone();
         result["elements"] = new JsonArray(sorted);
-        // La explicación por pasos no la conoce Excalidraw: la página no la devuelve, así que queda la guardada.
+        // La explicación por pasos y los diagramas Mermaid que esperan no los conoce Excalidraw: la página no los devuelve,
+        // así que quedan los guardados.
         if (!result.ContainsKey(StepsKey) && a[StepsKey] is { } steps) result[StepsKey] = steps.DeepClone();
+        if (!result.ContainsKey(DiagramsKey) && a[DiagramsKey] is { } diagrams) result[DiagramsKey] = diagrams.DeepClone();
         var files = new JsonObject();
         foreach (var source in new[] { a, b })
             if (source["files"] is JsonObject f)
@@ -212,22 +214,8 @@ static class CanvasBoardScene
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
         // Dónde empieza lo que no trae lugar.
-        double cursorX, cursorY;
-        // En una zona, con aire adentro; en un punto, desde ahí.
         var pad = area is { W: > 0 } ? 16.0 : 0;
-        if (area is { } zone && near is null) (cursorX, cursorY) = (zone.X + pad, zone.Y + pad);
-        else if (near is not null)
-        {
-            if (!byId.TryGetValue(near, out var anchor)) throw new CanvasException($"No hay un elemento {near} en la pizarra.");
-            var b = Box(anchor);
-            (cursorX, cursorY) = (b.X + b.W + 80, b.Y);
-        }
-        else if (live.Count > 0)
-        {
-            var boxes = live.Where(e => e["containerId"] is null || e["containerId"]!.GetValueKind() == JsonValueKind.Null).Select(Box).ToList();
-            (cursorX, cursorY) = (boxes.Max(b => b.X + b.W) + 100, boxes.Min(b => b.Y));
-        }
-        else (cursorX, cursorY) = (100, 100);
+        var (cursorX, cursorY) = Origin(live, byId, near, area);
 
         var row = 0.0; // lo más alto de la fila que se está armando
         var created = new List<string>();
@@ -359,7 +347,236 @@ static class CanvasBoardScene
         return (scene.ToJsonString(Compact), created);
     }
 
+    /// <summary>
+    /// Dónde empieza lo que un agente dibuja sin decir dónde: en area (con aire adentro si es una zona; desde ahí si es un
+    /// punto), a la derecha de near o a la derecha de todo lo que hay.
+    /// </summary>
+    static (double X, double Y) Origin(List<JsonObject> live, Dictionary<string, JsonObject> byId, string? near, (double X, double Y, double W, double H)? area)
+    {
+        var pad = area is { W: > 0 } ? 16.0 : 0;
+        if (area is { } zone && near is null) return (zone.X + pad, zone.Y + pad);
+        if (near is not null)
+        {
+            if (!byId.TryGetValue(near, out var anchor)) throw new CanvasException($"No hay un elemento {near} en la pizarra.");
+            var b = Box(anchor);
+            return (b.X + b.W + 80, b.Y);
+        }
+        if (live.Count > 0)
+        {
+            var boxes = live.Where(e => e["containerId"] is null || e["containerId"]!.GetValueKind() == JsonValueKind.Null).Select(Box).ToList();
+            return (boxes.Max(b => b.X + b.W) + 100, boxes.Min(b => b.Y));
+        }
+        return (100, 100);
+    }
+
     static JsonArray Bound(JsonObject e) => e["boundElements"] as JsonArray ?? (JsonArray)(e["boundElements"] = new JsonArray());
+
+    // ── Diagramas Mermaid de un agente ───────────────────────────────────────────────────
+    //
+    // El conversor de Mermaid vive en la página de la pizarra (JavaScript), no aquí. Lo que pide un agente queda en la
+    // escena, esperando (DiagramsKey); la Console, cuando tiene esa pizarra abierta, se lo da a la página, que lo convierte,
+    // y lo pone en la pizarra como un cambio del agente (PlaceDiagram) o anota el error (FailDiagram). Así se dibuja aunque
+    // la persona abra la pizarra después.
+
+    /// <summary>Dónde esperan los diagramas Mermaid de los agentes dentro de la escena (Merge los conserva).</summary>
+    public const string DiagramsKey = "claupetMermaid";
+
+    /// <summary>La marca, en el customData de cada elemento que salió de un diagrama, con el id del diagrama.</summary>
+    public const string DiagramKey = "claupetDiagram";
+
+    /// <summary>Lo más largo que puede ser un diagrama Mermaid.</summary>
+    public const int MaxDiagram = 20_000;
+
+    /// <summary>Un diagrama que espera: su id, el texto, quién lo pidió (y con qué modelo), dónde va y el error, si falló.</summary>
+    public sealed record Diagram(string Id, string Code, string By, string? Model, string? Near, (double X, double Y, double W, double H)? Area, string? Error);
+
+    /// <summary>Cómo va un diagrama: esperando, con error o dibujado (Ids: lo que se ve de él, sin las etiquetas).</summary>
+    public sealed record DiagramStatus(bool Pending, string? Error, IReadOnlyList<string> Ids);
+
+    static JsonArray DiagramList(JsonObject scene) => scene[DiagramsKey] as JsonArray ?? (JsonArray)(scene[DiagramsKey] = new JsonArray());
+
+    static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    static Diagram? DiagramOf(JsonNode? node)
+    {
+        if (node is not JsonObject o || Str(o["id"]) is not { } id || Str(o["code"]) is not { } code) return null;
+        (double, double, double, double)? area = o["area"] is JsonObject a && a["x"] is JsonValue ax && ax.TryGetValue<double>(out var x)
+            && a["y"] is JsonValue ay && ay.TryGetValue<double>(out var y)
+            ? (x, y, a["width"] is JsonValue aw && aw.TryGetValue<double>(out var w) ? w : 0, a["height"] is JsonValue ah && ah.TryGetValue<double>(out var h) ? h : 0)
+            : null;
+        return new Diagram(id, code, Str(o["by"]) ?? "Agent", Str(o["model"]), Str(o["near"]), area, Str(o["error"]));
+    }
+
+    /// <summary>Los diagramas Mermaid que esperan en la pizarra (o que fallaron).</summary>
+    public static IReadOnlyList<Diagram> Diagrams(string content)
+    {
+        try { return [.. (Parse(content)[DiagramsKey] as JsonArray ?? []).Select(DiagramOf).OfType<Diagram>()]; }
+        catch (Exception ex) when (ex is JsonException or CanvasException) { return []; }
+    }
+
+    /// <summary>
+    /// Deja un diagrama Mermaid esperando en la pizarra (lo dibuja la Console al tenerla abierta) y devuelve la escena y su
+    /// id. Los que fallaron antes se van: el agente ya los está rehaciendo.
+    /// </summary>
+    public static (string Content, string Id) AddDiagram(string content, string code, string author, string? model = null, string? near = null,
+        (double X, double Y, double W, double H)? area = null)
+    {
+        code = code.Replace("\r\n", "\n").Trim();
+        if (code.Length == 0) throw new CanvasException("mermaid is empty.");
+        if (code.Length > MaxDiagram) throw new CanvasException($"A Mermaid diagram goes up to {MaxDiagram} characters.");
+        var scene = Parse(content);
+        var live = Elements(scene).OfType<JsonObject>().Where(e => !Deleted(e)).ToList();
+        if (near is not null && !live.Any(e => IdOf(e) == near)) throw new CanvasException($"No hay un elemento {near} en la pizarra.");
+        var list = DiagramList(scene);
+        foreach (var failed in list.OfType<JsonObject>().Where(o => Str(o["error"]) is not null).ToList()) list.Remove(failed);
+        if (list.Count >= 20) throw new CanvasException("There are already 20 Mermaid diagrams waiting on this board: the user has to open it first.");
+        var taken = new HashSet<string>(list.Select(d => Str(d?["id"])).OfType<string>());
+        string id;
+        do id = "md" + Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant(); while (!taken.Add(id));
+        var entry = new JsonObject { ["id"] = id, ["code"] = code, ["by"] = author, ["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+        if (model is not null) entry["model"] = model;
+        if (near is not null) entry["near"] = near;
+        if (area is { } a) entry["area"] = new JsonObject { ["x"] = a.X, ["y"] = a.Y, ["width"] = a.W, ["height"] = a.H };
+        list.Add(entry);
+        return (scene.ToJsonString(Compact), id);
+    }
+
+    /// <summary>Cómo va ese diagrama; null si no se sabe de él (ni espera ni hay elementos suyos).</summary>
+    public static DiagramStatus? StatusOf(string content, string id)
+    {
+        var scene = Parse(content);
+        if ((scene[DiagramsKey] as JsonArray ?? []).Select(DiagramOf).FirstOrDefault(d => d?.Id == id) is { } waiting)
+            return new DiagramStatus(waiting.Error is null, waiting.Error, []);
+        var ids = Elements(scene).OfType<JsonObject>()
+            .Where(e => !Deleted(e) && !Label(e) && Str(e["customData"]?[DiagramKey]) == id)
+            .Select(IdOf).OfType<string>().ToList();
+        return ids.Count == 0 ? null : new DiagramStatus(false, null, ids);
+    }
+
+    /// <summary>Anota que ese diagrama no se pudo dibujar (deja de esperar); si ya no está, la escena queda igual.</summary>
+    public static string FailDiagram(string content, string id, string error)
+    {
+        var scene = Parse(content);
+        if (DiagramList(scene).OfType<JsonObject>().FirstOrDefault(o => Str(o["id"]) == id) is not { } entry) return content;
+        error = error.ReplaceLineEndings(" ").Trim();
+        entry["error"] = error.Length == 0 ? "unknown error" : error.Length > 500 ? error[..500] + "…" : error;
+        return scene.ToJsonString(Compact);
+    }
+
+    /// <summary>Quita ese diagrama de los que esperan (o fallaron); si ya no está, la escena queda igual.</summary>
+    public static string DropDiagram(string content, string id)
+    {
+        var scene = Parse(content);
+        var list = DiagramList(scene);
+        if (list.OfType<JsonObject>().FirstOrDefault(o => Str(o["id"]) == id) is not { } entry) return content;
+        list.Remove(entry);
+        if (list.Count == 0) scene.Remove(DiagramsKey);
+        return scene.ToJsonString(Compact);
+    }
+
+    /// <summary>Los tipos de elemento de Excalidraw que puede traer un diagrama convertido.</summary>
+    static readonly string[] DiagramTypes = ["rectangle", "ellipse", "diamond", "text", "arrow", "line", "freedraw", "image", "frame"];
+
+    /// <summary>
+    /// Pone en la pizarra lo que convirtió la página de ese diagrama (result: {"elements": [...], "files": {...}}, los
+    /// elementos de Excalidraw) y deja de esperarlo. Lo de adentro lleva ids nuevos (con sus uniones al día), el autor del
+    /// pedido y la marca del diagrama, y va donde lo pidió (area, near o a la derecha de lo que hay). Si el diagrama ya no
+    /// espera, la escena queda igual; si lo convertido no sirve o está vacío, CanvasException.
+    /// </summary>
+    public static string PlaceDiagram(string content, string id, string result)
+    {
+        var scene = Parse(content);
+        var list = DiagramList(scene);
+        if (list.OfType<JsonObject>().FirstOrDefault(o => Str(o["id"]) == id) is not { } entry || DiagramOf(entry) is not { Error: null } diagram) return content;
+        JsonObject converted;
+        try { converted = JsonNode.Parse(result) as JsonObject ?? throw new CanvasException("The converted diagram isn't a JSON object."); }
+        catch (JsonException) { throw new CanvasException("The converted diagram isn't valid JSON."); }
+        var incoming = (converted["elements"] as JsonArray ?? []).OfType<JsonObject>()
+            .Where(e => !Deleted(e) && IdOf(e) is not null && Str(e["type"]) is { } type && DiagramTypes.Contains(type)
+                && e["x"] is JsonValue x && x.TryGetValue<double>(out _) && e["y"] is JsonValue y && y.TryGetValue<double>(out _))
+            .Select(e => (JsonObject)e.DeepClone()).ToList();
+        if (incoming.Count == 0) throw new CanvasException("The Mermaid diagram has nothing to draw.");
+        if (incoming.Count > 1000) throw new CanvasException("The Mermaid diagram is too big: up to 1000 elements.");
+
+        var elements = Elements(scene);
+        var live = elements.OfType<JsonObject>().Where(e => !Deleted(e)).ToList();
+        var byId = live.Where(e => IdOf(e) is not null).GroupBy(e => IdOf(e)!).ToDictionary(g => g.Key, g => g.Last());
+        // Si el elemento de near ya no está (lo borraron mientras esperaba), va a la derecha de lo que hay.
+        var near = diagram.Near is { } n && byId.ContainsKey(n) ? n : null;
+        var (originX, originY) = Origin(live, byId, near, diagram.Area);
+
+        // La caja de todo el diagrama, para correrlo entero a su lugar.
+        double minX = double.MaxValue, minY = double.MaxValue;
+        foreach (var e in incoming)
+        {
+            var (ex, ey) = (e["x"]!.GetValue<double>(), e["y"]!.GetValue<double>());
+            if (e["points"] is JsonArray points && points.Count > 0)
+                foreach (var p in points.OfType<JsonArray>().Where(p => p.Count >= 2))
+                {
+                    minX = Math.Min(minX, ex + (p[0] is JsonValue px && px.TryGetValue<double>(out var dx) ? dx : 0));
+                    minY = Math.Min(minY, ey + (p[1] is JsonValue py && py.TryGetValue<double>(out var dy) ? dy : 0));
+                }
+            else
+            {
+                minX = Math.Min(minX, ex);
+                minY = Math.Min(minY, ey);
+            }
+        }
+        var (shiftX, shiftY) = (originX - minX, originY - minY);
+
+        // Ids nuevos para todo (los de la página podrían repetir los de la pizarra), y los grupos también.
+        var taken = new HashSet<string>(elements.Select(IdOf).OfType<string>());
+        var ids = new Dictionary<string, string>();
+        foreach (var e in incoming) ids.TryAdd(IdOf(e)!, NewId(taken));
+        var groups = new Dictionary<string, string>();
+        string? Mapped(JsonNode? node) => Str(node) is { } old && ids.TryGetValue(old, out var fresh) ? fresh : null;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var placed = new List<string>();
+        foreach (var e in incoming)
+        {
+            if (!ids.TryGetValue(IdOf(e)!, out var newId) || placed.Contains(newId)) continue;
+            e["id"] = newId;
+            e["x"] = Math.Round(e["x"]!.GetValue<double>() + shiftX, 1);
+            e["y"] = Math.Round(e["y"]!.GetValue<double>() + shiftY, 1);
+            if (e.ContainsKey("containerId")) e["containerId"] = Mapped(e["containerId"]);
+            if (e.ContainsKey("frameId")) e["frameId"] = Mapped(e["frameId"]);
+            if (e["boundElements"] is JsonArray bound)
+                e["boundElements"] = new JsonArray([.. bound.OfType<JsonObject>()
+                    .Where(b => Mapped(b["id"]) is not null)
+                    .Select(b => (JsonNode)new JsonObject { ["type"] = Str(b["type"]) ?? "text", ["id"] = Mapped(b["id"]) })]);
+            foreach (var end in new[] { "startBinding", "endBinding" })
+                if (e[end] is JsonObject binding)
+                {
+                    if (Mapped(binding["elementId"]) is { } target) binding["elementId"] = target;
+                    else e[end] = null;
+                }
+            if (e["groupIds"] is JsonArray groupIds)
+                e["groupIds"] = new JsonArray([.. groupIds.Select(Str).OfType<string>().Select(g =>
+                {
+                    if (!groups.TryGetValue(g, out var fresh)) groups[g] = fresh = NewId(taken);
+                    return (JsonNode)fresh;
+                })]);
+            var data = e["customData"] as JsonObject ?? new JsonObject();
+            data[AuthorKey] = diagram.By;
+            data[DiagramKey] = id;
+            e["customData"] = data;
+            // El orden lo pone la página al cargarlos (arriba de todo), con sus índices.
+            e.Remove("index");
+            e["version"] = Math.Max(1, Num(e, "version"));
+            e["versionNonce"] = Random32();
+            e["updated"] = now;
+            elements.Add(e);
+            placed.Add(newId);
+        }
+        if (converted["files"] is JsonObject files && files.Count > 0)
+        {
+            var have = scene["files"] as JsonObject ?? (JsonObject)(scene["files"] = new JsonObject());
+            foreach (var (key, value) in files) if (value is JsonObject) have[key] = value.DeepClone();
+        }
+        list.Remove(entry);
+        if (list.Count == 0) scene.Remove(DiagramsKey);
+        return scene.ToJsonString(Compact);
+    }
 
     /// <summary>
     /// Lo que cambia un agente en elementos que ya están (mover, tamaño, texto, color, borrar). Devuelve la escena, los ids
@@ -461,6 +678,10 @@ static class CanvasBoardScene
         var text2 = lines.Count == 0 ? "(empty board)" : string.Join('\n', lines);
         if (scene[StepsKey]?["steps"] is JsonArray steps && steps.Count > 0)
             text2 += $"\nExplanation: {steps.Count} step(s) by {scene[StepsKey]?["by"]} (board_present replaces it).";
+        foreach (var d in (scene[DiagramsKey] as JsonArray ?? []).Select(DiagramOf).OfType<Diagram>())
+            text2 += d.Error is null
+                ? $"\nMermaid diagram {d.Id} by {d.By}: waiting; Claupet Console draws it when the user opens this board."
+                : $"\nMermaid diagram {d.Id} by {d.By}: not drawn, it has an error: {d.Error}";
         return text2;
     }
 
