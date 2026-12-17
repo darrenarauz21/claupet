@@ -234,6 +234,8 @@ sealed partial class ConsoleWindow : Window
             SetMode(Mode.Canvas);
         });
         _canvas.Offered += _canvasNotices.Offer;
+        // Sobre la barra para pedir de Canvas, los avisos suben encima de ella en vez de taparla.
+        _canvasNotices.Dodge(_canvas, _root, () => _mode == Mode.Canvas);
         _chat.Request += OnChatRequest;
         _chat.FileLinkOpened += OpenChatFile;
         _editorFiles = _editor.Files.Visible;

@@ -48,6 +48,36 @@ sealed class CanvasNotices : StackPanel
         _timer.Tick += (_, _) => Tick();
     }
 
+    /// <summary>Lo que queda libre abajo y a la derecha, y entre los avisos y la barra para pedir de Canvas.</summary>
+    const double Edge = 24, BarGap = 12;
+    Action? _place;
+
+    /// <summary>
+    /// Los avisos no tapan la barra para pedir de Canvas: si se cruzan con ella, suben encima; si hay lugar al lado, se
+    /// quedan abajo. La mesa (una ventana nativa) les abre su hueco mientras se ve la barra. root es donde viven los avisos;
+    /// inCanvas dice si se está mirando Canvas.
+    /// </summary>
+    public void Dodge(CanvasPane canvas, Control root, Func<bool> inCanvas)
+    {
+        canvas.OverAskBar = this;
+        _place = () =>
+        {
+            var bottom = Edge;
+            var left = root.Bounds.Width - Margin.Right - Width;
+            if (inCanvas() && canvas.AskBarBounds(root) is { } bar && bar.Right > left && bar.Width > 0)
+                bottom = Math.Max(Edge, root.Bounds.Height - bar.Top + BarGap);
+            if (Math.Abs(Margin.Bottom - bottom) < 0.5) return;
+            Margin = new Thickness(Margin.Left, Margin.Top, Margin.Right, bottom);
+            Dispatcher.UIThread.Post(canvas.Refit, DispatcherPriority.Background);
+        };
+        // Después de cada acomodo, con todo en su lugar (la barra aparece, se va, crece o la ventana cambia); si no cambió nada, no hace nada.
+        root.LayoutUpdated += (_, _) => Place();
+        SizeChanged += (_, _) => canvas.Refit();
+    }
+
+    /// <summary>Vuelve a acomodar los avisos (cambió la vista).</summary>
+    public void Place() => _place?.Invoke();
+
     /// <summary>Los textos de los avisos a la vista (para las pruebas y la accesibilidad).</summary>
     internal IReadOnlyList<(string Id, string Title, string Detail)> Shown => [.. _shown.Select(n => (n.Id, n.Title, n.Detail))];
 
