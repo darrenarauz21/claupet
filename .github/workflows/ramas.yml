@@ -1,10 +1,11 @@
 # Flujo de ramas: los cambios entran a development y main solo recibe development.
 # El ruleset de main exige que este chequeo pase antes de fusionar.
+# Corre en todo PR, no solo en los de main: el resultado queda pegado al commit, y si un
+# commit estuvo antes en un PR a main, su PR a development debe recibir un resultado nuevo.
 name: Ramas
 
 on:
   pull_request:
-    branches: [main]
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
@@ -16,10 +17,15 @@ jobs:
     steps:
       - name: Revisar la rama de origen
         env:
+          BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BASE_REPO: ${{ github.repository }}
         run: |
+          if [ "$BASE_REF" != "main" ]; then
+            echo "PR hacia $BASE_REF: no aplica."
+            exit 0
+          fi
           if [ "$HEAD_REF" = "development" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
             echo "PR de development a main: correcto."
             exit 0
