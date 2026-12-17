@@ -225,9 +225,10 @@ sealed partial class TerminalPane
     const int ModelSearchFrom = 12;
 
     /// <summary>
-    /// El modelo y el esfuerzo de la pestaña, en botones; valen desde el turno siguiente. Los modelos van agrupados por su
-    /// proveedor («opencode/…», sin repetirlo en cada botón) y se desplazan dentro del menú, que nunca pasa del borde de
-    /// la ventana; si son muchos, llevan buscador. El esfuerzo queda siempre a la vista, abajo.
+    /// El modelo y el esfuerzo de la pestaña; valen desde el turno siguiente. Los modelos van por grupo, con su nombre
+    /// corto a la izquierda (TerminalPane.ModelPicker.cs): «por defecto» aparte, los de Claude por familia y los de otros
+    /// agentes por su proveedor («opencode/…», sin repetirlo en cada botón). Se desplazan dentro del menú, que nunca pasa
+    /// del borde de la ventana; si son muchos, llevan buscador. El esfuerzo queda siempre a la vista, abajo, en una fila.
     /// </summary>
     void ModelMenu(Control anchor, Tab tab, Action changed)
     {
@@ -255,6 +256,13 @@ sealed partial class TerminalPane
             Paint();
         }
 
+        Control Efforts() => EffortSection([.. driver.Efforts], () => agent.Effort, e =>
+        {
+            if (e is null) return;
+            agent.SetEffort(e);
+            Paint();
+        }, paints);
+
         if (choices.Count > 0)
         {
             var head = new StackPanel { Spacing = 1 };
@@ -262,34 +270,8 @@ sealed partial class TerminalPane
             DockPanel.SetDock(head, Avalonia.Controls.Dock.Top);
             menu.Children.Add(head);
 
-            var list = new StackPanel { Spacing = 1 };
-            var chips = new List<(Border Chip, string Value, string Label)>();
-            var groups = new List<(Control Group, WrapPanel Row)>();
-            foreach (var (provider, ids) in ModelGroups(choices.Prepend("")))
-            {
-                var group = new StackPanel { Spacing = 1 };
-                if (provider is not null) group.Children.Add(MenuLabel(provider));
-                var row = MenuChips();
-                foreach (var id in ids)
-                {
-                    var value = id.Length == 0 ? null : id;
-                    var label = value is null ? L.T("por defecto")
-                        : Format.ModelChoice(provider is null ? value : value[(provider.Length + 1)..]);
-                    var chip = ChoiceChip(label, () => Choose(value));
-                    if (value is not null && label != value) ToolTip.SetTip(chip, value);
-                    paints.Add(() => PaintChip(chip, model == value));
-                    if (model == value) current = chip;
-                    chips.Add((chip, id, label));
-                    row.Children.Add(chip);
-                }
-                group.Children.Add(row);
-                groups.Add((group, row));
-                list.Children.Add(group);
-            }
-            var none = Ui.Text(L.T("Ningún modelo coincide"), 12.5, _ink.Tertiary);
-            none.Margin = new Thickness(10, 2, 10, 8);
-            none.IsVisible = false;
-            list.Children.Add(none);
+            var models = ModelList(choices.Prepend(""), () => model, Choose, paints);
+            current = models.Options.FirstOrDefault(o => o.Value == (model ?? ""))?.Chip;
 
             if (choices.Count > ModelSearchFrom)
             {
@@ -308,20 +290,11 @@ sealed partial class TerminalPane
                 lens.IsHitTestVisible = false;
                 field.Children.Add(lens);
                 head.Children.Add(field);
-                // Cada palabra tiene que estar en el ID o en el nombre que se ve: «gpt 5.5», «claude opus».
-                box.TextChanged += (_, _) =>
-                {
-                    var words = (box.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    foreach (var (chip, value, label) in chips)
-                        chip.IsVisible = words.All(w => value.Contains(w, StringComparison.OrdinalIgnoreCase)
-                            || label.Contains(w, StringComparison.OrdinalIgnoreCase));
-                    foreach (var (group, row) in groups) group.IsVisible = row.Children.Any(c => c.IsVisible);
-                    none.IsVisible = !chips.Any(c => c.Chip.IsVisible);
-                };
+                box.TextChanged += (_, _) => models.Filter(box.Text ?? "");
                 // Intro elige el primero que queda.
                 box.AddHandler(KeyDownEvent, (_, e) =>
                 {
-                    if (e.Key != Key.Enter || chips.FirstOrDefault(c => c.Chip.IsVisible) is not { Chip: not null } first) return;
+                    if (e.Key != Key.Enter || models.Options.FirstOrDefault(o => o.Chip.IsVisible) is not { } first) return;
                     e.Handled = true;
                     Choose(first.Value.Length == 0 ? null : first.Value);
                 }, RoutingStrategies.Tunnel);
@@ -331,39 +304,29 @@ sealed partial class TerminalPane
             // Lo que no cabe se desplaza aquí: el título, el buscador y el esfuerzo no se mueven.
             var scroll = new ScrollViewer
             {
-                Content = list,
+                Content = models.View,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             };
-            if (driver.Efforts.Count > 0) menu.Children.Add(EffortChoices(agent, paints, Paint));
+            if (driver.Efforts.Count > 0)
+            {
+                var efforts = Efforts();
+                efforts.Margin = new Thickness(0, 4, 0, 0);
+                DockPanel.SetDock(efforts, Avalonia.Controls.Dock.Bottom);
+                menu.Children.Add(efforts);
+                // Una línea fina separa el esfuerzo de los modelos que se desplazan encima.
+                var rule = MenuRule();
+                DockPanel.SetDock(rule, Avalonia.Controls.Dock.Bottom);
+                menu.Children.Add(rule);
+            }
             menu.Children.Add(scroll);
         }
-        else menu.Children.Add(EffortChoices(agent, paints, Paint));
+        else menu.Children.Add(Efforts());
 
         foreach (var paint in paints) paint();
-        Floating(anchor, menu, choices.Count > ModelSearchFrom ? 360 : 300, focus);
+        // 320 (los grupos llevan su nombre a la izquierda), y 360 con buscador: los nombres de OpenCode son largos.
+        Floating(anchor, menu, choices.Count > ModelSearchFrom ? 360 : 320, focus);
         if (current is not null) Dispatcher.UIThread.Post(() => current.BringIntoView(), DispatcherPriority.Loaded);
-    }
-
-    /// <summary>Los esfuerzos del agente, abajo del menú del modelo.</summary>
-    Control EffortChoices(TerminalAgent agent, List<Action> paints, Action changed)
-    {
-        var section = new StackPanel { Spacing = 1 };
-        section.Children.Add(MenuLabel(L.T("Esfuerzo")));
-        var row = MenuChips();
-        foreach (var e in agent.Driver.Efforts)
-        {
-            var chip = ChoiceChip(EffortLabel(e), () =>
-            {
-                agent.SetEffort(e);
-                changed();
-            });
-            paints.Add(() => PaintChip(chip, agent.Effort == e));
-            row.Children.Add(chip);
-        }
-        section.Children.Add(row);
-        DockPanel.SetDock(section, Avalonia.Controls.Dock.Bottom);
-        return section;
     }
 
     /// <summary>

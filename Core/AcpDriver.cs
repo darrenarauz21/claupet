@@ -49,6 +49,10 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     readonly Dictionary<string, string> _modeIds = [];
     List<string> _modes = [], _models = [], _efforts = [];
     string? _modeConfig, _modelConfig, _effortConfig;
+    /// <summary>El esfuerzo que anunció el agente (currentValue de thought_level).</summary>
+    string? _effortNow;
+
+    public string? AnnouncedEffort => _effortNow;
     IReadOnlyList<AgentCommand> _commands = AgentCommands.Known(kind);
 
     public string Name => AgentKinds.Label(kind);
@@ -391,6 +395,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 case "thought_level":
                     _effortConfig = id;
                     _efforts = values;
+                    _effortNow = current;
                     break;
             }
         }
