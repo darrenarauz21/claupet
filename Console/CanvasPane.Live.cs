@@ -39,10 +39,10 @@ sealed partial class CanvasPane
     LiveIssue? _boardsNoted;
 
     /// <summary>Lo de este equipo: otro sistema o sin WebView2 (lo que decide los menús).</summary>
-    LiveIssue SystemLive => ForcedLive is LiveIssue.None or LiveIssue.OtherSystem or LiveIssue.NoWebView2 ? ForcedLive.Value : CanvasLivePage.Issue;
+    LiveIssue SystemLive => ForcedLive is LiveIssue.None or LiveIssue.OtherSystem or LiveIssue.NoWebView2 ? ForcedLive.Value : CanvasLive.Issue;
 
     /// <summary>Por qué no hay páginas vivas en esta Console ahora (None: las hay).</summary>
-    internal LiveIssue LiveProblem => ForcedLive ?? (_liveOff ? _liveOffWhy : CanvasLivePage.Issue);
+    internal LiveIssue LiveProblem => ForcedLive ?? (_liveOff ? _liveOffWhy : CanvasLive.Issue);
 
     bool LiveOn => LiveProblem == LiveIssue.None;
 
@@ -86,7 +86,7 @@ sealed partial class CanvasPane
     /// Una página sola se cayó o no estuvo lista a tiempo: solo su lugar vuelve a lo de sin página, con su «Reintentar».
     /// Una página que ya no es la de ese lugar (se rehizo) no cuenta.
     /// </summary>
-    void LivePageFailed(string key, CanvasLivePage page)
+    void LivePageFailed(string key, ICanvasLivePage page)
     {
         if (_liveOff || !_live.TryGetValue(key, out var current) || current != page || !_pagesOff.Add(key)) return;
         _live.Remove(key);
@@ -103,7 +103,7 @@ sealed partial class CanvasPane
     }
 
     /// <summary>La página de la mesa se cayó o no estuvo lista a tiempo: la mesa sigue abierta, con su estado.</summary>
-    void DeskPageFailed(CanvasLivePage page)
+    void DeskPageFailed(ICanvasLivePage page)
     {
         if (_liveOff || _desk != page) return;
         _deskOff = true;
@@ -122,7 +122,7 @@ sealed partial class CanvasPane
     /// </summary>
     internal void RetryLive()
     {
-        CanvasLivePage.Recheck();
+        CanvasLive.Recheck();
         _liveOff = false;
         _boardFilesOff = false;
         _pagesOff.Clear();

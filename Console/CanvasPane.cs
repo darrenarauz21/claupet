@@ -101,7 +101,7 @@ sealed partial class CanvasPane : Grid
     /// <summary>La vista elegida de cada sección que tiene varias (página o código, tabla o gráfico…). No se guarda.</summary>
     readonly Dictionary<string, string> _views = [];
     /// <summary>Las páginas vivas (HTML y SVG, en Windows) de lo último dibujado: al redibujar, las que no cambiaron se reusan.</summary>
-    readonly Dictionary<string, CanvasLivePage> _live = [];
+    readonly Dictionary<string, ICanvasLivePage> _live = [];
     readonly HashSet<string> _liveShown = [];
     /// <summary>WebView2 falló una vez: hasta cerrar, las páginas vuelven al botón del navegador.</summary>
     bool _liveOff;

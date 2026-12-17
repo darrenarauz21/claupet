@@ -513,7 +513,7 @@ sealed partial class CanvasPane
         {
             _liveShown.Add(section.Id);
             before.SetBackground(PageBackground()); // el tema pudo cambiar
-            return Detach(before);
+            return Detach(before.View);
         }
         string file;
         try
@@ -528,7 +528,7 @@ sealed partial class CanvasPane
             ErrorLog.Write(ex);
             return null;
         }
-        var page = new CanvasLivePage(file, html, before?.Height ?? 360, PageBackground(), () => _overlaysOn);
+        var page = CanvasLive.Create(file, html, before?.Height ?? 360, PageBackground(), () => _overlaysOn);
         page.Wheel += dy =>
         {
             // Lo mismo que avanza la rueda en el canvas (unos 50 por paso; el navegador manda 100).
@@ -539,7 +539,7 @@ sealed partial class CanvasPane
         page.PageFailed += () => LivePageFailed(section.Id, page);
         _live[section.Id] = page;
         _liveShown.Add(section.Id);
-        return page;
+        return page.View;
     }
 
     /// <summary>El fondo del panel, detrás de la página viva.</summary>

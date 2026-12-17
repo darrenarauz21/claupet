@@ -88,7 +88,7 @@ sealed partial class CanvasPane
         // La página que muestra esa pizarra: la de pantalla completa primero, después las del documento que se ve.
         var key = _boardTarget
             .Where(p => p.Value.Doc == canvas && (section is null || p.Value.Section == section)
-                && _live.TryGetValue(p.Key, out var shown) && shown.IsEffectivelyVisible)
+                && _live.TryGetValue(p.Key, out var shown) && shown.View.IsEffectivelyVisible)
             .OrderBy(p => p.Key == FullKey ? 0 : 1)
             .Select(p => p.Key)
             .FirstOrDefault();
