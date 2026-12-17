@@ -40,9 +40,10 @@ public class CanvasPaneTests
         // Un agente edita desde otro proceso: el panel lo ve solo.
         store.Apply(doc.Id, [new("edit", Id: "s1", Find: "Todo **bien**", Replace: "Todo **muy bien**")], "Codex");
         var until = DateTime.UtcNow.AddSeconds(5);
-        while (DateTime.UtcNow < until && !Glows(window)) { Thread.Sleep(50); Dispatcher.UIThread.RunJobs(); }
+        while (DateTime.UtcNow < until && !Marked(window)) { Thread.Sleep(50); Dispatcher.UIThread.RunJobs(); }
         Headless.Frame(window);
-        Assert.True(Glows(window), "la sección que cambió Codex se marca con su color");
+        // Canvas en vivo: lo que llega de afuera queda marcado con su color y la píldora dice de dónde llegó.
+        Assert.True(Marked(window), "lo que cambió Codex se marca con su color");
         Assert.Contains(Texts(window), t => t == "v3");
         Assert.Contains(Texts(window), t => t == "X");
 
@@ -130,8 +131,9 @@ public class CanvasPaneTests
 
     static double SizeW() => double.TryParse(Environment.GetEnvironmentVariable("CLAUPET_CANVAS_WIDTH"), out var w) ? w : 1200;
 
-    static bool Glows(Avalonia.Controls.Control root) =>
-        Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<Avalonia.Controls.Border>().Any(b => b.Tag is "glow");
+    static bool Marked(Avalonia.Controls.Control root) =>
+        Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<MarkLayer>().Any()
+        && Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<Avalonia.Controls.Border>().Any(b => b.Tag is "arrived");
 
     static IEnumerable<string> Texts(Avalonia.Controls.Control root) =>
         root.GetLogicalDescendantsOfType<Avalonia.Controls.TextBlock>().Select(t => t.Text ?? "");
