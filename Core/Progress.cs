@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Claupet;
 
@@ -50,6 +51,11 @@ sealed class ProgressEntry
     public DateTimeOffset Updated { get; set; }
 }
 
+/// <summary>El JSON de los archivos de avance, generado al compilar: cpt se publica con AOT y no puede usar reflexión.</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(ProgressEntry))]
+sealed partial class ProgressJson : JsonSerializerContext;
+
 /// <summary>
 /// El tablero de avance: un archivo por trabajo en «avance/&lt;id&gt;.json», escrito por el proceso que lo sigue (la bandeja
 /// con sus descargas, el servidor MCP con lo que informa el agente, cpt con lo que informa un script) y leído por la
@@ -67,8 +73,6 @@ static class ProgressBoard
     public static readonly TimeSpan ForgetQuiet = TimeSpan.FromHours(12);
 
     public const int MaxTitle = 120, MaxDetail = 300, MaxRemaining = 40, MaxStages = 20, MaxStage = 120;
-
-    static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     static string? _folder;
 
@@ -103,7 +107,7 @@ static class ProgressBoard
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             var temp = file + "." + Environment.ProcessId + "." + Environment.CurrentManagedThreadId + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(entry, Options), new UTF8Encoding(false));
+            File.WriteAllText(temp, JsonSerializer.Serialize(entry, ProgressJson.Default.ProgressEntry), new UTF8Encoding(false));
             // Otro proceso puede estar leyéndolo justo ahora (en Windows no se reemplaza un archivo abierto): se reintenta un
             // momento después, porque el cierre de una descarga se escribe una sola vez.
             for (var attempt = 0; attempt < 5; attempt++)
@@ -193,7 +197,7 @@ static class ProgressBoard
         {
             if (!File.Exists(file)) return null;
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return JsonSerializer.Deserialize<ProgressEntry>(stream, Options) is { } entry ? Clean(entry) : null;
+            return JsonSerializer.Deserialize(stream, ProgressJson.Default.ProgressEntry) is { } entry ? Clean(entry) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
