@@ -189,6 +189,7 @@ sealed partial class AgentTranscript
     {
         var block = Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text });
         Busy = true;
+        LastAsk = Clock();
         // Un pedido nuevo: lo del límite era del turno anterior.
         ForgetLimit();
         return block;
@@ -389,6 +390,8 @@ sealed partial class AgentTranscript
                         if (known) break;
                         _unconfirmed[id] = by;
                         _streamingSteps[StreamKey(by, e)] = new StreamedStep(step, new StringBuilder());
+                        // Canvas en vivo: la entrada de canvas_create y canvas_edit se junta entera (AgentTranscript.Canvas.cs).
+                        CanvasStart(StreamKey(by, e), id, Json.Str(block, "name"));
                         break;
                 }
                 break;
@@ -405,6 +408,7 @@ sealed partial class AgentTranscript
                     case "input_json_delta" when Json.Str(delta, "partial_json") is { Length: > 0 } json
                         && _streamingSteps.TryGetValue(StreamKey(by, e), out var streamed):
                         PartialInput(streamed, json, changed);
+                        CanvasDelta(StreamKey(by, e), json);
                         break;
                 }
                 break;
@@ -444,6 +448,7 @@ sealed partial class AgentTranscript
         }
         foreach (var key in _streamingSteps.Keys.Where(k => by is null || k.StartsWith(by + "|", StringComparison.Ordinal)).ToList())
             _streamingSteps.Remove(key);
+        CanvasCut(by);
     }
 
     /// <summary>
@@ -484,6 +489,7 @@ sealed partial class AgentTranscript
                     _unconfirmed.Remove(id);
                     var name = Json.Str(part, "name");
                     part.TryGetProperty("input", out var input);
+                    if (input.ValueKind == JsonValueKind.Object) CanvasComplete(id, input.GetRawText());
                     if (RunsInBackground(name, input)) BackgroundStep(id);
                     if (name == "TodoWrite") Todos(input, changed);
                     else
@@ -507,6 +513,7 @@ sealed partial class AgentTranscript
             var failed = part.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
             // El paso que lanzó una tarea en segundo plano: si quedó corriendo (AgentTranscript.Tasks.cs).
             StepResult(Json.Str(part, "tool_use_id"), failed, r);
+            CanvasResult(Json.Str(part, "tool_use_id"), failed, ResultText(part));
             if (Step(Json.Str(part, "tool_use_id")) is not { } step) continue;
             if (step.State != StepState.Denied) step.State = failed ? StepState.Failed : StepState.Done;
             step.Finished ??= EventTime();

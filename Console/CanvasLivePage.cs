@@ -61,6 +61,26 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
     /// <summary>El control que va en el panel: ella misma.</summary>
     public Control View => this;
 
+    /// <summary>El archivo que carga (para reescribirlo y recargarla en su lugar: la página anterior queda a la vista).</summary>
+    public string File { get; }
+
+    /// <summary>
+    /// Mientras un agente la construye (Canvas en vivo), el marco solo crece, en 200 ms: no se achica con cada parte que llega.
+    /// </summary>
+    public bool GrowOnly
+    {
+        get => _growOnly;
+        set
+        {
+            _growOnly = value;
+            Transitions = value && TerminalPane.Animate
+                ? [new Avalonia.Animation.DoubleTransition { Property = HeightProperty, Duration = TimeSpan.FromMilliseconds(200), Easing = new Avalonia.Animation.Easings.SplineEasing(0.16, 1, 0.3, 1) }]
+                : null;
+        }
+    }
+
+    bool _growOnly;
+
     /// <summary>
     /// Ocupa todo el lugar que le dan (la mesa de diseño, CanvasDesk) en vez de medir su contenido. Entonces sus
     /// mensajes ({t:…}) llegan a Message, y Post le manda otros (los de antes de que esté lista esperan).
@@ -93,6 +113,7 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
             _page = new Uri($"https://{host}/{Uri.EscapeDataString(System.IO.Path.GetFileName(file))}");
         }
         else _page = new Uri(file);
+        File = file;
         Html = html;
         Fill = fill;
         if (!fill) Height = Math.Clamp(height, Shortest, Tallest);
@@ -311,7 +332,7 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
             {
                 // El borde del marco (1 px arriba y abajo) va aparte del alto del contenido.
                 var next = Math.Clamp(Math.Ceiling(height) + 2, Shortest, Tallest);
-                if (Math.Abs(next - Height) > 1) Height = next;
+                if (Math.Abs(next - Height) > 1 && !(GrowOnly && next < Height)) Height = next;
             }
             else if (root.TryGetProperty("w", out var w) && w.ValueKind == JsonValueKind.Number && w.GetDouble() is var dy && double.IsFinite(dy))
                 Wheel?.Invoke(Math.Clamp(dy, -4000, 4000));
