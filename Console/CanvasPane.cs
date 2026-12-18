@@ -92,8 +92,6 @@ sealed partial class CanvasPane : Grid
     TextBox? _editor;
     DateTimeOffset _editingSince;
     bool _renamingTitle;
-    /// <summary>Lo que cambió otro hace un momento: la sección y el color de quien la cambió.</summary>
-    readonly Dictionary<string, string?> _flash = [];
     /// <summary>Quién editó hace un momento (su cara late arriba).</summary>
     readonly Dictionary<string, DateTime> _busy = [];
     /// <summary>Las secciones ya mostradas: solo las nuevas entran con animación.</summary>
@@ -146,7 +144,11 @@ sealed partial class CanvasPane : Grid
             StopDrawing();
         }, RoutingStrategies.Tunnel);
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); ShowOverlay(_toast, false); };
-        _glowTimer.Tick += (_, _) => Calm();
+        // Canvas en vivo: lo que escriben los agentes de la Terminal (CanvasPane.Writing.cs) y el aviso «escribe allá».
+        InitAway();
+        _writeTimer.Tick += (_, _) => WriteTick();
+        ListenWriters();
+        if (_sessions is not null) _sessions.Changed += ListenWriters;
         _busyTimer.Tick += (_, _) => Rest();
         _bumpTimer.Tick += (_, _) => { _bumpTimer.Stop(); if (_versionPill is not null) _versionPill.RenderTransform = TransformOperations.Parse("scale(1)"); };
         _search.TextChanged += (_, _) => RenderList();
@@ -377,11 +379,15 @@ sealed partial class CanvasPane : Grid
             }
             else if (fresh.Version != doc.Version)
             {
-                // Lo que tocaron otros desde la versión que se veía: se marca con su color y su cara late.
+                // Lo que tocaron otros desde la versión que se veía: lo de un agente que se veía escribir termina (queda
+                // marcado y su aviso ofrece «Deshacer»); lo de afuera llega entero y se anima (CanvasPane.Arrivals.cs).
+                var seen = doc;
                 foreach (var change in fresh.Changes.Where(c => c.Version > doc.Version && c.Author != CanvasJson.User))
                 {
-                    foreach (var section in change.Sections) _flash[section] = change.Author;
-                    if (change.Author is { } author) _busy[author] = DateTime.UtcNow;
+                    var then = _store.LoadVersion(id, change.Version - 1) ?? seen;
+                    var after = _store.LoadVersion(id, change.Version) ?? fresh;
+                    if (_writers.FirstOrDefault(w => w.DocId == id && w.Name == change.Author && w.Complete) is { } writer) Finished(writer, change, then, after);
+                    else Arrived(change, then, after);
                 }
                 if (_editing is { } editing && fresh.Section(editing) is { } s && s.Updated > _editingSince && s.Author != CanvasJson.User)
                     Toast(L.T("{0} también cambió esta sección", CanvasJson.AuthorLabel(s.Author)), Icons.Warn);
@@ -401,27 +407,14 @@ sealed partial class CanvasPane : Grid
         else RenderList();
     }
 
-    /// <summary>Al rato, las marcas se apagan (con transición) y las caras dejan de latir.</summary>
+    /// <summary>Al rato, las caras dejan de latir (las marcas de lo nuevo se apagan solas: TickArrivals).</summary>
     void ScheduleCalm()
     {
-        _glowTimer.Stop();
-        _glowTimer.Start();
         _busyTimer.Stop();
         _busyTimer.Start();
     }
 
-    readonly DispatcherTimer _glowTimer = new() { Interval = TimeSpan.FromSeconds(2.4) };
     readonly DispatcherTimer _busyTimer = new() { Interval = TimeSpan.FromSeconds(6) };
-
-    void Calm()
-    {
-        _glowTimer.Stop();
-        _flash.Clear();
-        foreach (var glow in this.GetVisualDescendants().OfType<Border>().Where(b => b.Tag is "glow")) glow.Opacity = 0;
-        // Con la marca ya apagada, esas secciones se ven como sin marca: el próximo dibujo las reusa en vez de rehacerlas.
-        foreach (var (id, (key, block)) in _blocks.ToList())
-            if (key.Flash) _blocks[id] = (key with { Flash = false, FlashBy = null }, block);
-    }
 
     void Rest()
     {
@@ -436,7 +429,7 @@ sealed partial class CanvasPane : Grid
     {
         SaveEditing();
         _watcher?.Dispose();
-        _glowTimer.Stop();
+        _writeTimer.Stop();
         _busyTimer.Stop();
         _toastTimer.Stop();
         _agoTimer.Stop();
@@ -752,21 +745,45 @@ sealed partial class CanvasPane : Grid
     /// <summary>Quiénes editaron hace poco (hasta cuatro, usted al final); la de quien edita ahora late.</summary>
     Control Faces(CanvasDoc doc)
     {
-        var authors = doc.Changes.AsEnumerable().Reverse().Select(c => c.Author ?? CanvasJson.User).Where(a => a != CanvasJson.User)
-            .Distinct().Take(3).Append(CanvasJson.User).ToList();
+        // Quien escribe ahora va primero (Canvas en vivo).
+        var writing = Active();
+        var authors = writing.Select(w => w.Name).Concat(doc.Changes.AsEnumerable().Reverse().Select(c => c.Author ?? CanvasJson.User))
+            .Where(a => a != CanvasJson.User).Distinct().Take(3).Append(CanvasJson.User).ToList();
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         foreach (var author in authors)
         {
-            var face = Avatar(author, 28);
+            var writer = writing.FirstOrDefault(w => w.Name == author);
+            var face = Avatar(author, 28, writer?.Color);
             face.Margin = new Thickness(row.Children.Count == 0 ? 0 : -7, 0, 0, 0);
             face.BorderBrush = _ink.Surface;
             face.BorderThickness = new Thickness(2);
-            var busy = _busy.TryGetValue(author, out var at) && DateTime.UtcNow - at < TimeSpan.FromSeconds(5);
-            ToolTip.SetTip(face, busy ? L.T("{0} · editando", CanvasJson.AuthorLabel(author)) : CanvasJson.AuthorLabel(author));
-            if (busy) Pulse(face, AuthorColor(author));
+            var busy = writer is not null || (_busy.TryGetValue(author, out var at) && DateTime.UtcNow - at < TimeSpan.FromSeconds(5));
+            var tip = writer is not null ? WritingWhere(writer) is { } where ? L.T("{0} · escribiendo en «{1}»", author, where) : L.T("{0} · escribiendo en una sección", author)
+                : busy ? L.T("{0} · editando", CanvasJson.AuthorLabel(author)) : CanvasJson.AuthorLabel(author);
+            ToolTip.SetTip(face, tip);
+            var color = writer is not null ? new SolidColorBrush(writer.Color) : AuthorColor(author);
+            // Sin animaciones, quieta con un anillo de 2 px de su color.
+            if (busy && TerminalPane.Animate) Pulse(face, color);
+            else if (busy) face.BoxShadow = new BoxShadows(new BoxShadow { Spread = 2, Color = ((ISolidColorBrush)color).Color });
+            if (writer is not null)
+            {
+                // Tocarla lleva la vista a donde escribe.
+                face.Cursor = new Cursor(StandardCursorType.Hand);
+                face.PointerPressed += (_, e) => { e.Handled = true; GoTo(writer); };
+            }
             row.Children.Add(face);
         }
         return row;
+    }
+
+    /// <summary>Dónde escribe un agente, para la leyenda de su cara: el nombre de la sección, o null si no tiene.</summary>
+    string? WritingWhere(Writer w)
+    {
+        var op = w.Draft?.Ops.LastOrDefault(o => o.Op is "insert" or "edit" or "replace" or "append");
+        var section = op?.Id is { } id ? _doc?.Section(id) : null;
+        var name = section is not null ? SectionName(section) : op?.Op == "insert" && op.Kind is null or CanvasKinds.Markdown && op.Content is { } c
+            ? SectionName(new CanvasSection { Kind = CanvasKinds.Markdown, Content = c, Title = op.Title }) : op?.Title;
+        return name;
     }
 
     /// <summary>La píldora de la versión crece y vuelve, como un latido, cuando sube la versión (con transiciones).</summary>
@@ -1229,11 +1246,18 @@ sealed partial class CanvasPane : Grid
             ShowOverlay(_toast, false);
             act.Run();
         }) : null);
+        // «Detener» lleva su cuadrado relleno, como en el botón.
+        if (icon == Icons.Stop && _toast.Child.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().FirstOrDefault() is { } stop)
+        {
+            stop.Fill = stop.Stroke;
+            stop.Stroke = null;
+        }
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
         _toast.Margin = new Thickness(0, 0, 0, _history ? 74 : 22);
-        _toast.IsHitTestVisible = action is not null;
         ShowOverlay(_toast, true);
+        // Con «Deshacer» se tiene que poder tocar (ShowOverlay lo deja sin recibir el mouse, como un aviso sin acción).
+        _toast.IsHitTestVisible = action is not null;
         _toastTimer.Stop();
         _toastTimer.Interval = TimeSpan.FromSeconds(action is null ? 1.8 : 7);
         _toastTimer.Start();

@@ -17,6 +17,21 @@ interface ICanvasLivePage
     /// <summary>La página que muestra: si no cambió, el canvas la reusa al redibujarse (sin volver a cargarla).</summary>
     string Html { get; }
 
+    /// <summary>Llena el lugar que le dan (la pizarra, la mesa) en vez de medir su contenido.</summary>
+    bool Fill { get; }
+
+    /// <summary>
+    /// El archivo que carga: Canvas en vivo lo reescribe y la recarga en su lugar (Reload), así la página anterior queda a
+    /// la vista hasta que la nueva está lista.
+    /// </summary>
+    string File { get; }
+
+    /// <summary>
+    /// Mientras un agente la construye (Canvas en vivo), el marco solo crece, en 200 ms. Un motor que no puede animar su
+    /// alto lo cambia de una vez; todos tienen que respetar que no se achique.
+    /// </summary>
+    bool GrowOnly { get; set; }
+
     /// <summary>El alto que ocupa en el panel (las que no llenan su lugar lo ajustan a su contenido).</summary>
     double Height { get; set; }
 

@@ -92,6 +92,9 @@ interface IAgentDriver
     IReadOnlyList<string> Efforts { get; }
     IReadOnlyList<string> Modes { get; }
 
+    /// <summary>El esfuerzo que el agente dice tener (por ACP, el currentValue de thought_level); null si no lo dice.</summary>
+    string? AnnouncedEffort => null;
+
     /// <summary>Los comandos de barra («/») que ofrece el agente: los últimos que dijo o, si aún no habló, los guardados.</summary>
     IReadOnlyList<AgentCommand> Commands { get; }
 
