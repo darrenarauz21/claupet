@@ -319,7 +319,7 @@ static class CanvasExport
             ["selection"] = t("Seleccionar"), ["hand"] = t("Mover la vista"), ["rectangle"] = t("Rectángulo"), ["ellipse"] = t("Elipse"),
             ["diamond"] = t("Rombo"), ["arrow"] = t("Flecha"), ["line"] = t("Línea"), ["freedraw"] = t("Lápiz"), ["text"] = t("Texto"),
             ["image"] = t("Imagen"), ["frame"] = t("Marco"), ["eraser"] = t("Borrador"), ["laser"] = t("Puntero láser"),
-            ["style"] = t("Estilo: color, trazo y texto"),
+            ["style"] = t("Estilo: color, trazo y texto"), ["mermaid"] = t("Diagrama Mermaid"),
         },
         ["ask"] = t("Preguntar"), ["explain"] = t("Explicar"), ["improve"] = t("Mejorar"),
         ["explainPrompt"] = t("Explícame lo seleccionado paso a paso en la pizarra (board_present): qué es, cómo se relaciona con lo demás y qué le falta."),
@@ -346,6 +346,15 @@ static class CanvasExport
         ["away"] = t("{0} dibuja allá"), ["awayTip"] = t("Llevar la vista allá"),
         ["tooBig"] = string.Format(System.Globalization.CultureInfo.CurrentCulture,t("La pizarra pasa de {0} MB y lo último no se guardó. Quite o achique imágenes."), CanvasEngine.MaxContent >> 20),
         ["notSaved"] = t("Lo último de la pizarra no se guardó: {0}"),
+        // El cuadro para dibujar un diagrama Mermaid (y el aviso si el de un agente no se pudo dibujar).
+        ["mermaidMenu"] = t("Insertar diagrama Mermaid"), ["mermaidTitle"] = t("Diagrama Mermaid"),
+        ["mermaidPlaceholder"] = t("Pegue o escriba un diagrama Mermaid: flowchart, sequenceDiagram, classDiagram…"),
+        ["mermaidPreview"] = t("Vista previa"), ["mermaidPreviewEmpty"] = t("La vista previa aparece aquí."),
+        ["mermaidError"] = t("El diagrama tiene un error: {0}"), ["mermaidNothing"] = t("El diagrama no tiene nada que dibujar."),
+        ["mermaidImage"] = t("Este tipo de diagrama entra como imagen, no como elementos editables."),
+        ["mermaidPasted"] = t("Lo que pegó parece un diagrama Mermaid: puede insertarlo como elementos editables."),
+        ["mermaidAsText"] = t("Pegar como texto"), ["mermaidInsert"] = t("Insertar"),
+        ["mermaidAgentFailed"] = t("{0} no pudo dibujar su diagrama Mermaid: {1}"),
     };
 
     /// <summary>

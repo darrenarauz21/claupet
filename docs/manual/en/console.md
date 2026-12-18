@@ -180,6 +180,13 @@ Live documents you and any AI edit together, canvas style. A canvas is a list of
 **Whiteboard and design board.** For now they only work in Claupet for Windows and need WebView2. On macOS and Linux
 they are read-only. You can turn them off in **Settings › Canvas**.
 
+**Mermaid on the whiteboard.** While drawing, the **Mermaid diagram** button on the rail (or **Insert Mermaid diagram**
+in the **…** menu) opens a small box: paste or type the diagram, check the preview and click **Insert**. It goes in as
+elements you can edit. Pasting a diagram on the whiteboard opens the same box, which also lets you paste it as text, and
+if the diagram has an error, the box says so. Flowcharts, sequence and class diagrams go in as elements; the rest (Gantt,
+pie…) as an image. Agents can draw a Mermaid diagram on the whiteboard too; if you don't have it open, it is drawn when
+you open it.
+
 **With agents.** Ask an agent in the [Terminal](terminal.md) to "do it in a canvas": Claude Code, Codex, Gemini CLI and
 Copilot get Claupet Canvas when they start (it's an MCP server), whatever model they use. The canvas shows up in the
 Canvas list and updates while the agent edits it; what just changed is highlighted for a moment. The Console doesn't

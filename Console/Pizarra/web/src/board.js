@@ -32,6 +32,7 @@ import "./claupet.css";
 import { AskLayer, askAbout, askMessage, askNow, onScroll } from "./ask.js";
 import { Rail, SelectionBar, selectionBox } from "./rail.js";
 import { Player, presentScroll, readSteps, said } from "./present.js";
+import { MermaidDialog, boundsOf, errorText, looksLikeMermaid, mermaidToExcalidraw } from "./mermaid.js";
 
 const cfg = (() => {
   try { return JSON.parse(document.getElementById("cfg")?.textContent ?? "{}"); } catch { return {}; }
@@ -69,6 +70,7 @@ function texts(raw) {
     undoConflict: (by, n, c) => fill(s(c === 1 ? "undoConflict1" : "undoConflictN"), by, elements(n), c),
     away: (by) => fill(s("away"), by),
     notSaved: (why) => fill(s("notSaved"), why),
+    mermaidAgentFailed: (by, why) => fill(s("mermaidAgentFailed"), by, why),
   };
 }
 const text = texts(cfg.text);
@@ -86,6 +88,8 @@ const board = (window.board = {
   exportToSvg,
   exportToBlob,
   parseMermaidToExcalidraw,
+  mermaidToExcalidraw,
+  looksLikeMermaid,
 });
 
 // Lo último que se sabe guardado: lo que llegó de la Console o lo que se le mandó. Así no se guarda lo mismo otra vez.
@@ -108,7 +112,7 @@ function startPresent(from = 0) {
 }
 // Para las pruebas (prueba/puente.mjs): si se está dibujando y si se puede, si se explica, si Ctrl+Z deshace lo de la IA y
 // si lo último quedó sin guardar.
-board.state = () => ({ editing, editable, full, presenting, agentLast, failed });
+board.state = () => ({ editing, editable, full, presenting, agentLast, failed, mermaid: mermaidOpen });
 board.present = startPresent;
 
 const sceneOf = (api) => serializeAsJSON(api.getSceneElementsIncludingDeleted(), api.getAppState(), api.getFiles(), "local");
@@ -626,7 +630,7 @@ function Chrome({ railed }) {
   React.useLayoutEffect(() => { document.body.classList.toggle("styles", styles); }, [styles]);
   const toggle = () => setStyles((on) => !on);
   return h(React.Fragment, null,
-    railed ? h(Rail, { api: board.api, active: state.tool, full, names: text.tools, styles, onStyles: toggle }) : null,
+    railed ? h(Rail, { api: board.api, active: state.tool, full, names: text.tools, styles, onStyles: toggle, onMermaid: () => openMermaid("", false) }) : null,
     full ? h(SelectionBar, {
       box: state.box, text, styles,
       onAsk: askAbout, onExplain: () => askNow(text.explainPrompt), onImprove: () => askNow(text.improvePrompt), onStyles: toggle,
@@ -687,6 +691,109 @@ function NotSaved() {
 }
 
 let setTitleState = () => {};
+
+// ── Mermaid: el cuadro para pegar o escribir un diagrama, y los que piden los agentes ──────────────
+
+// Si el cuadro está abierto (Escape y pegar son suyos), y cómo se abre (text: lo que trae; pasted: lo abrió pegar).
+let mermaidOpen = false;
+let openMermaid = () => {};
+
+/** El centro de lo que se ve, en unidades de la pizarra. */
+function viewCenter(api) {
+  const s = api.getAppState();
+  const z = s.zoom.value;
+  return { x: -s.scrollX + s.width / 2 / z, y: -s.scrollY + s.height / 2 / z };
+}
+
+/**
+ * Pone en la pizarra lo convertido de un diagrama, centrado en la vista y seleccionado, como algo que dibujó la persona
+ * (entra en el historial de Excalidraw: Ctrl+Z lo saca). Lo guarda el onChange de siempre.
+ */
+function insertDiagram(result) {
+  const api = board.api;
+  const box = api ? boundsOf(result.elements) : null;
+  if (!api || !box) return;
+  const center = viewCenter(api);
+  const dx = center.x - (box.minX + box.maxX) / 2, dy = center.y - (box.minY + box.maxY) / 2;
+  const placed = result.elements.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
+  const files = Object.values(result.files ?? {});
+  if (files.length > 0) api.addFiles(files);
+  api.setActiveTool({ type: "selection" });
+  api.updateScene({
+    elements: [...api.getSceneElementsIncludingDeleted(), ...placed],
+    appState: { selectedElementIds: Object.fromEntries(placed.filter((e) => !e.containerId).map((e) => [e.id, true])) },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+}
+
+/** Lo pegado, como un texto en el centro de la vista (lo que habría hecho pegar sin el cuadro). */
+function insertText(value) {
+  const api = board.api;
+  if (!api || !value.trim()) return;
+  const [element] = convertToExcalidrawElements([{ type: "text", x: 0, y: 0, text: value.replace(/\r/g, "") }], { regenerateIds: true });
+  const center = viewCenter(api);
+  const placed = { ...element, x: center.x - element.width / 2, y: center.y - element.height / 2 };
+  api.setActiveTool({ type: "selection" });
+  api.updateScene({
+    elements: [...api.getSceneElementsIncludingDeleted(), placed],
+    appState: { selectedElementIds: { [placed.id]: true } },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+}
+
+/** El cuadro, si está abierto: se abre desde el riel, el menú «…» o al pegar un diagrama. */
+function Mermaid() {
+  const [open, setOpen] = React.useState(null);
+  openMermaid = (initial, pasted) => {
+    if (!editing || !editable || presenting !== null) return;
+    mermaidOpen = true;
+    setOpen({ initial, pasted, key: Date.now() });
+  };
+  const close = () => {
+    mermaidOpen = false;
+    setOpen(null);
+  };
+  // Si se deja de dibujar (un clic en el resto de Canvas), el cuadro se cierra.
+  React.useEffect(() => { if (open && !editing) close(); });
+  if (!open) return null;
+  return h(MermaidDialog, {
+    key: open.key, text, initial: open.initial, pasted: open.pasted, dark: cfg.theme !== "light",
+    onCancel: close,
+    onInsert: (result) => { close(); insertDiagram(result); },
+    onAsText: (value) => { close(); insertText(value); },
+  });
+}
+
+/**
+ * Un diagrama que pidió un agente (board_draw con mermaid): la Console lo manda, la página lo convierte y le devuelve
+ * los elementos (la Console los pone en la pizarra como un cambio del agente) o el error, que también se le avisa a la
+ * persona.
+ */
+async function convertForAgent(message) {
+  try {
+    const result = await mermaidToExcalidraw(message.code);
+    post({ t: "mermaid", id: message.id, result: JSON.stringify(result) });
+  } catch (e) {
+    const why = errorText(e);
+    post({ t: "mermaid", id: message.id, error: why });
+    showToast({ text: text.mermaidAgentFailed(typeof message.by === "string" && message.by ? message.by : text.theAiStart, why) });
+  }
+}
+
+// Pegar un diagrama mientras se dibuja abre el cuadro con él (en vez de convertirlo sin avisar, como hace Excalidraw):
+// se ve antes de ponerlo, un error se dice, y se puede pegar como texto. Se mira antes que Excalidraw.
+window.addEventListener("paste", (e) => {
+  if (!editing || !editable || presenting !== null || mermaidOpen || !board.api) return;
+  if (e.target instanceof HTMLElement && e.target.closest("textarea, input, [contenteditable]")) return;
+  if (board.api.getAppState().editingTextElement) return;
+  const data = e.clipboardData;
+  if (!data || (data.files && data.files.length > 0)) return;
+  const pasted = data.getData("text/plain");
+  if (!looksLikeMermaid(pasted)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  openMermaid(pasted, true);
+}, { capture: true });
 
 const play = "M7,4.5 L19,12 L7,19.5 Z";
 
@@ -761,6 +868,7 @@ function App() {
       MainMenu,
       null,
       h(MainMenu.Item, { onSelect: () => post({ t: "ai-undo" }) }, text.undoMenu),
+      h(MainMenu.Item, { onSelect: () => openMermaid("", false) }, text.mermaidMenu),
       h(MainMenu.DefaultItems.ClearCanvas),
       h(MainMenu.DefaultItems.ChangeCanvasBackground),
       h(MainMenu.DefaultItems.Help),
@@ -785,6 +893,7 @@ function App() {
     from === null ? h(Away) : null,
     h(NotSaved),
     h(Toast),
+    h(Mermaid),
     from !== null && info && board.api
       ? h(Player, { api: board.api, steps: info.list, start: from, lang, text, post, onExit: () => setPresentingState(null) })
       : null,
@@ -814,7 +923,7 @@ window.addEventListener("wheel", (e) => {
 // Escape, sin nada elegido ni a medio hacer, deja de dibujar (el primero lo usa Excalidraw para soltar lo elegido). Se
 // mira antes de que Excalidraw lo atienda. No se usa perder el foco: Canvas puede redibujarse mientras se dibuja.
 window.addEventListener("keydown", (e) => {
-  if (full || e.key !== "Escape" || !editing || !board.api) return;
+  if (full || e.key !== "Escape" || !editing || mermaidOpen || !board.api) return;
   const s = board.api.getAppState();
   if (s.editingTextElement || s.newElement || s.multiElement || s.openDialog || s.openMenu || s.openPopup) return;
   if (Object.keys(s.selectedElementIds ?? {}).length > 0) return;
@@ -837,6 +946,7 @@ webview?.addEventListener("message", (e) => {
   if (askMessage(message)) return;
   if (message.t === "scene") board.ready.then(() => load(message));
   else if (message.t === "shot" && typeof message.id === "string") board.ready.then(() => shot(message));
+  else if (message.t === "mermaid" && typeof message.id === "string" && typeof message.code === "string") convertForAgent(message);
   else if (message.t === "said" && typeof message.id === "string") said(message);
   else if (message.t === "undo") onUndo(message);
   else if (message.t === "saved") onSaved(message);

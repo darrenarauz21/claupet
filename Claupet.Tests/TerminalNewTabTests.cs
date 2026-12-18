@@ -130,7 +130,8 @@ public sealed class TerminalNewTabTests
         try
         {
             ClickText(window, L.T("Nueva pestaña"));
-            var card = Find(window, L.T("Abrir con"))!.GetVisualAncestors().OfType<Avalonia.Controls.Border>().Last(b => b.Width == 318);
+            // La tarjeta del menú (con columnas, su ancho depende del de la ventana).
+            var card = Find(window, L.T("Abrir con"))!.GetVisualAncestors().OfType<Card>().Last();
             Assert.True(card.Bounds.Height <= window.Bounds.Height, $"El menú mide {card.Bounds.Height} en una ventana de {window.Bounds.Height}");
 
             // Las filas de «Abrir con» son de 32 de alto; la elegida es la que lleva fondo.

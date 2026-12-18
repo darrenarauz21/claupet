@@ -12,7 +12,8 @@ using Avalonia.Threading;
 /// «Ver canvas» y «Cerrar». Reemplazan el salto a Canvas que hacía la Console cuando un agente creaba o pedía mostrar un
 /// canvas, que sacaba a la persona de lo que estaba haciendo. Si la sesión que lo pidió sigue en su turno, el aviso espera
 /// a que termine; si no se sabe cuál fue (un agente de fuera de la Terminal), sale enseguida. Uno por canvas: un pedido
-/// nuevo del mismo canvas reemplaza al anterior. Del canvas que ya se está mirando no se avisa.
+/// nuevo del mismo canvas reemplaza al anterior. Del canvas que ya se está mirando no se avisa. En la misma pila salen
+/// los avisos de un trabajo de Avance que falló («Falló «…»», con «Cerrar» y «Ver en Avance»), con el mismo tope.
 /// </summary>
 sealed class CanvasNotices : StackPanel
 {
@@ -27,8 +28,11 @@ sealed class CanvasNotices : StackPanel
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     Ink _ink;
 
-    /// <summary>Un aviso a la vista: de qué canvas, qué dice y su tarjeta.</summary>
-    sealed record Notice(string Id, string Title, string Detail, Border Card);
+    /// <summary>Un aviso a la vista: de qué canvas (o de qué trabajo de Avance), qué dice y su tarjeta.</summary>
+    sealed record Notice(string Id, string Title, string Detail, Border Card, Func<Border>? Remake = null);
+
+    /// <summary>Los avisos de Avance llevan su clave con este prefijo, para no chocar con la de un canvas.</summary>
+    const string ProgressPrefix = "progress:";
 
     /// <summary>
     /// session: por la clave de una sesión, el título de su pestaña y si sigue en su turno (null si no es de esta Console);
@@ -123,10 +127,29 @@ sealed class CanvasNotices : StackPanel
         foreach (var notice in _shown.ToList())
         {
             var index = _shown.IndexOf(notice);
-            var card = Card(notice.Id, notice.Title, notice.Detail);
+            var card = notice.Remake?.Invoke() ?? Card(notice.Id, notice.Title, notice.Detail);
             _shown[index] = notice with { Card = card };
             Children[index] = card;
         }
+    }
+
+    /// <summary>
+    /// Un trabajo de Avance falló y su sesión no lo estaba mirando: «Falló «título»», el detalle tal como llega (sin detalle,
+    /// no va), la sesión (si no es de ninguna, como una descarga de Claupet, no va; si se cerró sin que se supiera su nombre,
+    /// «Sesión cerrada») y los botones «Cerrar» y «Ver en Avance». Uno por trabajo: si vuelve a fallar, reemplaza al anterior.
+    /// </summary>
+    public void OfferProgress(string key, string title, string? detail, string? session, Action open, bool closed = false)
+    {
+        var id = ProgressPrefix + key;
+        var heading = L.T("Falló «{0}»", title);
+        var text = detail is { Length: > 0 } d ? d : "";
+        var where = session is not null ? L.T("Sesión «{0}»", session) : closed ? L.T("Sesión cerrada") : "";
+        foreach (var old in _shown.Where(n => n.Id == id).ToList()) Remove(old);
+        while (_shown.Count >= Max) Remove(_shown[0]);
+        Border Make() => ProgressCard(id, heading, text, where, open);
+        var notice = new Notice(id, heading, text, Make(), Make);
+        _shown.Add(notice);
+        Children.Add(notice.Card);
     }
 
     void Show(CanvasOpenRequest request, string title)
@@ -184,6 +207,45 @@ sealed class CanvasNotices : StackPanel
             BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 10 28 0 #40000000" : "0 10 28 0 #22000000"),
         };
         Ui.AutomationName(card, $"{title}. {detail}");
+        return card;
+    }
+
+    /// <summary>La tarjeta de un trabajo que falló: la cruz en Danger, el título, el detalle, la sesión y los dos botones.</summary>
+    Border ProgressCard(string id, string title, string detail, string session, Action open)
+    {
+        var icon = new Viewbox
+        {
+            Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0),
+            Child = new Path { Data = Geometry.Parse(Icons.Cross), Stroke = _ink.Danger, StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, Width = 24, Height = 24, Stretch = Stretch.None },
+        };
+        var texts = new StackPanel { Spacing = 3 };
+        texts.Children.Add(new TextBlock { Text = title, FontFamily = Ink.Display, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = _ink.Text, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (detail.Length > 0) texts.Children.Add(new TextBlock { Text = detail, FontFamily = Ink.Sans, FontSize = 12.5, Foreground = _ink.Secondary, TextWrapping = TextWrapping.Wrap });
+        if (session.Length > 0) texts.Children.Add(new TextBlock { Text = session, FontFamily = Ink.Sans, FontSize = 12, Foreground = _ink.Tertiary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
+        top.Children.Add(icon);
+        Grid.SetColumn(texts, 1);
+        top.Children.Add(texts);
+
+        Border? card = null;
+        void Close()
+        {
+            if (_shown.FirstOrDefault(n => n.Card == card) is { } notice) Remove(notice);
+        }
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(Button(L.T("Cerrar"), _ink.Pill, _ink.Text, Close));
+        buttons.Children.Add(Button(L.T("Ver en Avance"), _ink.Accent, _ink.Dark ? new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x13)) : Brushes.White, () =>
+        {
+            Close();
+            open();
+        }));
+        card = new Card(_ink)
+        {
+            Child = new StackPanel { Spacing = 12, Children = { top, buttons } },
+            Padding = new Thickness(16, 14),
+            BoxShadow = BoxShadows.Parse(_ink.Dark ? "0 10 28 0 #40000000" : "0 10 28 0 #22000000"),
+        };
+        Ui.AutomationName(card, string.Join(". ", new[] { title, detail, session }.Where(t => t.Length > 0)));
         return card;
     }
 

@@ -150,7 +150,7 @@ sealed partial class CanvasPane
     /// La página de la pizarra que se ve entera, si está: ahí la barra la dibuja la página (una ventana nativa no deja ver
     /// lo de Avalonia encima sin abrirle un hueco).
     /// </summary>
-    CanvasLivePage? FullPage() => _live.TryGetValue(FullKey, out var page) && page.Parent == _boardArea ? page : null;
+    ICanvasLivePage? FullPage() => _live.TryGetValue(FullKey, out var page) && page.View.Parent == _boardArea ? page : null;
 
     /// <summary>Lo último que se le mandó a la página sobre la barra: no se le repite.</summary>
     string? _askPosted;

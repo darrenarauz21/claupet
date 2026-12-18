@@ -33,6 +33,9 @@ sealed partial class CanvasPane
             // Si puede mostrar pizarras: lo que quedó de una Console anterior se reemplaza.
             _boardsNoted = null;
             NoteBoards();
+            // Y qué pizarras tiene abiertas (ninguna, si todavía no mostró nada).
+            _openNoted = null;
+            NoteOpenBoards();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -52,6 +55,7 @@ sealed partial class CanvasPane
             {
                 File.Delete(_store.ConsolePidPath);
                 _store.NoteConsoleBoards(LiveIssue.None);
+                _store.ForgetOpenBoards();
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -88,7 +92,7 @@ sealed partial class CanvasPane
         // La página que muestra esa pizarra: la de pantalla completa primero, después las del documento que se ve.
         var key = _boardTarget
             .Where(p => p.Value.Doc == canvas && (section is null || p.Value.Section == section)
-                && _live.TryGetValue(p.Key, out var shown) && shown.IsEffectivelyVisible)
+                && _live.TryGetValue(p.Key, out var shown) && shown.View.IsEffectivelyVisible)
             .OrderBy(p => p.Key == FullKey ? 0 : 1)
             .Select(p => p.Key)
             .FirstOrDefault();

@@ -20,7 +20,8 @@
     "frame": "Marco",
     "eraser": "Borrador",
     "laser": "Puntero láser",
-    "style": "Estilo: color, trazo y texto"
+    "style": "Estilo: color, trazo y texto",
+    "mermaid": "Diagrama Mermaid"
   },
   "ask": "Preguntar",
   "explain": "Explicar",
@@ -77,5 +78,17 @@
   "away": "{0} dibuja allá",
   "awayTip": "Llevar la vista allá",
   "tooBig": "La pizarra pasa de 4 MB y lo último no se guardó. Quite o achique imágenes.",
-  "notSaved": "Lo último de la pizarra no se guardó: {0}"
+  "notSaved": "Lo último de la pizarra no se guardó: {0}",
+  "mermaidMenu": "Insertar diagrama Mermaid",
+  "mermaidTitle": "Diagrama Mermaid",
+  "mermaidPlaceholder": "Pegue o escriba un diagrama Mermaid: flowchart, sequenceDiagram, classDiagram…",
+  "mermaidPreview": "Vista previa",
+  "mermaidPreviewEmpty": "La vista previa aparece aquí.",
+  "mermaidError": "El diagrama tiene un error: {0}",
+  "mermaidNothing": "El diagrama no tiene nada que dibujar.",
+  "mermaidImage": "Este tipo de diagrama entra como imagen, no como elementos editables.",
+  "mermaidPasted": "Lo que pegó parece un diagrama Mermaid: puede insertarlo como elementos editables.",
+  "mermaidAsText": "Pegar como texto",
+  "mermaidInsert": "Insertar",
+  "mermaidAgentFailed": "{0} no pudo dibujar su diagrama Mermaid: {1}"
 }
