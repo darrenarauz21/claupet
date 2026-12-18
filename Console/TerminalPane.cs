@@ -921,8 +921,28 @@ sealed class TerminalRecents
     public string? Mode { get; set; }
     /// <summary>Lo último que se abrió: «agente:claude», «agente:codex»… o el id de una terminal («powershell», «bash»…).</summary>
     public string? Kind { get; set; }
+    /// <summary>El menú de la pestaña nueva se abre con más opciones (true) o compacto.</summary>
+    public bool MoreOptions { get; set; }
 
     static string FilePath => DataFolder.In("terminal-recientes.json");
+
+    /// <summary>Recuerda si el menú de la pestaña nueva queda con más opciones o compacto.</summary>
+    public static void RememberMoreOptions(bool more)
+    {
+        var recents = Load();
+        recents.MoreOptions = more;
+        Save(recents);
+    }
+
+    static void Save(TerminalRecents recents)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(recents));
+        }
+        catch (Exception) { }
+    }
 
     public static TerminalRecents Load()
     {
@@ -945,11 +965,6 @@ sealed class TerminalRecents
         recents.Model = o.Model;
         recents.Effort = o.Effort;
         recents.Mode = o.PermissionMode;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(recents));
-        }
-        catch (Exception) { }
+        Save(recents);
     }
 }

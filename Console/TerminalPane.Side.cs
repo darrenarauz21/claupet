@@ -81,6 +81,8 @@ sealed partial class TerminalPane : ISidePanelSection
     /// no se vea, y ponerlo en otro hacía fallar el acomodo de la ventana entera (dejaba de mostrar lo nuevo).
     /// </summary>
     StackPanel _sideBody = new() { Spacing = 2 };
+    /// <summary>El panel que se ve (su ancho cambia al arrastrar el borde).</summary>
+    Grid? _sidePanel;
     DispatcherTimer? _processTimer;
     /// <summary>El botón apretado sobre el panel: Procesos no lo rehace en ese momento.</summary>
     PressGuard? _sideGuard;
@@ -115,6 +117,9 @@ sealed partial class TerminalPane : ISidePanelSection
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Width = _projects.PanelWidth };
         grid.Children.Add(SideGrip(grid));
+        _sidePanel = grid;
+        _progressDot = null;
+        _progressTabButton = null;
 
         var panel = new Grid { RowDefinitions = new RowDefinitions("44,*") };
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(10, 0, 12, 0) };
@@ -123,13 +128,21 @@ sealed partial class TerminalPane : ISidePanelSection
         if (tab.SideFile is { } stale && !tab.Docked.Contains(stale)) tab.SideFile = null;
         var file = tab.SideFile;
         foreach (var (id, icon, name) in new[] { ("ramas", Icons.Branch, L.T("Ramas")), ("cambios", CambiosIcon, L.T("Cambios")), ("procesos", ProcesosIcon, L.T("Procesos")), ("avance", ProgressIcon, L.T("Avance")), ("historial", HistoryIcon, L.T("Historial")) })
-            tabs.Children.Add(SideTab(icon, name, file is null && _projects.PanelTab == id, () =>
+        {
+            var button = SideTab(icon, name, file is null && _projects.PanelTab == id, () =>
             {
                 tab.SideFile = null;
                 _projects.PanelTab = id;
                 _projects.Save();
                 Build();
-            }));
+            }, badge: id == "avance" ? ProgressBadge() : null);
+            if (id == "avance")
+            {
+                _progressTabButton = button;
+                PaintProgressDot(animate: false);
+            }
+            tabs.Children.Add(button);
+        }
         // Los archivos fijados, cada uno con su ícono (al costado, su nombre).
         foreach (var docked in tab.Docked)
             tabs.Children.Add(SideTab(IsImage(docked) ? ImageFileIcon : Icons.File, Path.GetFileName(docked), file == docked, () =>
@@ -160,6 +173,15 @@ sealed partial class TerminalPane : ISidePanelSection
             var text = Ui.Text(_projects.PanelTab switch { "cambios" => L.T("Cambios"), "procesos" => L.T("Procesos"), "avance" => L.T("Avance"), "historial" => L.T("Historial"), _ => L.T("Ramas") }, 12.5, _ink.Tertiary);
             text.HorizontalAlignment = HorizontalAlignment.Right;
             text.VerticalAlignment = VerticalAlignment.Center;
+            // Angosto, el ícono elegido ya dice qué vista es.
+            text.IsVisible = grid.Width >= PanelTitleMin;
+            grid.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != WidthProperty) return;
+                text.IsVisible = grid.Width >= PanelTitleMin;
+                // Avance cambia sus chips y la cuenta de etapas por debajo de 260: se repinta al cruzar ese ancho.
+                if (_projects.PanelTab == "avance" && e.OldValue is double before && (before < ProgressNarrow) != (grid.Width < ProgressNarrow)) RepaintProgress();
+            };
             title = text;
             if (_projects.PanelTab == "historial") title = HistoryTitle(tab);
         }
@@ -192,9 +214,12 @@ sealed partial class TerminalPane : ISidePanelSection
     }
 
     /// <summary>Un ícono de la franja del panel (una vista o un archivo fijado), resaltado si es el que se ve.</summary>
-    Border SideTab(string icon, string name, bool selected, Action onClick, IBrush? brush = null)
+    Border SideTab(string icon, string name, bool selected, Action onClick, IBrush? brush = null, Control? badge = null)
     {
-        var button = Ui.Press(Ui.Icon(icon, brush ?? (selected ? _ink.Text : _ink.Tertiary), 15, 1.7), onClick,
+        Control glyph = Ui.Icon(icon, brush ?? (selected ? _ink.Text : _ink.Tertiary), 15, 1.7);
+        // El punto de aviso (Avance) va arriba a la derecha, dentro del botón.
+        if (badge is not null) glyph = new Grid { Children = { glyph, badge } };
+        var button = Ui.Press(glyph, onClick,
             selected ? null : (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
         button.Width = 30;
         button.Height = 28;

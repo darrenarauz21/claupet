@@ -144,16 +144,8 @@ sealed partial class TerminalPane
             modelName.Text = ModelName(tab);
             modelName.MaxWidth = ComposerNarrow ? 110 : 160;
             var (level, count) = EffortBars(agent.Driver.Efforts, agent.Effort);
-            bars.Children.Clear();
-            for (var i = 0; level > 0 && i < count; i++)
-                bars.Children.Add(new Border
-                {
-                    Width = 3,
-                    Height = count == 1 ? 12 : 4 + 8.0 * i / (count - 1),
-                    CornerRadius = new CornerRadius(1),
-                    VerticalAlignment = VerticalAlignment.Bottom,
-                    Background = i < level ? _ink.Accent : _ink.Track,
-                });
+            // Sin esfuerzo elegido, sin barras (TerminalPane.ModelPicker.cs las dibuja igual en el menú).
+            DrawBars(bars, level, level > 0 ? count : 0, _ink.Accent);
             bars.IsVisible = bars.Children.Count > 0 && !ComposerTiny;
             modelName.IsVisible = !ComposerTiny;
             effortWord.Text = agent.Effort is { } effort ? EffortLabel(effort) : "";

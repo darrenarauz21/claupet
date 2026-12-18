@@ -20,7 +20,12 @@ using Avalonia.Threading;
 /// </summary>
 sealed partial class CanvasPane
 {
-    readonly Border _askBox = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 0, 16, 18), MaxWidth = 620 };
+    /// <summary>La barra y las tarjetas de arriba: 600 de ancho y, con la ventana angosta, de lado a lado (Stretch con tope se centra).</summary>
+    readonly Border _askBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 0, 16, 18), MaxWidth = 600 };
+    /// <summary>La caja no se angosta de esto: su texto de ayuda se lee entero en una línea.</summary>
+    const double AskInputMinWidth = 170;
+    /// <summary>Lo de la Console que flota abajo a la derecha (los avisos de canvas): mientras se ve la barra, la página de la mesa le abre su hueco.</summary>
+    Control? _floating;
     readonly TextBox _askInput = new();
     /// <summary>Las sesiones a las que se le pide en cada pizarra (por canvas): una o varias a la vez.</summary>
     readonly Dictionary<string, List<TerminalAgent>> _boardAgents = [];
@@ -38,6 +43,14 @@ sealed partial class CanvasPane
         _askInput.TextWrapping = TextWrapping.Wrap;
         _askInput.MinHeight = 22;
         _askInput.MaxHeight = 120;
+        _askInput.MinWidth = AskInputMinWidth;
+        // Lo escrito se parte en líneas; el texto de ayuda no: va en una sola y, si no cabe, termina en «…».
+        _askInput.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<TextBlock>("PART_Placeholder") is not { } placeholder) return;
+            placeholder.TextWrapping = TextWrapping.NoWrap;
+            placeholder.TextTrimming = TextTrimming.CharacterEllipsis;
+        };
         _askInput.FontSize = 13.5;
         _askInput.BorderThickness = new Thickness(0);
         _askInput.Padding = new Thickness(2, 6);
@@ -103,14 +116,41 @@ sealed partial class CanvasPane
     {
         _askBox.Child = null;
         _overlaysOn.Remove(_askBox);
+        if (_floating is not null) _overlaysOn.Remove(_floating);
         if (_askBox.Parent is Panel panel) panel.Children.Remove(_askBox);
     }
+
+    /// <summary>
+    /// Lo de afuera que flota abajo a la derecha (los avisos de canvas de la Console). Mientras se ve la barra de la mesa, la
+    /// página de la mesa (una ventana nativa) le abre su hueco: si no, lo taparía.
+    /// </summary>
+    public Control? OverAskBar
+    {
+        get => _floating;
+        set
+        {
+            if (_floating is not null) _overlaysOn.Remove(_floating);
+            _floating = value;
+            if (value is not null && _askBox.Child is not null) _overlaysOn.Add(value);
+        }
+    }
+
+    /// <summary>Dónde está la barra para pedir de Avalonia (con sus tarjetas), en coordenadas de relativeTo; null si no se ve.</summary>
+    public Rect? AskBarBounds(Visual relativeTo) =>
+        _askBox.Child is not null && _askBox.IsEffectivelyVisible && _askBox.TranslatePoint(default, relativeTo) is { } at
+            ? new Rect(at, _askBox.Bounds.Size) : null;
+
+    /// <summary>Vuelve a abrir los huecos de las páginas nativas (algo de afuera que flota encima cambió).</summary>
+    public void Refit() => RefitPages();
+
+    /// <summary>Lo que flota sobre las páginas nativas (para las pruebas).</summary>
+    internal IReadOnlyList<Control> Overlays => _overlaysOn;
 
     /// <summary>
     /// La página de la pizarra que se ve entera, si está: ahí la barra la dibuja la página (una ventana nativa no deja ver
     /// lo de Avalonia encima sin abrirle un hueco).
     /// </summary>
-    CanvasLivePage? FullPage() => _live.TryGetValue(FullKey, out var page) && page.Parent == _boardArea ? page : null;
+    ICanvasLivePage? FullPage() => _live.TryGetValue(FullKey, out var page) && page.View.Parent == _boardArea ? page : null;
 
     /// <summary>Lo último que se le mandó a la página sobre la barra: no se le repite.</summary>
     string? _askPosted;
@@ -222,6 +262,7 @@ sealed partial class CanvasPane
             target.Area.Children.Add(_askBox);
         }
         if (!_overlaysOn.Contains(_askBox)) _overlaysOn.Add(_askBox);
+        if (_floating is not null && !_overlaysOn.Contains(_floating)) _overlaysOn.Add(_floating);
         Dispatcher.UIThread.Post(RefitPages, DispatcherPriority.Background);
         if (typing) Dispatcher.UIThread.Post(() =>
         {
@@ -312,7 +353,6 @@ sealed partial class CanvasPane
     /// </summary>
     Control Composer(CanvasDoc doc, CanvasSection? board, List<CanvasSession> sessions)
     {
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto,Auto") };
         // A quién: las caras de las sesiones elegidas y su nombre (o cuántas son).
         var who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = -6, VerticalAlignment = VerticalAlignment.Center };
         foreach (var session in sessions.Take(3))
@@ -332,6 +372,9 @@ sealed partial class CanvasPane
         }, 12.5, _ink.Text, FontWeight.Medium);
         label.Margin = new Thickness(sessions.Count == 0 ? 8 : 14, 0, 4, 0);
         label.VerticalAlignment = VerticalAlignment.Center;
+        // Un nombre de sesión largo no se come la barra: termina en «…» y el tooltip lo dice entero.
+        label.MaxWidth = 140;
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
         var chipRow = new StackPanel { Orientation = Orientation.Horizontal };
         chipRow.Children.Add(who);
         chipRow.Children.Add(label);
@@ -343,26 +386,34 @@ sealed partial class CanvasPane
         chip.CornerRadius = new CornerRadius(999);
         chip.VerticalAlignment = VerticalAlignment.Center;
         ToolTip.SetTip(chip, string.Join("\n", sessions.Select(s => $"{s.Name} · {s.Title.ReplaceLineEndings(" ")}")));
-        row.Children.Add(chip);
 
         // Lo que viaja con el pedido: lo seleccionado en la pizarra, o en la mesa el elemento señalado (o la pantalla).
-        var extras = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        // DockPanel y no StackPanel: así la etiqueta se acorta (con «…») cuando la barra le da menos lugar.
+        var extras = new DockPanel { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         Border Tag(string icon, string text, string tip, Action? remove = null)
         {
-            var tag = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            tag.Children.Add(Ui.Icon(icon, _ink.Accent, 12));
-            var label = Ui.Text(text, 12, _ink.Accent);
-            label.MaxWidth = 160;
-            label.TextTrimming = TextTrimming.CharacterEllipsis;
-            tag.Children.Add(label);
+            var tag = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
+            var glyph = Ui.Icon(icon, _ink.Accent, 12);
+            glyph.Margin = new Thickness(0, 0, 6, 0);
+            DockPanel.SetDock(glyph, Dock.Left);
+            tag.Children.Add(glyph);
             if (remove is not null)
             {
                 var x = Ui.Press(Ui.Icon(Icons.Close, _ink.Accent, 9), remove, null, L.T("Quitar"));
                 x.Padding = new Thickness(2);
+                x.Margin = new Thickness(4, 0, 0, 0);
+                DockPanel.SetDock(x, Dock.Right);
                 tag.Children.Add(x);
             }
-            var border = new Border { Background = WithAlpha(_ink.Accent, 0x22), CornerRadius = new CornerRadius(999), Padding = new Thickness(9, 4), VerticalAlignment = VerticalAlignment.Center, Child = tag };
-            ToolTip.SetTip(border, tip);
+            var label = Ui.Text(text, 12, _ink.Accent);
+            label.MaxWidth = 160;
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
+            label.VerticalAlignment = VerticalAlignment.Center;
+            tag.Children.Add(label);
+            var border = new Border { Background = WithAlpha(_ink.Accent, 0x22), CornerRadius = new CornerRadius(999), Padding = new Thickness(9, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Child = tag };
+            // El nombre entero va primero: la etiqueta puede estar cortada.
+            ToolTip.SetTip(border, tip == text ? text : text + "\n" + tip);
             return border;
         }
         if (board is not null)
@@ -374,21 +425,19 @@ sealed partial class CanvasPane
         else
         {
             // Señalar un elemento de la pantalla (E), como antes en el chat de la mesa.
-            extras.Children.Add(IconButton(Icons.Pointer, L.T("Señalar un elemento") + " · E", () =>
+            var pick = IconButton(Icons.Pointer, L.T("Señalar un elemento") + " · E", () =>
             {
                 _picking = !_picking;
                 PostDesk(new { t = "pick", on = _picking });
                 RenderAsk();
-            }, size: 30, glyph: 14, on: _picking));
+            }, size: 30, glyph: 14, on: _picking);
+            pick.Margin = new Thickness(0, 0, 6, 0);
+            DockPanel.SetDock(pick, Dock.Left);
+            extras.Children.Add(pick);
             if (_picked is { } picked)
                 extras.Children.Add(Tag(Icons.Pointer, picked.Element, picked.Path, () => { _picked = null; RenderAsk(); }));
             else if (_deskSel is { } screen && doc.Section(screen) is { } s)
                 extras.Children.Add(Tag(Icons.Desk, CanvasDesk.Name(doc, s), L.T("Va con el pedido: la pantalla elegida")));
-        }
-        if (extras.Children.Count > 0)
-        {
-            Grid.SetColumn(extras, 1);
-            row.Children.Add(extras);
         }
 
         if (_askInput.Parent is Panel oldPanel) oldPanel.Children.Remove(_askInput);
@@ -399,15 +448,11 @@ sealed partial class CanvasPane
         _askInput.CaretBrush = _ink.Accent;
         _askInput.Margin = new Thickness(10, 0, 8, 0);
         Plain(_askInput, _ink.Raised);
-        Grid.SetColumn(_askInput, 2);
-        row.Children.Add(_askInput);
 
         // El micrófono, el mismo de la pizarra (ConsoleLink.BoardVoice): lo oído queda en la caja, sin enviarse.
         var mic = IconButton(Icons.Mic, _barListening ? L.T("Terminar") : L.T("Hablar"), () => Listen(MicTarget.Bar), size: 34, glyph: 16, on: _barListening);
         mic.VerticalAlignment = VerticalAlignment.Bottom;
         mic.Margin = new Thickness(0, 0, 4, 0);
-        Grid.SetColumn(mic, 3);
-        row.Children.Add(mic);
 
         var send = Ui.Press(Ui.Icon(Icons.Send, Ink.On(_ink.Accent), 15, 2), SendAsk, (b, on) => b.Opacity = on ? 0.9 : 1, L.T("Enviar") + " · Enter");
         send.Width = 34;
@@ -416,12 +461,12 @@ sealed partial class CanvasPane
         send.Background = _ink.Accent;
         send.VerticalAlignment = VerticalAlignment.Bottom;
         ToolTip.SetTip(send, sessions.Count == 0 ? L.T("Abrir una sesión y enviar") : L.T("Enviar") + " · Enter");
-        Grid.SetColumn(send, 4);
-        row.Children.Add(send);
 
+        // La caja no baja de su ancho: si no cabe todo, se acorta lo que viaja y, si aun así no, la caja baja a su fila.
+        var row = new AskBarRow(chip, extras.Children.Count > 0 ? extras : null, _askInput, mic, send);
         return new Border
         {
-            Width = 600, Background = _ink.Raised, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(24),
+            Background = _ink.Raised, BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(24),
             Padding = new Thickness(6), BoxShadow = Shadow(), Child = row,
         };
     }

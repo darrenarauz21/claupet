@@ -353,11 +353,18 @@ sealed partial class CanvasPane
         var danger = false;
         foreach (var (icon, name, run, isDanger) in items)
         {
+            // Una fila sin nombre es una línea que separa (la de «Deshacer lo de…», arriba de todo).
+            if (name.Length == 0)
+            {
+                list.Children.Add(new Border { Height = 1, Background = _ink.Hairline, Margin = new Thickness(8, 4) });
+                continue;
+            }
             if (isDanger && !danger && list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = _ink.Hairline, Margin = new Thickness(8, 4) });
             danger |= isDanger;
             var brush = isDanger ? _ink.Danger : _ink.Text;
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            row.Children.Add(Ui.Icon(icon, isDanger ? _ink.Danger : _ink.Secondary, 15));
+            // «Detener» lleva su cuadrado relleno, como en su botón.
+            row.Children.Add(Ui.Icon(icon, isDanger ? _ink.Danger : _ink.Secondary, 15, fill: icon == Icons.Stop));
             row.Children.Add(Ui.Text(name, 13.5, brush));
             var action = run;
             var item = Ui.Press(row, () => { ClosePopover(); action(); }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
@@ -372,6 +379,12 @@ sealed partial class CanvasPane
     {
         var index = doc.Sections.IndexOf(section);
         var items = new List<(string, string, Action, bool)>();
+        // Canvas en vivo: lo que un agente cambió en su último pedido en esta sección se deshace desde aquí.
+        if (AgentWork(doc, section) is { } work)
+        {
+            items.Add((Icons.Undo, L.T("Deshacer lo de {0}", work.Author), () => _ = UndoAsync(doc.Id, work.Author, work.Versions, [section.Id]), false));
+            items.Add(("", "", () => { }, false));
+        }
         if (index > 0) items.Add((Icons.Up, L.T("Subir"), () => { if (Apply(new CanvasOp("move", Id: section.Id, After: index >= 2 ? doc.Sections[index - 2].Id : "start"))) Render(keepScroll: true); }, false));
         if (index < doc.Sections.Count - 1) items.Add((Icons.Down, L.T("Bajar"), () => { if (Apply(new CanvasOp("move", Id: section.Id, After: doc.Sections[index + 1].Id))) Render(keepScroll: true); }, false));
         items.Add((Icons.Copy, L.T("Copiar"), () => { _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(section.Content); Toast(L.T("Copiado"), Icons.Copy); }, false));
