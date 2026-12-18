@@ -7,13 +7,15 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
 /// <summary>
 /// La pestaña nueva, como en el diseño: el botón + abre un menú chico, no un formulario. Arriba, el proyecto (se cambia tocándolo); después, qué abrir (Claude Code,
-/// los otros agentes instalados o una de las terminales del equipo); con Claude Code, la cuenta, el modelo y el esfuerzo
-/// en botones; abajo, «Abrir». Sin pestañas, la sesión muestra un vacío con el mismo
+/// los otros agentes instalados o una de las terminales del equipo); los especialistas; con Claude Code, la cuenta, el
+/// modelo y el esfuerzo, con el mismo selector que el menú de la caja; abajo, «Abrir». Va en tantas columnas como quepan
+/// en la ventana (hasta tres), cada una con su desplazamiento. Sin pestañas, la sesión muestra un vacío con el mismo
 /// botón. Ctrl+T lo abre desde cualquier lado de la Terminal.
 /// </summary>
 sealed partial class TerminalPane
@@ -22,6 +24,148 @@ sealed partial class TerminalPane
     Border? _addButton;
     /// <summary>El menú abierto (otro toque al + lo cierra).</summary>
     Popup? _newMenu;
+
+    /// <summary>
+    /// El ancho de cada columna del menú (sin el relleno de la tarjeta), lo que ocupa la línea entre dos columnas y lo que
+    /// se deja libre a cada lado de la ventana.
+    /// </summary>
+    internal const double NewTabColumnWidth = 306, NewTabGap = 13, NewTabMargin = 40;
+
+    /// <summary>Lo que tarda en desplegarse o recogerse una parte del menú (y en girar su chevron).</summary>
+    internal static readonly TimeSpan FoldDuration = TimeSpan.FromMilliseconds(220);
+
+    /// <summary>El chevron de lo que se despliega: hacia abajo recogido, hacia arriba desplegado.</summary>
+    const string ChevronDown = Icons.Unfolded;
+
+    /// <summary>Un chevron que gira (TransformOperationsTransition) al desplegar lo suyo.</summary>
+    Viewbox Turner()
+    {
+        var chevron = Ui.Icon(ChevronDown, _ink.Tertiary, 13, 1.8);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        chevron.RenderTransform = TransformOperations.Parse("rotate(0deg)");
+        return chevron;
+    }
+
+    /// <summary>Gira el chevron: media vuelta desplegado; con animación si la Terminal la tiene.</summary>
+    static void Turn(Viewbox chevron, bool open, bool animate)
+    {
+        chevron.Transitions = animate
+            ? [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = FoldDuration, Easing = new Avalonia.Animation.Easings.CubicEaseOut() }]
+            : null;
+        chevron.RenderTransform = TransformOperations.Parse(open ? "rotate(180deg)" : "rotate(0deg)");
+    }
+
+    /// <summary>
+    /// Una parte del menú que se despliega y se recoge: el alto (o el ancho, sideways) y la opacidad con una transición
+    /// de FoldDuration que termina suave. Crece desde donde está y no corta lo de adentro: se mide antes de abrir y, al
+    /// llegar, queda a su medida (si lo de adentro cambia, crece con él). Sin animación, cambia de golpe.
+    /// </summary>
+    internal sealed class Fold : Border
+    {
+        readonly bool _sideways;
+        double? _target;
+
+        public Fold(Control child, bool open, bool sideways = false)
+        {
+            Child = child;
+            ClipToBounds = true;
+            _sideways = sideways;
+            Open = open;
+            IsVisible = open;
+        }
+
+        /// <summary>Si está (o va quedando) desplegada.</summary>
+        public bool Open { get; private set; }
+
+        StyledProperty<double> Extent => _sideways ? WidthProperty : HeightProperty;
+
+        public void Set(bool open, bool animate)
+        {
+            if (open == Open) return;
+            Open = open;
+            Transitions = null;
+            _target = null;
+            if (!animate || Child is null)
+            {
+                ClearValue(Extent);
+                ClearValue(OpacityProperty);
+                IsVisible = open;
+                return;
+            }
+            var from = IsVisible ? (_sideways ? Bounds.Width : Bounds.Height) : 0;
+            double to = 0;
+            if (open)
+            {
+                // Lo que va a medir abierta, con el ancho (o el alto) que le da su lugar.
+                var cross = Parent is Layoutable parent ? (_sideways ? double.PositiveInfinity : parent.Bounds.Width) : double.PositiveInfinity;
+                Child.Measure(new Size(cross > 0 ? cross : double.PositiveInfinity, double.PositiveInfinity));
+                to = _sideways ? Child.DesiredSize.Width : Child.DesiredSize.Height;
+                if (!IsVisible) Opacity = 0;
+                IsVisible = true;
+            }
+            SetValue(Extent, from);
+            if (Math.Abs(from - to) < 0.5)
+            {
+                Finish(open);
+                return;
+            }
+            var easing = new Avalonia.Animation.Easings.CubicEaseOut();
+            Transitions =
+            [
+                new DoubleTransition { Property = Extent, Duration = FoldDuration, Easing = easing },
+                new DoubleTransition { Property = OpacityProperty, Duration = FoldDuration, Easing = easing },
+            ];
+            _target = to;
+            SetValue(Extent, to);
+            Opacity = open ? 1 : 0;
+            // Por si el último cuadro no llega justo a la medida: al pasar su tiempo, termina igual.
+            var mine = ++_turn;
+            DispatcherTimer.RunOnce(() =>
+            {
+                if (mine == _turn && _target is not null) Finish(Open);
+            }, FoldDuration + TimeSpan.FromMilliseconds(120));
+        }
+
+        int _turn;
+
+        void Finish(bool open)
+        {
+            _target = null;
+            Transitions = null;
+            if (open)
+            {
+                ClearValue(Extent);
+                ClearValue(OpacityProperty);
+            }
+            else IsVisible = false;
+        }
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            // La transición llegó a su medida (un cuadro de la animación, no el valor pedido): queda abierta a su medida o escondida.
+            if (_target is { } target && change.Property == Extent && change.Priority == Avalonia.Data.BindingPriority.Animation
+                && change.NewValue is double now && Math.Abs(now - target) < 0.01)
+                Finish(Open);
+        }
+    }
+
+    /// <summary>Cuántas columnas tuvo el último menú de la pestaña nueva que se abrió (para las pruebas).</summary>
+    internal int NewTabColumnsShown { get; private set; }
+
+    /// <summary>El ancho de la tarjeta con tantas columnas: con una, los 318 de siempre.</summary>
+    internal static double NewTabWidth(int columns) => columns * NewTabColumnWidth + (columns - 1) * NewTabGap + 12;
+
+    /// <summary>
+    /// Cuántas columnas lleva el menú en una ventana de ese ancho: las que quepan dejando NewTabMargin a cada lado, sin
+    /// pasar de las secciones que hay (sin especialistas, dos) y al menos una.
+    /// </summary>
+    internal static int NewTabColumns(double windowWidth, int sections)
+    {
+        var columns = 1;
+        while (columns < sections && NewTabWidth(columns + 1) <= windowWidth - 2 * NewTabMargin) columns++;
+        return columns;
+    }
 
     /// <summary>La marca de cada agente, como en la lista: ✻ Claude Code, cx Codex, ✦ Gemini, gh Copilot, oc OpenCode.</summary>
     static string AgentMark(string kind) => kind switch
@@ -86,6 +230,10 @@ sealed partial class TerminalPane
         var choice = kinds.Any(k => k.Id == recents.Kind) ? recents.Kind! : kinds[0].Id;
         var account = accounts.FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, recents.Account ?? "")) ?? accounts.FirstOrDefault();
         string? model = recents.Model, effort = recents.Effort;
+        // Compacto (lo de siempre) o con más opciones: se recuerda entre aperturas. Las secciones del resumen se despliegan
+        // también por su cuenta (las terminales y la cuenta con el modelo), sin recordarse.
+        var expanded = recents.MoreOptions;
+        bool shellsOpen = false, claudeOpen = false;
 
         var popup = new Popup
         {
@@ -99,6 +247,7 @@ sealed partial class TerminalPane
         var paints = new List<Action>();
         var choosing = false;
         Border card = null!; // se arma al final: lo usa la lista de proyectos, que se abre con el menú ya a la vista
+        var mainView = new DockPanel(); // las columnas y «Abrir»; se llena al final
         // En una ventana baja el menú se desplaza: si no, «Abrir» quedaba fuera de la pantalla.
         var scroller = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, MaxHeight = Math.Max(240, host.Bounds.Height - 32) };
         void Paint()
@@ -185,7 +334,8 @@ sealed partial class TerminalPane
         isolateNote.TextWrapping = TextWrapping.Wrap;
         isolateNote.Margin = new Thickness(34, 2, 6, 4);
         isolate.Children.Add(isolateNote);
-        list.Children.Add(isolate);
+        var worktreeFold = new Fold(isolate, expanded);
+        list.Children.Add(worktreeFold);
         paints.Add(() =>
         {
             isolate.IsVisible = !shells.Any(s => s.Id == choice) && SessionWorktrees.Locate(where) is not null;
@@ -208,6 +358,8 @@ sealed partial class TerminalPane
         list.Children.Add(MenuRule());
 
         list.Children.Add(MenuLabel(L.T("Abrir con")));
+        // Los agentes siempre a la vista; las terminales, en compacto, detrás de «Más» (salvo que la elegida sea una).
+        var shellRows = new StackPanel { Spacing = 1 };
         foreach (var kind in kinds)
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("26,*,Auto") };
@@ -240,20 +392,19 @@ sealed partial class TerminalPane
                     choice = id;
                     Paint();
                 }
-            }, (b, on) => b.Background = on || choice == id ? _ink.Pill : Brushes.Transparent, kind.Name);
+            }, (b, on) => b.Background = PickBackground(choice == id, Lit(b, on)), kind.Name);
             item.Height = 32;
             item.Padding = new Thickness(4, 0, 8, 0);
             item.CornerRadius = new CornerRadius(8);
-            paints.Add(() => item.Background = choice == id ? _ink.Pill : Brushes.Transparent);
-            list.Children.Add(item);
+            void PaintItem() => item.Background = PickBackground(choice == id, Lit(item, item.IsPointerOver));
+            paints.Add(PaintItem);
+            LightOnFocus(item, PaintItem);
+            (shells.Any(s => s.Id == id) ? shellRows : list).Children.Add(item);
         }
 
         // Los especialistas (experimental): cada uno abre su agente con sus instrucciones y sus herramientas.
-        if (specialists.Count > 0)
-        {
-            list.Children.Add(MenuRule());
-            list.Children.Add(MenuLabel(L.T("Especialistas")));
-        }
+        var people = new StackPanel { Spacing = 1 };
+        if (specialists.Count > 0) people.Children.Add(MenuLabel(L.T("Especialistas")));
         foreach (var specialist in specialists)
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("26,*,Auto") };
@@ -286,87 +437,310 @@ sealed partial class TerminalPane
                     choice = id;
                     Paint();
                 }
-            }, (b, on) => b.Background = on || choice == id ? _ink.Pill : Brushes.Transparent, specialist.Name);
+            }, (b, on) => b.Background = PickBackground(choice == id, Lit(b, on)), specialist.Name);
             item.Height = 32;
             item.Padding = new Thickness(4, 0, 8, 0);
             item.CornerRadius = new CornerRadius(8);
             ToolTip.SetTip(item, specialist.Role.Length > 0 ? specialist.Role : specialist.Name);
-            paints.Add(() => item.Background = choice == id ? _ink.Pill : Brushes.Transparent);
-            list.Children.Add(item);
+            void PaintItem() => item.Background = PickBackground(choice == id, Lit(item, item.IsPointerOver));
+            paints.Add(PaintItem);
+            LightOnFocus(item, PaintItem);
+            people.Children.Add(item);
         }
-        // Lo que se recorre con las flechas: los agentes, las terminales y los especialistas.
-        var order = kinds.Select(k => k.Id).Concat(specialists.Select(x => "especialista:" + x.Id)).ToList();
-
         // Con Claude Code: la cuenta, el modelo y el esfuerzo. Los otros agentes los eligen en la sesión, con lo que dicen tener.
-        var claudeOnly = new StackPanel { Spacing = 1 };
-        claudeOnly.Children.Add(MenuRule());
-        if (accounts.Count > 0)
+        // La sección se arma con el selector de la caja; con la ventana ancha va dos veces: debajo del resumen y en su columna.
+        Control ClaudeSection()
         {
-            claudeOnly.Children.Add(MenuLabel(L.T("Con la cuenta")));
-            var row = MenuChips();
-            foreach (var a in accounts)
+            var section = new StackPanel { Spacing = 1 };
+            if (accounts.Count > 0)
             {
-                var state = AssistantAccounts.StatusOf(a, new Dictionary<string, UsageSnapshot>());
-                var dot = state.State == AccountReady.Ready ? Added : state.State == AccountReady.AtLimit ? _ink.Warn : _ink.Danger;
-                var chip = ChoiceChip(a.Label, () =>
+                section.Children.Add(MenuLabel(L.T("Con la cuenta")));
+                var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
+                foreach (var a in accounts)
                 {
-                    account = a;
-                    Paint();
-                }, dot);
-                ToolTip.SetTip(chip, state.Text);
-                paints.Add(() => PaintChip(chip, account == a));
-                row.Children.Add(chip);
+                    var state = AssistantAccounts.StatusOf(a, new Dictionary<string, UsageSnapshot>());
+                    var dot = state.State == AccountReady.Ready ? Added : state.State == AccountReady.AtLimit ? _ink.Warn : _ink.Danger;
+                    var option = MenuOption(a.Label, () => account == a, () =>
+                    {
+                        account = a;
+                        Paint();
+                    }, dot: dot);
+                    ToolTip.SetTip(option.Chip, state.Text);
+                    paints.Add(option.Paint);
+                    row.Children.Add(option.Chip);
+                }
+                section.Children.Add(row);
             }
-            claudeOnly.Children.Add(row);
-        }
-        claudeOnly.Children.Add(MenuLabel(L.T("Modelo y esfuerzo")));
-        var models = MenuChips();
-        // Los alias de Claude Code y lo más nuevo que todavía no tiene alias (ClaudeModels); los anteriores y opusplan se
-        // eligen en la sesión, con su etiqueta.
-        string[] main = ["", .. ClaudeModels.Featured(ClaudeModels.Known)];
-        foreach (var m in model is { Length: > 0 } last && !main.Contains(last) ? [.. main, last] : main)
-        {
-            var value = m.Length == 0 ? null : m;
-            var chip = ChoiceChip(value is null ? L.T("por defecto") : Format.ModelChoice(value), () =>
+            section.Children.Add(MenuLabel(L.T("Modelo y esfuerzo")));
+            // Los alias de Claude Code y lo más nuevo que todavía no tiene alias (ClaudeModels); los anteriores y opusplan se
+            // eligen en la sesión, con su etiqueta. Por grupo y con el esfuerzo en una fila, como en el menú de la caja.
+            string[] main = ["", .. ClaudeModels.Featured(ClaudeModels.Known)];
+            var models = ModelList(model is { Length: > 0 } last && !main.Contains(last) ? [.. main, last] : main, () => model, value =>
             {
                 model = value;
                 Paint();
-            });
-            paints.Add(() => PaintChip(chip, model == value));
-            models.Children.Add(chip);
-        }
-        claudeOnly.Children.Add(models);
-        var efforts = MenuChips();
-        foreach (var e in Launcher.Efforts.Prepend(""))
-        {
-            var value = e.Length == 0 ? null : e;
-            var chip = ChoiceChip(EffortLabel(value), () =>
+            }, paints);
+            section.Children.Add(models.View);
+            var efforts = EffortPicker([null, .. Launcher.Efforts], () => effort, value =>
             {
                 effort = value;
                 Paint();
-            });
-            paints.Add(() => PaintChip(chip, effort == value));
-            efforts.Children.Add(chip);
+            }, paints);
+            efforts.Margin = new Thickness(0, 6, 0, 4);
+            section.Children.Add(efforts);
+            return section;
         }
-        claudeOnly.Children.Add(efforts);
-        paints.Add(() => claudeOnly.IsVisible = choice == "agente:" + AgentKinds.Claude);
-        list.Children.Add(claudeOnly);
 
-        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 6, 0, 0) };
+        // Las columnas de más opciones, si la ventana es ancha: los especialistas y la cuenta con el modelo, al lado.
+        List<Control> extra = specialists.Count > 0 ? [people, new Panel()] : [new Panel()];
+        var columns = NewTabColumns(host.Bounds.Width, extra.Count + 1);
+        NewTabColumnsShown = columns;
+        var wide = columns > 1;
+        bool IsClaude() => choice == "agente:" + AgentKinds.Claude;
+        bool IsShell() => shells.Any(s => s.Id == choice);
+        // Abre o cierra las partes del menú (Unfold, más abajo: los botones de antes ya lo llaman).
+        Action<bool> refold = _ => { };
+        // En compacto, las terminales van siempre detrás de «Más», salvo que la elegida sea una terminal.
+        bool ShellsShown() => expanded || shellsOpen || IsShell();
+
+        // «Más»: las terminales recogidas, en compacto.
+        var moreRow = new Grid { ColumnDefinitions = new ColumnDefinitions("26,*") };
+        var moreIcon = Ui.Icon(ChevronDown, _ink.Tertiary, 13, 1.8);
+        moreIcon.HorizontalAlignment = HorizontalAlignment.Center;
+        moreRow.Children.Add(moreIcon);
+        var moreText = Ui.Text(L.T("Más"), 13, _ink.Secondary);
+        moreText.Margin = new Thickness(6, 0, 0, 0);
+        Grid.SetColumn(moreText, 1);
+        moreRow.Children.Add(moreText);
+        Border? moreButton = null;
+        moreButton = Ui.Press(moreRow, () =>
+        {
+            shellsOpen = true;
+            refold(true);
+        }, (b, on) => PaintMore(on), L.T("Más terminales"));
+        void PaintMore(bool hover)
+        {
+            var lit = Lit(moreButton!, hover);
+            moreButton!.Background = lit ? _ink.Pill : Brushes.Transparent;
+            moreText.Foreground = lit ? _ink.Text : _ink.Secondary;
+        }
+        LightOnFocus(moreButton, () => PaintMore(moreButton.IsPointerOver));
+        moreButton.Height = 32;
+        moreButton.Padding = new Thickness(4, 0, 8, 0);
+        moreButton.CornerRadius = new CornerRadius(8);
+        ToolTip.SetTip(moreButton, L.T("Más terminales"));
+        var moreFold = new Fold(moreButton, shells.Count > 0 && !ShellsShown());
+        list.Children.Add(moreFold);
+        var shellsFold = new Fold(shellRows, ShellsShown());
+        list.Children.Add(shellsFold);
+
+        // Con la ventana angosta, los especialistas van en esta misma columna.
+        var peopleFold = new Fold(new StackPanel { Children = { MenuRule() } }, expanded && specialists.Count > 0);
+        if (!wide && specialists.Count > 0)
+        {
+            ((StackPanel)peopleFold.Child!).Children.Add(people);
+            list.Children.Add(peopleFold);
+        }
+
+        // El resumen: la cuenta, el modelo y su esfuerzo en una línea; tocarla despliega su sección debajo.
+        var summaryIcon = Ui.Icon(Icons.Model, _ink.Secondary, 15, 1.8);
+        var summaryText = Ui.Text("", 12.5, _ink.Secondary);
+        var summaryBars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Height = 12, VerticalAlignment = VerticalAlignment.Center };
+        var summaryWord = Ui.Text("", 12.5, _ink.Secondary);
+        var summaryLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        summaryLine.Children.Add(summaryIcon);
+        summaryLine.Children.Add(summaryText);
+        summaryLine.Children.Add(summaryBars);
+        summaryLine.Children.Add(summaryWord);
+        var summaryChevron = Turner();
+        var summaryRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        summaryRow.Children.Add(summaryLine);
+        Grid.SetColumn(summaryChevron, 1);
+        summaryRow.Children.Add(summaryChevron);
+        var summaryHover = false;
+        Border? summaryButton = null;
+        void PaintSummary()
+        {
+            var lit = Lit(summaryButton!, summaryHover);
+            var ink = lit || claudeOpen ? _ink.Text : _ink.Secondary;
+            summaryButton!.Background = lit ? _ink.Pill : Brushes.Transparent;
+            Stroke(summaryIcon, ink);
+            var name = model is { Length: > 0 } m ? Format.ModelChoice(m) : L.T("modelo por defecto");
+            summaryText.Text = account is { } a ? $"{a.Label} · {name}" : name;
+            summaryText.Foreground = summaryWord.Foreground = ink;
+            var (level, count) = EffortBars(Launcher.Efforts, effort);
+            DrawBars(summaryBars, level, level > 0 ? count : 0, _ink.Accent);
+            summaryBars.IsVisible = level > 0;
+            summaryWord.Text = effort is { } e ? EffortLabel(e) : "";
+            summaryWord.IsVisible = effort is not null;
+            var both = summaryText.Text + (effort is { } f ? $" · {EffortLabel(f)}" : "");
+            Ui.AutomationName(summaryButton, L.T("Cuenta y modelo: {0}", both));
+            ToolTip.SetTip(summaryButton, $"{both}. {L.T("Toque para elegir la cuenta, el modelo y el esfuerzo.")}");
+        }
+        summaryButton = Ui.Press(summaryRow, () =>
+        {
+            claudeOpen = !claudeOpen;
+            refold(true);
+        }, (_, on) =>
+        {
+            summaryHover = on;
+            PaintSummary();
+        });
+        // Del alto de las filas de «Abrir con».
+        summaryButton.Height = 32;
+        LightOnFocus(summaryButton, PaintSummary);
+        summaryButton.Padding = new Thickness(10, 0, 8, 0);
+        summaryButton.CornerRadius = new CornerRadius(8);
+        var summaryFold = new Fold(new StackPanel { Spacing = 1, Children = { MenuRule(), summaryButton } }, IsClaude() && !expanded);
+        list.Children.Add(summaryFold);
+        paints.Add(PaintSummary);
+
+        // Debajo del resumen, su sección completa (con la ventana angosta y más opciones, también aquí).
+        bool InlineShown() => IsClaude() && (wide ? !expanded && claudeOpen : expanded || claudeOpen);
+        var inlineRule = MenuRule();
+        var inlineFold = new Fold(new StackPanel { Spacing = 1, Children = { inlineRule, ClaudeSection() } }, InlineShown());
+        list.Children.Add(inlineFold);
+
+        // Las columnas de al lado (ventana ancha y más opciones): la segunda con los especialistas; la tercera con la
+        // cuenta, el modelo y el esfuerzo (con dos, debajo de la segunda). Con otro agente, esa sección queda apagada y
+        // dice por qué si va sola en su columna.
+        var claudeAlone = false;
+        var claudeNote = MenuNote(L.T("Solo con Claude Code. Los otros agentes eligen la cuenta y el modelo dentro de la sesión."));
+        claudeNote.TextWrapping = TextWrapping.Wrap;
+        var claudeRule = MenuRule();
+        var claudeOnly = new StackPanel { Spacing = 1 };
+        var claudeBlock = new StackPanel { Spacing = 1 };
+        var side = new Grid();
+        if (wide)
+        {
+            claudeOnly.Children.Add(claudeRule);
+            claudeOnly.Children.Add(ClaudeSection());
+            claudeBlock.Children.Add(claudeNote);
+            claudeBlock.Children.Add(claudeOnly);
+            extra[^1] = claudeBlock;
+            for (var c = 0; c < columns - 1; c++)
+            {
+                var stack = new StackPanel { Spacing = 1 };
+                // La última columna se lleva lo que sobra (con dos columnas, los especialistas y la cuenta juntos).
+                foreach (var section in c < columns - 2 ? [extra[c]] : extra.Skip(c))
+                {
+                    if (stack.Children.Count > 0 && section != claudeBlock) stack.Children.Add(MenuRule());
+                    stack.Children.Add(section);
+                }
+                if (stack.Children.Contains(claudeBlock)) claudeAlone = stack.Children.Count == 1;
+                side.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+                var line = new Border { Width = 1, Background = _ink.Hairline, Margin = new Thickness(NewTabGap / 2 - 0.5, 4) };
+                Grid.SetColumn(line, side.ColumnDefinitions.Count - 1);
+                side.Children.Add(line);
+                side.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(NewTabColumnWidth)));
+                var column = new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+                Grid.SetColumn(column, side.ColumnDefinitions.Count - 1);
+                side.Children.Add(column);
+            }
+            claudeRule.IsVisible = !claudeAlone;
+        }
+        var sideFold = new Fold(side, wide && expanded, sideways: true);
+        paints.Add(() =>
+        {
+            var claude = IsClaude();
+            claudeBlock.IsVisible = claude || claudeAlone;
+            claudeNote.IsVisible = !claude;
+            claudeOnly.IsEnabled = claude;
+            claudeOnly.Opacity = claude ? 1 : 0.4;
+            inlineRule.IsVisible = !summaryFold.Open;
+        });
+
+        // «Más opciones» o «Menos opciones», con su chevron que gira; Tab llega aquí y Intro o Espacio lo despliega.
+        var moreOptionsText = Ui.Text("", 12.5, _ink.Secondary);
+        var moreOptionsChevron = Turner();
+        var moreOptionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        moreOptionsRow.Children.Add(moreOptionsText);
+        moreOptionsRow.Children.Add(moreOptionsChevron);
+        Border? moreOptions = null;
+        moreOptions = Ui.Press(moreOptionsRow, () =>
+        {
+            expanded = !expanded;
+            TerminalRecents.RememberMoreOptions(expanded);
+            refold(true);
+        }, (b, on) => PaintMoreOptionsHover(on));
+        void PaintMoreOptionsHover(bool hover)
+        {
+            var lit = Lit(moreOptions!, hover);
+            moreOptions!.Background = lit ? _ink.Pill : Brushes.Transparent;
+            moreOptionsText.Foreground = lit ? _ink.Text : _ink.Secondary;
+        }
+        LightOnFocus(moreOptions, () => PaintMoreOptionsHover(moreOptions.IsPointerOver));
+        moreOptions.Height = 28;
+        moreOptions.Padding = new Thickness(10, 0, 8, 0);
+        moreOptions.CornerRadius = new CornerRadius(8);
+        moreOptions.VerticalAlignment = VerticalAlignment.Center;
+        void PaintMoreOptions()
+        {
+            moreOptionsText.Text = expanded ? L.T("Menos opciones") : L.T("Más opciones");
+            Ui.AutomationName(moreOptions, moreOptionsText.Text);
+            ToolTip.SetTip(moreOptions, expanded
+                ? L.T("Volver al menú compacto")
+                : L.T("El worktree propio, los especialistas, todos los modelos y las terminales"));
+        }
+        paints.Add(PaintMoreOptions);
+
+        // Abre o cierra cada parte según el modo y lo elegido: con animación (alto y opacidad) si la Terminal la tiene.
+        void Unfold(bool animate = true)
+        {
+            animate &= Animate;
+            worktreeFold.Set(expanded, animate);
+            shellsFold.Set(ShellsShown(), animate);
+            moreFold.Set(shells.Count > 0 && !ShellsShown(), animate);
+            peopleFold.Set(expanded && specialists.Count > 0, animate);
+            summaryFold.Set(IsClaude() && !expanded, animate);
+            inlineFold.Set(InlineShown(), animate);
+            sideFold.Set(wide && expanded, animate);
+            Turn(moreOptionsChevron, expanded, animate);
+            Turn(summaryChevron, InlineShown(), animate);
+            Paint();
+        }
+        refold = animate => Unfold(animate);
+        // Elegir otro agente o terminal también cambia lo que se ve (el resumen solo va con Claude Code).
+        paints.Insert(0, () =>
+        {
+            if (summaryFold.Open != (IsClaude() && !expanded) || inlineFold.Open != InlineShown() || shellsFold.Open != ShellsShown())
+                Dispatcher.UIThread.Post(() => refold(true));
+        });
+
+        // Lo que se recorre con las flechas: lo que se ve de los agentes, las terminales y los especialistas.
+        List<string> Order() => [.. kinds.Where(k => !shells.Any(s => s.Id == k.Id) || ShellsShown()).Select(k => k.Id)
+            .Concat(expanded ? specialists.Select(x => "especialista:" + x.Id) : [])];
+
+        // «Abrir», siempre a la vista abajo a la derecha (las columnas se desplazan encima); a la izquierda, más opciones.
+        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 6, 0, 0) };
+        foot.Children.Add(moreOptions);
         var go = TextButton(L.T("Abrir"), OpenChosen, accent: true);
-        Grid.SetColumn(go, 1);
+        Grid.SetColumn(go, 2);
         foot.Children.Add(go);
-        list.Children.Add(foot);
+        DockPanel.SetDock(foot, Avalonia.Controls.Dock.Bottom);
+
+        // La primera columna, angosta y con su propio desplazamiento; las de al lado se despliegan a lo ancho.
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions($"{NewTabColumnWidth},Auto") };
+        grid.Children.Add(new ScrollViewer { Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Grid.SetColumn(sideFold, 1);
+        grid.Children.Add(sideFold);
+        mainView.Children.Add(foot);
+        mainView.Children.Add(grid);
 
         card = new Card(_ink, 12)
         {
             Padding = new Thickness(5),
-            Width = 318,
+            MaxHeight = Math.Max(240, host.Bounds.Height - 32),
             BoxShadow = _ink.DialogShadow,
             Focusable = true,
             Opacity = 0,
             Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(110) }],
         };
+        // Ancho, no se pega al borde derecho de la ventana: se corre a la izquierda lo justo para dejar un margen. Se mide
+        // con las columnas desplegadas, para que al desplegarlas el menú crezca desde donde está, sin saltar.
+        var left = anchor.TranslatePoint(default, host)?.X ?? 0;
+        var overflow = left + NewTabWidth(columns) - (host.Bounds.Width - FloatingMargin);
+        if (overflow > 0) popup.HorizontalOffset = -Math.Min(overflow, Math.Max(0, left - FloatingMargin));
         card.KeyDown += (_, e) =>
         {
             if (choosing)
@@ -376,6 +750,7 @@ sealed partial class TerminalPane
                 e.Handled = true;
                 return;
             }
+            var order = Order();
             var at = order.IndexOf(choice);
             switch (e.Key)
             {
@@ -403,8 +778,17 @@ sealed partial class TerminalPane
         void ShowMain()
         {
             choosing = false;
-            scroller.Content = list;
+            scroller.Content = null;
+            card.Child = mainView;
             card.Focus();
+        }
+
+        // Una página dentro del menú (los proyectos, la rama de origen), a todo su ancho.
+        void ShowPage(Control page)
+        {
+            choosing = true;
+            scroller.Content = page;
+            card.Child = scroller;
         }
 
         void Chosen(string folder)
@@ -465,6 +849,7 @@ sealed partial class TerminalPane
                 Pick(shown[0]);
             };
             Fill();
+            ShowPage(page);
             _ = Task.Run(async () =>
             {
                 var found = await SessionWorktrees.SourceBranchesAsync(at);
@@ -475,7 +860,6 @@ sealed partial class TerminalPane
                     Fill();
                 });
             });
-            scroller.Content = page;
             filter.Focus();
         }
 
@@ -501,7 +885,7 @@ sealed partial class TerminalPane
             page.Children.Add(MenuRule());
             page.Children.Add(BrowseRow(Icons.FileFolder, L.T("Buscar una carpeta…"), () => Browse(file: false)));
             page.Children.Add(BrowseRow(Icons.File, L.T("Buscar un archivo del proyecto…"), () => Browse(file: true)));
-            scroller.Content = page;
+            ShowPage(page);
             back.Focus();
         }
 
@@ -548,9 +932,8 @@ sealed partial class TerminalPane
             _ = OpenIsolatedAsync(where, source, Open);
         }
 
-        Paint();
-        scroller.Content = list;
-        card.Child = scroller;
+        Unfold(animate: false);
+        card.Child = mainView;
         popup.Child = card;
         popup.Closed += (_, _) =>
         {
@@ -559,8 +942,51 @@ sealed partial class TerminalPane
         };
         host.Children.Add(popup);
         popup.IsOpen = true;
+        PlaceOnce();
         card.Opacity = 1;
         Dispatcher.UIThread.Post(() => card.Focus(), DispatcherPriority.Loaded);
+
+        // El lado (debajo o encima del ancla) se decide una sola vez, al abrir, con el alto más grande que puede llegar a
+        // tener (desplegado, o compacto con el resumen y las terminales abiertas). Ese lado queda fijo: el borde pegado al
+        // ancla no se mueve al cambiar de alto (antes Avalonia lo volvía a ubicar y el menú saltaba). Si no cabe, se achica
+        // con MaxHeight y sus columnas se desplazan por dentro.
+        void PlaceOnce()
+        {
+            var need = 0.0;
+            var saved = (expanded, claudeOpen, shellsOpen, choice);
+            card.MaxHeight = double.PositiveInfinity;
+            choice = "agente:" + AgentKinds.Claude;
+            foreach (var more in new[] { true, false })
+            {
+                (expanded, claudeOpen, shellsOpen) = (more, true, true);
+                Unfold(animate: false);
+                card.Measure(new Size(NewTabWidth(columns), double.PositiveInfinity));
+                need = Math.Max(need, card.DesiredSize.Height);
+            }
+            (expanded, claudeOpen, shellsOpen, choice) = saved;
+            Unfold(animate: false);
+            var place = NewTabPlacement(anchor.TranslatePoint(default, host)?.Y ?? 0, anchor.Bounds.Height, host.Bounds.Height, need);
+            popup.Placement = place.Below ? PlacementMode.BottomEdgeAlignedLeft : PlacementMode.TopEdgeAlignedLeft;
+            popup.VerticalOffset = place.Below ? 6 : -6;
+            popup.PlacementConstraintAdjustment = Avalonia.Controls.Primitives.PopupPositioning.PopupPositionerConstraintAdjustment.SlideX;
+            card.MaxHeight = place.MaxHeight;
+            NewTabBelow = place.Below;
+        }
+    }
+
+    /// <summary>Si el último menú de la pestaña nueva se abrió debajo de su ancla (para las pruebas).</summary>
+    internal bool NewTabBelow { get; private set; }
+
+    /// <summary>
+    /// De qué lado del ancla va el menú de la pestaña nueva y cuánto puede medir: debajo si ahí cabe lo más alto que
+    /// puede llegar a ser (need); si no, del lado con más lugar. top y height son los del ancla en la ventana.
+    /// </summary>
+    internal static (bool Below, double MaxHeight) NewTabPlacement(double top, double height, double window, double need)
+    {
+        var below = window - (top + height) - 6 - FloatingMargin;
+        var above = top - 6 - FloatingMargin;
+        var down = below >= need || below >= above;
+        return (down, Math.Max(160, down ? below : above));
     }
 
     /// <summary>
@@ -859,31 +1285,6 @@ sealed partial class TerminalPane
         item.CornerRadius = new CornerRadius(8);
         ToolTip.SetTip(item, name);
         return item;
-    }
-
-    static WrapPanel MenuChips() => new() { Margin = new Thickness(6, 0, 6, 4) };
-
-    /// <summary>Un botón redondo para elegir (la cuenta, el modelo, el esfuerzo), con su punto de color si lleva.</summary>
-    Border ChoiceChip(string text, Action onClick, IBrush? dot = null)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        if (dot is not null)
-            row.Children.Add(new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = dot, VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(Ui.Text(text, 12.5, _ink.Secondary));
-        var chip = Ui.Press(row, onClick, null, text);
-        chip.Height = 28;
-        chip.Padding = new Thickness(10, 0);
-        chip.Margin = new Thickness(0, 0, 4, 4);
-        chip.CornerRadius = new CornerRadius(999);
-        chip.BorderThickness = new Thickness(1);
-        return chip;
-    }
-
-    void PaintChip(Border chip, bool selected)
-    {
-        chip.Background = selected ? Ui.Translucent(_ink.Accent, 0.16) : Brushes.Transparent;
-        chip.BorderBrush = selected ? Brushes.Transparent : _ink.Hairline;
-        if (chip.Child is StackPanel { Children: [.., TextBlock text] }) text.Foreground = selected ? _ink.Text : _ink.Secondary;
     }
 
     /// <summary>Un botón de texto sin fondo (los de los menús y los permisos); accent: el que sigue, en acento y negrita.</summary>

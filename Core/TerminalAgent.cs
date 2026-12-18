@@ -1285,8 +1285,17 @@ sealed class TerminalAgent : IDisposable
         if (_workspace is { } self) Workspace.Remove(self.Id);
     }
 
-    /// <summary>El esfuerzo de la sesión: el elegido al abrirla o el último que se cambió.</summary>
-    public string? Effort { get; private set; }
+    /// <summary>
+    /// El esfuerzo de la sesión: el elegido al abrirla o el último que se cambió; si no se eligió ninguno, el que anunció
+    /// el agente (OpenCode, Gemini o Copilot por ACP), si es uno de los suyos.
+    /// </summary>
+    public string? Effort
+    {
+        get => _effort ?? (_driver?.AnnouncedEffort is { } announced && _driver.Efforts.Contains(announced) ? announced : null);
+        private set => _effort = value;
+    }
+
+    string? _effort;
 
     /// <summary>
     /// Cambia el modelo para los turnos que siguen (null: el de la cuenta). La respuesta llega por la transcripción. Sin
