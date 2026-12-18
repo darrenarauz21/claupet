@@ -234,6 +234,8 @@ sealed partial class ConsoleWindow : Window
             SetMode(Mode.Canvas);
         });
         _canvas.Offered += _canvasNotices.Offer;
+        // Sobre la barra para pedir de Canvas, los avisos suben encima de ella en vez de taparla.
+        _canvasNotices.Dodge(_canvas, _root, () => _mode == Mode.Canvas);
         // Un trabajo de Avance falló sin que su sesión lo mirara: el aviso va en la misma pila y lleva a su Avance.
         _terminal.ProgressFailed += failure => _canvasNotices.OfferProgress(failure.Key, failure.Title, failure.Detail, failure.Session, () =>
         {
