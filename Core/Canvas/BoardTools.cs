@@ -16,7 +16,8 @@ static class BoardTools
         "\nWhiteboards: a board (a canvas of type board, or a board section) is drawn live in Claupet Console while the user " +
         "watches. Use board_view first (its image and every element with its id), then board_draw to add simple pieces " +
         "(rectangle, ellipse, diamond, text, arrow, line, frame; a shape's 'text' is its label; an arrow goes 'from' one " +
-        "element id 'to' another; pass the zone the user pointed at as 'area') and board_edit to move, resize, recolor, " +
+        "element id 'to' another; pass the zone the user pointed at as 'area'; for a flowchart, sequence or class diagram, " +
+        "pass 'mermaid' instead and it is drawn as editable elements) and board_edit to move, resize, recolor, " +
         "relabel or delete by id. Never change or delete what the user drew (by=user) without asking them first. " +
         "Omit x/y and pieces are placed in 'area', next to 'near' or to the right of the drawing. " +
         "Several agents may draw on the same board at once: read it again before editing, change only what you were asked " +
@@ -112,11 +113,14 @@ static class BoardTools
             ["required"] = new JsonArray("type"),
         };
         var draw = Target();
-        draw["elements"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["items"] = piece };
+        draw["elements"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["items"] = piece, ["description"] = "The pieces to draw (or send mermaid instead)." };
+        draw["mermaid"] = Str("Instead of elements: a Mermaid diagram (flowchart/graph, sequenceDiagram, classDiagram work best; others " +
+            "become an image) drawn as editable elements. Claupet Console converts it when the user has this board open; if not, " +
+            "it waits and is drawn when they open it.");
         draw["near"] = Str("Element id to place the new pieces next to (optional).");
         draw["area"] = Area("Where to place pieces without x/y: the zone (or the point, width and height 0) the user pointed at.");
         yield return tool("board_draw",
-            "Draw on a whiteboard with simple pieces; they appear live for the user. Returns the ids of what was drawn.", draw, ["canvas", "elements"]);
+            "Draw on a whiteboard with simple pieces or a Mermaid diagram; they appear live for the user. Returns the ids of what was drawn.", draw, ["canvas"]);
 
         var change = new JsonObject
         {
@@ -243,6 +247,11 @@ static class BoardTools
                     ? ("No screenshot: the user doesn't have that board open in Claupet Console right now (or nothing is there). Use board_view for its elements.", null)
                     : ($"Screenshot of board {id} ({of}).", image);
             }
+            case "board_draw" when Arg(args, "mermaid") is { } mermaid:
+            {
+                if (args.TryGetProperty("elements", out _)) throw new CanvasException("Send elements or mermaid, not both.");
+                return DrawDiagram(id, section, mermaid, Arg(args, "near"), AreaOf(args, "area"), store, author, model);
+            }
             case "board_draw":
             {
                 var pieces = List(args, "elements").Select(e => new CanvasBoardScene.Piece(
@@ -296,5 +305,58 @@ static class BoardTools
             default:
                 throw new CanvasException($"Unknown tool: {tool}");
         }
+    }
+
+    /// <summary>
+    /// Cuánto espera board_draw con mermaid a que la Console lo dibuje, si tiene una Console abierta que puede mostrar
+    /// pizarras (internal: las pruebas lo acortan).
+    /// </summary>
+    internal static TimeSpan DiagramWait = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// Un diagrama Mermaid: el conversor está en la página de la pizarra, así que el diagrama queda esperando en la escena y
+    /// lo dibuja la Console que tiene esa pizarra abierta (CanvasBoard.ApplyDiagram), como un cambio de este agente. Si hay
+    /// una Console abierta con esa pizarra abierta (lo que anota, CanvasStore.BoardOpen), se espera un rato su respuesta:
+    /// dibujado, se devuelven sus ids; con un error, se quita y se le dice al agente para que lo corrija. Si no la tiene
+    /// abierta, se responde al instante que queda esperando y se dibuja al abrirla (también si no responde a tiempo).
+    /// </summary>
+    static (string Text, string? Png) DrawDiagram(string id, string? section, string code, string? near, (double X, double Y, double W, double H)? area,
+        CanvasStore store, string? author, string? model)
+    {
+        var who = author ?? "Agent";
+        var diagram = "";
+        var applied = store.UpdateBoard(id, section, current =>
+        {
+            var (content, made) = CanvasBoardScene.AddDiagram(current, code, who, model, near, area);
+            diagram = made;
+            return content;
+        }, author, model) ?? throw new CanvasException("The Mermaid diagram couldn't be saved.");
+        var board = applied.Sections.FirstOrDefault() ?? section;
+        var hidden = Hidden(store.BoardsOff());
+        CanvasBoardScene.DiagramStatus? status = null;
+        // Una Console que no anota sus pizarras abiertas (null: una versión anterior) se espera igual.
+        if (board is not null && hidden is null && store.BoardOpen(id, board) != false)
+        {
+            var until = DateTime.UtcNow + DiagramWait;
+            while (true)
+            {
+                status = store.Load(id)?.Section(board) is { } now ? CanvasBoardScene.StatusOf(now.Content, diagram) : null;
+                if (status is not { Pending: true } || DateTime.UtcNow >= until) break;
+                Thread.Sleep(150);
+            }
+        }
+        if (status is { Error: { } error })
+        {
+            // No se dibujó nada: se quita de la pizarra y el agente lo corrige.
+            store.UpdateBoard(id, board, current => CanvasBoardScene.DropDiagram(current, diagram), author, model);
+            throw new CanvasException($"The Mermaid diagram has an error, so nothing was drawn: {error.TrimEnd('.')}. Fix it and call board_draw again.");
+        }
+        var version = store.Load(id)?.Version ?? applied.Doc.Version;
+        if (status is { Pending: false, Ids.Count: > 0 } drawn)
+            return ($"Drew the Mermaid diagram ({drawn.Ids.Count} element(s)): {string.Join(", ", drawn.Ids)}. Canvas {id} is now version {version}.", null);
+        var where = hidden is null
+            ? "Claupet Console draws it as editable elements when the user opens this board (it isn't open now)"
+            : $"{hidden}, so it is drawn as editable elements when the user opens this board in a Claupet Console that can show it";
+        return ($"Saved the Mermaid diagram {diagram}: {where}. Its syntax is checked then; board_view tells if it is still waiting or had an error. Canvas {id} is now version {version}.", null);
     }
 }

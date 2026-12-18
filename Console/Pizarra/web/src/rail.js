@@ -21,6 +21,7 @@ const paths = {
   ask: "M12,3 L13.8,8.6 L19.5,10.5 L13.8,12.4 L12,18 L10.2,12.4 L4.5,10.5 L10.2,8.6 Z",
   style: "M12,3.5 A8.5,8.5 0 1 0 12,20.5 C13.3,20.5 13.8,19.6 13.3,18.5 C12.6,17 13.6,15.5 15.2,15.5 H17 A3.5,3.5 0 0 0 20.5,12 C20.5,7.3 16.7,3.5 12,3.5 Z M7.5,12 h0.01 M9.5,8 h0.01 M14.5,8 h0.01",
   more: "M6,12 h0.01 M12,12 h0.01 M18,12 h0.01",
+  mermaid: "M4,4.5 H10.5 V10 H4 Z M13.5,14 H20 V19.5 H13.5 Z M7.25,10 V16.75 H13.5",
 };
 export const glyph = (name) => h("svg", { viewBox: "0 0 24 24", "aria-hidden": true }, h("path", { d: paths[name] }));
 
@@ -30,10 +31,11 @@ const inlineTools = [["selection", "hand"], ["rectangle", "ellipse", "diamond", 
 const keys = { selection: "V", hand: "H", rectangle: "R", ellipse: "O", diamond: "D", arrow: "A", line: "L", freedraw: "P", text: "T", image: "9", frame: "F", eraser: "E", laser: "K" };
 
 /**
- * El riel: una herramienta por botón; la activa, del color del acento. Abajo, «Estilo» muestra u oculta las propiedades
- * de Excalidraw (color, trazo, fuente), que si no tapan el dibujo.
+ * El riel: una herramienta por botón; la activa, del color del acento. Abajo, «Diagrama Mermaid» abre el cuadro para
+ * pegar o escribir uno (onMermaid) y «Estilo» muestra u oculta las propiedades de Excalidraw (color, trazo, fuente), que
+ * si no tapan el dibujo.
  */
-export function Rail({ api, active, full, names, styles, onStyles }) {
+export function Rail({ api, active, full, names, styles, onStyles, onMermaid }) {
   const groups = full ? fullTools : inlineTools;
   return h("div", { className: "cp-rail", role: "toolbar", "aria-orientation": "vertical" },
     groups.map((group, i) => h(React.Fragment, { key: i },
@@ -46,6 +48,9 @@ export function Rail({ api, active, full, names, styles, onStyles }) {
         }, glyph(type));
       }))),
     h("div", { className: "cp-rail-line" }),
+    onMermaid ? h("button", {
+      className: "cp-rail-tool cp-rail-mermaid", title: names.mermaid, "aria-label": names.mermaid, onClick: onMermaid,
+    }, glyph("mermaid")) : null,
     h("button", {
       className: styles ? "cp-rail-tool on" : "cp-rail-tool", title: names.style, "aria-label": names.style, "aria-pressed": styles, onClick: onStyles,
     }, glyph("style")));

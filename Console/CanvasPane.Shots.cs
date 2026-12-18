@@ -33,6 +33,9 @@ sealed partial class CanvasPane
             // Si puede mostrar pizarras: lo que quedó de una Console anterior se reemplaza.
             _boardsNoted = null;
             NoteBoards();
+            // Y qué pizarras tiene abiertas (ninguna, si todavía no mostró nada).
+            _openNoted = null;
+            NoteOpenBoards();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -52,6 +55,7 @@ sealed partial class CanvasPane
             {
                 File.Delete(_store.ConsolePidPath);
                 _store.NoteConsoleBoards(LiveIssue.None);
+                _store.ForgetOpenBoards();
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

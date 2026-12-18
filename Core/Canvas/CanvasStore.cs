@@ -159,7 +159,8 @@ sealed class CanvasStore(string root)
     public (string Author, IReadOnlyList<(string Before, string After)> Steps)? LastAgentWork(string id, string sectionId, string? author, DateTimeOffset? since = null)
     {
         if (Load(id) is not { } doc) return null;
-        var changes = doc.Changes.Where(c => c.Sections.Contains(sectionId)).OrderByDescending(c => c.Version).ToList();
+        // Lo que no cambió el dibujo (Unseen) no se deshace: se mira lo visible.
+        var changes = doc.Changes.Where(c => c.Sections.Contains(sectionId) && c.Unseen != true).OrderByDescending(c => c.Version).ToList();
         if (changes.FirstOrDefault(c => c.Author is { } a && a != CanvasJson.User && (author is null || a == author)) is not { } latest) return null;
         var who = latest.Author!;
         var group = new List<CanvasChange>();
@@ -235,6 +236,44 @@ sealed class CanvasStore(string root)
     }
 
     /// <summary>
+    /// Dónde la Console anota qué pizarras tiene abiertas (una por línea, «canvas/sección»): las que tienen su página viva,
+    /// que es donde se convierten los diagramas Mermaid que esperan. Va al lado de console.pizarras, en la misma carpeta.
+    /// </summary>
+    public string ConsoleOpenBoardsPath => Path.Combine(CapturesPath, "console.abiertas");
+
+    /// <summary>La Console anota las pizarras que tiene abiertas («canvas/sección»), para que los agentes sepan si esperar.</summary>
+    public void NoteOpenBoards(IEnumerable<string> boards)
+    {
+        try
+        {
+            Directory.CreateDirectory(CapturesPath);
+            var temp = ConsoleOpenBoardsPath + ".tmp";
+            File.WriteAllText(temp, string.Join('\n', boards.Distinct().Order(StringComparer.Ordinal)), new UTF8Encoding(false));
+            File.Move(temp, ConsoleOpenBoardsPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Borra la anotación de las pizarras abiertas (la Console se cierra).</summary>
+    public void ForgetOpenBoards() => TryDelete(ConsoleOpenBoardsPath);
+
+    /// <summary>
+    /// Si la Console abierta tiene esa pizarra abierta: false sin Console o si no está en lo que anotó; null si la Console no
+    /// lo anota (una versión anterior) o no se pudo leer, y entonces no se sabe.
+    /// </summary>
+    public bool? BoardOpen(string id, string sectionId)
+    {
+        if (!ConsoleOpen()) return false;
+        try
+        {
+            if (!File.Exists(ConsoleOpenBoardsPath)) return null;
+            var key = id + "/" + sectionId;
+            return File.ReadAllText(ConsoleOpenBoardsPath).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(key);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
     /// Le pide a la Console una captura de una pizarra (of: all, view, selection o area) y espera su PNG en base64 hasta
     /// timeout. Null si no hay una Console abierta, si no tiene esa pizarra a la vista (responde «.no»: no se espera de más)
     /// o si no respondió a tiempo.
@@ -295,7 +334,10 @@ sealed class CanvasStore(string root)
         var now = DateTimeOffset.Now;
         var applied = CanvasEngine.Apply(current, [new CanvasOp("replace", Id: section.Id, Content: next, Preview: preview?.Invoke(next) ?? "")], author, now);
         StampModel(applied.Doc, applied.Sections, model);
-        Save(current, applied.Doc, author, now, applied.Summary, applied.Sections, model);
+        // Lo de un agente que no cambia ningún elemento (un diagrama que espera, un error, una explicación) queda anotado:
+        // no es lo último que deshace Ctrl+Z.
+        var unseen = author is not null && author != CanvasJson.User && SameDrawing(section.Content, next);
+        Save(current, applied.Doc, author, now, applied.Summary, applied.Sections, model, unseen);
         return applied;
     });
 
@@ -356,7 +398,15 @@ sealed class CanvasStore(string root)
         return doc;
     });
 
-    void Save(CanvasDoc previous, CanvasDoc doc, string? author, DateTimeOffset now, string summary, IReadOnlyList<string> sections, string? model = null)
+    /// <summary>Si dos contenidos de pizarra tienen el mismo dibujo (los mismos elementos en la misma versión).</summary>
+    static bool SameDrawing(string before, string after)
+    {
+        try { return CanvasBoardScene.SameElements(before, after); }
+        catch (Exception ex) when (ex is JsonException or CanvasException or InvalidOperationException) { return false; }
+    }
+
+    void Save(CanvasDoc previous, CanvasDoc doc, string? author, DateTimeOffset now, string summary, IReadOnlyList<string> sections, string? model = null,
+        bool unseen = false)
     {
         // La anterior, al historial (las más viejas se borran).
         var history = Path.Combine(HistoryRoot, SafeId(previous.Id));
@@ -368,7 +418,7 @@ sealed class CanvasStore(string root)
         doc.Created = previous.Created;
         doc.Version = previous.Version + 1;
         doc.Updated = now;
-        doc.Changes.Add(new CanvasChange { Version = doc.Version, Author = author, Model = model, Time = now, Summary = summary, Sections = [.. sections] });
+        doc.Changes.Add(new CanvasChange { Version = doc.Version, Author = author, Model = model, Time = now, Summary = summary, Sections = [.. sections], Unseen = unseen ? true : null });
         if (doc.Changes.Count > CanvasDoc.MaxChanges) doc.Changes.RemoveRange(0, doc.Changes.Count - CanvasDoc.MaxChanges);
         Write(doc);
     }

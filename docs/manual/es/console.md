@@ -180,6 +180,13 @@ cada una con su tipo:
 **Pizarra y mesa de trabajo.** Por ahora funcionan solo en Claupet para Windows y necesitan WebView2. En macOS y
 Linux se ven en solo lectura. Se pueden apagar en **Ajustes › Canvas**.
 
+**Mermaid en la pizarra.** Mientras dibuja, el botón **Diagrama Mermaid** del riel (o **Insertar diagrama Mermaid** en
+el menú **…**) abre un cuadro: pegue o escriba el diagrama, mire la vista previa y toque **Insertar**. Queda como
+elementos que se pueden editar. Pegar un diagrama en la pizarra abre el mismo cuadro, que también deja pegarlo como texto,
+y si el diagrama tiene un error, el cuadro lo dice. Los de flujo, secuencias y clases entran como elementos; los demás
+(Gantt, torta…), como imagen. Los agentes también pueden dibujar un diagrama Mermaid en la pizarra; si usted no la tiene
+abierta, se dibuja cuando la abre.
+
 **Con los agentes.** Pídale a un agente de la [Terminal](terminal.md) «hazlo en un canvas»: Claude Code, Codex, Gemini
 CLI y Copilot reciben Claupet Canvas al abrirse (es un servidor MCP), con el modelo que usen. El canvas aparece en la
 lista de Canvas y se actualiza mientras el agente lo edita; lo que acaba de cambiar se marca un momento. La Console no

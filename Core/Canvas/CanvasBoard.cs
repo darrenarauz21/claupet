@@ -41,10 +41,10 @@ static class CanvasBoard
 
     /// <summary>
     /// Si el último cambio de esa sección lo hizo un agente (y no la persona): entonces, en la página, Ctrl+Z deshace lo de
-    /// la IA en vez de lo último de la persona.
+    /// la IA en vez de lo último de la persona. Los cambios de un agente que no tocaron el dibujo (Unseen) no cuentan.
     /// </summary>
     public static bool LastByAgent(CanvasDoc doc, string sectionId) =>
-        doc.Changes.Where(c => c.Sections.Contains(sectionId)).MaxBy(c => c.Version)?.Author is { } author && author != CanvasJson.User;
+        doc.Changes.Where(c => c.Sections.Contains(sectionId) && c.Unseen != true).MaxBy(c => c.Version)?.Author is { } author && author != CanvasJson.User;
 
     /// <summary>
     /// Cómo fue guardar lo que dibujó la persona: lo aplicado (null si no cambió nada o si no se guardó), si se guardó y,
@@ -76,6 +76,28 @@ static class CanvasBoard
             return new Saved(applied, true, false, null);
         }
         catch (CanvasException ex) { return new Saved(null, false, size > CanvasEngine.MaxContent, ex.Message); }
+    }
+
+    /// <summary>
+    /// Lo que respondió la página de un diagrama Mermaid que esperaba (CanvasBoardScene.AddDiagram): lo convertido (result)
+    /// se pone en la pizarra, o el error queda anotado para el agente. Es un cambio del agente que lo pidió (su autor y su
+    /// modelo), no de la persona. Null si ese diagrama ya no espera (lo puso otra página) o si no hubo nada que cambiar.
+    /// </summary>
+    public static CanvasApplied? ApplyDiagram(CanvasStore store, string id, string sectionId, string diagram, string? result, string? error)
+    {
+        if (store.Load(id)?.Section(sectionId) is not { Kind: CanvasKinds.Board } section
+            || CanvasBoardScene.Diagrams(section.Content).FirstOrDefault(d => d.Id == diagram) is not { Error: null } waiting) return null;
+        try
+        {
+            return store.UpdateBoard(id, sectionId, current => result is not null && error is null
+                ? CanvasBoardScene.PlaceDiagram(current, diagram, result)
+                : CanvasBoardScene.FailDiagram(current, diagram, error ?? "no result"), waiting.By, waiting.Model);
+        }
+        catch (CanvasException ex)
+        {
+            // Lo convertido no sirve o no cabe (pasa del máximo de una sección): queda como error, para que el agente lo sepa.
+            return store.UpdateBoard(id, sectionId, current => CanvasBoardScene.FailDiagram(current, diagram, ex.Message), waiting.By, waiting.Model);
+        }
     }
 
     /// <summary>Cuántos elementos se ven (sin los borrados); 0 si el contenido no se lee.</summary>

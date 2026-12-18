@@ -632,6 +632,7 @@ sealed partial class CanvasPane : Grid
             _live.Remove(id);
             _blocks.Remove(id); // su sección guardada llevaba esa página: la próxima vez se hace de nuevo
         }
+        NoteOpenBoards(); // las pizarras abiertas, para board_draw con Mermaid (CanvasPane.Diagrams)
         if (keepScroll) Dispatcher.UIThread.Post(() => _scroll.Offset = offset, DispatcherPriority.Loaded);
         if (_doc is { } doc && doc.Version != _shownVersion && _shownVersion != 0 && _past is null) Bump();
         _shownVersion = _doc?.Version ?? 0;
