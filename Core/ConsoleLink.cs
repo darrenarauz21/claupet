@@ -26,6 +26,8 @@ sealed record ConsoleMessage
     public string? Palette { get; init; }
     /// <summary>Con «estado»: el tema propio elegido (su id en temas/); sin él, ninguno.</summary>
     public string? CustomTheme { get; init; }
+    /// <summary>Con «estado»: claro, oscuro o como el sistema (ThemeModes).</summary>
+    public string? ThemeMode { get; init; }
     public IReadOnlyList<SettingsPage>? Pages { get; init; }
     public IReadOnlyList<ConsoleOption>? Options { get; init; }
     /// <summary>Con «estado»: los comandos de las extensiones encendidas, que la Terminal también atiende.</summary>

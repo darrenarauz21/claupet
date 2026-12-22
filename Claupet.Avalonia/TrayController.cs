@@ -58,6 +58,7 @@ sealed partial class TrayController
         _settings.Selected ??= _settings.Accounts.FirstOrDefault()?.ConfigDir;
         Sounds.EnsureDefaults();
 
+        app.RequestedThemeVariant = Themes.Variant(_settings.ThemeMode);
         Theme.SelectedPalette = _settings.Palette;
         Theme.SelectedCustom = _settings.CustomTheme;
         Mascots.Choose(_settings, Mascots.ChoiceOf(_settings)); // deja en orden lo guardado por versiones anteriores
@@ -530,6 +531,15 @@ sealed partial class TrayController
         Theme.SelectedPalette = palette;
         Theme.SelectedCustom = null;
         ApplyTheme();
+    }
+
+    /// <summary>Claro, oscuro o como el sistema: cambia ya en las ventanas de Claupet (ApplyTheme) y en la Console.</summary>
+    void SetThemeMode(string mode)
+    {
+        _settings.ThemeMode = ThemeModes.Known(mode);
+        SettingsStore.Save(_settings);
+        _app.RequestedThemeVariant = Themes.Variant(_settings.ThemeMode);
+        PushSettings();
     }
 
     /// <summary>Lo elegido en «Mascota»: la mascota de los avisos y la animación al actualizar.</summary>

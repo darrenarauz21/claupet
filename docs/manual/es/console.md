@@ -16,7 +16,7 @@ Cualquiera de estas formas abre la Console (o la trae al frente, si ya está abi
 - Su acceso directo del menú Inicio o del escritorio (Windows).
 - Abrir Claupet otra vez mientras ya está abierta.
 
-Hay una sola Console a la vez. Sigue el modo claro u oscuro del sistema y el color o tema que haya elegido.
+Hay una sola Console a la vez. Usa el modo claro u oscuro y el color o tema que elija en **Ajustes › Apariencia**.
 
 > [!NOTE]
 > El chat y los ajustes los atiende Claupet, la del ícono. Si no está abierta, la Console lo dice y ofrece

@@ -485,6 +485,8 @@ sealed partial class ConsoleWindow : Window
                     L.Use(language);
                     rebuild = true;
                 }
+                if (message.ThemeMode is { } mode && Application.Current is { } app && Themes.Variant(mode) is var variant && app.RequestedThemeVariant != variant)
+                    app.RequestedThemeVariant = variant; // si cambia lo que se ve, ActualThemeVariantChanged repinta todo
                 if (message.Palette is { } palette && (palette != Claupet.Theme.SelectedPalette || message.CustomTheme != Claupet.Theme.SelectedCustom))
                 {
                     Claupet.Theme.SelectedPalette = palette;

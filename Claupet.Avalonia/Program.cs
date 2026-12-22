@@ -155,7 +155,7 @@ sealed class App : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
-        RequestedThemeVariant = ThemeVariant.Default; // sigue el tema del sistema
+        RequestedThemeVariant = ThemeVariant.Default; // el del sistema, hasta que TrayController lee el elegido en Ajustes
         Name = "Claupet";
     }
 

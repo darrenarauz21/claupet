@@ -71,6 +71,8 @@ sealed class AppSettings
     /// por defecto y se guardaba aunque nadie la eligiera; al leerlo, pasa a Arena una sola vez (SettingsStore.Load).
     /// </summary>
     public int ColorsVersion { get; set; }
+    /// <summary>Claro, oscuro o como el sistema (ThemeModes), para las ventanas de Claupet y su Console.</summary>
+    public string ThemeMode { get; set; } = ThemeModes.System;
     /// <summary>El tema propio elegido (CustomThemes: el id de su archivo en temas/); null, ninguno y manda Palette.</summary>
     public string? CustomTheme { get; set; }
     /// <summary>Con qué calidad se crean los temas propios (CustomThemes.Qualities).</summary>
