@@ -3113,5 +3113,8 @@
   "Las sesiones nuevas ya la usan.": "Neue Sitzungen verwenden sie bereits.",
   "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "Codex konnte nicht auf {0} aktualisiert werden: Morgen wird es erneut versucht",
   "No se pudo actualizar Codex a la {0}": "Codex konnte nicht auf {0} aktualisiert werden",
-  "Se intenta otra vez mañana. El motivo está en errores.log.": "Morgen wird es erneut versucht. Der Grund steht in errores.log."
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "Morgen wird es erneut versucht. Der Grund steht in errores.log.",
+  "Como el sistema": "Wie das System",
+  "Claro": "Hell",
+  "Oscuro": "Dunkel"
 }

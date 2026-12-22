@@ -14,6 +14,8 @@ interface IConsoleApp
     string Palette { get; }
     /// <summary>El tema propio elegido (su id en temas/); null, ninguno.</summary>
     string? CustomTheme => null;
+    /// <summary>Claro, oscuro o como el sistema (ThemeModes).</summary>
+    string ThemeMode => ThemeModes.System;
     /// <summary>La cápsula de la versión nueva en la barra de la Console; null, ninguna.</summary>
     UpdateBanner? UpdateBanner => null;
     /// <summary>Hace la acción de una fila; si muestra una lista para elegir, la pasa por ConsoleHost.Offer.</summary>
@@ -250,6 +252,7 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             Language = L.Language,
             Palette = app.Palette,
             CustomTheme = app.CustomTheme,
+            ThemeMode = app.ThemeMode,
             Pages = _extensions is { } extensions ? extensions.Merge(pages) : pages,
             AppVersion = ConsoleLink.AppVersion,
             AppPath = Environment.ProcessPath,

@@ -16,8 +16,8 @@ Any of these opens the Console (or brings it to the front, if it's already open)
 - Its Start menu or desktop shortcut (Windows).
 - Opening Claupet again while it's already running.
 
-There's only one Console at a time. It follows the system's light or dark mode and the color or theme you
-picked.
+There's only one Console at a time. It uses the light or dark mode and the color or theme you pick in
+**Settings › Appearance**.
 
 > [!NOTE]
 > The chat and settings are handled by Claupet, the one in the tray. If it isn't running, the Console says

@@ -3113,5 +3113,8 @@
   "Las sesiones nuevas ya la usan.": "New sessions already use it.",
   "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "Could not update Codex to {0}: it will try again tomorrow",
   "No se pudo actualizar Codex a la {0}": "Could not update Codex to {0}",
-  "Se intenta otra vez mañana. El motivo está en errores.log.": "It will try again tomorrow. The reason is in errores.log."
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "It will try again tomorrow. The reason is in errores.log.",
+  "Como el sistema": "Same as the system",
+  "Claro": "Light",
+  "Oscuro": "Dark"
 }

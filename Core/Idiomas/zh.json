@@ -3113,5 +3113,8 @@
   "Las sesiones nuevas ya la usan.": "新会话已使用该版本。",
   "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "无法将 Codex 更新到 {0}：明天会重试",
   "No se pudo actualizar Codex a la {0}": "无法将 Codex 更新到 {0}",
-  "Se intenta otra vez mañana. El motivo está en errores.log.": "明天会重试。原因见 errores.log。"
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "明天会重试。原因见 errores.log。",
+  "Como el sistema": "跟随系统",
+  "Claro": "浅色",
+  "Oscuro": "深色"
 }

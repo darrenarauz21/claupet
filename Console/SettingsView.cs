@@ -104,6 +104,7 @@ sealed class SettingsView : StackPanel
                 _gallery = new ThemeGallery(Act);
                 _galleryIndex = i;
                 _gallery.Show(row.Cards ?? [], ink);
+                if (card is not null) _gallery.Margin += new Thickness(0, 12, 0, 0); // debajo de otra fila, el mismo aire que abajo
                 Children.Add(_gallery);
                 _loose[i] = _gallery;
                 card = null;

@@ -132,7 +132,7 @@ In **Settings › Alerts**:
 
 **Color.** In **Settings › Appearance › Color**, pick a palette: Terracotta (the default), Ocean, Forest,
 Lavender, Rose or Graphite. It changes the accent of bars, switches, links, the icon and the Classic pet.
-Light or dark mode follows your system.
+**Themes › Mode** sets light, dark or the same as the system, which is the default.
 
 **Your own themes.** In Claupet Console, **Settings › Appearance › Themes** shows a card per theme, with its
 preview, six at a time; with more, the arrows below change the page. To create one:
