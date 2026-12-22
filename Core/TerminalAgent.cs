@@ -204,6 +204,9 @@ sealed partial class AgentTranscript
         _syntheticText = null;
     }
 
+    /// <summary>Algo entre la persona y Claupet, no el agente (un comando de una extensión): no toca el turno en curso.</summary>
+    public AgentBlock Aside(AgentBlockKind kind, string text) => Add(new AgentBlock { Kind = kind, Text = text });
+
     /// <summary>Un aviso de la app (la sesión terminó, no se encontró Claude Code…).</summary>
     public AgentBlock Notice(string text)
     {
