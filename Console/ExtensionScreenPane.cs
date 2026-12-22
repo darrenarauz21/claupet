@@ -3,9 +3,13 @@ namespace Claupet;
 using System.Text;
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 /// <summary>
@@ -50,8 +54,10 @@ sealed class ExtensionScreenPane : DockPanel
     /// <summary>Muestra la pantalla de esa extensión. Si es la misma que se ve, su página sigue como está.</summary>
     public void Show(ExtensionScreen screen, Ink ink)
     {
-        if (_screen?.Id != screen.Id) _down = false;
+        var other = _screen?.Id != screen.Id;
+        if (other) _down = false;
         (_screen, _ink) = (screen, ink);
+        if (other) Enter(_head);
         Head();
         if (_down) Fallen();
         else if (_shown != (screen, ink, L.Language)) Load();
@@ -60,7 +66,7 @@ sealed class ExtensionScreenPane : DockPanel
     /// <summary>La Console perdió la bandeja, o se dejó de ver esta pantalla: la próxima vez empieza de nuevo.</summary>
     public void Reset()
     {
-        (_page, _shown, _down) = (null, null, false);
+        (_screen, _page, _shown, _down) = (null, null, null, false);
         _body.Child = null;
     }
 
@@ -129,14 +135,40 @@ sealed class ExtensionScreenPane : DockPanel
     void Fallen()
     {
         var id = _screen!.Id;
-        _body.Child = Message(L.T("{0} no responde", _screen.Name), L.T("Sus datos están a salvo. Puede volver a abrirla."),
-            Button(L.T("Ver el registro"), _ink.Pill, _ink.Text, FontWeight.Normal, () => LogAsked?.Invoke(id)),
-            Button(L.T("Reabrir"), _ink.Accent, Ink.On(_ink.Accent), FontWeight.SemiBold, () => ReopenAsked?.Invoke(id)));
+        Enter(_body.Child = Message(L.T("{0} no responde", _screen.Name), L.T("Sus datos están a salvo. Puede volver a abrirla."),
+            Button(L.T("Ver el registro"), _ink.Pill, _ink.Secondary, FontWeight.Normal, () => LogAsked?.Invoke(id)),
+            Button(L.T("Reabrir"), _ink.Accent, Ink.On(_ink.Accent), FontWeight.SemiBold, () => ReopenAsked?.Invoke(id))));
+    }
+
+    /// <summary>Entra como en el diseño: .18 s, desde la izquierda. La página, que va en su propia ventana, trae la suya.</summary>
+    static void Enter(Control part)
+    {
+        part.Transitions = null;
+        part.Opacity = 0;
+        part.RenderTransform = TransformOperations.Parse("translateX(-6px) scale(0.98)");
+        Dispatcher.UIThread.Post(() =>
+        {
+            var (time, easing) = (TimeSpan.FromMilliseconds(180), new SplineEasing(0.25, 0.1, 0.25, 1));
+            part.Transitions =
+            [
+                new DoubleTransition { Property = OpacityProperty, Duration = time, Easing = easing },
+                new TransformOperationsTransition { Property = RenderTransformProperty, Duration = time, Easing = easing },
+            ];
+            part.Opacity = 1;
+            part.RenderTransform = TransformOperations.Parse("translateX(0px) scale(1)");
+        }, DispatcherPriority.Background);
+    }
+
+    static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal)
+    {
+        var block = Ui.Text(text, size, brush, weight);
+        block.LineHeight = size * ExtensionBox.Leading;
+        return block;
     }
 
     Control Message(string title, string text, params Control[] buttons)
     {
-        var about = Ui.Text(text, 14, _ink.Secondary);
+        var about = Text(text, 14, _ink.Secondary);
         about.TextWrapping = TextWrapping.Wrap;
         about.TextAlignment = TextAlignment.Center;
         var panel = new StackPanel
@@ -145,7 +177,7 @@ sealed class ExtensionScreenPane : DockPanel
             Margin = new Thickness(30),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { Ui.Text(title, 16, _ink.Text, FontWeight.Bold), about },
+            Children = { Text(title, 16, _ink.Text, FontWeight.Bold), about },
         };
         panel.Children[0].HorizontalAlignment = HorizontalAlignment.Center;
         if (buttons.Length == 0) return panel;
@@ -157,7 +189,7 @@ sealed class ExtensionScreenPane : DockPanel
 
     static Border Button(string text, IBrush background, IBrush foreground, FontWeight weight, Action onClick)
     {
-        var button = Ui.Press(Ui.Text(text, 14, foreground, weight), onClick, name: text);
+        var button = Ui.Press(Text(text, 14, foreground, weight), onClick, name: text);
         button.Background = background;
         button.CornerRadius = new CornerRadius(10);
         button.Padding = new Thickness(14, 8);
@@ -173,8 +205,8 @@ sealed class ExtensionScreenPane : DockPanel
         {
             PinToggled?.Invoke(screen.Id);
             Head();
-        }, glyph: 19, color: pinned ? _ink.Accent : _ink.Secondary, radius: 10);
-        var settings = Ui.IconButton(_ink, ConsoleWindow.SettingsIcon, L.T("Ajustes de la extensión"), () => SettingsAsked?.Invoke(screen.Id), glyph: 19, radius: 10);
+        }, glyph: 19, color: pinned ? _ink.Accent : _ink.Secondary, radius: 10, glyphHover: pinned ? null : _ink.Text);
+        var settings = Ui.IconButton(_ink, ConsoleWindow.SettingsIcon, L.T("Ajustes de la extensión"), () => SettingsAsked?.Invoke(screen.Id), glyph: 19, radius: 10, glyphHover: _ink.Text);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 12, Children = { ExtensionBox.Tile(screen, 32, 9, 18), title, pin, settings } };
         for (var i = 1; i < 4; i++) Grid.SetColumn(row.Children[i], i);
         _head.BorderBrush = _ink.Hairline;

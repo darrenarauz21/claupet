@@ -18,13 +18,16 @@ using Avalonia.Media.Transformation;
 sealed class ExtensionBox : Border
 {
     const double Inside = 14;
+    /// <summary>El alto de línea de todo lo de aquí, como en el diseño.</summary>
+    internal const double Leading = 1.45;
     const string AddIcon = "M12,5 V19 M5,12 H19";
+    const string FindIcon = "M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M20,20 L15.5,15.5";
     internal const string PinIcon = "M9,4 H15 L14,10 L17,13 H7 L10,10 Z M12,13 V20";
 
     readonly Ink _ink;
     readonly IReadOnlyList<ExtensionScreen> _screens;
     readonly Func<string, bool> _pinned;
-    readonly Border _cells = new() { Margin = new Thickness(0, 12, 0, 10) };
+    readonly Border _cells = new();
     readonly TextBox? _search;
 
     public event Action<ExtensionScreen>? Opened;
@@ -59,7 +62,10 @@ sealed class ExtensionBox : Border
 
         var body = new StackPanel();
         if (screens.Count == 0)
-            body.Children.Add(Note(L.T("Aquí van sus extensiones con pantalla"), L.T("Las que tiene instaladas trabajan sin una.")));
+        {
+            var note = Note(L.T("Aquí van sus extensiones con pantalla"), L.T("Las que tiene instaladas trabajan sin una."));
+            body.Children.Add(new Border { Margin = new Thickness(Inside, Inside, Inside, 0), Child = note });
+        }
         else
         {
             _search = SearchField(out var field);
@@ -100,10 +106,12 @@ sealed class ExtensionBox : Border
         };
         input.Resources["TextControlPlaceholderForeground"] = input.Resources["TextControlPlaceholderForegroundPointerOver"]
             = input.Resources["TextControlPlaceholderForegroundFocused"] = _ink.Tertiary;
+        // Avalonia lo pinta a media opacidad: así sale con el mismo tono que la lupa.
+        input.TemplateApplied += (_, e) => { if (e.NameScope.Find<TextBlock>("PART_Placeholder") is { } placeholder) placeholder.Opacity = 1; };
         input.Resources["TextControlBackgroundPointerOver"] = input.Resources["TextControlBackgroundFocused"] = Brushes.Transparent;
         input.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         Ui.AutomationName(input, L.T("Buscar extensión"));
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 9, Children = { Ui.Icon(Icons.SearchWide, _ink.Tertiary, 19) } };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 9, Children = { Ui.Icon(FindIcon, _ink.Tertiary, 19) } };
         Grid.SetColumn(input, 1);
         row.Children.Add(input);
         var box = field = new Border
@@ -127,6 +135,7 @@ sealed class ExtensionBox : Border
     {
         var query = Query.Trim();
         var found = _screens.Where(s => s.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        _cells.Margin = found.Count == 0 ? default : new Thickness(0, 12, 0, 10);
         if (found.Count == 0)
         {
             _cells.Child = Note(L.T("Ninguna se llama así"), L.T("Puede que no la tenga instalada."));
@@ -154,7 +163,7 @@ sealed class ExtensionBox : Border
         {
             PinToggled?.Invoke(screen.Id);
             Fill();
-        }, size: 26, glyph: 15, color: pinned ? _ink.Accent : _ink.Tertiary, hover: _ink.Track, radius: 8);
+        }, size: 26, glyph: 15, color: pinned ? _ink.Accent : _ink.Tertiary, hover: _ink.Track, radius: 8, glyphHover: pinned ? null : _ink.Text);
         Ui.AutomationName(pin, label + ": " + screen.Name);
         pin.HorizontalAlignment = HorizontalAlignment.Right;
         pin.VerticalAlignment = VerticalAlignment.Top;
@@ -211,6 +220,7 @@ sealed class ExtensionBox : Border
         {
             line.TextWrapping = TextWrapping.Wrap;
             line.TextAlignment = TextAlignment.Center;
+            line.LineHeight = line.FontSize * Leading;
         }
         return new StackPanel { Spacing = 4, Margin = new Thickness(14, 20, 14, 22), Children = { first, second } };
     }
@@ -239,6 +249,7 @@ sealed class ExtensionBox : Border
     {
         var glyph = Ui.Icon(icon, _ink.Secondary, 19);
         var label = Ui.Text(text, 14, _ink.Secondary);
+        label.LineHeight = label.FontSize * Leading;
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), ColumnSpacing = 10, Children = { glyph, label } };
         Grid.SetColumn(label, 1);
         if (side is not null)

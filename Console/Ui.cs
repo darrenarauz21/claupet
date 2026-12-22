@@ -76,11 +76,11 @@ static class Ui
     /// colores. color: el del ícono (Secondary); background: el fondo quieto (transparente); hover: el fondo al pasar el
     /// mouse (Pill); fade: al pasar el mouse baja la opacidad en vez de cambiar el fondo; still: no cambia al pasar el
     /// mouse (un botón ya marcado). Con Tag «solid» (un fondo de color puesto después) el fondo no cambia, y con Tag true
-    /// queda con el de hover.
+    /// queda con el de hover. glyphHover: el color del ícono al pasar el mouse (el mismo).
     /// </summary>
     public static Border IconButton(Ink ink, string path, string name, Action onClick, double size = 34, double glyph = 17,
         double thickness = 1.7, bool fill = false, IBrush? color = null, IBrush? background = null, IBrush? hover = null,
-        double radius = 999, double? height = null, bool fade = false, bool still = false)
+        double radius = 999, double? height = null, bool fade = false, bool still = false, IBrush? glyphHover = null)
     {
         var idle = background ?? Brushes.Transparent;
         var over = hover ?? ink.Pill;
@@ -90,6 +90,7 @@ static class Ui
             {
                 if (b.Tag is "solid") return;
                 b.Background = on || b.Tag is true ? over : idle;
+                if (glyphHover is not null && b.Child is Viewbox { Child: Avalonia.Controls.Shapes.Path glyphPath }) glyphPath.Stroke = on ? glyphHover : color ?? ink.Secondary;
             };
         var button = Press(Icon(path, color ?? ink.Secondary, glyph, thickness, fill), onClick, onHover, name);
         button.Width = size;
