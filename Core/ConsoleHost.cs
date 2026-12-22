@@ -53,6 +53,10 @@ interface IConsoleApp
     void Post(Action action);
     /// <summary>Un título corto para una sesión del historial, escrito por el asistente elegido; null si no pudo.</summary>
     Task<string?> SessionTitleAsync(string prompt, CancellationToken cancel) => Task.FromResult<string?>(null);
+    /// <summary>Los «/comandos» de las extensiones encendidas.</summary>
+    IReadOnlyList<AgentCommand> ExtensionCommands => [];
+    /// <summary>Lo que contesta la extensión que atiende ese «/comando …».</summary>
+    Task<string> ExtensionCommandAsync(string text) => Task.FromResult("");
 }
 
 /// <summary>
@@ -189,7 +193,22 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             case ConsoleLink.SessionTitle when message.Key is { Length: > 0 } session && message.Value is { Length: > 0 } prompt:
                 _ = TitleAsync(session, prompt);
                 break;
+            case ConsoleLink.ExtensionCommand when message.Key is { Length: > 0 } asked && message.Value is { Length: > 0 } command:
+                _ = CommandAsync(asked, command);
+                break;
         }
+    }
+
+    async Task CommandAsync(string id, string text)
+    {
+        string answer;
+        try { answer = await app.ExtensionCommandAsync(text); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ErrorLog.Write(ex);
+            answer = ex.Message;
+        }
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.ExtensionCommand, Key = id, Value = answer });
     }
 
     /// <summary>De a dos títulos a la vez: un historial largo no abre un montón de consultas juntas.</summary>
@@ -254,6 +273,7 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             AppVersion = ConsoleLink.AppVersion,
             AppPath = Environment.ProcessPath,
             Update = app.UpdateBanner,
+            Commands = app.ExtensionCommands,
         });
         // El modelo y «leer en voz alta» también están en la cabecera del chat.
         PushChat(_chatId);

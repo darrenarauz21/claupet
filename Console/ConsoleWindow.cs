@@ -319,6 +319,7 @@ sealed partial class ConsoleWindow : Window
             else
             {
                 _terminal.VoiceLost(); // la bandeja escuchaba: ya no va a contestar
+                _terminal.ExtensionsLost();
                 _canvas.VoiceLost();
                 Render(rebuild: true);
             }
@@ -329,6 +330,13 @@ sealed partial class ConsoleWindow : Window
         {
             if (!_connected) return false;
             _client.Send(new ConsoleMessage { Type = ConsoleLink.SessionTitle, Key = id, Value = prompt });
+            return true;
+        };
+        // Los comandos de las extensiones los atiende la bandeja, que es quien las tiene abiertas.
+        _terminal.AskExtension = (id, text) =>
+        {
+            if (!_connected) return false;
+            _client.Send(new ConsoleMessage { Type = ConsoleLink.ExtensionCommand, Key = id, Value = text });
             return true;
         };
         // El micrófono de la caja de la Terminal es el de la bandeja (como el del Chat): sin ella, no hay a quién pedírselo.
@@ -486,6 +494,7 @@ sealed partial class ConsoleWindow : Window
                 }
                 rebuild |= _pages.Count == 0;
                 _trayPages = message.Pages ?? [];
+                _terminal.ExtensionCommands = message.Commands ?? [];
                 _pages = Pages();
                 ShowUpdate(message.Update, rebuild);
                 if (rebuild) Render(rebuild: true);
@@ -556,6 +565,9 @@ sealed partial class ConsoleWindow : Window
                 break;
             case ConsoleLink.SessionTitle when message.Key is { Length: > 0 } session:
                 _terminal.TitleArrived(session, message.Value);
+                break;
+            case ConsoleLink.ExtensionCommand when message.Key is { Length: > 0 } asked:
+                _terminal.ExtensionAnswered(asked, message.Value ?? "");
                 break;
         }
     }

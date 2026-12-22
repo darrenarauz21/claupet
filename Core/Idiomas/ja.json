@@ -3113,5 +3113,7 @@
   "Las sesiones nuevas ya la usan.": "新しいセッションから使われます。",
   "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "Codex を {0} に更新できませんでした。明日もう一度試します",
   "No se pudo actualizar Codex a la {0}": "Codex を {0} に更新できませんでした",
-  "Se intenta otra vez mañana. El motivo está en errores.log.": "明日もう一度試します。理由は errores.log にあります。"
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "明日もう一度試します。理由は errores.log にあります。",
+  "Ninguna extensión encendida atiende {0}.": "{0} を処理する有効な拡張機能がありません。",
+  "Claupet se cerró antes de que la extensión contestara.": "拡張機能が応答する前に Claupet が終了しました。"
 }

@@ -288,7 +288,8 @@ sealed partial class TerminalPane
         var agent = tab.Agent.Driver.Commands.Select(c =>
             new MentionItem("/" + c.Name, "/" + c.Name, c.Description ?? AgentKinds.Label(tab.Agent.Options.Kind), _ink.Text));
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        return [.. local.Concat(agent).Where(m => seen.Add(m.Insert))];
+        var extensions = ExtensionCommands.Select(c => new MentionItem("/" + c.Name, "/" + c.Name, c.Description ?? L.T("Extensión"), _ink.Accent));
+        return [.. local.Concat(agent).Concat(extensions).Where(m => seen.Add(m.Insert))];
     }
 
     IReadOnlyList<MentionItem> SpecialistItems() =>

@@ -3113,5 +3113,7 @@
   "Las sesiones nuevas ya la usan.": "Les nouvelles sessions l'utilisent déjà.",
   "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "Impossible de mettre à jour Codex vers la {0} : nouvel essai demain",
   "No se pudo actualizar Codex a la {0}": "Impossible de mettre à jour Codex vers la {0}",
-  "Se intenta otra vez mañana. El motivo está en errores.log.": "Nouvel essai demain. La raison est dans errores.log."
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "Nouvel essai demain. La raison est dans errores.log.",
+  "Ninguna extensión encendida atiende {0}.": "Aucune extension activée ne gère {0}.",
+  "Claupet se cerró antes de que la extensión contestara.": "Claupet s'est fermé avant que l'extension ne réponde."
 }

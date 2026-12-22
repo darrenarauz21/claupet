@@ -3113,5 +3113,7 @@
   "Las sesiones nuevas ya la usan.": "新会话已使用该版本。",
   "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "无法将 Codex 更新到 {0}：明天会重试",
   "No se pudo actualizar Codex a la {0}": "无法将 Codex 更新到 {0}",
-  "Se intenta otra vez mañana. El motivo está en errores.log.": "明天会重试。原因见 errores.log。"
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "明天会重试。原因见 errores.log。",
+  "Ninguna extensión encendida atiende {0}.": "没有已启用的扩展处理 {0}。",
+  "Claupet se cerró antes de que la extensión contestara.": "Claupet 在扩展回复之前已关闭。"
 }

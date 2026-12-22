@@ -15,7 +15,7 @@ using Avalonia.Threading;
 sealed partial class TerminalPane
 {
     /// <summary>Los comandos de la caja que hace la Terminal (los demás le llegan al agente). True si lo hizo.</summary>
-    bool Command(Tab tab, string text)
+    internal bool Command(Tab tab, string text)
     {
         switch (text.ToLowerInvariant())
         {
@@ -33,8 +33,44 @@ sealed partial class TerminalPane
                 OpenAgent(o.Kind, o.Folder, account, o.Model, tab.Agent.Effort ?? o.Effort);
                 return true;
             default:
-                return false;
+                return ExtensionCommand(tab, text);
         }
+    }
+
+    /// <summary>Los comandos de las extensiones encendidas, que dice la bandeja; vacío sin ella.</summary>
+    public IReadOnlyList<AgentCommand> ExtensionCommands { get; set; } = [];
+
+    /// <summary>Le pide a la bandeja que la extensión atienda ese comando (un id y lo escrito); false: no está.</summary>
+    public Func<string, string, bool>? AskExtension { get; set; }
+
+    readonly Dictionary<string, Tab> _extensionAsks = [];
+
+    /// <summary>«/comando …» de una extensión: lo contesta ella en la pestaña, y el agente no se entera. Si el agente tiene uno igual, es de él.</summary>
+    bool ExtensionCommand(Tab tab, string text)
+    {
+        if (text.Length < 2 || text[0] != '/') return false;
+        var name = text[1..].Split(' ', '\n')[0];
+        bool Has(IEnumerable<AgentCommand> commands) => commands.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (!Has(ExtensionCommands) || Has(tab.Agent.Driver.Commands)) return false;
+        var id = Guid.NewGuid().ToString("N");
+        if (AskExtension?.Invoke(id, text) != true) return false;
+        _extensionAsks[id] = tab;
+        OnChanged(tab, [tab.Agent.Transcript.Aside(AgentBlockKind.Ask, text)]);
+        Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
+        return true;
+    }
+
+    /// <summary>Contestó la extensión: su respuesta, en la pestaña donde se escribió el comando.</summary>
+    public void ExtensionAnswered(string id, string answer)
+    {
+        if (_extensionAsks.Remove(id, out var tab) && _tabs.Contains(tab)) OnChanged(tab, [tab.Agent.Transcript.Aside(AgentBlockKind.Notice, answer)]);
+    }
+
+    /// <summary>La bandeja se cerró: lo que esperaba una extensión ya no va a llegar.</summary>
+    public void ExtensionsLost()
+    {
+        ExtensionCommands = [];
+        foreach (var id in _extensionAsks.Keys.ToList()) ExtensionAnswered(id, L.T("Claupet se cerró antes de que la extensión contestara."));
     }
 
     /// <summary>
