@@ -67,6 +67,54 @@ public sealed class CanvasMermaidTests
     }
 
     [Fact]
+    public void LoExportadoLlevaElMermaidDeLaAppYNoPideNadaAInternet()
+    {
+        using var dir = new TempDir();
+        var store = new CanvasStore(dir.Path);
+        using var reader = new StreamReader(typeof(CanvasPane).Assembly.GetManifestResourceStream("canvas/" + CanvasExport.MermaidFile)!);
+        var mermaid = reader.ReadToEnd();
+        // Va dentro de un <script>: nada suyo puede cerrarlo antes de tiempo.
+        Assert.DoesNotContain("</script", mermaid, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("<script", mermaid, StringComparison.OrdinalIgnoreCase);
+
+        var doc = store.Create("Diagramas", CanvasJson.User,
+        [
+            new CanvasOp("insert", Kind: "diagram", Language: "mermaid", Content: Sequence),
+            new CanvasOp("insert", Kind: "html", Content: "<p>en medio</p>"),
+            new CanvasOp("insert", Kind: "diagram", Content: "graph LR\n  A[Uno] --> B[Dos]"),
+        ]);
+        // La página, una sola sección y cada parte del PDF que tiene un diagrama.
+        var parts = CanvasPdf.Parts(doc);
+        foreach (var html in new[] { CanvasExport.Html(doc), CanvasExport.Html(doc, doc.Sections[0].Id), parts[0], parts[2] })
+        {
+            Assert.Equal(2, html.Split(mermaid).Length); // una vez, aunque haya varios diagramas
+            var own = html.Replace(mermaid, "");
+            Assert.DoesNotContain("cdn.", own);
+            Assert.DoesNotContain("import ", own);
+            Assert.DoesNotContain("<script src", own);
+            Assert.DoesNotContain("<link", own);
+            Assert.Contains("securityLevel:'strict'", own);
+            Assert.Contains("deterministicIds:true", own); // con la hora como id, en el PDF se dibujaban uno sobre otro
+            // Lo distribuye quien comparte la página: con su licencia.
+            Assert.Contains("Permission is hereby granted", own);
+        }
+        Assert.DoesNotContain(mermaid, parts[1]);
+    }
+
+    [Fact]
+    public void SinDiagramasDeMermaidLoExportadoNoLoLleva()
+    {
+        using var dir = new TempDir();
+        var doc = new CanvasStore(dir.Path).Create("Sin diagramas", CanvasJson.User,
+        [
+            new CanvasOp("insert", Kind: "markdown", Content: "Hola"),
+            new CanvasOp("insert", Kind: "diagram", Language: "plantuml", Content: "@startuml\n@enduml"),
+        ]);
+        Assert.True(CanvasExport.Html(doc).Length < 100_000);
+        Assert.All(CanvasPdf.Parts(doc), part => Assert.True(part.Length < 100_000));
+    }
+
+    [Fact]
     public void UnaSecuenciaLaDibujaMermaidYUnFlujoElDibujoPropio() => Headless.Run(() =>
     {
         using var dir = new TempDir();
