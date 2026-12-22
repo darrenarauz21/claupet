@@ -3099,5 +3099,19 @@
   "No se pudo crear la vista web. Toque Reintentar.": "Não foi possível criar a visualização web. Toque em Tentar de novo.",
   "Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita el motor web del sistema.": "Quadro branco ainda sem imagem: a imagem é feita ao abri-lo no Claupet Canvas, que neste computador precisa do mecanismo web do sistema.",
   "Aquí no se puede ver el HTML: falta el motor web del sistema.": "Não é possível ver o HTML aqui: falta o mecanismo web do sistema.",
-  "La vista web no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin ella hasta reintentar.": "A visualização web não conseguiu iniciar: o quadro branco, a mesa de design e as páginas ao vivo ficam sem ela até tentar de novo."
+  "La vista web no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin ella hasta reintentar.": "A visualização web não conseguiu iniciar: o quadro branco, a mesa de design e as páginas ao vivo ficam sem ela até tentar de novo.",
+  "Mantener Codex al día": "Manter o Codex atualizado",
+  "Una vez al día. Si Codex se instaló con npm, lo actualiza cuando no hay sesiones suyas abiertas; si no, solo avisa.": "Uma vez por dia. Se o Codex foi instalado com npm, é atualizado quando não há sessões dele abertas; caso contrário, só avisa.",
+  "No se pudo saber qué versión de Codex está instalada": "Não foi possível saber qual versão do Codex está instalada",
+  "Codex {0} es la versión más nueva": "O Codex {0} é a versão mais recente",
+  "Codex {0} está disponible; el de este equipo es {1}": "O Codex {0} está disponível; o deste computador é {1}",
+  "Codex {0} está disponible": "O Codex {0} está disponível",
+  "Este Codex no se instaló con npm: actualícelo donde lo instaló.": "Este Codex não foi instalado com npm: atualize-o onde o instalou.",
+  "Codex {0} se instala cuando se cierren las sesiones de Codex": "O Codex {0} será instalado quando as sessões do Codex forem fechadas",
+  "Actualizando Codex a la {0}…": "Atualizando o Codex para a {0}…",
+  "Codex se actualizó a la {0}": "O Codex foi atualizado para a {0}",
+  "Las sesiones nuevas ya la usan.": "As novas sessões já a usam.",
+  "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "Não foi possível atualizar o Codex para a {0}: tenta de novo amanhã",
+  "No se pudo actualizar Codex a la {0}": "Não foi possível atualizar o Codex para a {0}",
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "Tenta de novo amanhã. O motivo está em errores.log."
 }

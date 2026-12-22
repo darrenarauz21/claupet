@@ -3099,5 +3099,19 @@
   "No se pudo crear la vista web. Toque Reintentar.": "无法创建网页视图。请点按重试。",
   "Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita el motor web del sistema.": "白板还没有图像：在 Claupet Canvas 中打开时才会生成图像，而此电脑上需要系统的网页引擎。",
   "Aquí no se puede ver el HTML: falta el motor web del sistema.": "无法在此显示 HTML：缺少系统的网页引擎。",
-  "La vista web no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin ella hasta reintentar.": "网页视图无法启动：在重试之前，白板、设计面板和实时页面都无法使用它。"
+  "La vista web no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin ella hasta reintentar.": "网页视图无法启动：在重试之前，白板、设计面板和实时页面都无法使用它。",
+  "Mantener Codex al día": "保持 Codex 为最新版本",
+  "Una vez al día. Si Codex se instaló con npm, lo actualiza cuando no hay sesiones suyas abiertas; si no, solo avisa.": "每天一次。如果 Codex 是用 npm 安装的，会在没有打开的 Codex 会话时更新；否则只发通知。",
+  "No se pudo saber qué versión de Codex está instalada": "无法确定已安装的 Codex 版本",
+  "Codex {0} es la versión más nueva": "Codex {0} 是最新版本",
+  "Codex {0} está disponible; el de este equipo es {1}": "Codex {0} 可用；此电脑上是 {1}",
+  "Codex {0} está disponible": "Codex {0} 可用",
+  "Este Codex no se instaló con npm: actualícelo donde lo instaló.": "此 Codex 不是用 npm 安装的：请在安装它的地方更新。",
+  "Codex {0} se instala cuando se cierren las sesiones de Codex": "关闭 Codex 会话后将安装 Codex {0}",
+  "Actualizando Codex a la {0}…": "正在将 Codex 更新到 {0}…",
+  "Codex se actualizó a la {0}": "Codex 已更新到 {0}",
+  "Las sesiones nuevas ya la usan.": "新会话已使用该版本。",
+  "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "无法将 Codex 更新到 {0}：明天会重试",
+  "No se pudo actualizar Codex a la {0}": "无法将 Codex 更新到 {0}",
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "明天会重试。原因见 errores.log。"
 }
