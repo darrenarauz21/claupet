@@ -37,7 +37,7 @@ static class OverlayShapes
         var limits = new Rect(cover.Bounds.Size);
         foreach (var (visual, radius) in Painted(cover))
         {
-            var inCover = visual == cover ? limits : visual.TransformToVisual(cover) is { } up ? new Rect(visual.Bounds.Size).TransformToAABB(up) : default;
+            var inCover = visual == cover ? limits : PlaceIn(visual, cover);
             // Lo que se sale de una lista que se desplaza no se ve.
             var area = inCover.Intersect(limits).TransformToAABB(place);
             if (area.Width <= 0 || area.Height <= 0) continue;
@@ -49,6 +49,14 @@ static class OverlayShapes
                 Source = visual,
             };
         }
+    }
+
+    /// <summary>Su lugar en cover, sin su propia animación de entrada; la del zoom (LayoutTransformControl) sí cuenta: es su tamaño.</summary>
+    static Rect PlaceIn(Visual visual, Visual cover)
+    {
+        if (visual.GetVisualParent() is not { } holder) return default;
+        if (holder is LayoutTransformControl) return visual.TransformToVisual(cover) is { } whole ? new Rect(visual.Bounds.Size).TransformToAABB(whole) : default;
+        return holder.TransformToVisual(cover) is { } up ? visual.Bounds.TransformToAABB(up) : default;
     }
 
     static OverlayPaint? PaintOf(Visual visual)

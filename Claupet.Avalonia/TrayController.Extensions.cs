@@ -223,6 +223,8 @@ sealed partial class TrayController : IExtensionsHost
         return extensions.SkillForCommand(name) is { } skill ? (skill, name, space < 0 ? "" : text[(space + 1)..].Trim()) : null;
     }
 
+    ExtensionManager? IConsoleApp.ExtensionManager => _extensions;
+
     IReadOnlyList<AgentCommand> IConsoleApp.ExtensionCommands => _extensions is not { } extensions ? []
         : [.. extensions.Skills.OrderBy(e => e.Record.InstalledAt).SelectMany(e => e.Manifest.Commands).DistinctBy(c => c.Name)
             .Select(c => new AgentCommand(c.Name, c.Description.Text))];

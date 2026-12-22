@@ -64,6 +64,9 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
     /// <summary>El archivo que carga (para reescribirlo y recargarla en su lugar: la página anterior queda a la vista).</summary>
     public string File { get; }
 
+    /// <summary>El radio de sus esquinas de abajo (0: rectas).</summary>
+    public double BottomRadius { get; set; }
+
     /// <summary>
     /// Mientras un agente la construye (Canvas en vivo), el marco solo crece, en 200 ms: no se achica con cada parte que llega.
     /// </summary>
@@ -403,7 +406,7 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
         var holes = new List<OverlayShape>();
         if (visible.Width > 0 && visible.Height > 0)
             holes.AddRange(_above().SelectMany(cover => OverlayShapes.Of(cover, this)).Where(shape => shape.Area.Intersects(visible)));
-        if (holes.Count == 0 && visible == full)
+        if (holes.Count == 0 && visible == full && BottomRadius <= 0)
         {
             Smooth([], scale);
             SetWindowRgn(_holder, IntPtr.Zero, true);
@@ -411,6 +414,13 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
         }
         Smooth(holes, scale);
         var region = visible.Width > 0 && visible.Height > 0 ? Region(visible, scale) : CreateRectRgn(0, 0, 0, 0);
+        if (BottomRadius > 0)
+        {
+            // Redondeada por debajo: el mismo rectángulo, que empieza un radio más arriba para que las de arriba queden rectas.
+            var round = Region(new OverlayShape(new Rect(full.X, full.Y - BottomRadius, full.Width, full.Height + BottomRadius), BottomRadius), scale);
+            CombineRgn(region, region, round, RgnAnd);
+            DeleteObject(round);
+        }
         foreach (var hole in holes)
         {
             var cut = Region(hole, scale);
@@ -495,7 +505,7 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
 
     static System.Drawing.Color Drawing(Color c) => System.Drawing.Color.FromArgb(255, c.R, c.G, c.B);
 
-    const int RgnDiff = 4;
+    const int RgnAnd = 1, RgnDiff = 4;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Native32Rect { public int Left, Top, Right, Bottom; }
