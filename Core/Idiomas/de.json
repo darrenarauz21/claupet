@@ -1909,6 +1909,7 @@
   "No está la versión {0}.": "Version {0} ist nicht verfügbar.",
   "volvió a la versión {0}": "ist zu Version {0} zurückgekehrt",
   "El canvas está ocupado; intente de nuevo.": "Das Canvas ist belegt; versuchen Sie es erneut.",
+  "El plan está ocupado; intente de nuevo.": "Der Plan ist belegt; versuchen Sie es erneut.",
   "Formato «{0}» no válido; puede ser: {1}.": "Ungültiges Format „{0}“; möglich sind: {1}.",
   "{0} cambió esta sección mientras usted la editaba. Si guarda, queda lo suyo.": "{0} hat diesen Abschnitt geändert, während Sie ihn bearbeitet haben. Wenn Sie speichern, bleibt Ihre Version.",
   "Escriba en Markdown: # títulos, **negrita**, listas, tablas…": "Schreiben Sie in Markdown: # Überschriften, **fett**, Listen, Tabellen…",

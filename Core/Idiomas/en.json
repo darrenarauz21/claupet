@@ -1908,6 +1908,7 @@
   "No está la versión {0}.": "Version {0} isn't available.",
   "volvió a la versión {0}": "went back to version {0}",
   "El canvas está ocupado; intente de nuevo.": "The canvas is busy; try again.",
+  "El plan está ocupado; intente de nuevo.": "The plan is busy; try again.",
   "Formato «{0}» no válido; puede ser: {1}.": "Invalid format “{0}”; it can be: {1}.",
   "{0} cambió esta sección mientras usted la editaba. Si guarda, queda lo suyo.": "{0} changed this section while you were editing it. If you save, yours stays.",
   "Escriba en Markdown: # títulos, **negrita**, listas, tablas…": "Write in Markdown: # headings, **bold**, lists, tables…",

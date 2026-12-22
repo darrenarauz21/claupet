@@ -366,7 +366,7 @@ Abrir `Claupet.exe` otra vez, sin argumentos, con Claupet ya abierto, también t
 
 Documentos de secciones tipadas que la persona y cualquier IA editan a la vez (`Core/Canvas/`, `Console/CanvasPane*.cs`).
 Cada canvas es un JSON en `Canvas/` de la carpeta de datos, con su historial en `Canvas/historial/`; el archivo se escribe
-con candado (`.candado`) y el panel sigue los cambios con un `FileSystemWatcher`, así que un agente en otro proceso se ve
+con candado (`.candado`; leer no lo toma ni impide reemplazarlo, `SharedFile`) y el panel sigue los cambios con un `FileSystemWatcher`, así que un agente en otro proceso se ve
 al momento.
 
 - **Servidor MCP:** `Claupet --canvas-mcp` (`CanvasMcp`), por stdio. Claude Code, Codex y los agentes ACP lo reciben al
@@ -407,7 +407,8 @@ proyecto; la carpeta de datos solo guarda dónde están los que se agregaron a m
   vez que se ve un plan no se inventa historia. Quién fue: lo que dice la tarea (`por`) o «Usted», si se cambió desde aquí.
 - **Avance:** una tarea cuenta el día en que Claupet la vio terminar; si no lo vio, el día en que debía terminar, nunca
   después de hoy (`PlanBurn`). Todavía no hay costo ni commits por tarea: hace falta enlazar sesiones con tareas.
-- **Cambiar un estado:** pasa por `PlanTools.SetState`, el mismo camino atómico que `plan_update`.
+- **Cambiar un estado:** pasa por `PlanTools.SetState`, el mismo camino atómico que `plan_update`. Leer, cambiar y escribir
+  va con un candado entre procesos (`planes-actividad/.candado`): dos sesiones que marcan tareas a la vez no se pisan.
 - **Pedidos a una IA:** siempre a una sesión de la carpeta del plan (`TerminalPane.AskInFolder`). Si no hay, y en «Trabajar en
   esto», se abre una con el texto ya escrito: no se gasta nada hasta que la persona lo envía.
 - **Canvas ligado:** `CanvasDoc.Plan` guarda la ruta del plan y cambia con la operación `plan` (`canvas_edit`, o `plan` en
