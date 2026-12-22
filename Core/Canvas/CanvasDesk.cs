@@ -203,7 +203,7 @@ static class CanvasDesk
           else if(d.claupetKey)key(d.claupetKey)});
         if(W)W.addEventListener('message',function(e){var m=e.data;if(!m||!m.t)return;
           if(m.t==='boards')sync(m.boards);
-          else if(m.t==='device'){var b=byId[sel];if(b){b.w=m.w;layout();drawRail();setTimeout(function(){focusOn(b.id)},40)}}
+          else if(m.t==='device'){var b=byId[sel];if(b){b.w=m.w;b.content=0;layout();drawRail();setTimeout(function(){focusOn(b.id)},40)}}
           else if(m.t==='zoom')zoomAt(m.f);
           else if(m.t==='fit')fitAll();
           else if(m.t==='focus'){select(m.id,false);focusOn(m.id)}

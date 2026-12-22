@@ -57,6 +57,17 @@ public class CanvasDeskTests
     }
 
     [Fact]
+    public void Al_cambiar_de_dispositivo_la_pantalla_vuelve_a_medir_su_alto()
+    {
+        // Una pantalla con min-height:100vh mide lo que mide su marco: si el alto del móvil quedara guardado, en
+        // escritorio el fondo seguiría de largo debajo del contenido. El cambio de dispositivo parte de cero.
+        using var dir = new TempDir();
+        var theme = new CanvasDesk.Theme("#111", "#222", "#333", "#444", "#555", "#eee", "#aaa", "#777", "#d97757", "rgba(255,255,255,.16)", true);
+        var page = CanvasDesk.Page(Doc(dir), theme, "s2");
+        Assert.Contains("else if(m.t==='device'){var b=byId[sel];if(b){b.w=m.w;b.content=0;layout();", page);
+    }
+
+    [Fact]
     public void El_pedido_dice_donde_cambiar_y_en_el_chat_se_ve_solo_lo_escrito()
     {
         using var dir = new TempDir();
