@@ -1453,6 +1453,9 @@
   "El color de la app, sus temas, la letra y el tamaño del texto.": "Die Farbe der App, ihre Designs, die Schriftart und die Textgröße.",
   "Ahora manda el tema «{0}»: al elegir un color, se quita.": "Aktuell gilt das Design „{0}“: Wenn Sie eine Farbe wählen, wird es deaktiviert.",
   "Temas": "Designs",
+  "Como el sistema": "Wie das System",
+  "Claro": "Hell",
+  "Oscuro": "Dunkel",
   "Tema nuevo": "Neues Design",
   "Calidad": "Qualität",
   "La del modelo de {0}": "Die des Modells von {0}",
@@ -3113,8 +3116,5 @@
   "Las sesiones nuevas ya la usan.": "Neue Sitzungen verwenden sie bereits.",
   "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "Codex konnte nicht auf {0} aktualisiert werden: Morgen wird es erneut versucht",
   "No se pudo actualizar Codex a la {0}": "Codex konnte nicht auf {0} aktualisiert werden",
-  "Se intenta otra vez mañana. El motivo está en errores.log.": "Morgen wird es erneut versucht. Der Grund steht in errores.log.",
-  "Como el sistema": "Wie das System",
-  "Claro": "Hell",
-  "Oscuro": "Dunkel"
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "Morgen wird es erneut versucht. Der Grund steht in errores.log."
 }
