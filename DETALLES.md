@@ -965,6 +965,15 @@ La clave se crea con `Claupet --extension-keygen <clave.pem>` y su privada nunca
 paquete (`Claupet --release-sign <clave.pem> <versión> <archivo>…`, que deja `<archivo>.firma`): las firmas se suben a la
 Release junto a los paquetes.
 
+### Codex al día
+
+Con **Ajustes › Sistema › Mantener Codex al día** (`KeepCodexUpdated`, apagado de entrada; solo se ve si hay Codex), una
+vez al día se compara el Codex que usa la Terminal con el último de `registry.npmjs.org` (`Core/CodexUpdates.cs`). Si lo
+puso npm, corre `npm install -g @openai/codex@<versión>` en la misma carpeta (`npm_config_prefix`) y comprueba la versión
+que quedó; si hay una sesión de ese Codex abierta, en Claupet o en otra terminal, espera a que se cierre. Si viene de VS
+Code o de otro instalador, solo avisa, una vez por versión. Los fallos van a `errores.log`. Una copia de prueba
+(`--preview`) no busca ni instala. Claude Code se actualiza por su cuenta.
+
 ## Avisos
 
 | Aviso | Cuándo | Se va solo |

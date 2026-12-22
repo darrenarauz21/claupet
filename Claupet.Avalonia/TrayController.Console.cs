@@ -126,6 +126,8 @@ sealed partial class TrayController : IConsoleApp
             CheckUpdates = s.CheckUpdates,
             UpdateStatus = _updates?.Row().Status ?? "",
             UpdateAction = _updates?.Row().Action ?? "",
+            KeepCodexUpdated = _codexUpdates is { Present: true } ? s.KeepCodexUpdated : null,
+            CodexStatus = _codexUpdates?.Status ?? "",
             Skills = SkillList(),
             SkillStatus = _skillStatus,
             SkillProblem = _skillProblem,

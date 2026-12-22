@@ -116,6 +116,7 @@ sealed partial class TrayController
         WatchMascotScreens(); // también sin mascota: con la sesión bloqueada se pausa la isla
         StartConsole();
         StartUpdates();
+        StartCodexUpdates();
         StartSkills();
         _ = StartExtensionsAsync();
         PushSettings();
@@ -455,6 +456,7 @@ sealed partial class TrayController
                 case "setup": await ShowSetupAsync(); break;
                 case "diag": await CopyDiagnosticsAsync(); break;
                 case "updates": ToggleUpdates(); break;
+                case "codex-updates": ToggleCodexUpdates(); break;
                 case SettingsPages.UpdatesNowKey: _ = _updates?.CheckNowAsync(); break;
                 case "update": await OnUpdateAsync(); break;
                 case "unsetup":
@@ -666,7 +668,7 @@ sealed partial class TrayController
 
     void OpenNotice(Notice notice)
     {
-        if (notice == _updateNotice)
+        if (notice == _updateNotice || notice == _codexNotice)
         {
             _ = OpenConsoleAsync("general");
             return;

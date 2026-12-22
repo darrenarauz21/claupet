@@ -194,6 +194,12 @@ sealed class AppSettings
     public DateTimeOffset? UpdatesChecked { get; set; }
     /// <summary>La última versión nueva de la que se avisó: de cada una se avisa una sola vez.</summary>
     public string? UpdateNotified { get; set; }
+    /// <summary>Actualizar Codex solo, si lo instaló npm (CodexUpdates). Apagado de entrada: instala algo que no es de Claupet.</summary>
+    public bool KeepCodexUpdated { get; set; }
+    /// <summary>Cuándo se miró por última vez si hay un Codex más nuevo (null: nunca).</summary>
+    public DateTimeOffset? CodexChecked { get; set; }
+    /// <summary>La última versión de Codex de la que se avisó.</summary>
+    public string? CodexNotified { get; set; }
 }
 
 static class SettingsStore
