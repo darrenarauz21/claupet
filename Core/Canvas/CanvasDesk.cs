@@ -33,7 +33,7 @@ static class CanvasDesk
     {
         id = s.Id,
         name = Name(doc, s),
-        html = CanvasExport.FramePage(s) + CanvasExport.FrameHeight + FrameScript,
+        html = CanvasViewport.Fix(CanvasExport.FramePage(s), devices: true) + CanvasExport.FrameHeight + FrameScript,
         thumb = CanvasExport.FramePage(s),
         code = s.Content.Length > 60_000 ? s.Content[..60_000] : s.Content,
     }).ToArray();

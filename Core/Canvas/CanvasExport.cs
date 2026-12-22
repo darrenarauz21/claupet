@@ -145,7 +145,7 @@ static class CanvasExport
                     break;
                 case CanvasKinds.Html:
                 case CanvasKinds.Svg:
-                    body.Append($"<iframe sandbox=\"{Sandbox}\" srcdoc=\"{WebUtility.HtmlEncode(FramePage(s) + FrameHeight)}\"></iframe>");
+                    body.Append($"<iframe sandbox=\"{Sandbox}\" srcdoc=\"{WebUtility.HtmlEncode(CanvasViewport.Fix(FramePage(s), devices: false) + FrameHeight)}\"></iframe>");
                     frames = true;
                     break;
                 case CanvasKinds.Diagram when (s.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase):
@@ -250,7 +250,7 @@ static class CanvasExport
         </style>
         </head>
         <body>
-        <iframe sandbox="{{Sandbox}}" srcdoc="{{WebUtility.HtmlEncode(FramePage(s) + FrameHeight + FrameWheel)}}"></iframe>
+        <iframe sandbox="{{Sandbox}}" srcdoc="{{WebUtility.HtmlEncode(CanvasViewport.Fix(FramePage(s), devices: false) + FrameHeight + FrameWheel)}}"></iframe>
         {{LiveRelay}}
         </body>
         </html>
