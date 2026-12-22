@@ -3091,5 +3091,13 @@
   "{0} líneas": "{0} 行",
   "Ver y código": "预览和代码",
   "{0} línea": "{0} 行",
-  "{0} no manda lo que escribe por partes; llega entero.": "{0} 不会分段发送所写内容；它会完整送达。"
+  "{0} no manda lo que escribe por partes; llega entero.": "{0} 不会分段发送所写内容；它会完整送达。",
+  "Necesita el motor web del sistema, que no está en este equipo": "需要系统的网页引擎，但此电脑上没有",
+  "Falta el motor web del sistema": "缺少系统的网页引擎",
+  "La vista web no pudo iniciar": "网页视图无法启动",
+  "La pizarra y la mesa de trabajo usan el motor web del sistema. En Linux, instale WebKitGTK (libwebkit2gtk-4.1) y toque Reintentar.": "白板和设计面板使用系统的网页引擎。在 Linux 上，请安装 WebKitGTK (libwebkit2gtk-4.1)，然后点按重试。",
+  "No se pudo crear la vista web. Toque Reintentar.": "无法创建网页视图。请点按重试。",
+  "Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita el motor web del sistema.": "白板还没有图像：在 Claupet Canvas 中打开时才会生成图像，而此电脑上需要系统的网页引擎。",
+  "Aquí no se puede ver el HTML: falta el motor web del sistema.": "无法在此显示 HTML：缺少系统的网页引擎。",
+  "La vista web no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin ella hasta reintentar.": "网页视图无法启动：在重试之前，白板、设计面板和实时页面都无法使用它。"
 }

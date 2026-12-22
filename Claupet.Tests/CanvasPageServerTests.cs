@@ -8,6 +8,7 @@ namespace Claupet.Tests;
 /// El servidor local de las páginas vivas (CanvasPageServer), solo contra 127.0.0.1: sirve lo de las carpetas registradas
 /// y nada más, con el secreto en la ruta, el Host de este servidor y solo GET y HEAD.
 /// </summary>
+[Collection("CanvasPageServer")] // comparte el servidor de la Console con CanvasNativoTests
 public sealed class CanvasPageServerTests
 {
     /// <summary>Lo que responde el servidor a un pedido escrito a mano (sin que un cliente HTTP lo normalice).</summary>

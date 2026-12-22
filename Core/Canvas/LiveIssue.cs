@@ -11,6 +11,8 @@ enum LiveIssue
     OtherSystem,
     /// <summary>Windows sin el runtime de WebView2.</summary>
     NoWebView2,
+    /// <summary>macOS o Linux sin el motor web del sistema (WebKitGTK o WPE WebKit en Linux).</summary>
+    NoEngine,
     /// <summary>WebView2 no pudo iniciar (no se pudo crear su entorno): se apagan todas las páginas vivas.</summary>
     Failed,
     /// <summary>No se pudieron dejar en la carpeta de datos los archivos de la página.</summary>
@@ -23,7 +25,7 @@ static class LiveIssues
 {
     /// <summary>
     /// Lo de este equipo (no lo de una Console en particular): lo pone el arranque de la app con la prueba de WebView2
-    /// (CanvasLivePage.Issue). Sin eso, solo Windows puede.
+    /// (CanvasLive.Issue: WebView2 en Windows, el motor web del sistema en macOS y Linux). Sin eso, se cuenta que se puede.
     /// </summary>
-    public static Func<LiveIssue> Here { get; set; } = () => OperatingSystem.IsWindows() ? LiveIssue.None : LiveIssue.OtherSystem;
+    public static Func<LiveIssue> Here { get; set; } = () => LiveIssue.None;
 }

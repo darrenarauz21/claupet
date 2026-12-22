@@ -3091,5 +3091,13 @@
   "{0} líneas": "{0} lines",
   "Ver y código": "View and code",
   "{0} línea": "{0} line",
-  "{0} no manda lo que escribe por partes; llega entero.": "{0} doesn't send what it writes in parts; it arrives whole."
+  "{0} no manda lo que escribe por partes; llega entero.": "{0} doesn't send what it writes in parts; it arrives whole.",
+  "Necesita el motor web del sistema, que no está en este equipo": "Needs the system web engine, which isn't on this computer",
+  "Falta el motor web del sistema": "The system web engine is missing",
+  "La vista web no pudo iniciar": "The web view couldn't start",
+  "La pizarra y la mesa de trabajo usan el motor web del sistema. En Linux, instale WebKitGTK (libwebkit2gtk-4.1) y toque Reintentar.": "The whiteboard and the design board use the system web engine. On Linux, install WebKitGTK (libwebkit2gtk-4.1) and tap Retry.",
+  "No se pudo crear la vista web. Toque Reintentar.": "The web view couldn't be created. Tap Retry.",
+  "Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita el motor web del sistema.": "Whiteboard without an image yet: its image is made when it's opened in Claupet Canvas, which on this computer needs the system web engine.",
+  "Aquí no se puede ver el HTML: falta el motor web del sistema.": "The HTML can't be shown here: the system web engine is missing.",
+  "La vista web no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin ella hasta reintentar.": "The web view couldn't start: the whiteboard, the design board and live pages stay without it until you retry."
 }

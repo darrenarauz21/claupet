@@ -3091,5 +3091,13 @@
   "{0} líneas": "{0} 行",
   "Ver y código": "表示とコード",
   "{0} línea": "{0} 行",
-  "{0} no manda lo que escribe por partes; llega entero.": "{0} は書いている内容を少しずつ送りません。まとめて届きます。"
+  "{0} no manda lo que escribe por partes; llega entero.": "{0} は書いている内容を少しずつ送りません。まとめて届きます。",
+  "Necesita el motor web del sistema, que no está en este equipo": "システムの Web エンジンが必要ですが、このコンピューターにはありません",
+  "Falta el motor web del sistema": "システムの Web エンジンがありません",
+  "La vista web no pudo iniciar": "Web ビューを起動できませんでした",
+  "La pizarra y la mesa de trabajo usan el motor web del sistema. En Linux, instale WebKitGTK (libwebkit2gtk-4.1) y toque Reintentar.": "ホワイトボードとデザインボードはシステムの Web エンジンを使います。Linux では WebKitGTK (libwebkit2gtk-4.1) をインストールして、再試行をタップしてください。",
+  "No se pudo crear la vista web. Toque Reintentar.": "Web ビューを作成できませんでした。再試行をタップしてください。",
+  "Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita el motor web del sistema.": "まだ画像のないホワイトボードです。画像は Claupet Canvas で開いたときに作られますが、このコンピューターではシステムの Web エンジンが必要です。",
+  "Aquí no se puede ver el HTML: falta el motor web del sistema.": "ここでは HTML を表示できません。システムの Web エンジンがありません。",
+  "La vista web no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin ella hasta reintentar.": "Web ビューを起動できませんでした。再試行するまで、ホワイトボード、デザインボード、ライブページは使えません。"
 }
