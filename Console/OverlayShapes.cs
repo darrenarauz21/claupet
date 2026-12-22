@@ -7,7 +7,17 @@ using Avalonia.VisualTree;
 namespace Claupet;
 
 /// <summary>Una superficie de lo que flota sobre una página viva: dónde queda (relativa a la página) y el radio de sus esquinas.</summary>
-readonly record struct OverlayShape(Rect Area, double Radius);
+readonly record struct OverlayShape(Rect Area, double Radius)
+{
+    /// <summary>Con qué se pinta su contorno, para suavizarlo sobre la página; null si no es de un color liso y opaco.</summary>
+    public OverlayPaint? Paint { get; init; }
+
+    /// <summary>El control que la pinta: si cambia de color, hay que volver a dibujar su contorno.</summary>
+    public Visual? Source { get; init; }
+}
+
+/// <summary>El fondo, la línea del borde (ya mezclada con el fondo) y su grosor.</summary>
+readonly record struct OverlayPaint(Color Fill, Color Line, double Thickness);
 
 /// <summary>
 /// La forma de lo que flota sobre una página viva: la página, que va en una ventana aparte, deja un hueco igual y así no se
@@ -33,8 +43,27 @@ static class OverlayShapes
             if (area.Width <= 0 || area.Height <= 0) continue;
             // Con el zoom de la Console, el radio crece lo mismo que la superficie.
             var zoom = visual.Bounds.Width > 0 ? inCover.TransformToAABB(place).Width / visual.Bounds.Width : 1;
-            yield return new OverlayShape(area, Math.Min(radius * zoom, Math.Min(area.Width, area.Height) / 2));
+            yield return new OverlayShape(area, Math.Min(radius * zoom, Math.Min(area.Width, area.Height) / 2))
+            {
+                Paint = PaintOf(visual) is { } paint ? paint with { Thickness = paint.Thickness * zoom } : null,
+                Source = visual,
+            };
         }
+    }
+
+    static OverlayPaint? PaintOf(Visual visual)
+    {
+        var (background, line, thickness, corners) = visual switch
+        {
+            Border b => (b.Background, b.BorderBrush, b.BorderThickness, b.CornerRadius),
+            ContentPresenter p => (p.Background, p.BorderBrush, p.BorderThickness, p.CornerRadius),
+            _ => (null, null, default, default),
+        };
+        if (background is not ISolidColorBrush { Color.A: 255, Opacity: 1 } fill || !corners.IsUniform) return null;
+        if (line is not ISolidColorBrush stroke || !thickness.IsUniform || thickness.Left <= 0) return new OverlayPaint(fill.Color, fill.Color, 0);
+        var (over, under, alpha) = (stroke.Color, fill.Color, stroke.Color.A / 255.0 * stroke.Opacity);
+        byte Mix(byte top, byte bottom) => (byte)Math.Round(bottom + (top - bottom) * alpha);
+        return new OverlayPaint(under, Color.FromRgb(Mix(over.R, under.R), Mix(over.G, under.G), Mix(over.B, under.B)), thickness.Left);
     }
 
     static IEnumerable<(Visual Visual, double Radius)> Painted(Visual visual)
