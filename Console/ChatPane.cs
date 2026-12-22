@@ -562,8 +562,6 @@ sealed class ChatPane : Grid
         _input.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             _input.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            _input.Resources[key] = _ink.Tertiary;
 
         // Adjuntar (el asistente lee los archivos) y hablar (la voz de la bandeja: lo oído queda en la caja).
         var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
