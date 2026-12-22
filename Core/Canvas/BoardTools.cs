@@ -202,8 +202,9 @@ static class BoardTools
         LiveIssue.None or LiveIssue.PageFailed => null,
         LiveIssue.OtherSystem => "Claupet Console can't show whiteboards on this system yet (only on Windows for now)",
         LiveIssue.NoWebView2 => "Claupet Console can't show whiteboards on this computer: Microsoft WebView2 isn't installed",
+        LiveIssue.NoEngine => "Claupet Console can't show whiteboards on this computer: the system web engine (WebKitGTK on Linux) isn't installed",
         LiveIssue.Files => "Claupet Console can't show whiteboards right now: it couldn't prepare the whiteboard files",
-        _ => "Claupet Console can't show whiteboards right now: WebView2 couldn't start (the user can retry)",
+        _ => "Claupet Console can't show whiteboards right now: the web view couldn't start (the user can retry)",
     };
 
     /// <summary>Lo que se suma a lo que dibujó o cambió el agente si la Console no lo puede mostrar.</summary>

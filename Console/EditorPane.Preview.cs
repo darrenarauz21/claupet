@@ -158,11 +158,12 @@ sealed partial class EditorPane
                 if (child.IsVisible) yield return child;
     }
 
-    /// <summary>Sin WebView2 (fuera de Windows) no hay vista del HTML: se ofrece abrirlo en el navegador.</summary>
+    /// <summary>Sin motor web (WebView2 en Windows, el del sistema en macOS y Linux) no hay vista del HTML: se ofrece abrirlo en el navegador.</summary>
     Control NoPage(EditorDoc doc)
     {
         var panel = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 320 };
-        var note = Ui.Text(L.T("Aquí no se puede ver el HTML: hace falta WebView2."), 13, _ink.Secondary);
+        var note = Ui.Text(CanvasNativeLivePage.Chosen ? L.T("Aquí no se puede ver el HTML: falta el motor web del sistema.")
+            : L.T("Aquí no se puede ver el HTML: hace falta WebView2."), 13, _ink.Secondary);
         note.TextWrapping = TextWrapping.Wrap;
         note.TextAlignment = TextAlignment.Center;
         panel.Children.Add(note);

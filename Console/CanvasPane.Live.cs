@@ -39,7 +39,7 @@ sealed partial class CanvasPane
     LiveIssue? _boardsNoted;
 
     /// <summary>Lo de este equipo: otro sistema o sin WebView2 (lo que decide los menús).</summary>
-    LiveIssue SystemLive => ForcedLive is LiveIssue.None or LiveIssue.OtherSystem or LiveIssue.NoWebView2 ? ForcedLive.Value : CanvasLive.Issue;
+    LiveIssue SystemLive => ForcedLive is LiveIssue.None or LiveIssue.OtherSystem or LiveIssue.NoWebView2 or LiveIssue.NoEngine ? ForcedLive.Value : CanvasLive.Issue;
 
     /// <summary>Por qué no hay páginas vivas en esta Console ahora (None: las hay).</summary>
     internal LiveIssue LiveProblem => ForcedLive ?? (_liveOff ? _liveOffWhy : CanvasLive.Issue);
@@ -59,6 +59,7 @@ sealed partial class CanvasPane
         {
             LiveIssue.OtherSystem => L.T("Por ahora, solo en Claupet para Windows"),
             LiveIssue.NoWebView2 => L.T("Necesita WebView2, que no está en este equipo"),
+            LiveIssue.NoEngine => L.T("Necesita el motor web del sistema, que no está en este equipo"),
             _ => null,
         }
         : null;
@@ -79,7 +80,8 @@ sealed partial class CanvasPane
         Render(keepScroll: true);
         if (_liveOffNoticed) return;
         _liveOffNoticed = true;
-        Toast(L.T("WebView2 no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin él hasta reintentar."), Icons.Warn, (L.T("Reintentar"), RetryLive));
+        Toast(CanvasNativeLivePage.Chosen ? L.T("La vista web no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin ella hasta reintentar.")
+            : L.T("WebView2 no pudo iniciar: la pizarra, la mesa y las páginas vivas quedan sin él hasta reintentar."), Icons.Warn, (L.T("Reintentar"), RetryLive));
     }
 
     /// <summary>
@@ -158,8 +160,10 @@ sealed partial class CanvasPane
     {
         LiveIssue.OtherSystem => type == CanvasTypes.Desk ? L.T("Por ahora, la mesa de trabajo se ve solo en Claupet para Windows") : L.T("Solo lectura en este sistema"),
         LiveIssue.NoWebView2 => L.T("Falta WebView2"),
+        LiveIssue.NoEngine => L.T("Falta el motor web del sistema"),
         LiveIssue.Files => L.T("No se pudieron preparar los archivos"),
         LiveIssue.PageFailed => L.T("La página no respondió"),
+        _ when CanvasNativeLivePage.Chosen => L.T("La vista web no pudo iniciar"),
         _ => L.T("WebView2 no pudo iniciar"),
     };
 
@@ -169,13 +173,15 @@ sealed partial class CanvasPane
             ? L.T("Aquí sus pantallas se ven una debajo de otra y se abren en el navegador.")
             : L.T("Por ahora, la pizarra se dibuja solo en Claupet para Windows. Esta todavía no tiene una imagen para mostrar aquí."),
         LiveIssue.NoWebView2 => L.T("La pizarra y la mesa de trabajo usan WebView2 de Microsoft, que no está en este equipo. Instálelo y toque Reintentar."),
+        LiveIssue.NoEngine => L.T("La pizarra y la mesa de trabajo usan el motor web del sistema. En Linux, instale WebKitGTK (libwebkit2gtk-4.1) y toque Reintentar."),
         LiveIssue.Files => L.T("Claupet no pudo dejar en su carpeta de datos los archivos de la página. Revise el espacio libre y los permisos, y toque Reintentar."),
         LiveIssue.PageFailed => L.T("Se cerró o no estuvo lista a tiempo. Lo demás sigue funcionando. Toque Reintentar para abrirla de nuevo."),
+        _ when CanvasNativeLivePage.Chosen => L.T("No se pudo crear la vista web. Toque Reintentar."),
         _ => L.T("No se pudo crear la vista web de Microsoft. Toque Reintentar; si vuelve a pasar, reinstale WebView2."),
     };
 
     /// <summary>Con «Descargar WebView2»: falta o no arranca (reinstalarlo puede arreglarlo).</summary>
-    static bool OffersDownload(LiveIssue issue) => issue is LiveIssue.NoWebView2 or LiveIssue.Failed;
+    static bool OffersDownload(LiveIssue issue) => issue is LiveIssue.NoWebView2 || (issue is LiveIssue.Failed && !CanvasNativeLivePage.Chosen);
 
     /// <summary>
     /// El estado sin página viva: ícono, qué pasa, por qué y cómo seguir (EngineState, el mismo del Navegador). retry: el de

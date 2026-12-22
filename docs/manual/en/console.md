@@ -177,8 +177,9 @@ Live documents you and any AI edit together, canvas style. A canvas is a list of
 | **SVG**, **Data** (JSON or CSV, shown as a table or chart) and **Image** | Graphics, tables and results, images. |
 | **Plan** | Stages and tasks with a summary, a board and a timeline. |
 
-**Whiteboard and design board.** For now they only work in Claupet for Windows and need WebView2. On macOS and Linux
-they are read-only. You can turn them off in **Settings › Canvas**.
+**Whiteboard and design board.** They use the system web engine: WebView2 on Windows, Safari's on macOS and WebKitGTK
+(or WPE WebKit) on Linux; if it's missing on Linux, install `libwebkit2gtk-4.1` and click **Retry**. The same goes for
+live HTML, SVG and Mermaid sections. You can turn them off in **Settings › Canvas**.
 
 **Mermaid on the whiteboard.** While drawing, the **Mermaid diagram** button on the rail (or **Insert Mermaid diagram**
 in the **…** menu) opens a small box: paste or type the diagram, check the preview and click **Insert**. It goes in as

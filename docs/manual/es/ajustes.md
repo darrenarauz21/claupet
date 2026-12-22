@@ -57,6 +57,7 @@ Las versiones nuevas.
 | **Versión instalada** 🪟 | La versión que corre. |
 | **Buscar actualizaciones** 🪟 | Una vez al día, en GitHub. Nada se instala sin preguntarle. |
 | **Claupet X está disponible** | Aparece con una versión nueva: **Descargar e instalar…**, el avance o **Reiniciar ahora**. |
+| **Mantener Codex al día** 🪟 | Apagado de entrada; aparece si hay Codex en el equipo. Una vez al día, si se instaló con npm, lo actualiza cuando no hay sesiones suyas abiertas; si no, solo avisa. |
 
 ## Avisos
 

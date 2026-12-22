@@ -45,9 +45,11 @@ static class CanvasBridge
     static string Quote(string text) => JsonSerializer.Serialize(text, Literal);
 
     /// <summary>
-    /// El guion del puente, con la clave de la página. Si ya hay chrome.webview (WebView2), no hace nada.
-    /// postMessage(m) manda {k: clave, m} por invokeCSharpAction; si todavía no está, espera en una cola (unos 10 s).
-    /// addEventListener('message') recibe lo que Claupet manda con window.__claupetHost(json), como e.data.
+    /// El guion del puente, con la clave de la página. postMessage(m) manda {k: clave, m} por invokeCSharpAction; si
+    /// todavía no está, espera en una cola (unos 10 s). addEventListener('message') recibe lo que Claupet manda con
+    /// window.__claupetHost(json), como e.data. Si ya hay chrome.webview (WebView2) no se reemplaza: sus mensajes siguen
+    /// por él, y solo se anota quién escucha para que __claupetHost también le llegue (así Claupet le habla igual en los
+    /// tres sistemas).
     /// </summary>
     public static string Script(string key) => ScriptTemplate
         .Replace("__MAX__", MaxQueued.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
@@ -55,9 +57,23 @@ static class CanvasBridge
 
     const string ScriptTemplate = """
         (function(){
-          var c = window.chrome = window.chrome || {};
-          if (c.webview) return;
-          var K = __KEY__, M = __MAX__, Q = [], L = [], T = 0, N = 0;
+          if (window.__claupetHost) return;
+          var c = window.chrome = window.chrome || {}, L = [];
+          function on(t, f){ if (t === 'message' && typeof f === 'function' && L.indexOf(f) < 0) L.push(f); }
+          function off(t, f){ var i = L.indexOf(f); if (t === 'message' && i >= 0) L.splice(i, 1); }
+          Object.defineProperty(window, '__claupetHost', { value: function(json){
+            var d; try { d = JSON.parse(json); } catch (e) { return; }
+            L.slice().forEach(function(f){ try { f({ data: d }); } catch (e) { setTimeout(function(){ throw e; }); } });
+          } });
+          if (c.webview) {
+            var w = c.webview, add = w.addEventListener, remove = w.removeEventListener;
+            try {
+              w.addEventListener = function(t, f, o){ on(t, f); return add.call(w, t, f, o); };
+              w.removeEventListener = function(t, f, o){ off(t, f); return remove.call(w, t, f, o); };
+            } catch (e) {}
+            return;
+          }
+          var K = __KEY__, M = __MAX__, Q = [], T = 0, N = 0;
           function ready(){ return typeof window.invokeCSharpAction === 'function'; }
           function flush(){
             while (Q.length && ready()) window.invokeCSharpAction(Q.shift());
@@ -69,28 +85,28 @@ static class CanvasBridge
             if (Q.length < M) Q.push(s);
             if (!T) { N = 0; T = setInterval(flush, 50); }
           }
-          function on(t, f){ if (t === 'message' && typeof f === 'function' && L.indexOf(f) < 0) L.push(f); }
-          function off(t, f){ var i = L.indexOf(f); if (t === 'message' && i >= 0) L.splice(i, 1); }
           c.webview = { postMessage: post, addEventListener: on, removeEventListener: off };
-          Object.defineProperty(window, '__claupetHost', { value: function(json){
-            var d; try { d = JSON.parse(json); } catch (e) { return; }
-            L.slice().forEach(function(f){ try { f({ data: d }); } catch (e) { setTimeout(function(){ throw e; }); } });
-          } });
         })();
         """;
 
     /// <summary>
     /// La página con el puente puesto antes de cualquier otro guion: después del &lt;head&gt; (o del &lt;html&gt;, o del
     /// doctype) si eso está antes del primer &lt;script&gt;; si no, al principio. Lo que está en un comentario no cuenta.
-    /// background: el color de detrás mientras carga (#rgb, #rrggbb o con alfa); otro texto no se pone.
+    /// background: el color de detrás mientras carga (#rgb, #rrggbb o con alfa); otro texto no se pone. sameOrigin: la
+    /// página solo puede pedir a su propio origen (el servidor local), data: y blob: (la pizarra y la mesa no salen a
+    /// internet, como con el host virtual de WebView2).
     /// </summary>
-    public static string Inject(string html, string key, string? background = null)
+    public static string Inject(string html, string key, string? background = null, bool sameOrigin = false)
     {
         var tag = new StringBuilder();
+        if (sameOrigin) tag.Append("<meta http-equiv=\"Content-Security-Policy\" content=\"").Append(SameOrigin).Append("\">");
         if (background is not null && Color.IsMatch(background)) tag.Append("<style>html{background:").Append(background).Append("}</style>");
         tag.Append("<script>").Append(Script(key)).Append("</script>");
         return html.Insert(InsertAt(html), tag.ToString());
     }
+
+    /// <summary>La política de contenido de una página que no sale de su origen.</summary>
+    public const string SameOrigin = "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'";
 
     /// <summary>Dónde va el puente: lo más tarde posible sin quedar detrás de ningún &lt;script&gt;.</summary>
     static int InsertAt(string html)

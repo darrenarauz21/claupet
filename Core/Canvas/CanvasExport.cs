@@ -145,7 +145,7 @@ static class CanvasExport
                     break;
                 case CanvasKinds.Html:
                 case CanvasKinds.Svg:
-                    body.Append($"<iframe sandbox=\"{Sandbox}\" srcdoc=\"{WebUtility.HtmlEncode(FramePage(s) + FrameHeight)}\"></iframe>");
+                    body.Append($"<iframe sandbox=\"{Sandbox}\" srcdoc=\"{WebUtility.HtmlEncode(CanvasViewport.Fix(FramePage(s), devices: false) + FrameHeight)}\"></iframe>");
                     frames = true;
                     break;
                 case CanvasKinds.Diagram when (s.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase):
@@ -212,6 +212,7 @@ static class CanvasExport
     {
         LiveIssue.OtherSystem => L.T("Pizarra sin imagen todavía: por ahora, su imagen se hace al abrirla en Claupet para Windows."),
         LiveIssue.NoWebView2 => L.T("Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita WebView2."),
+        LiveIssue.NoEngine => L.T("Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita el motor web del sistema."),
         _ => L.T("Pizarra sin imagen todavía: ábrala en Claupet Canvas y vuelva a exportar."),
     };
 
@@ -249,7 +250,7 @@ static class CanvasExport
         </style>
         </head>
         <body>
-        <iframe sandbox="{{Sandbox}}" srcdoc="{{WebUtility.HtmlEncode(FramePage(s) + FrameHeight + FrameWheel)}}"></iframe>
+        <iframe sandbox="{{Sandbox}}" srcdoc="{{WebUtility.HtmlEncode(CanvasViewport.Fix(FramePage(s), devices: false) + FrameHeight + FrameWheel)}}"></iframe>
         {{LiveRelay}}
         </body>
         </html>

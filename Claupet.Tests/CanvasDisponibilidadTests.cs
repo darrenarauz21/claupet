@@ -405,7 +405,8 @@ public sealed class CanvasDisponibilidadTests
         Assert.Null(BoardTools.Hidden(LiveIssue.PageFailed)); // una página sola: las demás se ven
         Assert.Contains("only on Windows", BoardTools.Hidden(LiveIssue.OtherSystem));
         Assert.Contains("WebView2 isn't installed", BoardTools.Hidden(LiveIssue.NoWebView2));
-        Assert.Contains("WebView2 couldn't start", BoardTools.Hidden(LiveIssue.Failed));
+        Assert.Contains("web view couldn't start", BoardTools.Hidden(LiveIssue.Failed)); // WebView2 o el motor de macOS y Linux
+        Assert.Contains("WebKitGTK", BoardTools.Hidden(LiveIssue.NoEngine));
         Assert.Contains("files", BoardTools.Hidden(LiveIssue.Files));
         foreach (var live in new[] { LiveIssue.NoWebView2, LiveIssue.Failed, LiveIssue.Files })
             Assert.DoesNotContain("only on Windows", BoardTools.Hidden(live));

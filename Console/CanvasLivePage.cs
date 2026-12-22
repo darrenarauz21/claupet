@@ -399,15 +399,9 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var full = new Rect(Bounds.Size);
         var visible = _hasViewport ? full.Intersect(_viewport) : full;
-        var holes = new List<Rect>();
+        var holes = new List<OverlayShape>();
         if (visible.Width > 0 && visible.Height > 0)
-            foreach (var cover in _above())
-            {
-                if (!cover.IsEffectivelyVisible || cover.GetVisualParent() is not { } parent || parent.TransformToVisual(this) is not { } toHere) continue;
-                // Bounds y no la transformación: lo que entra subiendo se mide donde va a quedar.
-                var area = cover.Bounds.TransformToAABB(toHere).Inflate(2).Intersect(visible);
-                if (area.Width > 0 && area.Height > 0) holes.Add(area);
-            }
+            holes.AddRange(_above().SelectMany(cover => OverlayShapes.Of(cover, this)).Where(shape => shape.Area.Intersects(visible)));
         if (holes.Count == 0 && visible == full)
         {
             SetWindowRgn(_holder, IntPtr.Zero, true);
@@ -427,6 +421,18 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
     static IntPtr Region(Rect r, double scale) => CreateRectRgn(
         (int)Math.Floor(r.X * scale), (int)Math.Floor(r.Y * scale), (int)Math.Ceiling(r.Right * scale), (int)Math.Ceiling(r.Bottom * scale));
 
+    /// <summary>
+    /// El hueco de una superficie, con sus esquinas. Avalonia la dibuja en píxeles enteros: se redondea al más cercano, sin
+    /// margen. CreateRoundRectRgn no cuenta la última fila ni la última columna, y pide el ancho de la esquina (dos radios).
+    /// </summary>
+    static IntPtr Region(OverlayShape shape, double scale)
+    {
+        int Px(double value) => (int)Math.Round(value * scale);
+        var (r, corner) = (shape.Area, Px(shape.Radius * 2));
+        return corner < 2 ? CreateRectRgn(Px(r.X), Px(r.Y), Px(r.Right), Px(r.Bottom))
+            : CreateRoundRectRgn(Px(r.X), Px(r.Y), Px(r.Right) + 1, Px(r.Bottom) + 1, corner, corner);
+    }
+
     static System.Drawing.Color Drawing(Color c) => System.Drawing.Color.FromArgb(255, c.R, c.G, c.B);
 
     const int RgnDiff = 4;
@@ -437,6 +443,7 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Native32Rect rect);
     [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
     [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
     [DllImport("gdi32.dll")] static extern int CombineRgn(IntPtr destination, IntPtr first, IntPtr second, int mode);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr handle);
 }
