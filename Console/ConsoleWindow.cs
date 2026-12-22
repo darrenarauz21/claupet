@@ -349,6 +349,8 @@ sealed partial class ConsoleWindow : Window
         // El esqueleto se arma una vez; al cambiar el tema o el idioma se rehacen la barra y el contenido.
         _root.Children.Add(_header);
         Grid.SetRow(_body, 1);
+        _rail.Background = Brushes.Transparent;
+        _rail.PointerPressed += (_, _) => CloseBox(); // sus botones se quedan con su clic: esto es el espacio vacío
         _body.Children.Add(_rail);
         _aside.Children.Add(_asideTop);
         Grid.SetRow(_asideScroll, 1);
