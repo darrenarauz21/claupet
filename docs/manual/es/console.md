@@ -177,8 +177,9 @@ cada una con su tipo:
 | **SVG**, **Datos** (JSON o CSV, que se ve como tabla o gráfico) e **Imagen** | Gráficos, tablas y resultados, imágenes. |
 | **Plan** | Etapas y tareas con resumen, tablero y cronograma. |
 
-**Pizarra y mesa de trabajo.** Por ahora funcionan solo en Claupet para Windows y necesitan WebView2. En macOS y
-Linux se ven en solo lectura. Se pueden apagar en **Ajustes › Canvas**.
+**Pizarra y mesa de trabajo.** Usan el motor web del sistema: WebView2 en Windows, el de Safari en macOS y WebKitGTK
+(o WPE WebKit) en Linux; si en Linux no está, instale `libwebkit2gtk-4.1` y toque **Reintentar**. Lo mismo vale para
+las secciones HTML, SVG y Mermaid vivas. Se pueden apagar en **Ajustes › Canvas**.
 
 **Mermaid en la pizarra.** Mientras dibuja, el botón **Diagrama Mermaid** del riel (o **Insertar diagrama Mermaid** en
 el menú **…**) abre un cuadro: pegue o escriba el diagrama, mire la vista previa y toque **Insertar**. Queda como

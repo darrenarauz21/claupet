@@ -23,7 +23,9 @@ public sealed class CanvasBridgeTests
     public void El_guion_imita_chrome_webview_sin_pisar_el_de_WebView2()
     {
         var js = CanvasBridge.Script(Key);
-        Assert.Contains("if (c.webview) return;", js);
+        // WebView2 ya trae chrome.webview: no se reemplaza, solo se anota quién escucha (para __claupetHost).
+        Assert.Contains("if (c.webview) {", js);
+        Assert.Contains("add.call(w, t, f, o)", js);
         Assert.Contains("invokeCSharpAction", js);
         Assert.Contains("JSON.stringify({ k: K, m: m })", js);
         Assert.Contains("'__claupetHost'", js);
@@ -31,8 +33,8 @@ public sealed class CanvasBridgeTests
         Assert.Contains($"\"{Key}\"", js);
         Assert.DoesNotContain("__KEY__", js);
         Assert.DoesNotContain("__MAX__", js);
-        // Unas 30 líneas.
-        Assert.InRange(js.Split('\n').Length, 15, 40);
+        // Unas 35 líneas.
+        Assert.InRange(js.Split('\n').Length, 15, 45);
     }
 
     [Fact]

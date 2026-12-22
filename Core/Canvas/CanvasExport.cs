@@ -212,6 +212,7 @@ static class CanvasExport
     {
         LiveIssue.OtherSystem => L.T("Pizarra sin imagen todavía: por ahora, su imagen se hace al abrirla en Claupet para Windows."),
         LiveIssue.NoWebView2 => L.T("Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita WebView2."),
+        LiveIssue.NoEngine => L.T("Pizarra sin imagen todavía: su imagen se hace al abrirla en Claupet Canvas, que en este equipo necesita el motor web del sistema."),
         _ => L.T("Pizarra sin imagen todavía: ábrala en Claupet Canvas y vuelva a exportar."),
     };
 
