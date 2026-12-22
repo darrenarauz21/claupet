@@ -2,10 +2,12 @@ namespace Claupet;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using SD = System.Drawing;
 
 /// <summary>Las piezas chicas de la Console: textos, lo que se toca, el chevrón y el ícono de Claupet.</summary>
@@ -24,6 +26,27 @@ static class Ui
         Decorator { Child: Panel inner } => inner,
         _ => null,
     };
+
+    /// <summary>
+    /// Lo que está abierto en las capas de arriba de la ventana: los menús, las listas y los globos. Desde Avalonia 12 los
+    /// Popup no van en OverlayLayer sino en una capa suya, que no es pública: se buscan en todas las del VisualLayerManager.
+    /// </summary>
+    public static IEnumerable<Control> Floating(Visual anchor) =>
+        anchor.GetVisualAncestors().OfType<VisualLayerManager>().SelectMany(m => m.GetVisualChildren()).OfType<Canvas>()
+            .Where(layer => layer is not AdornerLayer).SelectMany(layer => layer.Children).Where(child => child.IsVisible);
+
+    /// <summary>Después de cada acomodo, si cambió lo que flota encima (covers) o su lugar, corre changed.</summary>
+    public static void WatchCovers(Control owner, Func<IEnumerable<Control>> covers, Action changed)
+    {
+        List<(Control, Rect)> last = [];
+        owner.LayoutUpdated += (_, _) =>
+        {
+            var now = covers().Select(c => (c, c.Bounds)).ToList();
+            if (now.SequenceEqual(last)) return;
+            last = now;
+            changed();
+        };
+    }
 
     /// <summary>
     /// Un ícono de trazo: un path de 24×24 al tamaño pedido, con las puntas y las uniones redondeadas. fill: relleno en vez

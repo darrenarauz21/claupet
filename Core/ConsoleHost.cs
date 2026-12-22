@@ -57,6 +57,8 @@ interface IConsoleApp
     IReadOnlyList<AgentCommand> ExtensionCommands => [];
     /// <summary>Lo que contesta la extensión que atiende ese «/comando …».</summary>
     Task<string> ExtensionCommandAsync(string text) => Task.FromResult("");
+    /// <summary>Las extensiones de esta bandeja, con sus pantallas; null si no las carga.</summary>
+    ExtensionManager? ExtensionManager => null;
 }
 
 /// <summary>
@@ -196,6 +198,12 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             case ConsoleLink.ExtensionCommand when message.Key is { Length: > 0 } asked && message.Value is { Length: > 0 } command:
                 _ = CommandAsync(asked, command);
                 break;
+            case ConsoleLink.Screen when message.Key is { Length: > 0 } screen && message.Value is { Length: > 0 } request && app.ExtensionManager is { } manager:
+                _ = ScreenAsync(manager, screen, request);
+                break;
+            case ConsoleLink.ScreenReopen when message.Key is { Length: > 0 } reopen && app.ExtensionManager is { } stopping:
+                _ = ReopenAsync(stopping, reopen);
+                break;
         }
     }
 
@@ -209,6 +217,23 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             answer = ex.Message;
         }
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.ExtensionCommand, Key = id, Value = answer });
+    }
+
+    async Task ScreenAsync(ExtensionManager manager, string id, string request)
+    {
+        try
+        {
+            var reply = await ExtensionScreens.AnswerAsync(manager, id, request);
+            if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.Screen, Key = id, Value = reply });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { ErrorLog.Write(ex); }
+    }
+
+    async Task ReopenAsync(ExtensionManager manager, string id)
+    {
+        try { await manager.StopAsync(id); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { ErrorLog.Write(ex); }
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.ScreenReopen, Key = id });
     }
 
     /// <summary>De a dos títulos a la vez: un historial largo no abre un montón de consultas juntas.</summary>
@@ -274,6 +299,8 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             AppPath = Environment.ProcessPath,
             Update = app.UpdateBanner,
             Commands = app.ExtensionCommands,
+            Screens = app.ExtensionManager is { } manager ? ExtensionScreens.Of(manager) : null,
+            Extensions = app.ExtensionManager?.Installed.Count,
         });
         // El modelo y «leer en voz alta» también están en la cabecera del chat.
         PushChat(_chatId);

@@ -40,10 +40,7 @@ sealed partial class EditorPane
         _work.Children.Add(_stage);
         _previewTimer.Tick += (_, _) => RenderPreview();
         // Lo que se abre encima (las listas de ⋯, un menú): la página del HTML le deja el hueco.
-        AttachedToVisualTree += (_, _) =>
-        {
-            if (OverlayLayer.GetOverlayLayer(this) is { } layer) layer.Children.CollectionChanged += (_, _) => _page?.Refit();
-        };
+        Ui.WatchCovers(this, () => Ui.Floating(this), () => _page?.Refit());
         _work.Children.CollectionChanged += (_, _) => _page?.Refit();
     }
 
@@ -153,9 +150,7 @@ sealed partial class EditorPane
             if (child != _stage && child != _preview && child.IsVisible) yield return child;
         foreach (var child in _stage.Children)
             if (child != _editor && child != _imageView && child.IsVisible) yield return child;
-        if (OverlayLayer.GetOverlayLayer(this) is { } layer)
-            foreach (var child in layer.Children)
-                if (child.IsVisible) yield return child;
+        foreach (var child in Ui.Floating(this)) yield return child;
     }
 
     /// <summary>Sin motor web (WebView2 en Windows, el del sistema en macOS y Linux) no hay vista del HTML: se ofrece abrirlo en el navegador.</summary>

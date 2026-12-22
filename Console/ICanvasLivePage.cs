@@ -35,6 +35,12 @@ interface ICanvasLivePage
     /// <summary>El alto que ocupa en el panel (las que no llenan su lugar lo ajustan a su contenido).</summary>
     double Height { get; set; }
 
+    /// <summary>
+    /// El radio de sus esquinas de abajo, cuando llega hasta el borde redondeado de su panel (0: rectas). Solo lo hace
+    /// CanvasLivePage: los demás motores la dejan recta.
+    /// </summary>
+    double BottomRadius { get; set; }
+
     /// <summary>La rueda que la página no usó, en píxeles: el canvas se desplaza eso.</summary>
     event Action<double>? Wheel;
 

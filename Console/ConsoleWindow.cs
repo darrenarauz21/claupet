@@ -20,7 +20,7 @@ using Avalonia.Styling;
 /// </summary>
 sealed partial class ConsoleWindow : Window
 {
-    enum Mode { Chat, Terminal, Editor, Canvas, Projects, Specialists, Settings }
+    enum Mode { Chat, Terminal, Editor, Canvas, Projects, Specialists, Settings, Extension }
 
     /// <summary>
     /// La letra y el tamaño elegidos (Ajustes › Apariencia). Primero que todo: la letra tiene que estar puesta antes de
@@ -496,6 +496,7 @@ sealed partial class ConsoleWindow : Window
                 _trayPages = message.Pages ?? [];
                 _terminal.ExtensionCommands = message.Commands ?? [];
                 _pages = Pages();
+                TakeScreens(message);
                 ShowUpdate(message.Update, rebuild);
                 if (rebuild) Render(rebuild: true);
                 else (_stateGuard ??= new PressGuard(_aside, () => Render(false))).Run();
@@ -569,6 +570,12 @@ sealed partial class ConsoleWindow : Window
             case ConsoleLink.ExtensionCommand when message.Key is { Length: > 0 } asked:
                 _terminal.ExtensionAnswered(asked, message.Value ?? "");
                 break;
+            case ConsoleLink.Screen when message.Key is { Length: > 0 } screen && message.Value is { Length: > 0 } reply:
+                _screenPane?.Answered(screen, reply);
+                break;
+            case ConsoleLink.ScreenReopen when message.Key is { Length: > 0 } reopened:
+                _screenPane?.Reopened(reopened);
+                break;
         }
     }
 
@@ -622,6 +629,7 @@ sealed partial class ConsoleWindow : Window
                 Mode.Canvas => _canvasFiles ? 260 : 0,
                 Mode.Projects => _projectsList ? 264 : 0,
                 Mode.Specialists => 272,
+                Mode.Extension => 0,
                 _ => 210,
             };
             PlaceAside(width, right: _mode == Mode.Editor && _editor.Files.OnRight);
@@ -669,6 +677,7 @@ sealed partial class ConsoleWindow : Window
             _sections.Children.Clear();
             _chatList.Children.Clear();
             _sectionsShown = _chatsShown = null;
+            _screenPane?.Reset();
             _main.Child = Waiting();
             return;
         }
@@ -676,6 +685,11 @@ sealed partial class ConsoleWindow : Window
         {
             RenderChatList();
             if (_main.Child != _chat) _main.Child = _chat;
+            return;
+        }
+        if (_mode == Mode.Extension)
+        {
+            RenderScreen();
             return;
         }
         // Una página de adentro que ya no está (la extensión se desinstaló, la revisión terminó) vuelve a su sección.
@@ -938,6 +952,7 @@ sealed partial class ConsoleWindow : Window
 
     void SetMode(Mode mode)
     {
+        CloseBox();
         if (mode == _mode) return;
         if (_mode == Mode.Specialists) _specialists.Flush();
         // Al entrar se vuelven a leer: pudo cambiar un archivo o instalarse una extensión.
@@ -1254,10 +1269,10 @@ sealed partial class ConsoleWindow : Window
     const string TerminalIcon = "M4,5 H20 A1,1 0 0 1 21,6 V18 A1,1 0 0 1 20,19 H4 A1,1 0 0 1 3,18 V6 A1,1 0 0 1 4,5 Z M7,10 L10,12.5 L7,15 M12.5,15 H16.5";
     const string EditorIcon = "M14,3 H7 A1,1 0 0 0 6,4 V20 A1,1 0 0 0 7,21 H17 A1,1 0 0 0 18,20 V7 L14,3 Z M14,3 V7 H18 M9.5,12 H14.5 M9.5,16 H12.5";
     const string ProjectsIcon = "M4,6 H10 L12,8 H20 V19 H4 Z M8,15.5 V13 M12,15.5 V11 M16,15.5 V12.5";
-    const string SettingsIcon = "M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2.5 V5 M12,19 V21.5 M5.3,5.3 L7.1,7.1 M16.9,16.9 L18.7,18.7 M2.5,12 H5 "
+    internal const string SettingsIcon = "M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2.5 V5 M12,19 V21.5 M5.3,5.3 L7.1,7.1 M16.9,16.9 L18.7,18.7 M2.5,12 H5 "
         + "M19,12 H21.5 M5.3,18.7 L7.1,16.9 M16.9,7.1 L18.7,5.3";
 
-    /// <summary>El riel de la izquierda: Chat, Terminal, Editor, Canvas, Proyectos, Especialistas y Ajustes.</summary>
+    /// <summary>El riel de la izquierda: Chat, Terminal, Editor, Canvas, Proyectos, Especialistas, Ajustes y Extensiones, con las fijadas.</summary>
     Control Rail()
     {
         var rail = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
@@ -1268,7 +1283,8 @@ sealed partial class ConsoleWindow : Window
         rail.Children.Add(RailButton(ProjectsIcon, L.T("Proyectos"), _mode == Mode.Projects, () => SetMode(Mode.Projects)));
         rail.Children.Add(RailButton(SpecialistsPane.Icon, L.T("Especialistas"), _mode == Mode.Specialists, () => SetMode(Mode.Specialists)));
         rail.Children.Add(RailButton(SettingsIcon, L.T("Ajustes"), _mode == Mode.Settings, () => SetMode(Mode.Settings)));
-        return rail;
+        foreach (var button in ExtensionButtons()) rail.Children.Add(button);
+        return new ScrollViewer { Content = rail, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     }
 
     /// <summary>Un botón del riel; sin onClick está apagado y dice «próximamente».</summary>
