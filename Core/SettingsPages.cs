@@ -130,6 +130,9 @@ sealed record SettingsState
     public bool CheckUpdates { get; init; } = true;
     public string UpdateStatus { get; init; } = "";
     public string UpdateAction { get; init; } = "";
+    /// <summary>«Mantener Codex al día» y en qué va (CodexUpdates.Status); null: no hay Codex en este equipo y no hay fila.</summary>
+    public bool? KeepCodexUpdated { get; init; }
+    public string CodexStatus { get; init; } = "";
     /// <summary>Las skills de Claude Code de todas las cuentas (ClaudeSkills), para Ajustes › Skills.</summary>
     public IReadOnlyList<SkillState> Skills { get; init; } = [];
     /// <summary>Cómo terminó lo último con las skills (agregar una, quitarla); null, nada que decir.</summary>
@@ -547,6 +550,12 @@ static class SettingsPages
             {
                 var row = Link(s.UpdateStatus, s.UpdateAction, "update");
                 rows.Add(s.UpdateAction.Length > 0 ? row : Full(row));
+            }
+            if (s.KeepCodexUpdated is { } keepCodex)
+            {
+                rows.Add(Full(Switch(L.T("Mantener Codex al día"), "codex-updates", keepCodex)));
+                rows.Add(Full(Note(L.T("Una vez al día. Si Codex se instaló con npm, lo actualiza cuando no hay sesiones suyas abiertas; si no, solo avisa."))));
+                if (keepCodex && s.CodexStatus.Length > 0) rows.Add(Full(Note(s.CodexStatus, RowTone.Normal)));
             }
         }
         return rows;

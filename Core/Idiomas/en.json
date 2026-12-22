@@ -3091,5 +3091,19 @@
   "{0} líneas": "{0} lines",
   "Ver y código": "View and code",
   "{0} línea": "{0} line",
-  "{0} no manda lo que escribe por partes; llega entero.": "{0} doesn't send what it writes in parts; it arrives whole."
+  "{0} no manda lo que escribe por partes; llega entero.": "{0} doesn't send what it writes in parts; it arrives whole.",
+  "Mantener Codex al día": "Keep Codex up to date",
+  "Una vez al día. Si Codex se instaló con npm, lo actualiza cuando no hay sesiones suyas abiertas; si no, solo avisa.": "Once a day. If Codex was installed with npm, it is updated when none of its sessions are open; otherwise you only get a notice.",
+  "No se pudo saber qué versión de Codex está instalada": "Could not tell which Codex version is installed",
+  "Codex {0} es la versión más nueva": "Codex {0} is the latest version",
+  "Codex {0} está disponible; el de este equipo es {1}": "Codex {0} is available; this computer has {1}",
+  "Codex {0} está disponible": "Codex {0} is available",
+  "Este Codex no se instaló con npm: actualícelo donde lo instaló.": "This Codex was not installed with npm: update it where you installed it.",
+  "Codex {0} se instala cuando se cierren las sesiones de Codex": "Codex {0} will be installed when the Codex sessions are closed",
+  "Actualizando Codex a la {0}…": "Updating Codex to {0}…",
+  "Codex se actualizó a la {0}": "Codex was updated to {0}",
+  "Las sesiones nuevas ya la usan.": "New sessions already use it.",
+  "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "Could not update Codex to {0}: it will try again tomorrow",
+  "No se pudo actualizar Codex a la {0}": "Could not update Codex to {0}",
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "It will try again tomorrow. The reason is in errores.log."
 }

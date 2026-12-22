@@ -3091,5 +3091,19 @@
   "{0} líneas": "{0} lignes",
   "Ver y código": "Aperçu et code",
   "{0} línea": "{0} ligne",
-  "{0} no manda lo que escribe por partes; llega entero.": "{0} n'envoie pas ce qu'il écrit par morceaux ; cela arrive en entier."
+  "{0} no manda lo que escribe por partes; llega entero.": "{0} n'envoie pas ce qu'il écrit par morceaux ; cela arrive en entier.",
+  "Mantener Codex al día": "Garder Codex à jour",
+  "Una vez al día. Si Codex se instaló con npm, lo actualiza cuando no hay sesiones suyas abiertas; si no, solo avisa.": "Une fois par jour. Si Codex a été installé avec npm, il est mis à jour quand aucune de ses sessions n'est ouverte ; sinon, un simple avis.",
+  "No se pudo saber qué versión de Codex está instalada": "Impossible de savoir quelle version de Codex est installée",
+  "Codex {0} es la versión más nueva": "Codex {0} est la version la plus récente",
+  "Codex {0} está disponible; el de este equipo es {1}": "Codex {0} est disponible ; cet ordinateur a la {1}",
+  "Codex {0} está disponible": "Codex {0} est disponible",
+  "Este Codex no se instaló con npm: actualícelo donde lo instaló.": "Ce Codex n'a pas été installé avec npm : mettez-le à jour là où vous l'avez installé.",
+  "Codex {0} se instala cuando se cierren las sesiones de Codex": "Codex {0} sera installé quand les sessions Codex seront fermées",
+  "Actualizando Codex a la {0}…": "Mise à jour de Codex vers la {0}…",
+  "Codex se actualizó a la {0}": "Codex a été mis à jour vers la {0}",
+  "Las sesiones nuevas ya la usan.": "Les nouvelles sessions l'utilisent déjà.",
+  "No se pudo actualizar Codex a la {0}: se intenta otra vez mañana": "Impossible de mettre à jour Codex vers la {0} : nouvel essai demain",
+  "No se pudo actualizar Codex a la {0}": "Impossible de mettre à jour Codex vers la {0}",
+  "Se intenta otra vez mañana. El motivo está en errores.log.": "Nouvel essai demain. La raison est dans errores.log."
 }
