@@ -26,7 +26,7 @@ def main():
         key = (event["agent"], event["run_id"])
         if key in runs:
             raise ValueError(f"Duplicate run record: {key}")
-        runs[key] = {"meta": event, "tools": event.get("tool_calls", []), "tokens": event.get("tokens", 0)}
+        runs[key] = {"meta": event, "tools": event.get("tool_calls", []), "tokens": event.get("tokens")}
 
     totals = collections.defaultdict(lambda: collections.Counter())
     for (agent, run_id), run in runs.items():
@@ -50,21 +50,27 @@ def main():
         row.update(runs=1, passes=int(passed), misses=int(miss), wrong_calls=len(wrong),
                    expected_families=len(expected), hit_families=len(expected & families),
                    expected_tools=len(task.get("required_tools", [])),
-                   hit_tools=len(task.get("required_tools", [])) - len(required_missing),
-                   tokens=run["tokens"] or 0)
+                   hit_tools=len(task.get("required_tools", [])) - len(required_missing))
+        if isinstance(run["tokens"], (int, float)) and not isinstance(run["tokens"], bool):
+            row["token_sum"] += run["tokens"]
+            row["token_runs"] += 1
+        token_text = str(run["tokens"]) if run["tokens"] is not None else "n/a"
         print(f"{agent} {run_id} {meta['task_id']}: {'PASS' if passed else 'MISS'}; "
               f"wrong={len(wrong)}; version={meta.get('version','?')}; model={meta.get('model','?')}; "
-              f"settings={json.dumps(meta.get('settings', {}), ensure_ascii=False)}; tokens={run['tokens']}")
+              f"settings={json.dumps(meta.get('settings', {}), ensure_ascii=False)}; tokens={token_text}")
 
     print("\nAgent | runs | pass | miss | wrong calls | expected-tool rate | wrong-tool rate | tokens/session")
     for agent, row in sorted(totals.items()):
         expected = row["expected_tools"] or row["expected_families"]
         hits = row["hit_tools"] if row["expected_tools"] else row["hit_families"]
         tool_calls = sum(1 for (a, _), run in runs.items() if a == agent for _ in run["tools"])
-        wrong_rate = f"{row['wrong_calls'] / tool_calls:.1%}" if tool_calls else "n/a"
+        expected_rate = f"{hits}/{expected} ({hits / expected:.1%})" if expected else "n/a"
+        wrong_rate = f"{row['wrong_calls']}/{tool_calls} ({row['wrong_calls'] / tool_calls:.1%})" if tool_calls else "n/a"
+        token_runs = row["token_runs"]
+        run_label = "run" if token_runs == 1 else "runs"
+        token_average = f"{row['token_sum'] / token_runs:.0f} tokens ({token_runs} {run_label})" if token_runs else "n/a (0 runs)"
         print(f"{agent} | {row['runs']} | {row['passes']} | {row['misses']} | {row['wrong_calls']} | "
-              f"{hits}/{expected} ({hits / expected:.1%}) | {row['wrong_calls']}/{tool_calls} "
-              f"({wrong_rate}) | {row['tokens'] / row['runs']:.0f}")
+              f"{expected_rate} | {wrong_rate} | {token_average}")
 
 
 if __name__ == "__main__":
