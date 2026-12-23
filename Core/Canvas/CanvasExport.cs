@@ -148,7 +148,7 @@ static class CanvasExport
                     body.Append($"<iframe sandbox=\"{Sandbox}\" srcdoc=\"{WebUtility.HtmlEncode(CanvasViewport.Fix(FramePage(s), devices: false) + FrameHeight)}\"></iframe>");
                     frames = true;
                     break;
-                case CanvasKinds.Diagram when (s.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase):
+                case CanvasKinds.Diagram when IsMermaid(s):
                     mermaid = true;
                     body.Append($"<pre class=\"mermaid\">{E(s.Content)}</pre>");
                     break;
@@ -202,6 +202,12 @@ static class CanvasExport
             </html>
             """;
     }
+
+    static bool IsMermaid(CanvasSection s) =>
+        s.Kind == CanvasKinds.Diagram && (s.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Su página HTML lleva Mermaid adentro: varios megas, que van a un archivo y nunca como respuesta a un agente.</summary>
+    public static bool CarriesMermaid(CanvasDoc doc) => doc.Sections.Any(IsMermaid);
 
     /// <summary>
     /// El Mermaid de la app (el mismo de los diagramas vivos) para llevarlo dentro de la página, que se abre en cualquier
