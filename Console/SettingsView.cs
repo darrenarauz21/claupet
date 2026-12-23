@@ -457,7 +457,7 @@ sealed class RowView
         {
             Text = row.Secret ? "" : row.Value,
             PlaceholderText = row.Placeholder,
-            PasswordChar = row.Secret ? '•' : default,
+            PasswordChar = row.Secret ? Ui.SecretChar : default,
             FontFamily = Ink.Sans,
             FontSize = 13.5,
             Foreground = ink.Text,
