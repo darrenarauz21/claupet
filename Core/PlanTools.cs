@@ -104,7 +104,7 @@ static class PlanTools
             var relative = Path.GetRelativePath(folder, file);
             try
             {
-                var plan = Plan.Parse(File.ReadAllText(file));
+                var plan = Plan.Parse(SharedFile.ReadAllText(file));
                 lines.Add($"{relative}  \"{plan.Title}\"  {Plan.Progress(plan.Tasks):P0}  {plan.Tasks.Count} tasks");
             }
             catch (Exception ex) when (ex is FormatException or IOException) { lines.Add($"{relative}  (unreadable: {ex.Message})"); }
@@ -117,7 +117,7 @@ static class PlanTools
     static string Read(string path, string folder)
     {
         if (!File.Exists(path)) throw new CanvasException($"No plan at {Path.GetRelativePath(folder, path)}. Use plan_list.");
-        return Describe(path, folder, Parse(File.ReadAllText(path)));
+        return Describe(path, folder, Parse(SharedFile.ReadAllText(path)));
     }
 
     static Plan Parse(string json)
@@ -166,8 +166,12 @@ static class PlanTools
         node["claupet"] = Plan.Format;
         var plan = Parse(node.ToJsonString());
         var path = Resolve(folder, Arg(args, "path") ?? Path.Combine("planes", Slug(plan.Title) + Plan.Extension));
-        if (File.Exists(path)) throw new CanvasException($"{Path.GetRelativePath(folder, path)} already exists. Use plan_update to change it.");
-        Write(path, node);
+        WithLock(() =>
+        {
+            if (File.Exists(path)) throw new CanvasException($"{Path.GetRelativePath(folder, path)} already exists. Use plan_update to change it.");
+            Write(path, node);
+            return 0;
+        });
         return $"Created {Path.GetRelativePath(folder, path)}. Mention this path in your reply: Claupet shows it as a plan the user can open.\n\n" + Describe(path, folder, plan);
     }
 
@@ -189,18 +193,22 @@ static class PlanTools
         if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty("ops", out var opsElement)) throw new CanvasException("Missing ops.");
         var ops = (opsElement.ValueKind == JsonValueKind.String ? ParseNode(opsElement.GetString()!) : JsonNode.Parse(opsElement.GetRawText())) as JsonArray
             ?? throw new CanvasException("ops must be an array.");
-        var root = ParseNode(File.ReadAllText(path)) as JsonObject ?? throw new CanvasException("The plan file is not a JSON object.");
-        var done = new List<string>();
-        for (var i = 0; i < ops.Count; i++)
+        // Leer, cambiar y escribir, todo con el candado: cada quien parte de lo último y no borra lo que otro acaba de guardar.
+        return WithLock(() =>
         {
-            if (ops[i] is not JsonObject op) throw new CanvasException($"Operation {i + 1}: expected an object.");
-            try { done.Add(Apply(root, op, author)); }
-            catch (CanvasException ex) { throw new CanvasException($"Operation {i + 1}: {ex.Message} Nothing was changed."); }
-        }
-        // Se valida el resultado entero antes de escribir: un plan que no se lee no se guarda.
-        var plan = Parse(root.ToJsonString());
-        Write(path, root);
-        return $"OK: {string.Join("; ", done)}.\n\n" + Describe(path, folder, plan);
+            var root = ParseNode(SharedFile.ReadAllText(path)) as JsonObject ?? throw new CanvasException("The plan file is not a JSON object.");
+            var done = new List<string>();
+            for (var i = 0; i < ops.Count; i++)
+            {
+                if (ops[i] is not JsonObject op) throw new CanvasException($"Operation {i + 1}: expected an object.");
+                try { done.Add(Apply(root, op, author)); }
+                catch (CanvasException ex) { throw new CanvasException($"Operation {i + 1}: {ex.Message} Nothing was changed."); }
+            }
+            // Se valida el resultado entero antes de escribir: un plan que no se lee no se guarda.
+            var plan = Parse(root.ToJsonString());
+            Write(path, root);
+            return $"OK: {string.Join("; ", done)}.\n\n" + Describe(path, folder, plan);
+        });
     }
 
     static string Apply(JsonObject root, JsonObject op, string? author)
@@ -288,8 +296,11 @@ static class PlanTools
     }
 
     /// <summary>Crea un plan vacío con ese título (un plan nuevo de la sección Proyectos).</summary>
-    internal static void CreateEmpty(string path, string title) =>
+    internal static void CreateEmpty(string path, string title) => WithLock(() =>
+    {
         Write(path, new JsonObject { ["claupet"] = Plan.Format, ["titulo"] = title, ["inicio"] = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) });
+        return 0;
+    });
 
     // ── Archivos ────────────────────────────────────────────────────────────────────────────
 
@@ -299,13 +310,18 @@ static class PlanTools
         catch (JsonException ex) { throw new CanvasException("Not valid JSON: " + ex.Message); }
     }
 
+    /// <summary>
+    /// El candado de los planes, entre procesos: cada sesión tiene su servidor MCP, y la Console también los cambia. Va en la
+    /// carpeta de datos, no al lado del plan: ese lugar es del repositorio de la persona.
+    /// </summary>
+    static T WithLock<T>(Func<T> action) =>
+        SharedFile.WithLock(DataFolder.In("planes-actividad", ".candado"), () => L.T("El plan está ocupado; intente de nuevo."), action);
+
     /// <summary>Escribe en un archivo temporal y lo mueve: quien mira el archivo (la tarjeta) nunca lo ve a medias.</summary>
     static void Write(string path, JsonObject plan)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, plan.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n", new UTF8Encoding(false));
-        File.Move(temp, path, overwrite: true);
+        SharedFile.Replace(path, plan.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n");
     }
 
     /// <summary>La ruta completa de un plan: solo un *.plan.json dentro de la carpeta del proyecto (estas herramientas no preguntan).</summary>

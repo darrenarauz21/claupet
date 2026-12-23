@@ -697,7 +697,7 @@ sealed class ProjectsPane : Panel
             PlanTools.CreateEmpty(path, Path.GetFileName(path)[..^Plan.Extension.Length]);
             AddAndOpen(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message, PlanPanel.PlanAlertIcon); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { Toast(ex.Message, PlanPanel.PlanAlertIcon); }
     }
 
     async Task OpenFileAsync()
