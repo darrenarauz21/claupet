@@ -159,8 +159,8 @@ sealed partial class IslandWindow : Window
             _box.Resources["TextControlBackground" + state] = Gfx.B(Card);
             _box.Resources["TextControlBorderBrush" + state] = Brushes.Transparent;
             _box.Resources["TextControlForeground" + state] = Gfx.B(Ink);
-            _box.Resources["TextControlPlaceholderForeground" + state] = Gfx.B(Faint);
         }
+        Themes.PaintHints(_box.Resources, Gfx.B(Faint));
         _box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         _box.Resources["TextControlThemeMinHeight"] = 0.0;
         _box.AddHandler(KeyDownEvent, OnBoxKey, RoutingStrategies.Tunnel);

@@ -782,8 +782,6 @@ sealed partial class TerminalPane : Grid
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
     }
 
     // ── Animaciones ─────────────────────────────────────────────────────────────────────────

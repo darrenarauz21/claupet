@@ -1104,8 +1104,6 @@ sealed partial class EditorPane : Grid
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
         var pill = new Border { Child = box, Background = _ink.Pill, CornerRadius = new CornerRadius(999), Height = 30, Width = width, Padding = new Thickness(12, 0) };
         return (pill, box);
     }

@@ -904,8 +904,6 @@ sealed class SpecialistsPane : Panel
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(framed ? 1.5 : 0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = foreground;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
         box.Resources["ControlCornerRadius"] = new CornerRadius(framed ? 12 : 8);
         box.CornerRadius = new CornerRadius(framed ? 12 : 8);
     }

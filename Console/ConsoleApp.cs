@@ -190,6 +190,7 @@ sealed class ConsoleApplication : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
+        Styles.Add(new HintStyle());
         // El tema del motor del editor (sus colores los pone EditorPane).
         Styles.Add(new StyleInclude(new Uri("avares://Claupet/")) { Source = new Uri("avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml") });
         // Las barras de desplazamiento y los globos de ayuda de toda la Console son los del diseño.

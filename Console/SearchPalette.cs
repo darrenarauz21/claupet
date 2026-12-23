@@ -197,8 +197,6 @@ sealed class SearchPalette : Border
         _query.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             _query.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            _query.Resources[key] = _ink.Tertiary;
         Ui.AutomationName(_query, placeholder);
 
         var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17, 1.9);
