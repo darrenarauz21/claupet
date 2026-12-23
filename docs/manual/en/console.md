@@ -223,7 +223,8 @@ agent can link them too.
 
 **Export.** PDF, Word, Markdown, an HTML page that opens on its own in any browser, or JSON. Also **View in the browser**.
 PDF needs Microsoft Edge, Google Chrome or Chromium; each HTML or SVG section gets its own pages, whole and in its
-colors. In Word, diagrams and HTML go in as text.
+colors. The HTML page draws its diagrams without internet; with them it is about 6 MB larger. In Word, diagrams and
+HTML go in as text.
 
 **From other apps.** **⋯ › Use from other apps** copies the MCP configuration to paste into Claude Desktop, Cursor,
 VS Code or any app with MCP: their models will see and edit the same canvases. By hand, the command is
