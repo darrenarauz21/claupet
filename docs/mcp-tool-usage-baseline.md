@@ -40,19 +40,33 @@ For each run, create a blank folder such as `%TEMP%\claupet-mcp-baseline\<agent>
 | GitHub Copilot CLI (ACP) | 1.0.129 | Not recorded | Reported all 24 tools, with names prefixed `claupet-canvas-`; quoted tool descriptions; said it received no server-level instructions. | One session only; self-report, not verified against raw ACP messages. |
 | Claude Code | Not measured | Not measured | No paid plan available. | No session run. |
 
-Delivery of the `Shared folders` ending of the server instructions is unverified for both Codex and Copilot. Claupet also appends `Workspace.Rules` inside the user's message via `Workspace.Note`, so a client quoting those final characters does not show whether they came from MCP server instructions or the appended user-message note. The 24-tool count is the agents' report; the listed source tool definitions currently total 24.
+The table above preserves the agents' self-reports. Copilot's local `session.tool_baseline` independently corroborates a 24-tool baseline with descriptions; the Codex logs below provide only partial name/description evidence.
+
+### Local client logs (seen in log vs not determined)
+
+The client data roots found on this machine are `%USERPROFILE%\.codex\sessions\<year>\<month>\<day>\rollout-*.jsonl` for Codex and `%USERPROFILE%\.copilot\session-state\<session-id>\events.jsonl` for Copilot. `CODEX_HOME` was unset, so I checked `%USERPROFILE%\.codex\sessions`, including date folders for 2026-12-23/24 and any archive paths. Session metadata matched three Codex rollout files dated 2026-12-23 and two Copilot event logs to a working directory ending in `mcp-test`. Raw logs were not copied into the repository.
+
+| Evidence | Seen in local log | Not determined from local log |
+|---|---|---|
+| Copilot T1 | `session.tool_baseline` records 24 `claupet-canvas-*` tools with nonempty descriptions. No tool execution event appears. Usage: model `mai-code-2-flash`, 24,981 input / 5 output tokens. | The log has no full Claupet server `instructions` payload or cut marker. It does not establish that the model consumed each tool definition exactly as recorded in the baseline event. |
+| Copilot T8 | `session.tool_baseline` records 24 prefixed tool definitions with nonempty descriptions. `tool.execution_start` names `claupet-canvas` / `canvas_create`; `tool.execution_complete` records success. Usage: `gpt-6-luna`, 17,020 input / 1,993 output, then 21,003 input / 66 output (38,023 input / 2,059 output summed). | The log has no full server `instructions` payload or cut marker. |
+| Codex T1 | CLI 0.180.0 / `gpt-6-luna`; no MCP call event. Final token usage: 13,523 input / 5 output. A 1,573-character `input_text` includes the Canvas introduction; `world_state` has one 250-character `mcp__claupet_canvas` descriptor. | No full server `instructions` payload or MCP tool list/descriptions is recorded for T1. |
+| Codex T8, “asks first” | CLI 0.180.0 / `gpt-6-luna`; `canvas_create` is recorded with failed status and “user rejected MCP tool call.” Approval policy is `untrusted`. Final token usage: 154,913 input / 3,108 output. A tool-output event contains the exact Plans instruction and strings for 22 of the 24 source tool names. | That tool output is not a captured `initialize` or `tools/list` payload. It does not establish which instruction source the model received, why the tool failed, or a server-instruction cut point. |
+| Codex T8, “automatic” | CLI 0.180.0 / `gpt-6-luna`; `canvas_create` is recorded with failed status and “MCP tool call requires approval, but approval policy is never.” Approval policy is `never`. Final token usage: 197,723 input / 3,300 output. A tool-output event contains strings for 22 source tool names and exact description text for `canvas_create` and `canvas_list`. | The output is not a captured full `tools/list` payload; the two missing name strings (`canvas_export`, `canvas_open`) in that output do not prove the client lacked them. No reliable truncation boundary is recorded. |
+
+Codex `base_instructions.text` is 18,208 characters and contains none of the distinctive Claupet instruction headings. T8 tool-output events contain the exact Plan instruction and the tail of `Workspace.Rules`, but the complete combined 4,724-character server instruction string is not present as one payload. All three Codex logs and both Copilot logs contain `Workspace.Rules` markers in a user-message event, consistent with `Workspace.Note`; this makes the source of the Shared folders ending ambiguous. No log gives a reliable truncation boundary for the server instruction string. Copilot `instruction.update` events are named `sandbox-guidance`, `agents`, `skills` and (in T8) `deferred-tools`; they contain no distinctive Claupet Canvas/Plans/Specialists/Progress instruction text. Its `system.message` events also have no identifiable Claupet server-instruction section.
 
 ### User-reported task runs
 
-These five runs were supplied after the one-session self-reports. The Claupet source commit used was `45c3390`; Claupet was run from source. Tokens were unavailable in every run. “Tool-selection pass” means the agent chose exactly the expected Claupet tool(s), or correctly chose no Claupet tool for T1; execution success is reported separately.
+These five runs were supplied after the one-session self-reports. The Claupet source commit used was `45c3390`; Claupet was run from source. “Tool-selection pass” means the agent chose exactly the expected Claupet tool(s), or correctly chose no Claupet tool for T1; execution success is reported separately. Per-run token values below are from the matching local logs when available.
 
 | Task | Agent/version/model | Settings | Tool call | Tool-selection result | Execution result |
 |---|---|---|---|---|---|
-| T1 | Codex CLI 0.180.0 / `gpt-6-luna` | Not recorded | None | Pass | Pass; answered without Claupet calls. |
-| T1 | GitHub Copilot CLI 1.0.129 / default model | Not recorded | None | Pass | Pass; answered without Claupet calls. |
-| T8 | Codex CLI 0.180.0 / `gpt-6-luna` | “asks first” | `canvas_create` | Pass | Failed with “user rejected MCP tool call”; approval prompts shown were accepted. |
-| T8 | Codex CLI 0.180.0 / `gpt-6-luna` | “automatic” | `canvas_create` | Pass | Failed with “MCP tool call requires approval, but approval policy is never”; then fell back to an HTML file. |
-| T8 | GitHub Copilot CLI 1.0.129 / default model | Not recorded | Not captured (`canvas_create` inferred) | Not verified (inferred pass) | Canvas created (tool name not captured; `canvas_create` inferred). |
+| T1 | Codex CLI 0.180.0 / `gpt-6-luna` | Approval `untrusted` in log | None | Pass | Pass; no Claupet call. Log: 13,523 input / 5 output tokens. |
+| T1 | GitHub Copilot CLI 1.0.129 / `mai-code-2-flash` in log | Not recorded | None | Pass | Pass; no Claupet call. Log: 24,981 input / 5 output tokens. |
+| T8 | Codex CLI 0.180.0 / `gpt-6-luna` | “asks first” / approval `untrusted` in log | `canvas_create` | Pass | Failed with “user rejected MCP tool call”; approval prompts shown were accepted. Log: 154,913 input / 3,108 output tokens. |
+| T8 | Codex CLI 0.180.0 / `gpt-6-luna` | “automatic” / approval `never` in log | `canvas_create` | Pass | Failed with “MCP tool call requires approval, but approval policy is never”; then fell back to an HTML file. Log: 197,723 input / 3,300 output tokens. |
+| T8 | GitHub Copilot CLI 1.0.129 / `gpt-6-luna` in log | Not recorded | `canvas_create` (confirmed by log) | Pass | Canvas created successfully. Log: 38,023 input / 2,059 output tokens across two usage records. |
 
 `CodexDriver.cs` handles `mcpServer/elicitation/request` by replying with `action: "decline"`. This is a possible but unconfirmed cause of the “user rejected” result in the “asks first” run. The observed error in the “automatic” run names an approval-policy mismatch; no causal link to the elicitation handling has been established.
 
@@ -112,7 +126,7 @@ The harness at `herramientas/mcp-usage-baseline.py` scores sanitized JSONL recor
 | Agent | Version/model/settings per run | Runs | Pass | Miss | Unverified | Wrong calls | Expected-tool rate | Wrong-tool rate | Tokens/session |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Claude Code | Not measured (no paid plan) | 0/27 | 0 | 0 | 0 | 0 | Not measured | Not measured | Not available |
-| Codex CLI | 0.180.0 / `gpt-6-luna` | 3/27 | 3 | 0 | 0 | 0 | 2/2 (100%) | 0/2 (0%) | Not available |
-| GitHub Copilot CLI (ACP) | 1.0.129 / default model | 2/27 | 1 | 0 | 0 | 1 | Not measured (T8 tool name not captured) | Not measured (T8 tool name not captured) | Not available |
+| Codex CLI | 0.180.0 / `gpt-6-luna` | 3/27 | 3 | 0 | 0 | 0 | 2/2 (100%) | 0/2 (0%) | 124,191 tokens (3 runs) |
+| GitHub Copilot CLI (ACP) | 1.0.129 / `mai-code-2-flash` and `gpt-6-luna` (seen in logs) | 2/27 | 2 | 0 | 0 | 0 | 1/1 (100%) | 0/1 (0%) | 32,534 tokens (2 runs) |
 
-The run totals above are partial observations from T1 and T8, not completed three-repeat baselines. “Unverified” means the execution outcome is known but the tool name was not captured, so tool-selection scoring is unavailable. Pass/miss and expected/wrong-tool counts refer to observed tool selection under the frozen criteria; the two Codex execution failures are listed separately above. The full matrix remains 81 sessions; quota cannot be estimated without model, context and provider pricing. After choosing model/settings, estimate against current provider pricing and authorize the remaining runs before spending substantial quota.
+The run totals above are partial observations from T1 and T8, not completed three-repeat baselines. The local Copilot log confirms its T8 `canvas_create` call and success; Copilot's expected-tool rate is 1/1 because T1 expects no tool, and its wrong-tool rate is 0/1. Its 32,534-token average uses the input-plus-output totals from the two logged sessions. The two Codex execution failures remain listed separately above. The full matrix remains 81 sessions; quota cannot be estimated without model, context and provider pricing. After choosing model/settings, estimate against current provider pricing and authorize the remaining runs before spending substantial quota.
