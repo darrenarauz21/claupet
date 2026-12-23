@@ -130,6 +130,8 @@ public sealed class TerminalNewTabTests
         try
         {
             ClickText(window, L.T("Nueva pestaña"));
+            // Sin otros agentes instalados (una máquina de CI) no hay a dónde ir con las flechas: se muestran las terminales.
+            if (AgentKinds.Available().All(k => k == AgentKinds.Claude)) ClickText(window, L.T("Más"));
             // La tarjeta del menú (con columnas, su ancho depende del de la ventana).
             var card = Find(window, L.T("Abrir con"))!.GetVisualAncestors().OfType<Card>().Last();
             Assert.True(card.Bounds.Height <= window.Bounds.Height, $"El menú mide {card.Bounds.Height} en una ventana de {window.Bounds.Height}");
