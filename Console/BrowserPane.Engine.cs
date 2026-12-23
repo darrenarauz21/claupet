@@ -633,8 +633,7 @@ sealed partial class BrowserPane
             var y = Math.Floor(hit.Y - area.Y);
             found.Add(new Rect(x, y, Math.Ceiling(hit.Right - area.X) - x, Math.Ceiling(hit.Bottom - area.Y) - y));
         }
-        if (OverlayLayer.GetOverlayLayer(this) is { } overlay)
-            foreach (var child in overlay.Children) Add(child);
+        foreach (var child in Ui.Floating(this)) Add(child);
         if (Ui.Host(this) is { } host)
             foreach (var child in host.Children)
                 if (!child.IsVisualAncestorOf(this)) Add(child);

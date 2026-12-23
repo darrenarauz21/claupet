@@ -132,7 +132,7 @@ En **Ajustes › Avisos**:
 
 **Color.** En **Ajustes › Apariencia › Color**, elija una paleta: Terracota (la de siempre), Océano,
 Bosque, Lavanda, Rosa o Grafito. Cambia el acento de barras, interruptores, enlaces, el ícono y la mascota
-Clásica. El modo claro u oscuro sigue al de su sistema.
+Clásica. En **Temas › Modo** se elige claro, oscuro o como el sistema, que es como viene.
 
 **Temas propios.** En Claupet Console, **Ajustes › Apariencia › Temas** muestra una tarjeta por tema, con su
 vista previa, de seis en seis; con más, las flechas de abajo pasan de página. Para crear uno:

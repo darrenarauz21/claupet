@@ -31,6 +31,8 @@ sealed class SettingsView : StackPanel
     int _galleryIndex;
     /// <summary>Las tarjetas de las extensiones (Extensiones), si la página las tiene, y su fila.</summary>
     ExtensionMarket? _market;
+    /// <summary>Ajustes › Extensiones ya se ve: sus instaladas o, si no, lo que hay para explorar.</summary>
+    public void OpenMarket(bool installed) => _market?.Open(installed);
     int _marketIndex;
     readonly TextBlock _title = new() { FontFamily = Ink.Display, FontSize = 26, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _description = new() { FontSize = 13.5, FontFamily = Ink.Sans, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
@@ -104,6 +106,7 @@ sealed class SettingsView : StackPanel
                 _gallery = new ThemeGallery(Act);
                 _galleryIndex = i;
                 _gallery.Show(row.Cards ?? [], ink);
+                if (card is not null) _gallery.Margin += new Thickness(0, 12, 0, 0); // debajo de otra fila, el mismo aire que abajo
                 Children.Add(_gallery);
                 _loose[i] = _gallery;
                 card = null;

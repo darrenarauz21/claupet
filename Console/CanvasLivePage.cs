@@ -64,6 +64,9 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
     /// <summary>El archivo que carga (para reescribirlo y recargarla en su lugar: la página anterior queda a la vista).</summary>
     public string File { get; }
 
+    /// <summary>El radio de sus esquinas de abajo (0: rectas).</summary>
+    public double BottomRadius { get; set; }
+
     /// <summary>
     /// Mientras un agente la construye (Canvas en vivo), el marco solo crece, en 200 ms: no se achica con cada parte que llega.
     /// </summary>
@@ -198,6 +201,7 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
 
     protected override void DestroyNativeControlCore(IPlatformHandle control)
     {
+        Smooth([], 1);
         _hwnd = _holder = IntPtr.Zero;
         _ready = false;
         var controller = _controller;
@@ -402,12 +406,21 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
         var holes = new List<OverlayShape>();
         if (visible.Width > 0 && visible.Height > 0)
             holes.AddRange(_above().SelectMany(cover => OverlayShapes.Of(cover, this)).Where(shape => shape.Area.Intersects(visible)));
-        if (holes.Count == 0 && visible == full)
+        if (holes.Count == 0 && visible == full && BottomRadius <= 0)
         {
+            Smooth([], scale);
             SetWindowRgn(_holder, IntPtr.Zero, true);
             return;
         }
+        Smooth(holes, scale);
         var region = visible.Width > 0 && visible.Height > 0 ? Region(visible, scale) : CreateRectRgn(0, 0, 0, 0);
+        if (BottomRadius > 0)
+        {
+            // Redondeada por debajo: el mismo rectángulo, que empieza un radio más arriba para que las de arriba queden rectas.
+            var round = Region(new OverlayShape(new Rect(full.X, full.Y - BottomRadius, full.Width, full.Height + BottomRadius), BottomRadius), scale);
+            CombineRgn(region, region, round, RgnAnd);
+            DeleteObject(round);
+        }
         foreach (var hole in holes)
         {
             var cut = Region(hole, scale);
@@ -416,6 +429,61 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
         }
         // Si Windows la acepta, la región pasa a ser suya; si no, se libera acá.
         if (SetWindowRgn(_holder, region, true) == 0) DeleteObject(region);
+    }
+
+    readonly List<OverlayRim> _rims = [];
+    readonly HashSet<Visual> _painted = [];
+    /// <summary>Windows no dejó crear el contorno: quedan las curvas del recorte, sin suavizar.</summary>
+    static bool _noRims;
+
+    /// <summary>Si esa superficie lleva su contorno suavizado encima de la página: tiene curvas y un color liso.</summary>
+    static bool HasRim(OverlayShape shape, double scale) => !_noRims && shape.Paint is not null && shape.Radius * scale > OverlayRim.Inset;
+
+    /// <summary>Un contorno suave por cada superficie con curvas, al día con su lugar y sus colores.</summary>
+    void Smooth(IReadOnlyList<OverlayShape> holes, double scale)
+    {
+        var smooth = holes.Where(h => HasRim(h, scale)).ToList();
+        while (_rims.Count > smooth.Count)
+        {
+            _rims[^1].Dispose();
+            _rims.RemoveAt(_rims.Count - 1);
+        }
+        for (var i = 0; i < smooth.Count; i++)
+        {
+            if (i == _rims.Count)
+            {
+                try { _rims.Add(new OverlayRim(_holder)); }
+                catch (Win32Exception ex)
+                {
+                    ErrorLog.Write(ex);
+                    _noRims = true;
+                    Smooth([], scale);
+                    return;
+                }
+            }
+            var (shape, paint) = (smooth[i], smooth[i].Paint!.Value);
+            var line = paint.Thickness > 0 ? Math.Max(1, Math.Round(paint.Thickness * scale)) : 0;
+            _rims[i].Show(Pixels(shape.Area, scale), shape.Radius * scale, line, paint.Fill, paint.Line);
+        }
+        var sources = smooth.Select(s => s.Source!).ToHashSet();
+        foreach (var gone in _painted.Except(sources).ToList())
+        {
+            gone.PropertyChanged -= OnPainted;
+            _painted.Remove(gone);
+        }
+        foreach (var source in sources) if (_painted.Add(source)) source.PropertyChanged += OnPainted;
+    }
+
+    /// <summary>La superficie cambió de color (el foco, el tema): su contorno también.</summary>
+    void OnPainted(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property.Name is nameof(Border.Background) or nameof(Border.BorderBrush) or nameof(Border.BorderThickness) or nameof(Border.CornerRadius)) Refit();
+    }
+
+    static PixelRect Pixels(Rect r, double scale)
+    {
+        int Px(double value) => (int)Math.Round(value * scale);
+        return new PixelRect(new PixelPoint(Px(r.X), Px(r.Y)), new PixelPoint(Px(r.Right), Px(r.Bottom)));
     }
 
     static IntPtr Region(Rect r, double scale) => CreateRectRgn(
@@ -427,15 +495,17 @@ sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
     /// </summary>
     static IntPtr Region(OverlayShape shape, double scale)
     {
-        int Px(double value) => (int)Math.Round(value * scale);
-        var (r, corner) = (shape.Area, Px(shape.Radius * 2));
-        return corner < 2 ? CreateRectRgn(Px(r.X), Px(r.Y), Px(r.Right), Px(r.Bottom))
-            : CreateRoundRectRgn(Px(r.X), Px(r.Y), Px(r.Right) + 1, Px(r.Bottom) + 1, corner, corner);
+        // Con el contorno suavizado aparte, el hueco empieza más adentro: sus dientes quedan debajo de él.
+        var inset = HasRim(shape, scale) ? OverlayRim.Inset : 0;
+        var (r, corner) = (Pixels(shape.Area, scale), (int)Math.Round(shape.Radius * 2 * scale) - 2 * inset);
+        var (left, top, right, bottom) = (r.X + inset, r.Y + inset, r.Right - inset, r.Bottom - inset);
+        return corner < 2 ? CreateRectRgn(left, top, right, bottom)
+            : CreateRoundRectRgn(left, top, right + 1, bottom + 1, corner, corner);
     }
 
     static System.Drawing.Color Drawing(Color c) => System.Drawing.Color.FromArgb(255, c.R, c.G, c.B);
 
-    const int RgnDiff = 4;
+    const int RgnAnd = 1, RgnDiff = 4;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Native32Rect { public int Left, Top, Right, Bottom; }

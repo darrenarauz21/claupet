@@ -26,8 +26,15 @@ sealed record ConsoleMessage
     public string? Palette { get; init; }
     /// <summary>Con «estado»: el tema propio elegido (su id en temas/); sin él, ninguno.</summary>
     public string? CustomTheme { get; init; }
+    /// <summary>Con «estado»: claro, oscuro o como el sistema (ThemeModes).</summary>
+    public string? ThemeMode { get; init; }
     public IReadOnlyList<SettingsPage>? Pages { get; init; }
     public IReadOnlyList<ConsoleOption>? Options { get; init; }
+    /// <summary>Con «estado»: los comandos de las extensiones encendidas, que la Terminal también atiende.</summary>
+    public IReadOnlyList<AgentCommand>? Commands { get; init; }
+    /// <summary>Con «estado»: las extensiones encendidas con pantalla y cuántas hay instaladas (null: esta bandeja no las carga).</summary>
+    public IReadOnlyList<ExtensionScreen>? Screens { get; init; }
+    public int? Extensions { get; init; }
     public IReadOnlyList<ChatSummary>? Chats { get; init; }
     public ChatView? Chat { get; init; }
     /// <summary>Con «chat-enviar»: los archivos adjuntos (rutas completas, de una misma carpeta).</summary>
@@ -95,6 +102,19 @@ static class ConsoleLink
     /// responde con el mismo id y el título (Value null si el asistente no pudo).
     /// </summary>
     public const string SessionTitle = "titulo-sesion";
+
+    /// <summary>
+    /// Un «/comando» de una extensión escrito en la Terminal: la Console manda un id (Key) y lo escrito (Value); la bandeja
+    /// lo pasa a la extensión y responde con el mismo id y lo que contestó.
+    /// </summary>
+    public const string ExtensionCommand = "comando-extension";
+
+    /// <summary>
+    /// La pantalla de una extensión (Key: su id). Screen: lo que pide su página (Value, un JSON) y, de vuelta, la respuesta.
+    /// ScreenReopen: la extensión no responde y la persona la quiere reabrir; la bandeja la detiene y contesta igual cuando
+    /// ya se puede volver a abrir la página.
+    /// </summary>
+    public const string Screen = "pantalla", ScreenReopen = "pantalla-reabrir";
 
     /// <summary>La conversación de la isla y la nubecita, que la Console muestra arriba de las guardadas.</summary>
     public const string QuickChat = "rapida";

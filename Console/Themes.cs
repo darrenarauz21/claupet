@@ -21,6 +21,14 @@ static class Themes
     const string ThumbKey = "ClaupetScrollThumb", ThumbHoverKey = "ClaupetScrollThumbHover";
     const string TipBackKey = "ClaupetTipBack", TipTextKey = "ClaupetTipText", TipLineKey = "ClaupetTipLine";
 
+    /// <summary>La variante de Avalonia del modo elegido en Ajustes; «Como el sistema» es la que tenga el sistema.</summary>
+    public static ThemeVariant Variant(string? mode) => ThemeModes.Known(mode) switch
+    {
+        ThemeModes.Light => ThemeVariant.Light,
+        ThemeModes.Dark => ThemeVariant.Dark,
+        _ => ThemeVariant.Default,
+    };
+
     /// <summary>Se registran una vez, en los recursos de la aplicación.</summary>
     public static void Register(IResourceDictionary resources)
     {

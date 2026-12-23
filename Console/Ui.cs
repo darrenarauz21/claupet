@@ -2,10 +2,12 @@ namespace Claupet;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using SD = System.Drawing;
 
 /// <summary>Las piezas chicas de la Console: textos, lo que se toca, el chevrón y el ícono de Claupet.</summary>
@@ -24,6 +26,27 @@ static class Ui
         Decorator { Child: Panel inner } => inner,
         _ => null,
     };
+
+    /// <summary>
+    /// Lo que está abierto en las capas de arriba de la ventana: los menús, las listas y los globos. Desde Avalonia 12 los
+    /// Popup no van en OverlayLayer sino en una capa suya, que no es pública: se buscan en todas las del VisualLayerManager.
+    /// </summary>
+    public static IEnumerable<Control> Floating(Visual anchor) =>
+        anchor.GetVisualAncestors().OfType<VisualLayerManager>().SelectMany(m => m.GetVisualChildren()).OfType<Canvas>()
+            .Where(layer => layer is not AdornerLayer).SelectMany(layer => layer.Children).Where(child => child.IsVisible);
+
+    /// <summary>Después de cada acomodo, si cambió lo que flota encima (covers) o su lugar, corre changed.</summary>
+    public static void WatchCovers(Control owner, Func<IEnumerable<Control>> covers, Action changed)
+    {
+        List<(Control, Rect)> last = [];
+        owner.LayoutUpdated += (_, _) =>
+        {
+            var now = covers().Select(c => (c, c.Bounds)).ToList();
+            if (now.SequenceEqual(last)) return;
+            last = now;
+            changed();
+        };
+    }
 
     /// <summary>
     /// Un ícono de trazo: un path de 24×24 al tamaño pedido, con las puntas y las uniones redondeadas. fill: relleno en vez
@@ -53,11 +76,11 @@ static class Ui
     /// colores. color: el del ícono (Secondary); background: el fondo quieto (transparente); hover: el fondo al pasar el
     /// mouse (Pill); fade: al pasar el mouse baja la opacidad en vez de cambiar el fondo; still: no cambia al pasar el
     /// mouse (un botón ya marcado). Con Tag «solid» (un fondo de color puesto después) el fondo no cambia, y con Tag true
-    /// queda con el de hover.
+    /// queda con el de hover. glyphHover: el color del ícono al pasar el mouse (el mismo).
     /// </summary>
     public static Border IconButton(Ink ink, string path, string name, Action onClick, double size = 34, double glyph = 17,
         double thickness = 1.7, bool fill = false, IBrush? color = null, IBrush? background = null, IBrush? hover = null,
-        double radius = 999, double? height = null, bool fade = false, bool still = false)
+        double radius = 999, double? height = null, bool fade = false, bool still = false, IBrush? glyphHover = null)
     {
         var idle = background ?? Brushes.Transparent;
         var over = hover ?? ink.Pill;
@@ -67,6 +90,7 @@ static class Ui
             {
                 if (b.Tag is "solid") return;
                 b.Background = on || b.Tag is true ? over : idle;
+                if (glyphHover is not null && b.Child is Viewbox { Child: Avalonia.Controls.Shapes.Path glyphPath }) glyphPath.Stroke = on ? glyphHover : color ?? ink.Secondary;
             };
         var button = Press(Icon(path, color ?? ink.Secondary, glyph, thickness, fill), onClick, onHover, name);
         button.Width = size;

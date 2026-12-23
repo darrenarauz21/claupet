@@ -47,6 +47,9 @@ static class ConsoleApp
     /// <summary>La abrió otra Console que se cerró para reabrirse con la versión nueva: no vuelve a reiniciarse (sin bucles).</summary>
     public static bool Restarted { get; private set; }
 
+    /// <summary>El modo con que se abre (ThemeModes); los cambios llegan después con «estado».</summary>
+    public static string ThemeMode { get; private set; } = ThemeModes.System;
+
     static bool _preview;
 
     /// <summary>La abre la Console que se reinicia: espera a que esa termine de cerrarse (como la bandeja).</summary>
@@ -72,6 +75,7 @@ static class ConsoleApp
         var settings = SettingsStore.Load(); // solo se lee: los cambios los guarda la bandeja
         L.Use(settings.Language);
         Claupet.Theme.SelectedPalette = settings.Palette;
+        ThemeMode = settings.ThemeMode;
 
         // Una sola ventana: si ya hay una abierta, se le pide que venga al frente (con los archivos) y esta se cierra. La
         // que se reinicia, en cambio, espera a que la anterior termine de cerrarse.
@@ -190,7 +194,7 @@ sealed class ConsoleApplication : Application
         Styles.Add(new StyleInclude(new Uri("avares://Claupet/")) { Source = new Uri("avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml") });
         // Las barras de desplazamiento y los globos de ayuda de toda la Console son los del diseño.
         Themes.Register(Resources);
-        RequestedThemeVariant = ThemeVariant.Default; // sigue el modo claro u oscuro del sistema
+        RequestedThemeVariant = Themes.Variant(ConsoleApp.ThemeMode); // el de Ajustes › Apariencia › Temas
         Name = "Claupet Console";
     }
 

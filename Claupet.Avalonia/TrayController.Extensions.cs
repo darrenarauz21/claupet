@@ -223,6 +223,19 @@ sealed partial class TrayController : IExtensionsHost
         return extensions.SkillForCommand(name) is { } skill ? (skill, name, space < 0 ? "" : text[(space + 1)..].Trim()) : null;
     }
 
+    ExtensionManager? IConsoleApp.ExtensionManager => _extensions;
+
+    IReadOnlyList<AgentCommand> IConsoleApp.ExtensionCommands => _extensions is not { } extensions ? []
+        : [.. extensions.Skills.OrderBy(e => e.Record.InstalledAt).SelectMany(e => e.Manifest.Commands).DistinctBy(c => c.Name)
+            .Select(c => new AgentCommand(c.Name, c.Description.Text))];
+
+    async Task<string> IConsoleApp.ExtensionCommandAsync(string text)
+    {
+        // Se apagó o se quitó entre que se ofreció y se envió.
+        if (SkillCommand(text) is not { } command) return L.T("Ninguna extensión encendida atiende {0}.", text.Split(' ', '\n')[0]);
+        return await RunSkillCommandAsync(command, null, CancellationToken.None) is { Length: > 0 } answer ? answer : L.T("Listo. (^_^)");
+    }
+
     /// <summary>Le pasa el comando a su habilidad; lo que va escribiendo (avances con «text») llega a onText en este hilo.</summary>
     async Task<string> RunSkillCommandAsync((InstalledExtension Skill, string Command, string Text) command, Action<string>? onText, CancellationToken cancel)
     {

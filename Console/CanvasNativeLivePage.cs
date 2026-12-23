@@ -53,6 +53,9 @@ sealed class CanvasNativeLivePage : Border, ICanvasLivePage
     /// <summary>Lo que se le manda a la página va en orden, uno detrás de otro.</summary>
     Task _sending = Task.CompletedTask;
 
+    /// <summary>El radio de sus esquinas de abajo (0: rectas).</summary>
+    public double BottomRadius { get; set; }
+
     /// <summary>La clave de esta página (las pruebas la usan para hablar como ella).</summary>
     internal string Key => _key;
 

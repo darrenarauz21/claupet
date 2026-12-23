@@ -140,6 +140,7 @@ más nueva que la instalada, la revisión dice eso en vez de una lista de cosas 
 | `sounds` | Con `sounds` | Sección 10 |
 | `mcp` | Con `mcp` | Sección 11 |
 | `agents` | Con `agent` | Sección 11 |
+| `screen` | No | Solo con `skill`: su pantalla dentro de Claupet Console ([Una pantalla](#una-pantalla-screen)) |
 
 Un texto por idioma se muestra en el idioma de la app; si falta ese idioma, en inglés, y si tampoco está,
 el primero.
@@ -161,6 +162,49 @@ el primero.
 `key` sigue el patrón `^[a-zA-Z][a-zA-Z0-9_]{0,31}$`. La extensión recibe los valores **como texto** (o
 `null`), con las claves incluidas, en `initialize` y en `settings/changed`. Si una extensión tiene un ajuste
 llamado `model`, ese es el modelo que se usa (en vez de `runtime.model`).
+
+### Una pantalla (`screen`)
+
+Una habilidad puede traer una pantalla propia. Sale en el box **Extensiones** de Claupet Console (el botón de debajo de
+Ajustes), se puede fijar en la barra de la izquierda y se abre en el espacio principal.
+
+```json
+"screen": {
+  "page": "ui/index.html",
+  "icon": "M4,6 H20 M4,12 H20 M4,18 H12",
+  "color": "#2B3A63",
+  "iconColor": "#B9CCFF"
+}
+```
+
+| Campo | Obligatorio | Qué es |
+|---|---|---|
+| `page` | Sí | Un `.html` del paquete, de hasta 4 MB, con sus estilos y su código adentro: no puede cargar otros archivos ni salir a internet |
+| `icon` | No | Los trazos de un ícono de 24×24 (los datos de un `path` de SVG, hasta 4000 caracteres). Se dibuja sin relleno |
+| `color`, `iconColor` | No | El fondo y el ícono de su teja, en `#RRGGBB` |
+
+La cabecera (el nombre, fijar y ajustes) la pone Claupet. La página recibe:
+
+- `claupet.call(método, params, opciones)`: le pide algo a la extensión, que lo atiende en `screen/request`. Devuelve una
+  promesa con su respuesta; si la extensión contesta con un error, se rechaza con su mensaje. Con `{ wait: true }` espera
+  hasta 10 minutos: para lo que depende de la persona, como `files/pick`.
+- `claupet.language` y `claupet.dark`: el idioma de la app y si el tema es oscuro. Al cambiarlos, la página se vuelve a cargar.
+- Los colores y la letra del tema, como variables de CSS: `--claupet-window`, `--claupet-surface` (el fondo de la
+  pantalla), `--claupet-raised`, `--claupet-pill`, `--claupet-line`, `--claupet-text`, `--claupet-secondary`,
+  `--claupet-tertiary`, `--claupet-accent`, `--claupet-on-accent`, `--claupet-ok`, `--claupet-warn`, `--claupet-danger` y
+  `--claupet-font`.
+
+```html
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>body { margin: 0; padding: 20px; font: 14px var(--claupet-font); color: var(--claupet-text); background: var(--claupet-surface) }</style>
+</head><body><p id="total"></p>
+<script>claupet.call("contar").then((r) => { document.getElementById("total").textContent = r.total; });</script>
+</body></html>
+```
+
+Si la extensión se cierra o no contesta a tiempo, Claupet lo dice en lugar de la página y ofrece reabrirla. Un Claupet
+anterior a la 2.8.5 ignora `screen`: la extensión funciona igual, sin pantalla.
 
 ---
 
@@ -328,6 +372,7 @@ de Claupet, la extensión puede pedirle algo a Claupet y esperar su respuesta (l
 | `settings/changed` (notificación) | La persona cambió un ajuste | Los ajustes, como en `initialize` | — | — |
 | `skill/command` | La persona escribió `/comando texto` | `command`, `text`, `language` | `{"reply": "…"}` | 5 min |
 | `skill/event` (notificación) | Un evento que escucha (sección 7) | `event`, `data` | — | — |
+| `screen/request` | Su pantalla pidió algo con `claupet.call` ([Una pantalla](#una-pantalla-screen)) | `method`, `params`, `language` | Lo que quiera devolverle a la página | 30 s, o 10 min con `wait` |
 | `speechToText/transcribe` | Pasar la voz a texto | `audio` (PCM de 16 bits, mono, en base64), `sampleRate` (16000), `language` | `{"text": "…"}` | 2 min |
 | `textToSpeech/synthesize` | Leer en voz alta | `text`, `voice` (o `null`), `language`, `stream: true` | `{}`, o `{"audio", "sampleRate"}` con lo que no mandó por avances | 5 min |
 | `assistant/respond` | Una pregunta a la mascota o la isla | `system`, `messages [{role: "user"/"assistant", text}]` (los últimos 8 turnos; la pregunta va al final), `model`, `language`, `stream: true` | `{"text": "…", "model": "…"}` | 5 min |

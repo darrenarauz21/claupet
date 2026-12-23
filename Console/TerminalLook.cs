@@ -190,7 +190,7 @@ sealed class TerminalLook
 /// <summary>
 /// Los proyectos de la Terminal: las carpetas vinculadas (quedan en la lista aunque no tengan sesiones), las plegadas y
 /// el ancho de la lista. Desvincular solo quita la carpeta de la lista: no la borra. También lo del Navegador de la Console
-/// (dónde va, su ancho al lado, su alto abajo, su ventana aparte y la última página de cada proyecto). Se guarda en
+/// (dónde va, su ancho al lado, su alto abajo, su ventana aparte y la última página de cada proyecto) y las extensiones fijadas. Se guarda en
 /// terminal-proyectos.json.
 /// </summary>
 sealed class TerminalProjects
@@ -217,6 +217,8 @@ sealed class TerminalProjects
     public BrowserWindowBounds? BrowserWindow { get; set; }
     /// <summary>La última página del Navegador en cada proyecto, la más reciente primero.</summary>
     public List<ProjectPage> Pages { get; set; } = [];
+    /// <summary>Las extensiones con pantalla fijadas en la barra de la izquierda (sus ids), en el orden en que se fijaron.</summary>
+    public List<string> PinnedScreens { get; set; } = [];
     /// <summary>La última página abierta sin un proyecto (sin pestañas en la Terminal).</summary>
     public string? LastPage { get; set; }
 
@@ -269,6 +271,7 @@ sealed class TerminalProjects
         projects.BrowserAt = BrowserLayout.Name(BrowserLayout.Parse(projects.BrowserAt));
         projects.BrowserDock = BrowserLayout.Name(BrowserLayout.Docked(projects.BrowserDock));
         if (projects.BrowserWindow is { Width: < BrowserWindowBounds.MinWidth } or { Height: < BrowserWindowBounds.MinHeight }) projects.BrowserWindow = null;
+        projects.PinnedScreens = [.. (projects.PinnedScreens ?? []).Where(p => p is { Length: > 0 }).Distinct()];
         projects.Pages = (projects.Pages ?? []).Where(p => p is { Folder.Length: > 0, Address.Length: > 0 }).Take(PagesKept).ToList();
         return projects;
     }

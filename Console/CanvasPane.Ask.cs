@@ -143,6 +143,14 @@ sealed partial class CanvasPane
     /// <summary>Vuelve a abrir los huecos de las páginas nativas (algo de afuera que flota encima cambió).</summary>
     public void Refit() => RefitPages();
 
+    /// <summary>Algo de la ventana flota encima de Canvas (el box de extensiones) o dejó de hacerlo: sus páginas le dejan el hueco.</summary>
+    public void Cover(Control over, bool on)
+    {
+        _overlaysOn.Remove(over);
+        if (on) _overlaysOn.Add(over);
+        RefitPages();
+    }
+
     /// <summary>Lo que flota sobre las páginas nativas (para las pruebas).</summary>
     internal IReadOnlyList<Control> Overlays => _overlaysOn;
 
