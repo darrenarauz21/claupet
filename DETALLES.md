@@ -1034,6 +1034,10 @@ python herramientas/empaquetar.py                       # los paquetes de los tr
 python herramientas/empaquetar.py --key <clave.pem>   # y la firma de cada uno (<paquete>.firma), ver Versiones nuevas
 ```
 
+**En GitHub** (`.github/workflows/pruebas.yml`), cada PR compila la app y `cpt` en Windows, Linux y macOS, y corre todas las
+pruebas en Windows, en cuatro partes a la vez. Qué falló sale en el resumen de la corrida. No usa claves: firmar y publicar
+se hace fuera de GitHub.
+
 `empaquetar.py` (solo biblioteca estándar) genera en `paquetes/` `Claupet-windows-x64.exe`,
 `Claupet-linux-x64.tar.gz` y `Claupet-macos-{arm64,x64}.zip`, con los permisos de ejecución
 y el ícono de cada sistema. Todos son autocontenidos: no piden instalar .NET. Los nombres no llevan

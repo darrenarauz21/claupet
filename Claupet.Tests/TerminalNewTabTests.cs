@@ -130,6 +130,13 @@ public sealed class TerminalNewTabTests
         try
         {
             ClickText(window, L.T("Nueva pestaña"));
+            // Sin otros agentes instalados (una máquina de CI) no hay a dónde ir con las flechas: se muestran las terminales.
+            if (AgentKinds.Available().All(k => k == AgentKinds.Claude))
+            {
+                Find(window, L.T("Más"))!.BringIntoView(); // en una ventana baja queda fuera de lo que se ve de la lista
+                Headless.Frame(window);
+                ClickText(window, L.T("Más"));
+            }
             // La tarjeta del menú (con columnas, su ancho depende del de la ventana).
             var card = Find(window, L.T("Abrir con"))!.GetVisualAncestors().OfType<Card>().Last();
             Assert.True(card.Bounds.Height <= window.Bounds.Height, $"El menú mide {card.Bounds.Height} en una ventana de {window.Bounds.Height}");
@@ -143,6 +150,29 @@ public sealed class TerminalNewTabTests
             Dispatcher.UIThread.RunJobs();
             Headless.Frame(window);
             Assert.NotEqual(before, Rows());
+        }
+        finally
+        {
+            pane.CloseAll();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void AlMostrarLasTerminalesElMenuSigueRecibiendoLasTeclas() => Headless.Run(() =>
+    {
+        var (pane, window) = Open();
+        try
+        {
+            ClickText(window, L.T("Nueva pestaña"));
+            var card = Find(window, L.T("Abrir con"))!.GetVisualAncestors().OfType<Card>().Last();
+            ClickText(window, L.T("Más"));
+            // «Más» se recoge al pulsarlo: el foco vuelve al menú, no al botón de atrás.
+            Assert.Same(card, window.FocusManager!.GetFocusedElement());
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Headless.Frame(window);
+            Assert.Null(Find(window, L.T("Abrir con")));
         }
         finally
         {
