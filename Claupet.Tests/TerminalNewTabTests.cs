@@ -154,6 +154,29 @@ public sealed class TerminalNewTabTests
     });
 
     [Fact]
+    public void AlMostrarLasTerminalesElMenuSigueRecibiendoLasTeclas() => Headless.Run(() =>
+    {
+        var (pane, window) = Open();
+        try
+        {
+            ClickText(window, L.T("Nueva pestaña"));
+            var card = Find(window, L.T("Abrir con"))!.GetVisualAncestors().OfType<Card>().Last();
+            ClickText(window, L.T("Más"));
+            // «Más» se recoge al pulsarlo: el foco vuelve al menú, no al botón de atrás.
+            Assert.Same(card, window.FocusManager!.GetFocusedElement());
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Headless.Frame(window);
+            Assert.Null(Find(window, L.T("Abrir con")));
+        }
+        finally
+        {
+            pane.CloseAll();
+            window.Close();
+        }
+    });
+
+    [Fact]
     public void ElProyectoDeUnArchivoEsLaRaizDeSuRepositorio()
     {
         using var dir = new TempDir();
