@@ -59,7 +59,7 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 
 *15 de diciembre de 2026.* La pizarra y Canvas suman herramientas para trabajar con agentes y documentos.
 
-- **Pizarra y Canvas:** dibuje con la IA en vivo, use distintos tipos de canvas y trabaje con ellos sin conexión a internet.
+- **Pizarra y Canvas:** dibuje con la IA en vivo, use distintos tipos de canvas y ponga uno dentro de otro. La pizarra funciona sin salir a internet.
 - **Terminal:** los pasos MCP, el avance de tareas y los comandos en segundo plano se ven con más detalle.
 - **Editor:** abra vistas previas de Markdown y HTML y mueva el panel de archivos.
 - **Protección:** la IA pide confirmación antes de cambiar o borrar lo que usted dibujó.
@@ -129,6 +129,7 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 - **Proyectos y búsqueda:** use una pizarra compartida y encuentre opciones, sesiones, archivos y canvas desde la búsqueda.
 - **Mejoras:** Console abre Canvas más tarde para iniciar antes; la caja de Terminal se adapta a varias líneas.
 - **Correcciones:** las mascotas y Canvas se recuperan mejor, y los proyectos muestran resultados actuales.
+- **Seguridad:** las extensiones oficiales y su catálogo llevan una clave nueva; la anterior deja de ser válida.
 
 ## 2.7.1
 
@@ -137,12 +138,13 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 - **Modelos y Canvas:** la lista de modelos de Claude se actualiza desde Claude Code; Canvas se agrupa por proyecto, muestra todos los agentes y tiene papelera por 30 días.
 - **Terminal y proyectos:** inicie sesiones en su propio worktree y continúe una conversación con otra cuenta.
 - **Mejoras y correcciones:** el menú de modelos tiene búsqueda; Canvas y Terminal encuentran y muestran mejor sus cambios.
+- **Seguridad:** Claupet viene con .NET 10.0.15, que corrige vulnerabilidades conocidas de las versiones anteriores.
 
 ## 2.7.0
 
 *10 de noviembre de 2026.* Llegan la Mesa de diseño, un Editor renovado y el historial de más agentes.
 
-- **Canvas y Editor:** use la Mesa de diseño con el chat al lado, y busque o reemplace texto en grupos de pestañas.
+- **Canvas y Editor:** use la Mesa de diseño con el chat al lado, busque y reemplace texto en el Editor, y organice sus archivos en grupos de pestañas.
 - **Extensiones:** explore el catálogo oficial e instale extensiones y servidores MCP.
 - **Historial y Terminal:** consulte sesiones de otros agentes y abra la Terminal desde la isla.
 - **Mejoras:** Canvas actualiza solo lo que cambió y las pestañas de Terminal vuelven al abrir Console.

@@ -59,7 +59,7 @@ What each version brought, from newest to first. Full notes and downloads are in
 
 *December 15, 2026.* The whiteboard and Canvas add tools for working with agents and documents.
 
-- **Whiteboard and Canvas:** draw with AI live, use different canvas types and work with them without an internet connection.
+- **Whiteboard and Canvas:** draw with AI live, use different canvas types and place one inside another. The whiteboard works without going online.
 - **Terminal:** MCP steps, task progress and background commands show more detail.
 - **Editor:** open Markdown and HTML previews and move the file panel.
 - **Work protection:** AI asks before changing or deleting what you drew.
@@ -129,6 +129,7 @@ What each version brought, from newest to first. Full notes and downloads are in
 - **Projects and search:** use a shared whiteboard and find settings, sessions, files and canvases with search.
 - **Improvements:** Console loads Canvas later to start sooner; the Terminal box adapts to multiple lines.
 - **Fixes:** pets and Canvas recover better, and projects show current results.
+- **Security:** official extensions and their catalog use a new key; the previous one is no longer valid.
 
 ## 2.7.1
 
@@ -137,12 +138,13 @@ What each version brought, from newest to first. Full notes and downloads are in
 - **Models and Canvas:** Claude's model list updates from Claude Code; Canvas is grouped by project, shows all agents and has a 30-day trash folder.
 - **Terminal and projects:** start sessions in their own worktree and continue a conversation with another account.
 - **Improvements and fixes:** the model menu has search; Canvas and Terminal find and show changes more clearly.
+- **Security:** Claupet ships with .NET 10.0.15, which fixes known vulnerabilities in earlier versions.
 
 ## 2.7.0
 
 *November 10, 2026.* The Design workspace, an updated Editor and history for more agents arrive.
 
-- **Canvas and Editor:** use the Design workspace with chat beside it, and find or replace text across tab groups.
+- **Canvas and Editor:** use the Design workspace with chat beside it, find and replace text in the Editor, and organize your files in tab groups.
 - **Extensions:** browse the official catalog and install extensions and MCP servers.
 - **History and Terminal:** view other agents' sessions and open Terminal from the island.
 - **Improvements:** Canvas updates only what changed, and Terminal tabs return when Console reopens.
