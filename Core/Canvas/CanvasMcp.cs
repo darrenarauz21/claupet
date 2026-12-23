@@ -179,7 +179,7 @@ static class CanvasMcp
                     ["base_version"] = new JsonObject { ["type"] = "integer", ["description"] = "Version you read; rejects the edit if the canvas changed since (optional)." },
                 }, ["id", "ops"]),
             Tool("canvas_export",
-                "Export a canvas as markdown, html (standalone page), json, pdf or docx (Word). With an absolute path, writes the file there; without, returns the text (pdf and docx need a path).",
+                "Export a canvas as markdown, html (standalone page), json, pdf or docx (Word). With an absolute path, writes the file there; without, returns the text (pdf, docx and html with Mermaid diagrams need a path).",
                 new JsonObject
                 {
                     ["id"] = Str("Canvas id."),
@@ -319,7 +319,10 @@ static class CanvasMcp
                     var format = Required(args, "format").ToLowerInvariant();
                     // Con lo que tiene insertado (otras mesas, pizarras o documentos), como se ve.
                     var doc = store.Expanded(store.Load(id) ?? throw new CanvasException($"No canvas {id}."));
-                    if (Arg(args, "path") is not { } path) return CanvasExport.To(format, doc);
+                    if (Arg(args, "path") is not { } path)
+                        return format == "html" && CanvasExport.CarriesMermaid(doc)
+                            ? throw new CanvasException("This HTML page carries the Mermaid library to draw its diagrams (about 6 MB): pass an absolute path to write it to a file.")
+                            : CanvasExport.To(format, doc);
                     if (!Path.IsPathFullyQualified(path)) throw new CanvasException("path must be absolute.");
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     CanvasExport.Save(format, doc, path);

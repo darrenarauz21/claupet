@@ -377,7 +377,8 @@ al momento.
   Edge, Chrome o Chromium sin ventana). Si no hay navegador, el PDF lo dice y no se crea. El diálogo de guardar lleva el
   tipo de cada formato (sin él, Windows ofrecía «Todos los archivos» y el nombre podía quedar sin extensión).
 - **Diagramas en lo exportado:** el HTML y el PDF los dibujan con el Mermaid de la app, que va dentro de la página
-  (sin internet; el HTML pesa unos 6 MB más) solo si hay alguno.
+  (sin internet; el HTML pesa unos 6 MB más) solo si hay alguno. Por eso `canvas_export` pide la ruta (`path`) para ese
+  HTML: como texto le llenaría el contexto al agente.
 - **PDF por partes:** cada sección HTML o SVG se imprime como su propia página (`CanvasExport.PrintPage`, en A4 y con sus
   fondos) y lo seguido que no es HTML va junto, con el título del canvas solo en la primera parte (`CanvasPdf.Parts`); se
   imprimen de a tres a la vez y `PdfJoin` las une en orden. En un iframe el HTML salía cortado o vacío: el navegador no
