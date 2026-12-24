@@ -72,8 +72,14 @@ sealed class FakeHostApi : IExtensionHostApi
     /// <summary>Lo que «escribe» la persona en island/ask (null: la descarta).</summary>
     public string? Typed { get; set; } = "lo escrito";
 
-    public Task<string?> AskTextAsync(string extensionId, string title, string text, string? placeholder, string? value, CancellationToken cancel) =>
-        Task.FromResult(Typed);
+    /// <summary>El campo del último island/ask.</summary>
+    public AskField? AskedField { get; private set; }
+
+    public Task<string?> AskTextAsync(string extensionId, string title, string text, AskField field, CancellationToken cancel)
+    {
+        AskedField = field;
+        return Task.FromResult(Typed);
+    }
 
     /// <summary>Lo que «elige» la persona en files/pick, y los filtros con que se abrió el diálogo.</summary>
     public List<string> Picked { get; } = new();
