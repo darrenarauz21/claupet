@@ -205,8 +205,18 @@ public sealed class SpecialistRunnerTests : IDisposable
     [Fact]
     public async Task PasadoSuTopeSeDetieneYDiceLoQueAlcanzoAHacer()
     {
-        Agent(s => s.Line("""{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"tu1","name":"Read","input":{"file_path":"C:\\x\\a.cs"}}]}}"""));
-        SpecialistRunner.Limit = _ => TimeSpan.FromMilliseconds(400);
+        using var worked = new ManualResetEventSlim();
+        Agent(s =>
+        {
+            s.Line("""{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"tu1","name":"Read","input":{"file_path":"C:\\x\\a.cs"}}]}}""");
+            worked.Set();
+        });
+        // El tope empieza a contar cuando el agente ya dio su paso: en una máquina ocupada, su hilo puede tardar en arrancar.
+        SpecialistRunner.Limit = _ =>
+        {
+            Assert.True(worked.Wait(TimeSpan.FromSeconds(10)), "El agente de mentira no llegó a dar su paso");
+            return TimeSpan.FromMilliseconds(400);
+        };
         var run = await SpecialistRunner.RunAsync(new SpecialistRequest(Reviewer(), "Lee todo", _dir.Path));
 
         Assert.Equal(RunStates.TimedOut, run.State);
