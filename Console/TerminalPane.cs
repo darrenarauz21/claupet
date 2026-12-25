@@ -937,7 +937,7 @@ sealed class TerminalRecents
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(recents));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(recents, CompactJson.Default.TerminalRecents));
         }
         catch (Exception) { }
     }
@@ -946,7 +946,7 @@ sealed class TerminalRecents
     {
         try
         {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize<TerminalRecents>(File.ReadAllText(FilePath)) ?? new();
+            if (File.Exists(FilePath)) return JsonSerializer.Deserialize(File.ReadAllText(FilePath), CompactJson.Default.TerminalRecents) ?? new();
         }
         catch (Exception) { }
         return new();

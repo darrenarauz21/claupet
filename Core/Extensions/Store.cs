@@ -61,8 +61,6 @@ sealed class ExtensionStore
 {
     public static string DefaultRoot => DataFolder.In("extensiones");
 
-    static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-
     public string Root { get; }
     public TrustStore Trust { get; }
     string Packages => Path.Combine(Root, "paquetes");
@@ -94,7 +92,7 @@ sealed class ExtensionStore
             if (!ExtensionManifest.ValidId(id)) continue;
             try
             {
-                var record = JsonSerializer.Deserialize<InstallRecord>(File.ReadAllText(file), Options) ?? throw new InvalidDataException();
+                var record = JsonSerializer.Deserialize(File.ReadAllText(file), IndentedJson.Default.InstallRecord) ?? throw new InvalidDataException();
                 var folder = Path.Combine(Packages, id);
                 var manifestPath = Path.Combine(folder, PackagePaths.Manifest);
                 if (!File.Exists(manifestPath)) { broken?.Add((id, L.T("Faltan sus archivos."))); continue; }
@@ -172,7 +170,7 @@ sealed class ExtensionStore
     {
         Directory.CreateDirectory(Records);
         var path = Path.Combine(Records, id + ".json");
-        File.WriteAllText(path + ".parte", JsonSerializer.Serialize(record, Options));
+        File.WriteAllText(path + ".parte", JsonSerializer.Serialize(record, IndentedJson.Default.InstallRecord));
         File.Move(path + ".parte", path, overwrite: true);
     }
 

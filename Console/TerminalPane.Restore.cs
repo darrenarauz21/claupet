@@ -17,7 +17,7 @@ sealed partial class TerminalPane
     /// Una pestaña anotada. Role: el especialista elegido en la caja (su id); RoleBack, RoleModel y RoleEffort: el modelo y
     /// el esfuerzo a los que vuelve al quitarlo, si el especialista trajo los suyos.
     /// </summary>
-    sealed record OpenTab(string Folder, string Kind, string? ConfigDir, string? Model, string? Effort, string? Mode,
+    internal sealed record OpenTab(string Folder, string Kind, string? ConfigDir, string? Model, string? Effort, string? Mode,
         string? Session, string? Shell, string? Distro, string Draft)
     {
         public string? Role { get; init; }
@@ -28,7 +28,7 @@ sealed partial class TerminalPane
         public List<string>? Team { get; init; }
     }
 
-    sealed record OpenTabs(List<OpenTab> Tabs, int Current);
+    internal sealed record OpenTabs(List<OpenTab> Tabs, int Current);
 
     bool _restoring;
 
@@ -85,7 +85,7 @@ sealed partial class TerminalPane
             var temporary = OpenTabsPath + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
             try
             {
-                File.WriteAllText(temporary, JsonSerializer.Serialize(new OpenTabs(tabs, selected)));
+                File.WriteAllText(temporary, JsonSerializer.Serialize(new OpenTabs(tabs, selected), CompactJson.Default.TerminalOpenTabs));
                 File.Move(temporary, OpenTabsPath, overwrite: true);
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
@@ -100,7 +100,7 @@ sealed partial class TerminalPane
         OpenTabs? saved = null;
         try
         {
-            if (File.Exists(OpenTabsPath)) saved = JsonSerializer.Deserialize<OpenTabs>(File.ReadAllText(OpenTabsPath));
+            if (File.Exists(OpenTabsPath)) saved = JsonSerializer.Deserialize(File.ReadAllText(OpenTabsPath), CompactJson.Default.TerminalOpenTabs);
         }
         catch (Exception) { }
         if (saved is not { Tabs.Count: > 0 }) return;
