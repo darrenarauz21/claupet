@@ -32,6 +32,10 @@ Claupet es donde trabajan sus agentes de código. Ábralos en su Terminal, páse
 cada cuenta, cada límite y cada cambio sin saltar entre terminales. Mientras trabajan, una mascota de escritorio le
 acompaña junto al reloj.
 
+Vea Claupet en 37 segundos:
+
+https://github.com/user-attachments/assets/f485583a-d59d-4d39-a61a-3e455258784c
+
 ## Qué hace
 
 <table>
@@ -122,6 +126,10 @@ La sesión de 5 horas y la semana de cada cuenta, con la hora en que se reinicia
 **[Manual de uso](docs/manual/README.md):** cada función, paso a paso, con capturas.
 
 ## Conozca a las mascotas
+
+Un día con Chibi:
+
+https://github.com/user-attachments/assets/368f3412-b938-417f-a4dc-2b7b60f3c1f9
 
 <table>
   <tr>
