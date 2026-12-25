@@ -230,6 +230,20 @@ sealed partial class AgentTranscript
     }
 
     /// <summary>
+    /// Una línea del .jsonl de una sesión, ya leída (ClaudeHistory.Replay): igual que Apply, pero el detalle de cada
+    /// resultado (el diff) viene como «toolUseResult» y manda sobre «tool_use_result». Así no se vuelve a leer la línea.
+    /// </summary>
+    internal void ApplyRecorded(JsonElement r)
+    {
+        _recorded = true;
+        try { Apply(r, []); }
+        finally { _recorded = false; }
+    }
+
+    /// <summary>Se está leyendo una línea del .jsonl (ApplyRecorded), no la salida de Claude Code.</summary>
+    bool _recorded;
+
+    /// <summary>
     /// La hora del evento que se lee: la que trae la línea (el historial de Claude Code la guarda) o, si no la trae (lo
     /// que llega en vivo), la de ahora. Así lo que tardó un paso es cierto también al reabrir una sesión.
     /// </summary>
@@ -521,9 +535,16 @@ sealed partial class AgentTranscript
             if (step.State != StepState.Denied) step.State = failed ? StepState.Failed : StepState.Done;
             step.Finished ??= EventTime();
             step.Output = FirstLines(ResultText(part));
-            if (r.TryGetProperty("tool_use_result", out var detail) && detail.ValueKind == JsonValueKind.Object) Changes(step, detail);
+            if (Detail(r) is { ValueKind: JsonValueKind.Object } detail) Changes(step, detail);
             Touch(step, changed);
         }
+    }
+
+    /// <summary>El detalle de los resultados: en el .jsonl, «toolUseResult» (si no es null) manda sobre «tool_use_result».</summary>
+    JsonElement? Detail(JsonElement r)
+    {
+        if (_recorded && r.TryGetProperty("toolUseResult", out var recorded) && recorded.ValueKind != JsonValueKind.Null) return recorded;
+        return r.TryGetProperty("tool_use_result", out var detail) ? detail : null;
     }
 
     void Permission(JsonElement r, JsonElement req, List<AgentBlock> changed)
