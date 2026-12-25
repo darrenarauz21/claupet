@@ -82,7 +82,7 @@ interface IExtensionHostApi
         CancellationToken cancel) => throw Unavailable("island/choose");
 
     /// <summary>Una tarjeta en la isla con un campo para escribir: lo escrito, o null si se descartó o cancel la quitó.</summary>
-    Task<string?> AskTextAsync(string extensionId, string title, string text, string? placeholder, string? value, CancellationToken cancel) =>
+    Task<string?> AskTextAsync(string extensionId, string title, string text, AskField field, CancellationToken cancel) =>
         throw Unavailable("island/ask");
 
     /// <summary>El diálogo para elegir archivos (con el nombre de la extensión): las rutas elegidas, o ninguna.</summary>
@@ -98,6 +98,12 @@ interface IExtensionHostApi
 
 /// <summary>Lo de voice/voices: cada voz (id y nombre), la elegida y si voice/synthesize y voice/listen pueden andar ahora.</summary>
 sealed record HostVoices(IReadOnlyList<(string Id, string Name)> Voices, string Current, bool Synthesize, bool Listen);
+
+/// <summary>
+/// El campo de island/ask: lo que dice vacío, lo que trae escrito, si lo que se escribe va oculto (una contraseña) y lo que
+/// dicen sus botones (null: «Enviar» y «Cancelar»).
+/// </summary>
+sealed record AskField(string? Placeholder = null, string? Value = null, bool Secret = false, string? Accept = null, string? Cancel = null);
 
 /// <summary>Un filtro de files/pick: su nombre y las extensiones de archivo, sin punto («txt», «md»).</summary>
 sealed record FileFilter(string Name, IReadOnlyList<string> Extensions);
@@ -803,14 +809,16 @@ sealed class ExtensionManager : IAsyncDisposable
             case "island/ask":
                 {
                     var (title, text) = (Clip(Required(p, "title"), 80), Clip(Str(p, "text") ?? "", 1000));
-                    var (placeholder, value) = (Str(p, "placeholder") is { } h ? Clip(h, 80) : null, Str(p, "value") is { } v ? Clip(v, 1000) : null);
-                    var answer = await WithinAsync(AnswerWait, cancel, token => api.AskTextAsync(caller.Id, title, text, placeholder, value, token));
+                    string? Label(string name) => Str(p, name)?.Trim() is { Length: > 0 } label ? Clip(label, 30) : null;
+                    var field = new AskField(Str(p, "placeholder") is { } h ? Clip(h, 80) : null, Str(p, "value") is { } v ? Clip(v, 1000) : null,
+                        Flag(p, "secret"), Label("accept"), Label("cancel"));
+                    var answer = await WithinAsync(AnswerWait, cancel, token => api.AskTextAsync(caller.Id, title, text, field, token));
                     return new JsonObject { ["text"] = answer is null ? null : Clip(answer, 4000) };
                 }
             case "files/pick":
                 {
                     var (title, filters) = (Clip(Str(p, "title") ?? "", 80), FiltersOf(p));
-                    var multiple = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("multiple", out var many) && many.ValueKind == JsonValueKind.True;
+                    var multiple = Flag(p, "multiple");
                     var picked = await WithinAsync(AnswerWait, cancel, token => api.PickFilesAsync(caller.Id, title, filters, multiple, token)) ?? [];
                     // Desde ahora puede pasarle esos archivos a Claupet (audio/play, voice/transcribe), hasta que se detenga.
                     var files = picked.Take(multiple ? 20 : 1).Select(Path.GetFullPath).ToList();
@@ -1009,6 +1017,9 @@ sealed class ExtensionManager : IAsyncDisposable
     }
 
     static string? Str(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object ? Json.Str(e, name) : null;
+
+    static bool Flag(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     static int? IntOf(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.TryGetInt32(out var n) ? n : null;

@@ -107,6 +107,8 @@ sealed class ChatPane : Grid
     public void SetInk(Ink ink)
     {
         if (ReferenceEquals(ink, _ink)) return;
+        // Lo que esperaba para pintarse entra antes de rehacer: si no, se perdería.
+        FlushStream();
         _ink = ink;
         Build();
         if (_chat is { } chat)
@@ -121,8 +123,49 @@ sealed class ChatPane : Grid
 
     public void FocusInput() => _input.Focus();
 
-    /// <summary>Muestra la conversación; si es la misma, solo agrega o cambia lo que llegó (no se reconstruye todo).</summary>
+    /// <summary>Cada cuánto se repinta la respuesta que va llegando (como en la Terminal: unas 10 veces por segundo).</summary>
+    static readonly TimeSpan StreamEvery = TimeSpan.FromMilliseconds(100);
+    /// <summary>Lo último que llegó de la respuesta en curso y todavía no se pintó, y el aviso que lo pinta.</summary>
+    ChatView? _pendingStream;
+    IDisposable? _streamTimer;
+    /// <summary>Cuándo se pintó por última vez la respuesta en curso (Environment.TickCount64).</summary>
+    long _streamPainted;
+
+    /// <summary>
+    /// Muestra la conversación; si es la misma, solo agrega o cambia lo que llegó (no se reconstruye todo). Lo que va
+    /// llegando de la respuesta se pinta junto, cada StreamEvery, siempre con lo último; lo demás, en el momento.
+    /// </summary>
     public void Show(ChatView chat)
+    {
+        if (chat.StreamOnly && _chat?.Id == chat.Id)
+        {
+            var since = Environment.TickCount64 - _streamPainted;
+            if (since < (long)StreamEvery.TotalMilliseconds)
+            {
+                _pendingStream = chat;
+                _streamTimer ??= DispatcherTimer.RunOnce(FlushStream, StreamEvery - TimeSpan.FromMilliseconds(since));
+                return;
+            }
+            _streamPainted = Environment.TickCount64;
+        }
+        // Lo que se pinta ahora es más nuevo que lo que esperaba.
+        _pendingStream = null;
+        _streamTimer?.Dispose();
+        _streamTimer = null;
+        Paint(chat);
+    }
+
+    void FlushStream()
+    {
+        _streamTimer?.Dispose();
+        _streamTimer = null;
+        if (_pendingStream is not { } chat) return;
+        _pendingStream = null;
+        _streamPainted = Environment.TickCount64;
+        Paint(chat);
+    }
+
+    void Paint(ChatView chat)
     {
         var same = _chat?.Id == chat.Id;
         // Solo cambió lo que llega (ChatView.StreamOnly): los turnos son los que ya se tienen. Si no se tienen (otra
@@ -562,8 +605,6 @@ sealed class ChatPane : Grid
         _input.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             _input.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            _input.Resources[key] = _ink.Tertiary;
 
         // Adjuntar (el asistente lee los archivos) y hablar (la voz de la bandeja: lo oído queda en la caja).
         var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };

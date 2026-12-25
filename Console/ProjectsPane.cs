@@ -697,7 +697,7 @@ sealed class ProjectsPane : Panel
             PlanTools.CreateEmpty(path, Path.GetFileName(path)[..^Plan.Extension.Length]);
             AddAndOpen(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message, PlanPanel.PlanAlertIcon); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { Toast(ex.Message, PlanPanel.PlanAlertIcon); }
     }
 
     async Task OpenFileAsync()
@@ -730,8 +730,6 @@ sealed class ProjectsPane : Panel
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
         return box;
     }
 

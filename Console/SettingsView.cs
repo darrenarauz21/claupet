@@ -457,7 +457,7 @@ sealed class RowView
         {
             Text = row.Secret ? "" : row.Value,
             PlaceholderText = row.Placeholder,
-            PasswordChar = row.Secret ? '•' : default,
+            PasswordChar = row.Secret ? Ui.SecretChar : default,
             FontFamily = Ink.Sans,
             FontSize = 13.5,
             Foreground = ink.Text,
@@ -476,8 +476,6 @@ sealed class RowView
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = ink.Tertiary;
         // Intro guarda; Esc vuelve a lo que había. Al salir del cuadro también se guarda, salvo si tiene su botón.
         box.KeyDown += (_, e) =>
         {

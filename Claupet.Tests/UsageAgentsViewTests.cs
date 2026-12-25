@@ -45,7 +45,8 @@ public sealed class UsageAgentsViewTests
             ], report);
             Headless.Frame(window);
             Assert.Contains("detail", view.HitKeys); // «Ver detalle» lleva a Ajustes › Consumo
-            Assert.Equal("Todos hoy: 584.3 k tokens de salida", view.FooterText); // los 505 k de Claude y los de los otros agentes
+            // Los 505 k de Claude y los de los otros agentes; con punto o con coma, según el sistema.
+            Assert.Equal($"Todos hoy: {584.3:0.0} k tokens de salida", view.FooterText);
             if (Environment.GetEnvironmentVariable("CLAUPET_USO_SHOT") is { Length: > 0 } shot) window.CaptureRenderedFrame()?.Save(shot, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         }
         finally { window.Close(); }

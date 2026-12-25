@@ -104,10 +104,6 @@ sealed class ExtensionBox : Border
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
-        input.Resources["TextControlPlaceholderForeground"] = input.Resources["TextControlPlaceholderForegroundPointerOver"]
-            = input.Resources["TextControlPlaceholderForegroundFocused"] = _ink.Tertiary;
-        // Avalonia lo pinta a media opacidad: así sale con el mismo tono que la lupa.
-        input.TemplateApplied += (_, e) => { if (e.NameScope.Find<TextBlock>("PART_Placeholder") is { } placeholder) placeholder.Opacity = 1; };
         input.Resources["TextControlBackgroundPointerOver"] = input.Resources["TextControlBackgroundFocused"] = Brushes.Transparent;
         input.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         Ui.AutomationName(input, L.T("Buscar extensión"));

@@ -22,7 +22,7 @@ sealed class ConsumptionPane : Border
     static UsageLedger? _ledger;
     static UsageLedger Ledger { get { lock (LedgerLock) return _ledger ??= new UsageLedger(); } }
     /// <summary>Lo último leído: al volver a la página (o con otro tema) se ve enseguida, mientras se lee lo nuevo.</summary>
-    static (List<UsageRecord> Records, List<UsageLimit> Limits, DateTimeOffset At)? _last;
+    static (List<UsageRecord> Records, List<UsageLimit> Limits, ulong Print, DateTimeOffset At)? _last;
 
     readonly Ink _ink;
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMinutes(1) };
@@ -32,6 +32,10 @@ sealed class ConsumptionPane : Border
     List<string> _accounts = [];
     bool _loaded, _busy, _wide = true;
     DateTimeOffset? _updated;
+    /// <summary>La huella de los registros que se tienen (Fingerprint); null si no se sabe.</summary>
+    ulong? _recordsPrint;
+    /// <summary>Lo que depende de la hora en el último dibujo (Moment).</summary>
+    string? _drawnMoment;
 
     UsagePeriod _period = UsagePeriod.Days7;
     UsageMetric _metric = UsageMetric.Output;
@@ -49,7 +53,7 @@ sealed class ConsumptionPane : Border
     {
         _ink = ink;
         _status = Ui.Text("", 11.5, ink.Tertiary);
-        if (read && _last is { } last) (_records, _limits, _updated, _loaded) = (last.Records, last.Limits, last.At, true);
+        if (read && _last is { } last) (_records, _limits, _recordsPrint, _updated, _loaded) = (last.Records, last.Limits, last.Print, last.At, true);
         if (read)
         {
             _timer.Tick += (_, _) => Reload();
@@ -73,18 +77,68 @@ sealed class ConsumptionPane : Border
     /// <summary>Para las pruebas: muestra estos registros sin leer nada.</summary>
     internal void Show(List<UsageRecord> records, List<UsageLimit> limits)
     {
-        (_records, _limits, _loaded, _updated) = (records, limits, true, DateTimeOffset.Now);
+        (_records, _limits, _loaded, _updated, _recordsPrint) = (records, limits, true, DateTimeOffset.Now, null);
         Draw();
     }
 
-    /// <summary>Lee lo nuevo (lo de los últimos 31 días: así cambiar de periodo no vuelve a leer) y redibuja.</summary>
+    /// <summary>Una huella de los registros con sus sumas de ahora: si no cambia, lo leído es lo mismo que antes.</summary>
+    static ulong Fingerprint(List<UsageRecord> records)
+    {
+        // FNV-1a de 64 bits sobre el hash de cada registro (con sus sumas por valor).
+        var print = 14695981039346656037UL;
+        void Mix(int value) => print = (print ^ (uint)value) * 1099511628211UL;
+        Mix(records.Count);
+        foreach (var r in records)
+        {
+            var hash = new HashCode();
+            hash.Add(r.Agent);
+            hash.Add(r.Account);
+            hash.Add(r.Session);
+            hash.Add(r.Model);
+            hash.Add(r.Provider);
+            hash.Add(r.Project);
+            hash.Add(r.Hour);
+            var s = r.Sums;
+            hash.Add(s.Responses);
+            hash.Add(s.Input);
+            hash.Add(s.CacheRead);
+            hash.Add(s.CacheWrite);
+            hash.Add(s.Output);
+            hash.Add(s.Reasoning);
+            hash.Add(s.Cost);
+            hash.Add(s.Premium);
+            Mix(hash.ToHashCode());
+        }
+        return print;
+    }
+
+    /// <summary>
+    /// Lo que la página muestra según la hora, con los mismos datos: el día (los periodos), cuánto falta para cada
+    /// reinicio y dónde cae cada registro en las minilíneas.
+    /// </summary>
+    string Moment(UsageReport report)
+    {
+        var text = new System.Text.StringBuilder();
+        text.Append(DateTime.Now.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        foreach (var l in _limits) text.Append('|').Append(Format.Reset(l.ResetsAt));
+        foreach (var m in report.Models)
+        {
+            text.Append('|').Append(m.Agent).Append('/').Append(m.Model);
+            foreach (var point in m.Trend) text.Append(',').Append(point.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return text.ToString();
+    }
+
+    UsageReport Build() => UsageReport.Build(_records, _period, DateTimeOffset.Now, _off, _account);
+
+    /// <summary>
+    /// Lee lo nuevo (lo de los últimos 31 días: así cambiar de periodo no vuelve a leer) y redibuja, solo si cambió algo
+    /// de lo que se ve. Los ajustes también se leen aparte del hilo de la interfaz.
+    /// </summary>
     void Reload()
     {
         if (_busy) return;
         _busy = true;
-        var settings = SettingsStore.Load();
-        _accounts = settings.Accounts.Select(a => a.Label).ToList();
-        var sources = UsageSources.From(settings);
         var now = DateTimeOffset.Now;
         var since = new[] { UsageReport.Range(UsagePeriod.Days30, now).From, UsageReport.Range(UsagePeriod.Month, now).From }.Min();
         var shown = -1;
@@ -92,6 +146,9 @@ sealed class ConsumptionPane : Border
         {
             try
             {
+                var settings = SettingsStore.Load();
+                var accounts = settings.Accounts.Select(a => a.Label).ToList();
+                var sources = UsageSources.From(settings);
                 var records = Ledger.Refresh(sources, since, default, part =>
                 {
                     var percent = (int)(part * 100);
@@ -100,12 +157,23 @@ sealed class ConsumptionPane : Border
                     Dispatcher.UIThread.Post(() => _status.Text = L.T("Leyendo los registros de los agentes… {0} %", percent));
                 });
                 var limits = UsageLimits.Read(settings, now);
+                // Las sumas de los registros cambian en su lugar al leer más: se guarda su huella de ahora.
+                var print = Fingerprint(records);
                 Ledger.Save();
                 Dispatcher.UIThread.Post(() =>
                 {
-                    (_records, _limits, _loaded, _updated, _busy) = (records, limits, true, DateTimeOffset.Now, false);
-                    _last = (records, limits, _updated.Value);
-                    Draw();
+                    var same = _loaded && print == _recordsPrint && limits.SequenceEqual(_limits) && accounts.SequenceEqual(_accounts);
+                    (_records, _limits, _accounts, _recordsPrint, _loaded, _updated, _busy) = (records, limits, accounts, print, true, DateTimeOffset.Now, false);
+                    _last = (records, limits, print, _updated.Value);
+                    // Con los mismos datos, la página cambia solo con la hora (el día, los reinicios, las minilíneas).
+                    var report = Build();
+                    if (same && Moment(report) == _drawnMoment)
+                    {
+                        // Aunque no se redibuje, un aviso de antes (una lectura que falló) ya no vale.
+                        _status.Text = Idle();
+                        return;
+                    }
+                    Draw(report);
                 });
             }
             catch (Exception ex)
@@ -120,12 +188,15 @@ sealed class ConsumptionPane : Border
         });
     }
 
+    static string Idle() => L.T("Se actualiza cada minuto; solo vuelve a leer los archivos que cambiaron.");
+
     // ── La página ───────────────────────────────────────────────────────────────────────────
 
-    void Draw()
+    void Draw(UsageReport? built = null)
     {
-        var report = UsageReport.Build(_records, _period, DateTimeOffset.Now, _off, _account);
+        var report = built ?? Build();
         Report = report;
+        _drawnMoment = Moment(report);
         var page = new StackPanel { Spacing = 12, Margin = new Thickness(28, 22, 28, 28) };
         page.Children.Add(Header());
         if (!_loaded)
@@ -134,7 +205,7 @@ sealed class ConsumptionPane : Border
             Child = page;
             return;
         }
-        _status.Text = L.T("Se actualiza cada minuto; solo vuelve a leer los archivos que cambiaron.");
+        _status.Text = Idle();
         page.Children.Add(Strip(report));
         Control[] left = [Trend(report), ModelTable(report)];
         Control[] right = [Donut(report), Heat(report), Limits(), Projects(report), Notes()];

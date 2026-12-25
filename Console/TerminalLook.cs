@@ -262,7 +262,7 @@ sealed class TerminalProjects
     /// <summary>Lo guardado, con cada medida en su rango y cada opción entre las que hay. null si no es un objeto.</summary>
     internal static TerminalProjects? Read(string json)
     {
-        if (JsonSerializer.Deserialize<TerminalProjects>(json) is not { } projects) return null;
+        if (JsonSerializer.Deserialize(json, CompactJson.Default.TerminalProjects) is not { } projects) return null;
         projects.ListWidth = Math.Clamp(projects.ListWidth, MinWidth, MaxWidth);
         projects.PanelWidth = Math.Clamp(projects.PanelWidth, PanelMin, PanelMax);
         if (projects.PanelTab is not ("ramas" or "cambios" or "procesos" or "avance" or "historial")) projects.PanelTab = "ramas";
@@ -286,7 +286,7 @@ sealed class TerminalProjects
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             var temporary = FilePath + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(this));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(this, CompactJson.Default.TerminalProjects));
             File.Move(temporary, FilePath, overwrite: true);
         }
         catch (Exception) { }

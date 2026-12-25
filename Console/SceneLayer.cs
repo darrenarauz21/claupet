@@ -10,7 +10,7 @@ using Avalonia.Threading;
 /// El fondo animado de un tema propio: una escena del catálogo (CustomThemes.SceneCatalog) en pixel art, como la mascota,
 /// a 12 cuadros por segundo y con poca opacidad, detrás del contenido de la Console (las tarjetas siguen opacas). Las
 /// partículas van en dos planos: las lejanas, más chicas, lentas y tenues, dan profundidad. Con un píxel más chico y más
-/// opacidad es la vista previa de una tarjeta de tema. Se pausa con la ventana minimizada u oculta (Paused) y fuera del
+/// opacidad es la vista previa de una tarjeta de tema. Se pausa con la ventana minimizada, oculta o sin el foco (Paused) y fuera del
 /// árbol visual. Encima van los motivos del tema (ThemeSprite) y, si trae, otra escena (ThemeScene.Over), que es otra capa
 /// igual como hija de esta. En una vista previa (sample) no cabe todo: sin la otra escena y solo dos motivos, uno de cada
 /// uno y en la columna libre de la derecha.
@@ -66,7 +66,7 @@ sealed class SceneLayer : Control
 
     public bool Active => _scene is not null;
 
-    /// <summary>Con la ventana minimizada u oculta no se anima.</summary>
+    /// <summary>Con la ventana minimizada, oculta o sin el foco no se anima.</summary>
     public bool Paused
     {
         get => _paused;

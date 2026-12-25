@@ -97,7 +97,6 @@ sealed partial class EditorFiles
     {
         if (box.Parent is Panel old) old.Children.Remove(box);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) box.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" }) box.Resources[key] = _ink.Tertiary;
         box.CaretBrush = _ink.Accent;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         grid.Children.Add(box);

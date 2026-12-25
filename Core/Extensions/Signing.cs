@@ -188,7 +188,7 @@ sealed class TrustStore
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEp4GIXIGVSEvOjQWbMtlbQYy8Fu2ieKFcuHomqy3bS4WQRSA8p80FGowCJAWROGHGd8KP13rZmdigBunnWaq+OQ==",
     ];
 
-    sealed class Data
+    internal sealed class Data
     {
         public Dictionary<string, Publisher> Publishers { get; set; } = new();
         public Dictionary<string, string> Pins { get; set; } = new();
@@ -206,7 +206,6 @@ sealed class TrustStore
         public DateTimeOffset TrustedAt { get; set; }
     }
 
-    static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     readonly string _path;
     /// <summary>Las oficiales en base64 (para verificar con ellas) y sus KeyId.</summary>
     readonly IReadOnlyList<string> _officialKeys, _official;
@@ -224,7 +223,7 @@ sealed class TrustStore
 
     static Data Load(string path)
     {
-        try { if (File.Exists(path)) return JsonSerializer.Deserialize<Data>(File.ReadAllText(path), Options) ?? new(); }
+        try { if (File.Exists(path)) return JsonSerializer.Deserialize(File.ReadAllText(path), IndentedJson.Default.TrustData) ?? new(); }
         catch (Exception ex) when (ex is JsonException or IOException) { ErrorLog.Write(ex); }
         return new();
     }
@@ -233,7 +232,7 @@ sealed class TrustStore
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var temp = _path + ".parte";
-        File.WriteAllText(temp, JsonSerializer.Serialize(_data, Options));
+        File.WriteAllText(temp, JsonSerializer.Serialize(_data, IndentedJson.Default.TrustData));
         File.Move(temp, _path, overwrite: true);
     }
 

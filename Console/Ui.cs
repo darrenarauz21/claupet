@@ -13,6 +13,9 @@ using SD = System.Drawing;
 /// <summary>Las piezas chicas de la Console: textos, lo que se toca, el chevrón y el ícono de Claupet.</summary>
 static class Ui
 {
+    /// <summary>Lo que se ve en vez de cada letra en un campo secreto.</summary>
+    public const char SecretChar = '•';
+
     public static readonly Cursor Hand = new(StandardCursorType.Hand);
 
     /// <summary>

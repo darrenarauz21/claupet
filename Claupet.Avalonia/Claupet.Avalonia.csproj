@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Claupet</AssemblyName>
     <RootNamespace>Claupet</RootNamespace>
-    <Version>2.8.5</Version>
+    <Version>2.8.6</Version>
     <AssemblyTitle>Claupet</AssemblyTitle>
     <Product>Claupet</Product>
     <ApplicationIcon>..\app.ico</ApplicationIcon>
@@ -34,8 +34,10 @@
     <EmbeddedResource Include="..\Core\Skills\*\SKILL.md" LogicalName="skills/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Los paquetes de Contratos Claupet que vienen dentro del motor (los mismos que lleva cpt). -->
     <EmbeddedResource Include="..\Core\Contratos\Paquetes\**\*.md" LogicalName="contratos/%(RecursiveDir)%(Filename)%(Extension)" />
-    <!-- Mermaid (MIT), para los diagramas de Canvas que el dibujo propio no hace (secuencias, Gantt, clases…): sin internet. -->
+    <!-- Mermaid (MIT), para los diagramas de Canvas que el dibujo propio no hace (secuencias, Gantt, clases…) y los de lo
+         exportado, que lo lleva adentro con su licencia: sin internet. -->
     <EmbeddedResource Include="..\Console\Mermaid\mermaid.min.js" LogicalName="canvas/mermaid.min.js" />
+    <EmbeddedResource Include="..\Console\Mermaid\LICENSE" LogicalName="canvas/mermaid-LICENSE" />
     <!-- La pizarra de Canvas: Excalidraw (MIT) armado en Console/Pizarra/web, con sus fuentes (OFL): sin internet. -->
     <EmbeddedResource Include="..\Console\Pizarra\pagina\**\*" LogicalName="canvas/pizarra/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Las licencias de esas fuentes (OFL 1.1, MIT de Comic Shanns y el aviso de Liberation): fuera de pagina/, que

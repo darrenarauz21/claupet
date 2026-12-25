@@ -294,8 +294,6 @@ sealed partial class BrowserPane : Border
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
         box.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         box.FontFamily = Ink.Sans;
     }

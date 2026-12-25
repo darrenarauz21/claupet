@@ -49,6 +49,12 @@ static class McpToolCatalog
     /// <summary>Cómo se le pregunta a un servidor (las pruebas ponen uno falso).</summary>
     internal static Func<McpServer, CancellationToken, Task<Dictionary<string, McpToolInfo>?>> Ask { get; set; } = AskAsync;
 
+    /// <summary>Hay alguna pregunta en curso (las pruebas esperan a que termine antes de empezar otra).</summary>
+    internal static bool Busy
+    {
+        get { lock (Gate) return Asking.Count > 0; }
+    }
+
     static string? _file;
 
     /// <summary>Dónde se guarda lo sabido (las pruebas ponen otro, y con eso empieza de cero).</summary>

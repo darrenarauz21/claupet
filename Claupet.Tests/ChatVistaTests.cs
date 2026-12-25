@@ -15,6 +15,26 @@ namespace Claupet.Tests;
 public sealed class ChatVistaTests
 {
     [Fact]
+    public void AlCambiarElTemaNoSePierdeLoUltimoQueLlego() => Headless.Run(() =>
+    {
+        var pane = new ChatPane();
+        var window = new A.Window { Width = 900, Height = 700, Content = pane };
+        window.Show();
+        try
+        {
+            pane.Show(new ChatView("c1", "Chat", [new(true, "pregunta")], null, false, "", false));
+            pane.Show(new ChatView("c1", "Chat", [], "uno", true, "", false) { StreamOnly = true });
+            // Llega enseguida del anterior: espera para pintarse, y en eso cambia el tema.
+            pane.Show(new ChatView("c1", "Chat", [], "uno dos", true, "", false) { StreamOnly = true });
+            pane.SetInk(Ink.For(true));
+            var texts = pane.GetLogicalDescendants().OfType<A.TextBlock>()
+                .Select(t => t.Text is { Length: > 0 } text ? text : string.Concat(t.Inlines?.OfType<A.Documents.Run>().Select(r => r.Text) ?? [])).ToList();
+            Assert.Contains(texts, t => t.Contains("uno dos"));
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public void UnPedidoParaEmpezarQuedaEnLaCaja() => Headless.Run(() =>
     {
         var pane = new ChatPane();

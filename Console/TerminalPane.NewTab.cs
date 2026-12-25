@@ -500,6 +500,7 @@ sealed partial class TerminalPane
         bool IsShell() => shells.Any(s => s.Id == choice);
         // Abre o cierra las partes del menú (Unfold, más abajo: los botones de antes ya lo llaman).
         Action<bool> refold = _ => { };
+        Action focusMenu = () => { };
         // En compacto, las terminales van siempre detrás de «Más», salvo que la elegida sea una terminal.
         bool ShellsShown() => expanded || shellsOpen || IsShell();
 
@@ -516,6 +517,7 @@ sealed partial class TerminalPane
         moreButton = Ui.Press(moreRow, () =>
         {
             shellsOpen = true;
+            focusMenu(); // este botón se recoge: con el foco en él, las teclas se iban fuera del menú
             refold(true);
         }, (b, on) => PaintMore(on), L.T("Más terminales"));
         void PaintMore(bool hover)
@@ -741,6 +743,7 @@ sealed partial class TerminalPane
         var left = anchor.TranslatePoint(default, host)?.X ?? 0;
         var overflow = left + NewTabWidth(columns) - (host.Bounds.Width - FloatingMargin);
         if (overflow > 0) popup.HorizontalOffset = -Math.Min(overflow, Math.Max(0, left - FloatingMargin));
+        focusMenu = () => card.Focus();
         card.KeyDown += (_, e) =>
         {
             if (choosing)
