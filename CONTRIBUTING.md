@@ -1,3 +1,4 @@
+
 # Contributing to Claupet
 
 Thank you for taking the time to contribute to **Claupet**! 🐾  
@@ -15,7 +16,7 @@ Whether you are fixing a bug, adding support for a new AI CLI tool, creating a n
 ### Setup & Run
 ```powershell
 # Clone the repository
-git clone [https://github.com/darrenarauz21/claupet.git](https://github.com/darrenarauz21/claupet.git)
+git clone https://github.com/darrenarauz21/claupet.git
 cd claupet
 
 # Run the app locally (Windows, Linux, macOS)
