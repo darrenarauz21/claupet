@@ -97,9 +97,9 @@ public sealed class ListaIconosTests
 
     // ── La lista dibujada ───────────────────────────────────────────────────────────────────
 
-    static TerminalPane.Tab Tab(string folder, string? ask = null)
+    static TerminalPane.Tab Tab(string folder, string? ask = null, string kind = AgentKinds.Claude)
     {
-        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(folder), a => a()), "Personal");
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(folder, Kind: kind), a => a()), "Personal");
         if (ask is not null) tab.Agent.Transcript.Ask(ask);
         return tab;
     }
@@ -126,9 +126,15 @@ public sealed class ListaIconosTests
             var revisa = Tab(claupet, "Revisa los permisos del instalador");
             var pide = Tab(claupet, "Escribe la nota");
             pide.Agent.Transcript.Apply(Permission);
+            var cerrada = Tab(orbit, "Ordena los imports");
+            cerrada.Agent.Transcript.Apply(Answer);
+            cerrada.Agent.Transcript.Apply(Result);
+            var otra = Tab(orbit, "Documenta la API", AgentKinds.Codex);
             var nueva = Tab(orbit);
             pane.Add(revisa);
             pane.Add(pide);
+            pane.Add(cerrada);
+            pane.Add(otra);
             pane.Add(nueva);
             Headless.Frame(window);
             var list = pane.List;
@@ -141,6 +147,26 @@ public sealed class ListaIconosTests
             Assert.Contains("!", texts);                     // la que pide un permiso, entera en ámbar
             Assert.Contains("✻", texts);                     // la recién abierta, sin título: la marca de su agente
             Assert.Equal(1, texts.Count(t => t == "!"));
+
+            // Claude Code es el de siempre: no lleva sello. Solo la recién abierta muestra su marca, como cara.
+            Assert.Equal(1, texts.Count(t => t == "✻"));
+            Assert.Contains("cx", texts);                    // otro agente sí lleva su sello
+
+            // Sin línea de color al costado de cada proyecto.
+            Assert.DoesNotContain(list.GetVisualDescendants().OfType<Border>(), b => b.Width == 2);
+
+            // La cerrada queda con su contorno y las letras tenues, sin bajarle la opacidad a todo.
+            Assert.DoesNotContain(list.GetVisualDescendants().OfType<Control>(), c => c.Opacity < 1);
+            var closedFace = list.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Or");
+            var closedBadge = closedFace.FindAncestorOfType<Border>()!;
+            Assert.Equal(new Avalonia.Thickness(1.5), closedBadge.BorderThickness);
+            Assert.Equal(Avalonia.Media.Colors.Transparent, ((Avalonia.Media.ISolidColorBrush)closedBadge.Background!).Color);
+
+            // «Trabajando» (las dos que acaban de pedir algo) es un trazo con la forma del ícono, que no se sale de su celda.
+            var traces = list.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Rectangle>().Where(r => r.StrokeDashArray is { Count: 2 }).ToList();
+            Assert.Equal(2, traces.Count);
+            Assert.All(traces, t => Assert.True(t.Bounds.Width <= 44 && t.Bounds.Height <= 44, $"{t.Bounds}"));
+            Assert.DoesNotContain(list.GetVisualDescendants(), v => v is Avalonia.Controls.Shapes.Ellipse);
 
             // La abierta (la última que se agregó) se marca con un fondo suave, sin franjas de color.
             Assert.DoesNotContain(list.GetVisualDescendants().OfType<Border>(), b => b.Width == 3 && b.Height == 22);

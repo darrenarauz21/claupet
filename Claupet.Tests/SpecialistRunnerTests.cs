@@ -52,6 +52,18 @@ public sealed class SpecialistRunnerTests : IDisposable
         public void Line(string json) => Changed?.Invoke(Transcript.Apply(json));
         public void Stop() => Stopped = true;
         public void Dispose() { }
+
+        /// <summary>Los permisos contestados (por su pedido) y lo que «el agente» hace después de cada respuesta.</summary>
+        public List<(string? RequestId, PermissionAnswer Answer)> Answers { get; } = [];
+        public Action<FakeSession>? Answered { get; set; }
+
+        public void Answer(AgentBlock permission, PermissionAnswer answer)
+        {
+            Answers.Add((permission.RequestId, answer));
+            permission.Answer = answer;
+            Changed?.Invoke([permission]);
+            Answered?.Invoke(this);
+        }
     }
 
     void Agent(Action<FakeSession>? script, bool fails = false) =>
@@ -123,10 +135,88 @@ public sealed class SpecialistRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task ElPermisoSeContestaDesdeLaTerminalAunqueLaCorridaSeaDeOtroProceso()
+    {
+        Agent(s =>
+        {
+            // Al contestarle, «el agente» ejecuta el comando y termina.
+            s.Answered = a =>
+            {
+                a.Line("""{"type":"user","message":{"role":"user","content":[{"tool_use_id":"tu1","type":"tool_result","content":"ok"}]}}""");
+                a.Line("""{"type":"assistant","message":{"id":"m2","content":[{"type":"text","text":"Limpié obj."}]}}""");
+                a.Line("""{"type":"result","subtype":"success","is_error":false,"num_turns":2,"total_cost_usd":0.01,"result":"Limpié obj."}""");
+            };
+            s.Line("""{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"rm -rf obj"}}]}}""");
+            s.Line("""{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"rm -rf obj"},"tool_use_id":"tu1","permission_suggestions":[{"type":"addRules","destination":"localSettings"}]}}""");
+        });
+        SpecialistRunner.Limit = _ => TimeSpan.FromSeconds(20);
+        PendingPermission? seen = null;
+        // La Terminal lee el diario (otro proceso), ve el permiso y lo contesta: la respuesta queda junto al diario.
+        var run = await SpecialistRunner.RunAsync(new SpecialistRequest(Reviewer(), "Limpia", _dir.Path), r =>
+        {
+            if (r.State != RunStates.Waiting || seen is not null) return;
+            seen = SpecialistRunner.Read(r.Id)?.Pending;
+            if (seen is not null) SpecialistRunner.Respond(r.Id, seen.RequestId, PermissionAnswer.Allow);
+        });
+
+        Assert.Equal(("r1", "Bash"), (seen?.RequestId, seen?.Tool));
+        var session = Assert.Single(_opened);
+        Assert.Equal([("r1", PermissionAnswer.Allow)], session.Answers);
+        Assert.Equal((RunStates.Done, "Limpié obj."), (run.State, run.Result));
+        Assert.Null(SpecialistRunner.Read(run.Id)?.Pending);
+        Assert.False(File.Exists(Path.Combine(SpecialistRunner.Folder, run.Id + ".permiso")));
+
+        // Con lo del diario, la Terminal arma la misma tarjeta que en una pestaña, con «Siempre aquí».
+        var card = seen!.Block();
+        Assert.Equal((AgentBlockKind.Permission, "Bash", "r1"), (card?.Kind, card?.Tool, card?.RequestId));
+        Assert.Contains("rm -rf obj", card!.Text + card.Input?.ToJsonString());
+        Assert.NotNull(card.Suggestions);
+    }
+
+    [Fact]
+    public void UnaRespuestaParaOtroPermisoONingunaCorridaNoHaceNada()
+    {
+        SpecialistRunner.Respond("../fuera", "r1", PermissionAnswer.Allow);
+        SpecialistRunner.Respond("20261212-000000-abcdef", "", PermissionAnswer.Allow);
+        Assert.False(Directory.Exists(SpecialistRunner.Folder) && Directory.EnumerateFiles(SpecialistRunner.Folder, "*.permiso").Any());
+    }
+
+    [Fact]
+    public void LaVistaEnVivoLeeSoloLasLineasCompletasDeLaSesion()
+    {
+        var file = Path.Combine(_dir.Path, "sesion.jsonl");
+        var first = """{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Uno"}]}}""";
+        var second = """{"type":"assistant","message":{"id":"m2","content":[{"type":"text","text":"Dos"}]}}""";
+        // La segunda línea está a medio escribir: todavía no se lee.
+        File.WriteAllText(file, first + "\n" + second[..20]);
+        var transcript = new AgentTranscript();
+        var offset = ClaudeHistory.ReplayMore(file, transcript, 0);
+        Assert.Equal(["Uno"], transcript.Blocks.Where(b => b.Kind == AgentBlockKind.Say).Select(b => b.Text));
+
+        File.AppendAllText(file, second[20..] + "\n");
+        offset = ClaudeHistory.ReplayMore(file, transcript, offset);
+        Assert.Equal(["Uno", "Dos"], transcript.Blocks.Where(b => b.Kind == AgentBlockKind.Say).Select(b => b.Text));
+        Assert.Equal(new FileInfo(file).Length, offset);
+        // Sin nada nuevo, no se repite nada.
+        Assert.Equal(offset, ClaudeHistory.ReplayMore(file, transcript, offset));
+        Assert.Equal(2, transcript.Blocks.Count(b => b.Kind == AgentBlockKind.Say));
+    }
+
+    [Fact]
     public async Task PasadoSuTopeSeDetieneYDiceLoQueAlcanzoAHacer()
     {
-        Agent(s => s.Line("""{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"tu1","name":"Read","input":{"file_path":"C:\\x\\a.cs"}}]}}"""));
-        SpecialistRunner.Limit = _ => TimeSpan.FromMilliseconds(400);
+        using var worked = new ManualResetEventSlim();
+        Agent(s =>
+        {
+            s.Line("""{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"tu1","name":"Read","input":{"file_path":"C:\\x\\a.cs"}}]}}""");
+            worked.Set();
+        });
+        // El tope empieza a contar cuando el agente ya dio su paso: en una máquina ocupada, su hilo puede tardar en arrancar.
+        SpecialistRunner.Limit = _ =>
+        {
+            Assert.True(worked.Wait(TimeSpan.FromSeconds(10)), "El agente de mentira no llegó a dar su paso");
+            return TimeSpan.FromMilliseconds(400);
+        };
         var run = await SpecialistRunner.RunAsync(new SpecialistRequest(Reviewer(), "Lee todo", _dir.Path));
 
         Assert.Equal(RunStates.TimedOut, run.State);

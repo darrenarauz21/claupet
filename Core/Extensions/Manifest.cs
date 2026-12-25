@@ -315,6 +315,8 @@ sealed record ExtensionManifest
     public IReadOnlyList<McpServerSpec> Mcp { get; init; } = [];
     /// <summary>Los especialistas que trae (la ranura «agent»).</summary>
     public IReadOnlyList<AgentSpec> Agents { get; init; } = [];
+    /// <summary>Su pantalla dentro de Claupet Console; null si no trae una.</summary>
+    public ScreenSpec? Screen { get; init; }
 
     /// <summary>Corre código en el equipo (un programa o una DLL), no solo datos o un servidor.</summary>
     public bool RunsCode => Runtime?.Type is RuntimeSpec.Process or RuntimeSpec.Native || Mcp.Any(m => m.Type == McpServerSpec.Stdio);
@@ -408,6 +410,9 @@ sealed record ExtensionManifest
             if (provides.Contains(ExtensionSlots.Agent) != (agents.Count > 0))
                 errors.Add(L.T("«agent» en «provides» va con al menos un especialista en «agents»."));
 
+            var screen = ScreenOf(r, errors, files);
+            if (screen is not null && !provides.Contains(ExtensionSlots.Skill)) errors.Add(L.T("«screen» es de una extensión con «skill»."));
+
             // Hecha para un Claupet más nuevo: lo que no se entiende (un permiso, una ranura o un evento que llegó después)
             // es por eso, y se dice así, en vez de una lista de cosas «desconocidas».
             if (errors.Count > 0 && min is { } newer && SemVersion.App < newer)
@@ -418,9 +423,27 @@ sealed record ExtensionManifest
                 Id = id, Version = version!.Value, Name = name, Description = description, Author = author, License = license,
                 Homepage = homepage, MinClaupet = min, Api = api, Provides = provides, Runtime = runtime, Commands = commands,
                 Events = events, Voices = voices, Languages = languages, Pet = pet, Sounds = sounds, Permissions = permissions, Requires = requires, Settings = settings,
-                Mcp = mcp, Agents = agents,
+                Mcp = mcp, Agents = agents, Screen = screen,
             }, errors);
         }
+    }
+
+    /// <summary>«screen»: su página (un HTML del paquete) y, si van, los trazos de su ícono y los colores de su teja.</summary>
+    static ScreenSpec? ScreenOf(JsonElement r, List<string> errors, IReadOnlySet<string>? files)
+    {
+        if (!r.TryGetProperty("screen", out var v) || v.ValueKind == JsonValueKind.Null) return null;
+        if (v.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(L.T("«screen» debe ser un objeto."));
+            return null;
+        }
+        var page = Json.Str(v, "page");
+        FileOk(page, files, errors, "screen.page", ".html");
+        var (icon, color, iconColor) = (Json.Str(v, "icon"), Json.Str(v, "color"), Json.Str(v, "iconColor"));
+        if (icon is not null && !ScreenSpec.ValidIcon(icon)) errors.Add(L.T("«screen.icon» lleva los trazos de un ícono de 24×24, como «M4,12 H20»."));
+        foreach (var (name, value) in new[] { ("color", color), ("iconColor", iconColor) })
+            if (value is not null && !ScreenSpec.ValidColor(value)) errors.Add(L.T("«screen.{0}» debe ser un color como #2B3A63.", name));
+        return new ScreenSpec(page ?? "", icon, color, iconColor);
     }
 
     /// <summary>

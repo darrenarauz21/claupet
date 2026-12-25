@@ -69,6 +69,13 @@ static class L
     /// <summary>El texto en el idioma elegido.</summary>
     public static string T(string text) => _table.TryGetValue(text, out var translated) ? translated : text;
 
+    /// <summary>
+    /// El texto en cada idioma de la app (el español y sus traducciones, sin repetir): para reconocer algo que se guardó con
+    /// otro idioma elegido. Lee los archivos de idioma cada vez: no es para algo que se llame seguido.
+    /// </summary>
+    public static IReadOnlyList<string> InEveryLanguage(string text) =>
+        [.. Choices.Select(c => c.Id == "es" ? text : Load(c.Id).GetValueOrDefault(text, text)).Distinct(StringComparer.Ordinal)];
+
     /// <summary>Con valores, como string.Format: L.T("Reinicia en {0} min", minutos).</summary>
     public static string T(string format, params object?[] args) => string.Format(CultureInfo.CurrentCulture, T(format), args);
 }

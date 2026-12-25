@@ -124,4 +124,25 @@ public sealed class TextLinksTests
         var links = Find("Bájelo de https://ejemplo.com/hola.py ahora.");
         Assert.Equal(LinkKind.Url, Assert.Single(links).Kind);
     }
+
+    [Theory]
+    [InlineData("Local: localhost:5173 listo", "http://localhost:5173")]
+    [InlineData("API en 127.0.0.1:8000/docs", "http://127.0.0.1:8000/docs")]
+    public void UnaDireccionLocalSinEsquemaEsEnlace(string text, string target)
+    {
+        var link = Assert.Single(Find(text));
+        Assert.Equal((LinkKind.Url, target), (link.Kind, link.Target));
+    }
+
+    [Theory]
+    [InlineData("connection to localhost:5432 refused")] // PostgreSQL
+    [InlineData("Redis en 127.0.0.1:6379 listo")]
+    [InlineData("mongodb en localhost:27017")]
+    [InlineData("ssh conectado a localhost:22 ahora")]
+    [InlineData("SQL Server en 127.0.0.1:1433")]
+    [InlineData("MySQL en localhost:3306")]
+    [InlineData("conectando a 127.999.0.1:80")] // no es una IP
+    [InlineData("puerto localhost:99999 inválido")] // fuera de 1 a 65535
+    [InlineData("puerto localhost:00 inválido")]
+    public void UnaDireccionLocalQueNoEsDeUnaPaginaNoEsEnlace(string text) => Assert.Empty(Find(text));
 }

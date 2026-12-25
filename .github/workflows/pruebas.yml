@@ -1,0 +1,105 @@
+# Compila la app en los tres sistemas y corre todas las pruebas en Windows, en cada PR y en cada cambio de
+# development y main. Corre también en los PR de un fork: solo lee el código, sin claves ni permisos para escribir.
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [development, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un commit nuevo en el mismo PR detiene la corrida anterior.
+concurrency:
+  group: pruebas-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  compilar:
+    name: Compilar en ${{ matrix.nombre }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nombre: Windows, sistema: windows-latest }
+          - { nombre: Linux, sistema: ubuntu-latest }
+          - { nombre: macOS, sistema: macos-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: La app
+        run: dotnet build Claupet.Avalonia -c Release
+      - name: El comando cpt
+        run: dotnet build Claupet.Cli -c Release
+
+  # Las pruebas son de Windows (net10.0-windows). Van en partes a la vez, por el nombre de la clase; la última lleva todo
+  # lo que no está en las otras, así una clase nueva nunca queda sin correr.
+  probar:
+    name: Pruebas (${{ matrix.parte }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parte: Canvas
+            filtro: FullyQualifiedName~Claupet.Tests.Ca
+          - parte: C, sin Canvas
+            filtro: FullyQualifiedName~Claupet.Tests.C&FullyQualifiedName!~Claupet.Tests.Ca
+          - parte: P, S y T
+            filtro: FullyQualifiedName!~Claupet.Tests.C&(FullyQualifiedName~Claupet.Tests.P|FullyQualifiedName~Claupet.Tests.S|FullyQualifiedName~Claupet.Tests.T)
+          - parte: las demás
+            filtro: FullyQualifiedName!~Claupet.Tests.C&FullyQualifiedName!~Claupet.Tests.P&FullyQualifiedName!~Claupet.Tests.S&FullyQualifiedName!~Claupet.Tests.T
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # NativeExtensionTests compila su DLL de prueba con Zig (Fixtures.CompileEco).
+      - name: Zig
+        run: |
+          python -m pip install --disable-pip-version-check ziglang==0.16.0
+          "CLAUPET_ZIG_PYTHON=$((Get-Command python).Source)" >> $env:GITHUB_ENV
+      - name: Compilar
+        run: dotnet build Claupet.Tests
+      - name: Probar
+        env:
+          FILTRO: ${{ matrix.filtro }}
+        run: dotnet test Claupet.Tests --no-build --filter $env:FILTRO --logger "trx;LogFileName=pruebas.trx" --results-directory resultados --blame-hang-timeout 10m
+      # Qué falló y por qué, en la página de la corrida, sin buscarlo en el registro.
+      - name: Resumen
+        if: always()
+        run: |
+          $trx = Get-ChildItem resultados -Recurse -Filter *.trx -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $trx) { "No hay resultados: la compilación falló o las pruebas no terminaron." >> $env:GITHUB_STEP_SUMMARY; exit 0 }
+          $run = ([xml](Get-Content $trx.FullName -Raw)).TestRun
+          $c = $run.ResultSummary.Counters
+          $text = @("**$($c.passed) de $($c.total)** pruebas pasaron; fallaron $($c.failed).", "")
+          foreach ($r in $run.Results.UnitTestResult | Where-Object outcome -eq "Failed") {
+            $text += "- ``$($r.testName)``", "", "  ``````text"
+            $text += "$($r.Output.ErrorInfo.Message)`n$($r.Output.ErrorInfo.StackTrace)" -split "`r?`n" | Select-Object -First 15 | ForEach-Object { "  $_" }
+            $text += "  ``````", ""
+          }
+          $text >> $env:GITHUB_STEP_SUMMARY
+          $text
+      - name: Guardar los resultados
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-${{ strategy.job-index }}
+          path: resultados
+          retention-days: 7

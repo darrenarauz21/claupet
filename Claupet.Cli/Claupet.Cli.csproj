@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- cpt (también «claupet»): el comando de Claupet para la terminal. Aparte de Claupet.exe porque ese es una app de
-       ventana (WinExe) y no escribe en la consola. Solo enlaza Core/Contratos, que no depende del resto de Core.
+       ventana (WinExe) y no escribe en la consola. Enlaza Core/Contratos y, para cpt progress, el tablero de Avance con lo poco que usa.
        dotnet publish Claupet.Cli -c Release -r win-x64 -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>cpt</AssemblyName>
     <RootNamespace>Claupet</RootNamespace>
-    <Version>2.7.7</Version>
+    <Version>2.8.5</Version>
     <Product>Claupet</Product>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Compile Include="..\Core\Contratos\**\*.cs" Link="Contratos\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Core\Progress.cs;..\Core\DataFolder.cs;..\Core\ErrorLog.cs;..\Core\SessionShare.Rules.cs" Link="Core\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Core\Contratos\Paquetes\**\*.md" LogicalName="contratos/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 

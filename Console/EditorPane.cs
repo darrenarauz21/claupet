@@ -47,6 +47,15 @@ sealed class EditorDoc
     public int Number { get; set; } = 1;
     /// <summary>Con qué nombre se respalda lo que no se guardó (EditorSession).</summary>
     public string BackupId { get; set; } = Guid.NewGuid().ToString("N");
+    /// <summary>
+    /// La pestaña de vista previa (en cursiva): se abrió con un clic en el árbol y el próximo clic la reemplaza. Doble clic,
+    /// editarla o abrirla de otra forma (Ctrl+P, buscar) la deja fija.
+    /// </summary>
+    public bool Preview { get; set; }
+    /// <summary>Markdown y HTML: el código, el código con la vista previa al lado o solo la vista (Ctrl+Mayús+V).</summary>
+    public EditorView View { get; set; }
+    /// <summary>Cómo se ve de verdad: lo que no tiene vista previa (otro lenguaje, una imagen), siempre como código.</summary>
+    public EditorView Shown => !Image && EditorLanguages.HasPreview(Language) ? View : EditorView.Code;
     public string Title => Path is null ? L.T("Sin título {0}", Number) : System.IO.Path.GetFileName(Path);
     public bool Dirty => !Document.UndoStack.IsOriginalFile || EncodingChanged;
 
@@ -61,6 +70,9 @@ sealed class EditorDoc
         (Tabs, IndentSize) = EditorFormat.DetectIndent(text);
     }
 }
+
+/// <summary>Cómo se ve un Markdown o un HTML en el editor.</summary>
+enum EditorView { Code, Split, Preview }
 
 /// <summary>Los archivos abiertos hace poco en el editor, en editor-recientes.json junto a los ajustes (no es un ajuste: lo guarda la Console).</summary>
 static class EditorRecents
@@ -142,7 +154,7 @@ sealed partial class EditorPane : Grid
 
     public EditorPane()
     {
-        RowDefinitions = new RowDefinitions("56,*,Auto");
+        RowDefinitions = new RowDefinitions("56,Auto,*,Auto");
         _editor.Options.HighlightCurrentLine = false;
         _editor.Options.EnableHyperlinks = false;
         _editor.Options.EnableEmailHyperlinks = false;
@@ -173,6 +185,7 @@ sealed partial class EditorPane : Grid
         _editor.TextChanged += (_, _) =>
         {
             if (_findBar.IsVisible) SearchLater();
+            PreviewLater();
             _sessionChanged = true;
         };
         // Ctrl+rueda: zoom (antes de que la rueda mueva el texto).
@@ -184,9 +197,11 @@ sealed partial class EditorPane : Grid
         }, RoutingStrategies.Tunnel);
         // Los atajos llegan aquí primero, también con el foco en buscar; la ventana manda los que se le escapan.
         AddHandler(KeyDownEvent, (_, e) => HandleKey(e), RoutingStrategies.Tunnel);
-        Grid.SetRow(_body, 1);
+        Grid.SetRow(_middle, 2);
         _stage.Children.Add(_editor);
         _stage.Children.Add(_imageView);
+        BuildWork();
+        BuildDock();
         _diskTimer.Tick += (_, _) =>
         {
             if (IsEffectivelyVisible) CheckDisk();
@@ -205,6 +220,7 @@ sealed partial class EditorPane : Grid
             SaveSession();
         };
         Files.OpenRequested += (path, line) => Open(path, line);
+        Files.PreviewRequested += path => Open(path, preview: true);
         Files.Notice += (text, undo) => Toast(text, undo);
         Files.Moved += Retarget;
         Files.Trashed += path =>
@@ -297,12 +313,16 @@ sealed partial class EditorPane : Grid
             if (file.TryGetLocalPath() is { } path) Open(path);
     }
 
-    /// <summary>Abre ese archivo (o, si ya está abierto, lo trae al frente); con línea, va a ella.</summary>
-    public void Open(string path, int? line = null)
+    /// <summary>
+    /// Abre ese archivo (o, si ya está abierto, lo trae al frente); con línea, va a ella. preview: en la pestaña de vista
+    /// previa, que reemplaza a la que había; si no, queda fijo (también si ya estaba abierto como vista previa).
+    /// </summary>
+    public void Open(string path, int? line = null, bool preview = false)
     {
         if (_quick.IsVisible) _quick.IsVisible = false;
         if (_docs.FirstOrDefault(d => string.Equals(d.Path, path, StringComparison.OrdinalIgnoreCase)) is { } open)
         {
+            if (!preview) open.Preview = false;
             Select(open);
             FocusText();
         }
@@ -310,7 +330,9 @@ sealed partial class EditorPane : Grid
         {
             _recents = EditorRecents.Add(path);
             Files.Adopt(path);
-            Add(doc);
+            doc.Preview = preview;
+            if (preview && _docs.FirstOrDefault(d => d.Preview) is { } previous) Replace(previous, doc);
+            else Add(doc);
         }
         else return;
         if (line is { } l) Dispatcher.UIThread.Post(() => GoTo(l.ToString()), DispatcherPriority.Loaded);
@@ -448,7 +470,7 @@ sealed partial class EditorPane : Grid
     /// <summary>Dónde estaban el cursor y el texto en el que se ve, para volver ahí.</summary>
     void Remember()
     {
-        if (_current is not { } previous || _body.Child != _stage) return;
+        if (_current is not { } previous || _body.Child != _work) return;
         previous.Caret = _editor.CaretOffset;
         previous.Scroll = _editor.VerticalOffset;
     }
@@ -461,9 +483,24 @@ sealed partial class EditorPane : Grid
         FocusText();
     }
 
+    /// <summary>La pestaña de vista previa deja su lugar a otra: la nueva queda donde estaba (una vista previa no tiene cambios).</summary>
+    void Replace(EditorDoc previous, EditorDoc doc)
+    {
+        if (_asking == previous) EndConfirm(run: false);
+        var at = _docs.IndexOf(previous);
+        _docs[at] = doc;
+        Forget(previous.Group);
+        Watch(doc);
+        Select(doc);
+        FocusText();
+    }
+
     void Watch(EditorDoc doc) => doc.Document.UndoStack.PropertyChanged += (_, e) =>
     {
-        if (e.PropertyName == nameof(UndoStack.IsOriginalFile)) Dispatcher.UIThread.Post(Refresh);
+        if (e.PropertyName != nameof(UndoStack.IsOriginalFile)) return;
+        // Editarla la deja fija: lo escrito no se pierde con el próximo clic en el árbol.
+        if (doc.Dirty) doc.Preview = false;
+        Dispatcher.UIThread.Post(Refresh);
     };
 
     void Remove(EditorDoc doc, bool select = true)
@@ -497,9 +534,19 @@ sealed partial class EditorPane : Grid
         // Lo que cambia el texto, solo con el foco en el texto (no en buscar).
         var inText = _current is not null && _editor.TextArea.IsKeyboardFocusWithin;
         var open = _current is not null;
+        // En la Terminal de abajo las teclas son suyas (Ctrl+W, Ctrl+N…): solo se atiende la que la oculta.
+        if (_dock.IsKeyboardFocusWithin)
+        {
+            if (e.Key != Key.OemTilde || !ctrl || shift || alt) return;
+            ToggleTerminal();
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
+            case Key.OemTilde when ctrl && !shift && !alt: ToggleTerminal(); break;
             case Key.P when ctrl && !shift && !alt: ShowQuickOpen(); break;
+            case Key.V when ctrl && shift && !alt && open: CycleView(); break;
             case Key.F when ctrl && shift && !alt: FilesShown?.Invoke(true); break;
             case Key.E when ctrl && shift && !alt: FilesShown?.Invoke(false); break;
             case Key.B when ctrl && !shift && !alt: FilesToggled?.Invoke(); break;
@@ -562,7 +609,8 @@ sealed partial class EditorPane : Grid
     {
         Children.Clear();
         Children.Add(Header());
-        Children.Add(_body);
+        Children.Add(_crumbs);
+        Children.Add(_middle);
         Children.Add(StatusBar());
         BuildBars();
         BuildQuickOpen();
@@ -577,6 +625,10 @@ sealed partial class EditorPane : Grid
         _editor.TextArea.TextView.CurrentLineBorder = null;
         _editor.TextArea.TextView.NonPrintableCharacterBrush = _colors.Marks;
         _marks.Colors = _colors;
+        ArrangeDock();
+        // La vista se rehace con el tema nuevo (el Markdown lo dibuja la Terminal, que lo recibe después).
+        _page?.SetBackground(SurfaceColor());
+        _previewOf = null;
         Show(_current);
         Refresh();
     }
@@ -585,6 +637,7 @@ sealed partial class EditorPane : Grid
     void Show(EditorDoc? doc)
     {
         _imageView.IsVisible = doc is { Image: true };
+        PlaceView(doc);
         if (doc is null)
         {
             HideBars();
@@ -598,11 +651,10 @@ sealed partial class EditorPane : Grid
             HideBars();
             _editor.IsVisible = false;
             ShowImage(doc);
-            if (_body.Child != _stage) _body.Child = _stage;
+            if (_body.Child != _work) _body.Child = _work;
             UpdateStatus();
             return;
         }
-        _editor.IsVisible = true;
         var view = _editor.TextArea.TextView;
         view.LineTransformers.Clear();
         view.ElementGenerators.Clear();
@@ -644,7 +696,7 @@ sealed partial class EditorPane : Grid
             }
         }
         Pad();
-        if (_body.Child != _stage) _body.Child = _stage;
+        if (_body.Child != _work) _body.Child = _work;
         _editor.CaretOffset = Math.Min(doc.Caret, doc.Document.TextLength);
         var scroll = doc.Scroll;
         Dispatcher.UIThread.Post(() => _editor.ScrollToVerticalOffset(scroll), DispatcherPriority.Background);
@@ -683,8 +735,10 @@ sealed partial class EditorPane : Grid
     Control Header()
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(14, 0) };
-        var files = Round(Icons.Side, L.T("Archivos del proyecto · Ctrl+B"), () => FilesToggled?.Invoke());
-        bar.Children.Add(files);
+        var start = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        start.Children.Add(Round(Icons.Side, L.T("Archivos del proyecto · Ctrl+B"), () => FilesToggled?.Invoke()));
+        start.Children.Add(Round(Icons.Plus, L.T("Nuevo · Ctrl+N"), New));
+        bar.Children.Add(start);
         _tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(4, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         var tabs = new ScrollViewer
         {
@@ -696,7 +750,7 @@ sealed partial class EditorPane : Grid
         bar.Children.Add(tabs);
 
         _tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        _tools.Children.Add(Round(SearchIcon, L.T("Buscar · Ctrl+F"), () => ShowFind(replace: false)));
+        _tools.Children.Add(Round(SearchIcon, L.T("Abrir rápido · Ctrl+P"), ShowQuickOpen));
         Border? more = null;
         more = Round(Icons.More, L.T("Más opciones"), () => ShowMore(more!), fill: true);
         _tools.Children.Add(more);
@@ -713,32 +767,50 @@ sealed partial class EditorPane : Grid
     {
         List<DropList.Entry> entries =
         [
-            new("new", L.T("Nuevo · Ctrl+N")),
+            new("files", L.T("Buscar en los archivos · Ctrl+Mayús+F")),
             new("open", L.T("Abrir… · Ctrl+O")),
         ];
-        if (_current is not null)
+        if (_current is { } doc)
+        {
             entries.AddRange(
             [
                 new("save", L.T("Guardar · Ctrl+S")),
                 new("saveas", L.T("Guardar como… · Ctrl+Mayús+S")),
+                new("find", L.T("Buscar · Ctrl+F")),
                 new("replace", L.T("Buscar y reemplazar · Ctrl+H")),
                 new("goto", L.T("Ir a la línea · Ctrl+G")),
                 new("wrap", L.T("Ajustar las líneas · Alt+Z"), Selected: _wrap),
                 new("spaces", L.T("Mostrar los espacios"), Selected: _spaces),
-                new("close", L.T("Cerrar · Ctrl+W")),
             ]);
+            if (!doc.Image && EditorLanguages.HasPreview(doc.Language))
+                entries.Add(new("view", L.T("Vista previa · Ctrl+Mayús+V"), Selected: doc.View != EditorView.Code));
+        }
+        var terminal = Files.State;
+        entries.Add(new("terminal", terminal.TerminalOpen ? L.T("Ocultar la Terminal · Ctrl+ñ") : L.T("Mostrar la Terminal · Ctrl+ñ")));
+        entries.Add(new("terminal-bottom", L.T("Terminal abajo"), Selected: terminal.TerminalOpen && !terminal.TerminalRight));
+        entries.Add(new("terminal-right", L.T("Terminal a la derecha"), Selected: terminal.TerminalOpen && terminal.TerminalRight));
+        entries.Add(new("left", L.T("Archivos a la izquierda"), Selected: !Files.OnRight));
+        entries.Add(new("right", L.T("Archivos a la derecha"), Selected: Files.OnRight));
+        if (_current is not null) entries.Add(new("close", L.T("Cerrar · Ctrl+W")));
         DropList.Show(anchor, _ink, entries, picked =>
         {
             switch (picked)
             {
-                case "new": New(); break;
+                case "files": FilesShown?.Invoke(true); break;
                 case "open": _ = OpenAsync(); break;
                 case "save" when _current is { } doc: _ = SaveAsync(doc); break;
                 case "saveas" when _current is { } doc: _ = SaveAsync(doc, asNew: true); break;
+                case "find": ShowFind(replace: false); break;
                 case "replace": ShowFind(replace: true); break;
                 case "goto": ShowGoTo(); break;
                 case "wrap": ToggleWrap(); break;
                 case "spaces": ToggleSpaces(); break;
+                case "view" when _current is { } shown: SetView(shown.View == EditorView.Code ? EditorView.Split : EditorView.Code); break;
+                case "terminal": ToggleTerminal(); break;
+                case "terminal-bottom": PlaceTerminal(right: false); break;
+                case "terminal-right": PlaceTerminal(right: true); break;
+                case "left": Files.OnRight = false; break;
+                case "right": Files.OnRight = true; break;
                 case "close" when _current is { } doc: Close(doc); break;
             }
         });
@@ -1012,7 +1084,7 @@ sealed partial class EditorPane : Grid
     {
         var box = new TextBox
         {
-            Watermark = hint,
+            PlaceholderText = hint,
             FontSize = 13,
             FontFamily = Ink.Sans,
             Foreground = _ink.Text,
@@ -1032,8 +1104,6 @@ sealed partial class EditorPane : Grid
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
         var pill = new Border { Child = box, Background = _ink.Pill, CornerRadius = new CornerRadius(999), Height = 30, Width = width, Padding = new Thickness(12, 0) };
         return (pill, box);
     }
@@ -1041,11 +1111,11 @@ sealed partial class EditorPane : Grid
     /// <summary>Un aviso chico abajo, al centro, que se va solo («12 reemplazos»); con undo, lleva «Deshacer».</summary>
     void Toast(string text, Action? undo = null)
     {
-        foreach (var old in _stage.Children.OfType<Border>().Where(b => b.Tag as string == "toast").ToList()) _stage.Children.Remove(old);
+        foreach (var old in _work.Children.OfType<Border>().Where(b => b.Tag as string == "toast").ToList()) _work.Children.Remove(old);
         Border? toast = null;
         toast = Ui.ToastBody(_ink, text, action: undo is null ? null : (L.T("Deshacer"), () =>
         {
-            _stage.Children.Remove(toast!);
+            _work.Children.Remove(toast!);
             try { undo(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message); }
         }));
@@ -1055,16 +1125,17 @@ sealed partial class EditorPane : Grid
         toast.Margin = new Thickness(0, 0, 0, 14);
         toast.IsHitTestVisible = undo is not null;
         toast.ZIndex = 30;
-        if (_body.Child != _stage)
+        Grid.SetColumnSpan(toast, 2);
+        if (_body.Child != _work)
         {
             _editor.IsVisible = _current is { Image: false }; // sin archivos abiertos, el aviso también se ve (sobre el fondo vacío)
-            _body.Child = _stage;
+            _body.Child = _work;
         }
-        _stage.Children.Add(toast);
+        _work.Children.Add(toast);
         DispatcherTimer.RunOnce(() =>
         {
-            _stage.Children.Remove(toast);
-            if (_current is null && !_quick.IsVisible && _stage.Children.OfType<Border>().All(b => b.Tag as string != "toast")) Show(null);
+            _work.Children.Remove(toast);
+            if (_current is null && !_quick.IsVisible && _work.Children.OfType<Border>().All(b => b.Tag as string != "toast")) Show(null);
         }, TimeSpan.FromSeconds(undo is null ? 2.5 : 6));
     }
 }

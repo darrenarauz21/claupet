@@ -697,7 +697,7 @@ sealed class ProjectsPane : Panel
             PlanTools.CreateEmpty(path, Path.GetFileName(path)[..^Plan.Extension.Length]);
             AddAndOpen(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message, PlanPanel.PlanAlertIcon); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { Toast(ex.Message, PlanPanel.PlanAlertIcon); }
     }
 
     async Task OpenFileAsync()
@@ -723,15 +723,13 @@ sealed class ProjectsPane : Panel
 
     TextBox Input(string hint, double size)
     {
-        var box = new TextBox { Watermark = hint, FontSize = size, FontFamily = Ink.Sans, Foreground = _ink.Text, CaretBrush = _ink.Accent, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Center, SelectionBrush = Ui.Translucent(_ink.Accent, 0.35) };
+        var box = new TextBox { PlaceholderText = hint, FontSize = size, FontFamily = Ink.Sans, Foreground = _ink.Text, CaretBrush = _ink.Accent, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Center, SelectionBrush = Ui.Translucent(_ink.Accent, 0.35) };
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
             box.Resources[key] = Brushes.Transparent;
         box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
         return box;
     }
 

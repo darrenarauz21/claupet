@@ -74,5 +74,30 @@ sealed partial class TrayController
     {
         _updates?.Apply(ExePath);
         _updates?.Dispose();
+        _codexUpdates?.Dispose();
+    }
+
+    CodexUpdates? _codexUpdates;
+    /// <summary>El aviso de Codex: un clic lleva a Ajustes › Sistema, donde está su interruptor.</summary>
+    Notice? _codexNotice;
+
+    void StartCodexUpdates()
+    {
+        var codex = _codexUpdates = new CodexUpdates(_settings, () => SettingsStore.Save(_settings), action => Dispatcher.UIThread.Post(action));
+        codex.Changed += PushSettings;
+        codex.Notify += (title, detail) =>
+        {
+            if (_settings.Notifications) ShowNotice(_codexNotice = new Notice(NoticeKind.Extension, title, detail, ""));
+        };
+        // Una copia de prueba (--preview) muestra el interruptor, pero no instala nada.
+        codex.Start(watch: !Program.Args.Contains("--preview"));
+    }
+
+    /// <summary>«Mantener Codex al día»: al encenderlo, mira ya.</summary>
+    void ToggleCodexUpdates()
+    {
+        _settings.KeepCodexUpdated = !_settings.KeepCodexUpdated;
+        SettingsStore.Save(_settings);
+        if (!Program.Args.Contains("--preview")) _ = _codexUpdates?.CheckAsync();
     }
 }

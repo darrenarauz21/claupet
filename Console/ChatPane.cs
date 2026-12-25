@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -30,7 +31,6 @@ sealed class ChatPane : Grid
     // Los íconos, en un cuadro de 24 (los del diseño).
     const string CloudIcon = "M7,18 H17 A4,4 0 0 0 17.6,10.04 A6,6 0 0 0 6.1,9.2 A4.5,4.5 0 0 0 7,18 Z";
     const string SpeakerIcon = "M4,9 V15 H8 L13,19 V5 L8,9 H4 Z M16.5,8.5 A5,5 0 0 1 16.5,15.5";
-    const string AttachIcon = "M20,11.5 L12.5,19 A5,5 0 0 1 5.5,12 L13,4.5 A3.5,3.5 0 0 1 18,9.5 L10.5,17 A2,2 0 0 1 7.5,14 L14.5,7";
     public const string TrashIcon = "M4.5,7 H19.5 M9.5,7 V5 A1,1 0 0 1 10.5,4 H13.5 A1,1 0 0 1 14.5,5 V7 M6.5,7 L7.5,19 A1,1 0 0 0 8.5,20 H15.5 A1,1 0 0 0 16.5,19 L17.5,7 M10.5,11 V16 M13.5,11 V16";
 
     readonly List<(ChatTurn Turn, Control View)> _turns = [];
@@ -592,7 +592,7 @@ sealed class ChatPane : Grid
         _input.Foreground = _ink.Text;
         _input.CaretBrush = _ink.Text;
         _input.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
-        _input.Watermark = L.T("Escríbale a Claupet");
+        _input.PlaceholderText = L.T("Escríbale a Claupet");
         Ui.AutomationName(_input, L.T("Mensaje para Claupet"));
         // Sin el marco ni los fondos de Fluent: el cuadro es la tarjeta de abajo.
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
@@ -602,12 +602,10 @@ sealed class ChatPane : Grid
         _input.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             _input.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            _input.Resources[key] = _ink.Tertiary;
 
         // Adjuntar (el asistente lee los archivos) y hablar (la voz de la bandeja: lo oído queda en la caja).
         var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
-        tools.Children.Add(Round(AttachIcon, L.T("Adjuntar archivos"), () => _ = PickFilesAsync()));
+        tools.Children.Add(Round(Icons.Attach, L.T("Adjuntar archivos"), () => _ = PickFilesAsync()));
         _mic = Round(Icons.Mic, L.T("Hablar"), () => Ask(ConsoleLink.ChatMic));
         Grid.SetColumn(_mic, 1);
         tools.Children.Add(_mic);
@@ -731,7 +729,7 @@ sealed class ChatPane : Grid
             remove.Height = 20;
             remove.CornerRadius = new CornerRadius(999);
             remove.Margin = new Thickness(6, 0, 0, 0);
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(AttachIcon, _ink.Secondary, 13, 1.8), name, remove } };
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(Icons.Attach, _ink.Secondary, 13, 1.8), name, remove } };
             var chip = new Border
             {
                 Background = _ink.Pill,

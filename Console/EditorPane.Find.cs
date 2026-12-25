@@ -164,7 +164,7 @@ sealed partial class EditorPane
         if (_current is not { Image: false } doc) return;
         _findBar.IsVisible = false;
         ClearMatches();
-        _goToBox.Watermark = L.T("Ir a la línea (1–{0})", doc.Document.LineCount);
+        _goToBox.PlaceholderText = L.T("Ir a la línea (1–{0})", doc.Document.LineCount);
         _goToBox.Text = "";
         _goToBar.IsVisible = true;
         Dispatcher.UIThread.Post(() => _goToBox.Focus(), DispatcherPriority.Loaded);

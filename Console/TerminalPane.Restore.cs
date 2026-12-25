@@ -5,8 +5,9 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 
 /// <summary>
-/// Las pestañas abiertas sobreviven a cerrar Claupet Console: al cerrarla se anotan (carpeta, cuenta, modelo, esfuerzo,
-/// la sesión de Claude Code y lo escrito en la caja) y al abrirla vuelven en el mismo orden, en pausa: con lo de antes a la
+/// Las pestañas abiertas sobreviven a cerrar Claupet Console: se anotan (carpeta, cuenta, modelo, esfuerzo, la sesión de
+/// Claude Code y lo escrito en la caja) cada vez que se abre, se cierra o se elige una, al desvincular un proyecto y al
+/// cerrar la Console, y al abrirla vuelven en el mismo orden, en pausa: con lo de antes a la
 /// vista, pero sin abrir ningún agente (abrirlos todos juntos hacía lenta la Console). Cada una se retoma al pedirlo, como
 /// una sesión que terminó: Claude Code con --resume; los otros agentes, de nuevo en su carpeta. Las terminales abren.
 /// </summary>
@@ -23,6 +24,8 @@ sealed partial class TerminalPane
         public bool RoleBack { get; init; }
         public string? RoleModel { get; init; }
         public string? RoleEffort { get; init; }
+        /// <summary>El equipo de la pestaña (los ids), si tenía dos o más especialistas.</summary>
+        public List<string>? Team { get; init; }
     }
 
     sealed record OpenTabs(List<OpenTab> Tabs, int Current);
@@ -35,9 +38,18 @@ sealed partial class TerminalPane
     /// <summary>Una copia de prueba (--preview) no guarda ni abre las pestañas de la app de siempre.</summary>
     static bool PreviewCopy => Program.Args.Contains("--preview");
 
-    /// <summary>Anota las pestañas abiertas (antes de cerrarlas al salir).</summary>
+    /// <summary>Se cerró la Console (CloseAll): lo que llegue después no anota nada (sería una lista vacía).</summary>
+    bool _closedAll;
+
+    /// <summary>
+    /// Anota las pestañas abiertas, en cada cambio (abrir, cerrar o elegir una, desvincular un proyecto, una sesión nueva)
+    /// y al cerrar la Console. Antes solo se anotaban al cerrarla bien: si se cerraba de otra forma (el equipo se apagó, una
+    /// actualización, se cortó), al volver aparecían las pestañas que ya se habían cerrado y, con ellas, los proyectos
+    /// desvinculados. Es un archivo chico: escribirlo cada vez no se nota.
+    /// </summary>
     void SaveOpen()
     {
+        if (_closedAll) return;
         // Si se cierra antes de terminar de abrirlas, quedan las de la última vez (no una lista a medias).
         if (PreviewCopy || _restoring) return;
         if (_current is { } current && !_creating) current.Draft = _input.Text ?? "";
@@ -45,6 +57,8 @@ sealed partial class TerminalPane
         var selected = 0;
         foreach (var tab in _tabs)
         {
+            // La que mira en vivo a un especialista no vuelve al reiniciar: abriría otro agente sobre su conversación.
+            if (tab.WatchRun is not null) continue;
             if (tab == _current) selected = tabs.Count;
             var o = tab.Agent.Options;
             if (tab.Shell is { } shell)
@@ -52,6 +66,7 @@ sealed partial class TerminalPane
                 tabs.Add(new OpenTab(o.Folder, "", null, null, null, null, null, shell.Shell.Id, shell.Shell.Distro, ""));
                 continue;
             }
+            tab.SavedSession = tab.Agent.Transcript.SessionId;
             tabs.Add(new OpenTab(o.Folder, o.Kind, o.ConfigDir, o.Model, tab.Agent.Effort ?? o.Effort,
                 tab.FollowsSession ? null : tab.Agent.Transcript.PermissionMode ?? o.PermissionMode,
                 tab.Agent.Transcript.SessionId ?? o.Resume, null, null, tab.Draft)
@@ -60,12 +75,20 @@ sealed partial class TerminalPane
                 RoleBack = tab.RoleRestore is not null,
                 RoleModel = tab.RoleRestore?.Model,
                 RoleEffort = tab.RoleRestore?.Effort,
+                Team = tab.Team.Count > 1 ? [.. tab.Team.Select(s => s.Id)] : null,
             });
         }
         try
         {
+            // Aparte y después en su lugar: si el proceso muere a mitad, queda la lista de antes entera.
             Directory.CreateDirectory(Path.GetDirectoryName(OpenTabsPath)!);
-            File.WriteAllText(OpenTabsPath, JsonSerializer.Serialize(new OpenTabs(tabs, selected)));
+            var temporary = OpenTabsPath + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, JsonSerializer.Serialize(new OpenTabs(tabs, selected)));
+                File.Move(temporary, OpenTabsPath, overwrite: true);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
         catch (Exception) { }
     }
@@ -173,6 +196,8 @@ sealed partial class TerminalPane
     /// </summary>
     static void RestoreRole(Tab tab, OpenTab saved)
     {
+        // El equipo, con los que todavía existen (si quedan menos de dos, ya no es un equipo).
+        if (saved.Team is { Count: > 1 } ids && Specialists.All().Where(s => ids.Contains(s.Id)).ToList() is { Count: > 1 } team) tab.Team = team;
         if (saved.Role is not { } id || Specialists.All().FirstOrDefault(s => s.Id == id) is not { } role) return;
         tab.Role = role;
         if (saved.RoleBack) tab.RoleRestore = (saved.RoleModel, saved.RoleEffort);

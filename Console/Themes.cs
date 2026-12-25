@@ -14,12 +14,21 @@ using Avalonia.Styling;
 /// <summary>
 /// Cómo se ven en toda la Console las piezas que trae Avalonia: la barra de desplazamiento, como la de la isla (fina,
 /// sin flechas, tenue y más clara con el cursor encima o al arrastrarla), y el globo de ayuda, como lo que flota en el
-/// diseño (borde fino, esquinas redondeadas, la letra de la app). Sus colores los pone la ventana según el tema (Paint).
+/// diseño (borde fino, esquinas redondeadas, la letra de la app). Sus colores los pone la ventana según el tema (Paint),
+/// y también el del texto de ayuda de los campos (HintStyle).
 /// </summary>
 static class Themes
 {
     const string ThumbKey = "ClaupetScrollThumb", ThumbHoverKey = "ClaupetScrollThumbHover";
     const string TipBackKey = "ClaupetTipBack", TipTextKey = "ClaupetTipText", TipLineKey = "ClaupetTipLine";
+
+    /// <summary>La variante de Avalonia del modo elegido en Ajustes; «Como el sistema» es la que tenga el sistema.</summary>
+    public static ThemeVariant Variant(string? mode) => ThemeModes.Known(mode) switch
+    {
+        ThemeModes.Light => ThemeVariant.Light,
+        ThemeModes.Dark => ThemeVariant.Dark,
+        _ => ThemeVariant.Default,
+    };
 
     /// <summary>Se registran una vez, en los recursos de la aplicación.</summary>
     public static void Register(IResourceDictionary resources)
@@ -37,6 +46,14 @@ static class Themes
         resources[TipBackKey] = ink.Raised;
         resources[TipTextKey] = ink.Text;
         resources[TipLineKey] = ink.Hairline;
+        PaintHints(resources, ink.Tertiary);
+    }
+
+    /// <summary>El color del texto de ayuda de los campos («Buscar»…), igual con el cursor encima o con el foco.</summary>
+    public static void PaintHints(IResourceDictionary resources, IBrush color)
+    {
+        foreach (var state in new[] { "", "PointerOver", "Focused", "Disabled" })
+            resources["TextControlPlaceholderForeground" + state] = color;
     }
 
     static ControlTheme ToolTipTheme() => new(typeof(ToolTip))
@@ -131,4 +148,15 @@ static class Themes
             },
         };
     }
+}
+
+/// <summary>
+/// El texto de ayuda de los campos, con su color entero: Avalonia lo pinta a media opacidad y, sobre el gris que ya lleva,
+/// casi no se leía. Va una vez en los estilos de cada aplicación (la Console y la bandeja). El Not siempre se cumple: un
+/// estilo sin condición pierde contra lo que fija la plantilla del campo; uno con condición le gana.
+/// </summary>
+sealed class HintStyle : Style
+{
+    public HintStyle() : base(x => x.OfType<TextBox>().Template().OfType<TextBlock>().Name("PART_Placeholder").Not(y => y.Class("tenue"))) =>
+        Setters.Add(new Setter(Visual.OpacityProperty, 1.0));
 }

@@ -26,9 +26,8 @@ sealed partial class CanvasPane
 
     readonly CanvasSessions? _sessions;
     readonly Grid _deskArea = new() { IsVisible = false };
-    readonly Border _chatBox = new();
-    bool _mesa, _chatOpen = true, _rail = true, _picking;
-    CanvasLivePage? _desk;
+    bool _mesa, _rail = true, _picking;
+    ICanvasLivePage? _desk;
     string? _deskDoc, _deskSel;
     int _deskVersion, _deskWidth = 1280;
     string _deskView = "desk";
@@ -37,87 +36,54 @@ sealed partial class CanvasPane
     (string Id, string Element, string Path)? _picked;
     /// <summary>La sesión ligada a cada canvas (mientras la Console está abierta).</summary>
     readonly Dictionary<string, TerminalAgent> _linkedSession = [];
-    TerminalAgent? _watched;
     /// <summary>La pantalla que el agente está cambiando por un pedido del chat (brilla en la mesa).</summary>
     string? _busyScreen;
-    readonly StackPanel _chatList = new() { Spacing = 10 };
-    readonly ScrollViewer _chatScroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-    readonly TextBox _chatInput = new();
-    readonly DispatcherTimer _chatTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    readonly HashSet<AgentBlock> _chatSeen = [];
-    readonly Dictionary<AgentBlock, (string Text, Control View)> _chatSay = [];
 
     public bool InMesa => _mesa;
-
-    static bool DeskAvailable => CanvasLivePage.Available;
 
     void InitDesk()
     {
         Grid.SetRow(_deskArea, 1);
-        _chatBox.HorizontalAlignment = HorizontalAlignment.Right;
-        _chatBox.Width = 340;
-        _chatBox.Margin = new Thickness(12);
-        _chatBox.CornerRadius = new CornerRadius(16);
-        _chatBox.BorderThickness = new Thickness(1);
-        _chatBox.ClipToBounds = true;
-        _chatBox.RenderTransformOrigin = new RelativePoint(1, 0, RelativeUnit.Relative);
-        _chatBox.Transitions =
-        [
-            new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) },
-            new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(320), Easing = new Avalonia.Animation.Easings.CubicEaseOut() },
-        ];
-        _deskArea.Children.Add(_chatBox);
-        _chatTimer.Tick += (_, _) => { _chatTimer.Stop(); if (_mesa) RenderChatList(); };
-        _chatInput.AcceptsReturn = true;
-        _chatInput.TextWrapping = TextWrapping.Wrap;
-        _chatInput.MinHeight = 40;
-        _chatInput.MaxHeight = 140;
-        _chatInput.FontSize = 13.5;
-        _chatInput.BorderThickness = new Thickness(0);
-        _chatInput.Padding = new Thickness(4, 4);
-        _chatInput.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-            {
-                e.Handled = true;
-                SendFromChat();
-            }
-            else if (e.Key == Key.Escape && _picked is not null)
-            {
-                _picked = null;
-                RenderChat();
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        if (_sessions is not null) _sessions.Changed += () => { if (_mesa) RenderChat(); };
+        // Las sesiones que se abren o se cierran cambian la barra de pedir (a quién se le pide).
+        if (_sessions is not null) _sessions.Changed += () => { if (_mesa || FullBoard() is not null) RenderAsk(); };
     }
 
-    /// <summary>Abre la mesa con las pantallas del canvas que se ve.</summary>
+    /// <summary>
+    /// Abre la mesa con las pantallas del canvas que se ve (una mesa de trabajo, aunque todavía no tenga ninguna). Sin
+    /// página viva no se abre: la mesa de trabajo se ve como documento, con el motivo arriba (DeskOffline).
+    /// </summary>
     public void EnterMesa()
     {
         EnsureLoaded();
-        if (_doc is not { } doc || !CanvasDesk.HasScreens(doc) || !DeskAvailable || _liveOff) return;
+        if (_doc is not { } doc || !CanMesa(doc) || !LiveOn) return;
         SaveEditing();
         LeavePast();
         if (_history) ToggleHistory();
         _mesa = true;
-        _deskSel = CanvasDesk.Screens(doc).First().Id;
+        _deskOff = false; // al volver a abrir la mesa, su página se intenta de nuevo
+        _deskSel = CanvasDesk.Screens(doc).FirstOrDefault()?.Id;
         MesaChanged?.Invoke(true);
         Render();
     }
+
+    /// <summary>Si la mesa tiene qué mostrar: pantallas, o es una mesa de trabajo (vacía, invita a agregar la primera).</summary>
+    static bool CanMesa(CanvasDoc doc) => CanvasDesk.HasScreens(doc) || CanvasTypes.Of(doc) == CanvasTypes.Desk;
+
+    /// <summary>Lo que va en la mesa en vez de su página: sin pantallas, qué es y cómo se empieza; sin sus archivos, el motivo.</summary>
+    Control? _deskEmpty;
 
     public void LeaveMesa()
     {
         if (!_mesa) return;
         _mesa = false;
         DropDesk();
-        Watch(null);
         MesaChanged?.Invoke(false);
         Render();
     }
 
     void DropDesk()
     {
-        if (_desk is { } desk) _deskArea.Children.Remove(desk);
+        if (_desk is { } desk) _deskArea.Children.Remove(desk.View);
         _desk = null;
         _deskDoc = null;
         _picking = false;
@@ -129,35 +95,92 @@ sealed partial class CanvasPane
     bool ShowingMesa()
     {
         if (!_mesa) return false;
-        if (_doc is { } doc && _past is null && !_liveOff && DeskAvailable && CanvasDesk.HasScreens(doc)) return true;
+        if (_doc is { } doc && _past is null && LiveOn && CanMesa(doc)) return true;
         _mesa = false;
         DropDesk();
-        Watch(null);
         Dispatcher.UIThread.Post(() => MesaChanged?.Invoke(false));
         return false;
     }
 
     void RenderDesk(CanvasDoc doc)
     {
+        if (_deskEmpty is not null) _deskArea.Children.Remove(_deskEmpty);
+        _deskEmpty = null;
+        if (!CanvasDesk.HasScreens(doc))
+        {
+            DropDesk();
+            _deskEmpty = DeskEmpty();
+            _deskArea.Children.Insert(0, _deskEmpty);
+            RenderAsk();
+            return;
+        }
         if (_deskSel is null || doc.Section(_deskSel) is not { } s || !CanvasDesk.IsScreen(s)) _deskSel = CanvasDesk.Screens(doc).First().Id;
+        if (_deskOff)
+        {
+            // La página se cayó o no estuvo lista a tiempo: la mesa sigue abierta, con su estado y «Reintentar».
+            DropDesk();
+            _deskEmpty = DeskState(LiveIssue.PageFailed, RetryDesk);
+            _deskArea.Children.Insert(0, _deskEmpty);
+            RenderAsk();
+            return;
+        }
         if (_desk is null || _deskDoc != doc.Id)
         {
             DropDesk();
-            if (CreateDesk(doc) is not { } page) return;
+            if (CreateDesk(doc) is not { } page)
+            {
+                // Sin sus archivos no queda un lugar vacío: el motivo, con «Reintentar».
+                _deskEmpty = DeskState(LiveIssue.Files);
+                _deskArea.Children.Insert(0, _deskEmpty);
+                RenderAsk();
+                return;
+            }
             _desk = page;
             _deskDoc = doc.Id;
             _deskVersion = doc.Version;
-            _deskArea.Children.Insert(0, page);
+            _deskArea.Children.Insert(0, page.View);
         }
         else if (_deskVersion != doc.Version)
         {
             _deskVersion = doc.Version;
             _desk.Post(CanvasDesk.Update(doc));
         }
-        RenderChat();
+        RenderAsk();
     }
 
-    CanvasLivePage? CreateDesk(CanvasDoc doc)
+    /// <summary>Una mesa de trabajo sin pantallas: qué es, y agregar la primera o pedírsela a la IA.</summary>
+    Control DeskEmpty()
+    {
+        var panel = new StackPanel { Spacing = 12, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var tile = TypeTile(CanvasTypes.Desk, 64);
+        tile.HorizontalAlignment = HorizontalAlignment.Center;
+        panel.Children.Add(tile);
+        var title = Ui.Text(L.T("Mesa de trabajo vacía"), 20, _ink.Text, FontWeight.SemiBold, Ink.Display);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        panel.Children.Add(title);
+        var about = Ui.Text(L.T("Aquí se ven las pantallas HTML y SVG lado a lado, para diseñar y comparar. Agregue la primera o pídasela a la IA."), 13.5, _ink.Secondary);
+        about.TextWrapping = TextWrapping.Wrap;
+        about.TextAlignment = TextAlignment.Center;
+        panel.Children.Add(about);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+        var add = Ui.Press(Ui.Text(L.T("Agregar una pantalla"), 13, Ink.On(_ink.Accent), FontWeight.SemiBold),
+            () => AddSection(CanvasKinds.Html, _doc?.Sections.LastOrDefault()?.Id), (b, on) => b.Opacity = on ? 0.9 : 1, L.T("Agregar una pantalla"));
+        add.Background = _ink.Accent;
+        add.Padding = new Thickness(16, 8);
+        add.CornerRadius = new CornerRadius(999);
+        buttons.Children.Add(add);
+        Border? ask = null;
+        ask = Ui.Press(Ui.Text(L.T("Pedir a la IA"), 13, _ink.Text, FontWeight.Medium), () => AskShortcut(ask!), (b, on) => b.Background = on ? _ink.Hairline : _ink.Pill, L.T("Pedir a la IA"));
+        ask.Background = _ink.Pill;
+        ask.Padding = new Thickness(16, 8);
+        ask.CornerRadius = new CornerRadius(999);
+        buttons.Children.Add(ask);
+        panel.Children.Add(buttons);
+        Enter(panel, 0);
+        return new Border { Background = _ink.Surface, Child = panel };
+    }
+
+    ICanvasLivePage? CreateDesk(CanvasDoc doc)
     {
         var html = CanvasDesk.Page(doc, DeskTheme(), _deskSel);
         string file;
@@ -173,14 +196,10 @@ sealed partial class CanvasPane
             ErrorLog.Write(ex);
             return null;
         }
-        var page = new CanvasLivePage(file, html, 0, PageBackground(), () => _overlaysOn, fill: true);
+        var page = CanvasLive.Create(file, html, 0, PageBackground(), () => _overlaysOn, fill: true, watchReady: true);
         page.Message += OnDeskMessage;
-        page.Failed += () =>
-        {
-            if (_liveOff) return;
-            _liveOff = true;
-            Render();
-        };
+        page.Failed += LiveFailed;
+        page.PageFailed += () => DeskPageFailed(page);
         return page;
     }
 
@@ -218,7 +237,7 @@ sealed partial class CanvasPane
                 _deskSel = id;
                 if (m.TryGetProperty("w", out var w) && w.TryGetInt32(out var width)) _deskWidth = width;
                 _bar.Child = Bar();
-                RenderChat();
+                RenderAsk();
                 break;
             case "zoom" when m.TryGetProperty("z", out var z) && z.TryGetDouble(out var zoom):
                 _deskZoom = zoom;
@@ -226,19 +245,17 @@ sealed partial class CanvasPane
                 break;
             case "picking":
                 _picking = m.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True;
-                RenderChat();
+                RenderAsk();
                 break;
             case "pick" when Str("id") is { } id && doc.Section(id) is not null:
                 _picking = false;
                 _picked = (id, Str("el") ?? "", Str("path") ?? "");
                 _deskSel = id;
-                if (!_chatOpen) ToggleChat();
-                RenderChat();
-                Dispatcher.UIThread.Post(() => _chatInput.Focus(), DispatcherPriority.Background);
+                RenderAsk();
+                Dispatcher.UIThread.Post(() => _askInput.Focus(), DispatcherPriority.Background);
                 break;
             case "key" when Str("k") == "j":
-                if (!_chatOpen) ToggleChat();
-                Dispatcher.UIThread.Post(() => _chatInput.Focus(), DispatcherPriority.Background);
+                Dispatcher.UIThread.Post(() => _askInput.Focus(), DispatcherPriority.Background);
                 break;
         }
     }
@@ -249,7 +266,10 @@ sealed partial class CanvasPane
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,*,Auto"), Height = 56, Margin = new Thickness(12, 0, 14, 0) };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(IconButton(Icons.Back, L.T("Volver al documento"), LeaveMesa));
+        // Una mesa de trabajo no tiene documento al que volver (quedaba uno vacío): en su lugar, la lista de canvas, que la
+        // mesa esconde al abrirse.
+        if (CanvasTypes.Of(doc) == CanvasTypes.Desk) left.Children.Add(IconButton(Icons.Canvas, L.T("Lista"), () => ListToggled?.Invoke()));
+        else left.Children.Add(IconButton(Icons.Back, L.T("Volver al documento"), LeaveMesa));
         left.Children.Add(IconButton(Icons.Side, L.T("Pantallas"), () =>
         {
             _rail = !_rail;
@@ -311,7 +331,6 @@ sealed partial class CanvasPane
         Border? export = null;
         export = IconButton(Icons.Export, L.T("Exportar"), () => ExportPopup(export!));
         right.Children.Add(export);
-        right.Children.Add(IconButton(Icons.Chat, L.T("Chat con la sesión") + " · Ctrl+J", ToggleChat, on: _chatOpen));
         Grid.SetColumn(right, 4);
         bar.Children.Add(right);
         PaintBarLine();
@@ -360,40 +379,7 @@ sealed partial class CanvasPane
         return host;
     }
 
-    // ── El chat con la sesión ligada ────────────────────────────────────────────────────
-
-    void ToggleChat()
-    {
-        _chatOpen = !_chatOpen;
-        PaintChatBox();
-        _bar.Child = Bar();
-        if (_chatOpen) Dispatcher.UIThread.Post(() => _chatInput.Focus(), DispatcherPriority.Background);
-    }
-
-    /// <summary>
-    /// Abre o cierra el chat con transición. Mientras se ve, la mesa (una ventana nativa) le deja el hueco; al cerrarse,
-    /// el hueco se tapa recién cuando terminó de irse, para que no se corte la animación.
-    /// </summary>
-    void PaintChatBox()
-    {
-        _chatBox.Background = _ink.Raised;
-        _chatBox.BorderBrush = _ink.Hairline;
-        _chatBox.BoxShadow = Shadow();
-        _chatBox.Opacity = _chatOpen ? 1 : 0;
-        _chatBox.IsHitTestVisible = _chatOpen;
-        _chatBox.RenderTransform = TransformOperations.Parse(_chatOpen ? "translateX(0px) scale(1)" : "translateX(16px) scale(0.97)");
-        if (_chatOpen)
-        {
-            if (!_overlaysOn.Contains(_chatBox)) _overlaysOn.Add(_chatBox);
-            RefitPages();
-        }
-        else DispatcherTimer.RunOnce(() =>
-        {
-            if (_chatOpen) return;
-            _overlaysOn.Remove(_chatBox);
-            RefitPages();
-        }, TimeSpan.FromMilliseconds(330));
-    }
+    // ── La sesión ligada ────────────────────────────────────────────────────────────────
 
     void RefitPages()
     {
@@ -415,420 +401,16 @@ sealed partial class CanvasPane
         return pick;
     }
 
-    void Watch(TerminalAgent? agent)
-    {
-        if (_watched == agent) return;
-        if (_watched is not null) _watched.Changed -= OnAgentChanged;
-        _watched = agent;
-        _chatSeen.Clear();
-        _chatSay.Clear();
-        if (agent is not null)
-        {
-            agent.Changed += OnAgentChanged;
-            foreach (var block in agent.Transcript.Blocks) _chatSeen.Add(block); // lo de antes no entra animado
-        }
-    }
-
-    void OnAgentChanged(IReadOnlyList<AgentBlock> changed)
-    {
-        if (!_mesa) return;
-        if (_watched is { } agent && !agent.Transcript.Busy && _busyScreen is { } busy)
-        {
-            _busyScreen = null;
-            PostDesk(new { t = "busy", id = busy, on = false });
-        }
-        if (!_chatTimer.IsEnabled) _chatTimer.Start();
-    }
-
-    void RenderChat()
-    {
-        if (!_mesa || _doc is not { } doc) return;
-        // La caja se mueve al rehacer el chat (un agente cambió el canvas mientras se escribía): no pierde el foco.
-        var typing = _chatInput.IsFocused;
-        var caret = _chatInput.CaretIndex;
-        PaintChatBox();
-        var session = Linked();
-        Watch(session?.Agent);
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
-        layout.Children.Add(ChatHeader(doc, session));
-        _chatScroll.Content = _chatList;
-        _chatScroll.Padding = new Thickness(14, 12, 14, 8);
-        if (_chatScroll.Parent is Panel old) old.Children.Remove(_chatScroll);
-        Grid.SetRow(_chatScroll, 1);
-        layout.Children.Add(_chatScroll);
-        var input = ChatInput(doc, session);
-        Grid.SetRow(input, 2);
-        layout.Children.Add(input);
-        _chatBox.Child = layout;
-        RenderChatList();
-        if (typing) Dispatcher.UIThread.Post(() =>
-        {
-            _chatInput.Focus();
-            _chatInput.CaretIndex = Math.Min(caret, _chatInput.Text?.Length ?? 0);
-        }, DispatcherPriority.Background);
-    }
-
-    Control ChatHeader(CanvasDoc doc, CanvasSession? session)
-    {
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(12, 10, 8, 10) };
-        if (session is null)
-        {
-            var spark = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(10), Background = _ink.Pill, Child = Ui.Icon(Icons.Spark, _ink.Tertiary, 15) };
-            row.Children.Add(spark);
-            var none = Ui.Text(L.T("Sin sesión ligada"), 13.5, _ink.Secondary, FontWeight.SemiBold);
-            none.VerticalAlignment = VerticalAlignment.Center;
-            none.Margin = new Thickness(10, 0, 0, 0);
-            Grid.SetColumn(none, 1);
-            row.Children.Add(none);
-        }
-        else
-        {
-            var avatar = Avatar(session.Name, 30);
-            avatar.CornerRadius = new CornerRadius(10);
-            var dot = new Border
-            {
-                Width = 10, Height = 10, CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(2), BorderBrush = _ink.Raised,
-                Background = session.Agent.Transcript.Busy ? _ink.Accent : new SolidColorBrush(Color.Parse("#4CB782")),
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -3, -3),
-            };
-            if (session.Agent.Transcript.Busy) Pulse(dot, _ink.Accent);
-            var face = new Grid { VerticalAlignment = VerticalAlignment.Center };
-            face.Children.Add(avatar);
-            face.Children.Add(dot);
-            row.Children.Add(face);
-            var text = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
-            var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            name.Children.Add(Ui.Text(session.Name, 13.5, _ink.Text, FontWeight.SemiBold));
-            name.Children.Add(Ui.Icon(Icons.Unfolded, _ink.Tertiary, 12));
-            text.Children.Add(name);
-            var where = System.IO.Path.GetFileName(session.Folder.TrimEnd('\\', '/'));
-            var sub = Ui.Text(L.T("ligada") + " · " + where + " · " + session.Title.ReplaceLineEndings(" "), 11.5, _ink.Tertiary);
-            sub.TextTrimming = TextTrimming.CharacterEllipsis;
-            text.Children.Add(sub);
-            Border? who = null;
-            who = Ui.Press(text, () => SessionMenu(who!, doc), (b, hover) => b.Background = hover ? _ink.Pill : Brushes.Transparent, L.T("Cambiar de sesión"));
-            who.Padding = new Thickness(6, 2);
-            who.Margin = new Thickness(4, 0, 0, 0);
-            who.CornerRadius = new CornerRadius(8);
-            ToolTip.SetTip(who, L.T("Cambiar de sesión"));
-            Grid.SetColumn(who, 1);
-            row.Children.Add(who);
-            var terminal = IconButton(Icons.Folder, L.T("Ver en la Terminal"), () => _sessions?.Reveal(session.Agent), size: 30, glyph: 15);
-            Grid.SetColumn(terminal, 2);
-            row.Children.Add(terminal);
-        }
-        var close = IconButton(Icons.Close, L.T("Ocultar el chat"), ToggleChat, size: 30, glyph: 14);
-        Grid.SetColumn(close, 3);
-        row.Children.Add(close);
-        var box = new StackPanel();
-        box.Children.Add(row);
-        box.Children.Add(new Border { Height = 1, Background = _ink.Hairline });
-        return box;
-    }
-
-    void SessionMenu(Control anchor, CanvasDoc doc)
-    {
-        if (_sessions is null) return;
-        var current = Linked();
-        var list = new StackPanel { Spacing = 1, MinWidth = 260, MaxWidth = 290 };
-        foreach (var session in _sessions.List())
-        {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-            var avatar = Avatar(session.Name, 24);
-            avatar.CornerRadius = new CornerRadius(8);
-            row.Children.Add(avatar);
-            var text = new StackPanel { Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(Ui.Text(session.Name, 13, _ink.Text));
-            var sub = Ui.Text(System.IO.Path.GetFileName(session.Folder.TrimEnd('\\', '/')) + " · " + session.Title.ReplaceLineEndings(" "), 11.5, _ink.Tertiary);
-            sub.TextTrimming = TextTrimming.CharacterEllipsis;
-            text.Children.Add(sub);
-            Grid.SetColumn(text, 1);
-            row.Children.Add(text);
-            if (current?.Agent == session.Agent)
-            {
-                var check = Ui.Icon(Icons.Check, _ink.Accent, 15);
-                Grid.SetColumn(check, 2);
-                row.Children.Add(check);
-            }
-            var chosen = session;
-            var item = Ui.Press(row, () =>
-            {
-                ClosePopover();
-                _linkedSession[doc.Id] = chosen.Agent;
-                RenderChat();
-            }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, session.Name);
-            item.Padding = new Thickness(8, 7);
-            item.CornerRadius = new CornerRadius(9);
-            list.Children.Add(item);
-        }
-        if (list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = _ink.Hairline, Margin = new Thickness(8, 4) });
-        var plus = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        plus.Children.Add(new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(8), Background = _ink.Pill, Child = Ui.Icon(Icons.Plus, _ink.Accent, 14) });
-        plus.Children.Add(Ui.Text(L.T("Nueva sesión para este canvas"), 13, _ink.Text));
-        var add = Ui.Press(plus, () => { ClosePopover(); NewSession(doc); }, (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, L.T("Nueva sesión para este canvas"));
-        add.Padding = new Thickness(8, 7);
-        add.CornerRadius = new CornerRadius(9);
-        list.Children.Add(add);
-        Popover(anchor, list, new Thickness(5));
-    }
-
-    CanvasSession? NewSession(CanvasDoc doc)
-    {
-        if (_sessions?.Open(doc.Folder) is not { } session)
-        {
-            Toast(L.T("No se pudo abrir la sesión"), Icons.Warn);
-            return null;
-        }
-        _linkedSession[doc.Id] = session.Agent;
-        RenderChat();
-        return session;
-    }
-
-    Control ChatInput(CanvasDoc doc, CanvasSession? session)
-    {
-        var box = new Border
-        {
-            Margin = new Thickness(10, 4, 10, 10),
-            Background = _ink.Pill,
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(8, 6, 6, 6),
-        };
-        var stack = new StackPanel { Spacing = 4 };
-        if (_picked is { } picked)
-        {
-            var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            chip.Children.Add(Ui.Icon(Icons.Pointer, _ink.Accent, 12));
-            var label = new TextBlock { Text = picked.Element, FontFamily = Ink.Mono, FontSize = 11.5, Foreground = _ink.Accent, MaxWidth = 230, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            ToolTip.SetTip(label, picked.Path);
-            chip.Children.Add(label);
-            var x = Ui.Press(Ui.Icon(Icons.Close, _ink.Accent, 10), () => { _picked = null; RenderChat(); }, null, L.T("Quitar"));
-            x.Padding = new Thickness(2);
-            chip.Children.Add(x);
-            var holder = new Border { Background = WithAlpha(_ink.Accent, 0x22), CornerRadius = new CornerRadius(7), Padding = new Thickness(7, 3), HorizontalAlignment = HorizontalAlignment.Left, Child = chip };
-            Enter(holder, 0, scale: true);
-            stack.Children.Add(holder);
-        }
-        if (_chatInput.Parent is Panel old) old.Children.Remove(_chatInput);
-        else if (_chatInput.Parent is Decorator d) d.Child = null;
-        var screen = _deskSel is { } id && doc.Section(id) is { } s ? CanvasDesk.Name(doc, s) : doc.Title;
-        _chatInput.Watermark = _picked is not null ? L.T("¿Qué le cambio?") : L.T("Pedir un ajuste en {0}…", screen);
-        _chatInput.Foreground = _ink.Text;
-        _chatInput.CaretBrush = _ink.Accent;
-        Plain(_chatInput, _ink.Pill);
-        stack.Children.Add(_chatInput);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        var pick = IconButton(Icons.Pointer, L.T("Señalar un elemento") + " · E", () =>
-        {
-            _picking = !_picking;
-            PostDesk(new { t = "pick", on = _picking });
-            RenderChat();
-        }, size: 30, glyph: 15, on: _picking);
-        row.Children.Add(pick);
-        var send = Ui.Press(Ui.Icon(Icons.Send, Brushes.White, 15, 2), SendFromChat, null, L.T("Enviar") + " · Enter");
-        send.Width = 32;
-        send.Height = 32;
-        send.CornerRadius = new CornerRadius(10);
-        send.Background = _ink.Accent;
-        send.Tag = "solid";
-        ToolTip.SetTip(send, session is null ? L.T("Abrir una sesión y enviar") : L.T("Enviar") + " · Enter");
-        Grid.SetColumn(send, 2);
-        row.Children.Add(send);
-        stack.Children.Add(row);
-        box.Child = stack;
-        return box;
-    }
-
-    void SendFromChat()
-    {
-        if (_doc is not { } doc || _chatInput.Text?.Trim() is not { Length: > 0 } text) return;
-        var session = Linked() ?? NewSession(doc);
-        if (session is null) return;
-        var screenId = _picked?.Id ?? _deskSel;
-        var screen = screenId is null ? null : doc.Section(screenId);
-        session.Agent.Send(CanvasDesk.Prompt(doc, screen, _picked?.Element, _picked?.Path, text));
-        _chatInput.Text = "";
-        _picked = null;
-        if (screen is not null)
-        {
-            _busyScreen = screen.Id;
-            PostDesk(new { t = "busy", id = screen.Id, on = true });
-        }
-        RenderChat();
-    }
-
-    // ── Los mensajes ────────────────────────────────────────────────────────────────────
-
-    /// <summary>Cuántos bloques de la sesión se ven en el chat (los últimos).</summary>
-    const int ChatBlocks = 80;
-
-    void RenderChatList()
-    {
-        _chatList.Children.Clear();
-        if (_watched is not { } agent)
-        {
-            _chatList.Children.Add(ChatEmpty());
-            return;
-        }
-        var near = _chatScroll.Offset.Y >= _chatScroll.Extent.Height - _chatScroll.Viewport.Height - 60;
-        var blocks = agent.Transcript.Blocks.Where(b => b.Kind is not (AgentBlockKind.Think or AgentBlockKind.Todo)).TakeLast(ChatBlocks).ToList();
-        if (blocks.Count == 0)
-            _chatList.Children.Add(Hint(L.T("Pídale un ajuste: lo hace aquí mismo, sin salir de la mesa. Con la flecha puede señalar un elemento.")));
-        var lastDone = blocks.LastOrDefault(b => b is { Kind: AgentBlockKind.Done, Failed: false });
-        foreach (var block in blocks)
-        {
-            if (ChatBlock(agent, block, block == lastDone) is not { } view) continue;
-            if (_chatSeen.Add(block)) Enter(view, 0, distance: 8);
-            _chatList.Children.Add(view);
-        }
-        if (agent.Transcript.Busy && blocks.LastOrDefault() is not { Kind: AgentBlockKind.Say, Open: true }) _chatList.Children.Add(Dots());
-        if (near) Dispatcher.UIThread.Post(() => _chatScroll.Offset = new Vector(0, double.MaxValue), DispatcherPriority.Background);
-    }
-
-    Control ChatEmpty()
-    {
-        var stack = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 60, 0, 0) };
-        var icon = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(16), Background = WithAlpha(_ink.Accent, 0x22), HorizontalAlignment = HorizontalAlignment.Center, Child = Ui.Icon(Icons.Spark, _ink.Accent, 22) };
-        Enter(icon, 0, scale: true);
-        stack.Children.Add(icon);
-        var text = Ui.Text(_sessions is null ? L.T("Las sesiones están en la Terminal") : L.T("Ninguna sesión está ligada a este canvas"), 13, _ink.Secondary);
-        text.TextAlignment = TextAlignment.Center;
-        text.TextWrapping = TextWrapping.Wrap;
-        text.MaxWidth = 240;
-        stack.Children.Add(text);
-        if (_sessions is not null && _doc is { } doc)
-        {
-            var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            label.Children.Add(Ui.Icon(Icons.Plus, Brushes.White, 13, 2));
-            label.Children.Add(Ui.Text(L.T("Abrir una sesión"), 13, Brushes.White, FontWeight.SemiBold));
-            var open = Ui.Press(label, () => NewSession(doc), null, L.T("Abrir una sesión"));
-            open.Background = _ink.Accent;
-            open.CornerRadius = new CornerRadius(999);
-            open.Padding = new Thickness(14, 7);
-            open.HorizontalAlignment = HorizontalAlignment.Center;
-            Enter(open, 120, scale: true);
-            stack.Children.Add(open);
-        }
-        return stack;
-    }
-
-    TextBlock Hint(string text) => new() { Text = text, FontSize = 12.5, Foreground = _ink.Tertiary, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(10, 20) };
-
-    /// <param name="latest">El último cierre de turno: solo ese lleva la versión de ahora y el botón para mirar la pantalla.</param>
-    Control? ChatBlock(TerminalAgent agent, AgentBlock block, bool latest)
-    {
-        switch (block.Kind)
-        {
-            case AgentBlockKind.Ask:
-            {
-                var (screen, element, text) = CanvasDesk.Parse(block.Text);
-                var stack = new StackPanel { Spacing = 5 };
-                if (screen is not null || element is not null)
-                {
-                    var tag = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-                    tag.Children.Add(Ui.Icon(element is null ? Icons.Desk : Icons.Pointer, _ink.Accent, 11));
-                    tag.Children.Add(new TextBlock { Text = element ?? screen, FontFamily = element is null ? FontFamily.Default : Ink.Mono, FontSize = 11.5, Foreground = _ink.Accent, MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis });
-                    stack.Children.Add(new Border { Background = WithAlpha(_ink.Accent, 0x1E), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 2), HorizontalAlignment = HorizontalAlignment.Left, Child = tag });
-                }
-                stack.Children.Add(new SelectableTextBlock { Text = text.Trim(), FontSize = 13.5, Foreground = _ink.Text, TextWrapping = TextWrapping.Wrap });
-                return new Border
-                {
-                    Background = _ink.Pill, CornerRadius = new CornerRadius(14, 14, 4, 14), Padding = new Thickness(12, 8),
-                    HorizontalAlignment = HorizontalAlignment.Right, MaxWidth = 270, Margin = new Thickness(30, 4, 0, 0), Child = stack,
-                };
-            }
-            case AgentBlockKind.Say when block.Text.Trim().Length > 0:
-            {
-                if (!block.Open && _chatSay.TryGetValue(block, out var cached) && cached.Text == block.Text) return Detach(cached.View);
-                Control view;
-                if (block.Open) view = new SelectableTextBlock { Text = block.Text.Trim(), FontSize = 13.5, Foreground = _ink.Text, TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
-                else
-                {
-                    try { view = _markdown(block.Text, agent.Options.Folder); }
-                    catch (Exception ex) when (ex is not OutOfMemoryException) { view = new SelectableTextBlock { Text = block.Text.Trim(), FontSize = 13.5, Foreground = _ink.Text, TextWrapping = TextWrapping.Wrap }; }
-                    _chatSay[block] = (block.Text, view);
-                }
-                return view;
-            }
-            case AgentBlockKind.Step:
-            {
-                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*") };
-                Control state = block.State switch
-                {
-                    StepState.Running => Spinner(),
-                    StepState.Done => Ui.Icon(Icons.Check, new SolidColorBrush(Color.Parse("#4CB782")), 13, 2),
-                    StepState.Waiting => Ui.Icon(Icons.Warn, _ink.Accent, 13),
-                    _ => Ui.Icon(Icons.Close, _ink.Danger, 12, 2),
-                };
-                row.Children.Add(state);
-                var tool = Ui.Text(StepName(block), 12, _ink.Secondary, FontWeight.SemiBold);
-                tool.Margin = new Thickness(8, 0, 6, 0);
-                Grid.SetColumn(tool, 1);
-                row.Children.Add(tool);
-                var what = Ui.Text(block.Text.ReplaceLineEndings(" "), 12, _ink.Tertiary);
-                what.TextTrimming = TextTrimming.CharacterEllipsis;
-                ToolTip.SetTip(what, block.Text);
-                Grid.SetColumn(what, 2);
-                row.Children.Add(what);
-                return row;
-            }
-            case AgentBlockKind.Permission when block.Answer is null:
-            {
-                var row = new StackPanel { Spacing = 8 };
-                var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                head.Children.Add(Ui.Icon(Icons.Warn, _ink.Accent, 15));
-                head.Children.Add(Ui.Text(L.T("Necesita su permiso"), 13, _ink.Text, FontWeight.SemiBold));
-                row.Children.Add(head);
-                var what = Ui.Text(block.Text.ReplaceLineEndings(" "), 12, _ink.Secondary);
-                what.TextWrapping = TextWrapping.Wrap;
-                what.MaxHeight = 54;
-                row.Children.Add(what);
-                var go = Ui.Press(Ui.Text(L.T("Responder en la Terminal"), 12.5, _ink.Accent, FontWeight.SemiBold), () => _sessions?.Reveal(agent), (b, on) => b.Background = on ? WithAlpha(_ink.Accent, 0x22) : Brushes.Transparent);
-                go.Padding = new Thickness(8, 4);
-                go.CornerRadius = new CornerRadius(8);
-                go.HorizontalAlignment = HorizontalAlignment.Left;
-                row.Children.Add(go);
-                return new Border { Background = WithAlpha(_ink.Accent, 0x14), BorderBrush = WithAlpha(_ink.Accent, 0x44), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 8), Child = row };
-            }
-            case AgentBlockKind.Done when block.Failed:
-            case AgentBlockKind.Notice:
-            {
-                var text = Ui.Text(block.Kind == AgentBlockKind.Notice ? block.Text : L.T("El turno terminó con un error"), 12, _ink.Tertiary);
-                text.TextWrapping = TextWrapping.Wrap;
-                text.HorizontalAlignment = HorizontalAlignment.Center;
-                text.TextAlignment = TextAlignment.Center;
-                return text;
-            }
-            case AgentBlockKind.Done:
-            {
-                // El cierre del turno: la tarjeta del cambio, con la versión de ahora y el botón para mirar la pantalla.
-                if (_doc is not { } doc) return null;
-                if (!latest) return null;
-                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
-                row.Children.Add(Ui.Icon(Icons.Check, new SolidColorBrush(Color.Parse("#4CB782")), 14, 2));
-                var label = Ui.Text(L.T("Listo") + (block.Duration > TimeSpan.Zero ? FormattableString.Invariant($" · {Math.Max(1, (int)block.Duration.TotalSeconds)} s") : ""), 12.5, _ink.Secondary);
-                label.Margin = new Thickness(8, 0);
-                label.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(label, 1);
-                row.Children.Add(label);
-                var version = new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(999), Padding = new Thickness(7, 0), VerticalAlignment = VerticalAlignment.Center, Child = Ui.Text("v" + doc.Version, 11, _ink.Accent) };
-                Grid.SetColumn(version, 2);
-                row.Children.Add(version);
-                var look = IconButton(Icons.Search, L.T("Ver la pantalla"), () => { if (_deskSel is { } id) PostDesk(new { t = "focus", id }); }, size: 26, glyph: 13);
-                look.Margin = new Thickness(4, 0, 0, 0);
-                Grid.SetColumn(look, 3);
-                row.Children.Add(look);
-                return new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 5, 5, 5), Child = row };
-            }
-            default:
-                return null;
-        }
-    }
-
     static string StepName(AgentBlock block) => block.Tool switch
     {
         null => L.T("Paso"),
         var t when t.Contains("canvas_edit", StringComparison.OrdinalIgnoreCase) => L.T("Editando el canvas"),
         var t when t.Contains("canvas_read", StringComparison.OrdinalIgnoreCase) => L.T("Leyendo el canvas"),
+        var t when t.Contains("board_draw", StringComparison.OrdinalIgnoreCase) => L.T("Dibujando"),
+        var t when t.Contains("board_edit", StringComparison.OrdinalIgnoreCase) => L.T("Cambiando la pizarra"),
+        var t when t.Contains("board_view", StringComparison.OrdinalIgnoreCase) => L.T("Mirando la pizarra"),
+        var t when t.Contains("board_screenshot", StringComparison.OrdinalIgnoreCase) => L.T("Mirando la pizarra"),
+        var t when t.Contains("board_present", StringComparison.OrdinalIgnoreCase) => L.T("Preparando la explicación"),
         var t => t.StartsWith("mcp__", StringComparison.Ordinal) ? t.Split("__").Last() : t,
     };
 
@@ -851,33 +433,6 @@ sealed partial class CanvasPane
             },
         });
         return arc;
-    }
-
-    /// <summary>Tres puntos que saltan: el agente está pensando o trabajando.</summary>
-    Control Dots()
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(2, 6), HorizontalAlignment = HorizontalAlignment.Left };
-        for (var i = 0; i < 3; i++)
-        {
-            var hop = new TranslateTransform();
-            var dot = new Ellipse { Width = 6, Height = 6, Fill = _ink.Tertiary, RenderTransform = hop };
-            row.Children.Add(dot);
-            if (!TerminalPane.Animate) continue;
-            Loop(dot, new Animation
-            {
-                Duration = TimeSpan.FromSeconds(1),
-                Delay = TimeSpan.FromMilliseconds(150 * i),
-                IterationCount = IterationCount.Infinite,
-                Children =
-                {
-                    new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(TranslateTransform.YProperty, 0d) } },
-                    new KeyFrame { Cue = new Cue(0.3), Setters = { new Avalonia.Styling.Setter(TranslateTransform.YProperty, -4d) } },
-                    new KeyFrame { Cue = new Cue(0.6), Setters = { new Avalonia.Styling.Setter(TranslateTransform.YProperty, 0d) } },
-                    new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(TranslateTransform.YProperty, 0d) } },
-                },
-            });
-        }
-        return row;
     }
 
     /// <summary>

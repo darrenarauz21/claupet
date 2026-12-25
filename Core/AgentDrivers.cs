@@ -92,6 +92,9 @@ interface IAgentDriver
     IReadOnlyList<string> Efforts { get; }
     IReadOnlyList<string> Modes { get; }
 
+    /// <summary>El esfuerzo que el agente dice tener (por ACP, el currentValue de thought_level); null si no lo dice.</summary>
+    string? AnnouncedEffort => null;
+
     /// <summary>Los comandos de barra («/») que ofrece el agente: los últimos que dijo o, si aún no habló, los guardados.</summary>
     IReadOnlyList<AgentCommand> Commands { get; }
 
@@ -165,6 +168,8 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
         var start = Assistant.ClaudeStart(claude, options.ConfigDir, [.. TerminalAgent.Arguments(options), .. CanvasMcp.ClaudeArguments(options.Folder, options.Specialist, CanvasKey), .. agents]);
         // El hook de permisos de Claupet se aparta: la sesión pregunta en su bloque (y en la isla).
         start.Environment[Approvals.TerminalVariable] = "1";
+        // La clave de la sesión, para lo que corre el agente: cpt progress la usa para mostrar el avance en esta sesión.
+        start.Environment[ProgressBoard.SessionVariable] = CanvasKey;
         return start;
     }
 

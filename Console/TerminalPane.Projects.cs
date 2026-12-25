@@ -55,6 +55,8 @@ sealed partial class TerminalPane
 
     void RenderListNow()
     {
+        PaintInFlight(); // se abrió o se cerró una pestaña, o un comando de una terminal empezó o terminó
+        RenderDockTabs();
         _list.Children.Clear();
         var projects = Projects();
         foreach (var folder in projects)
@@ -277,7 +279,6 @@ sealed partial class TerminalPane
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
     }
 
-    /// <summary>Lo quita de la lista (y cierra sus sesiones). La carpeta no se toca.</summary>
     /// <summary>Quita el proyecto de la lista; si alguna de sus pestañas está trabajando, pregunta antes de detenerla.</summary>
     async void Unlink(string folder)
     {
@@ -306,6 +307,7 @@ sealed partial class TerminalPane
         Build();
         RenderList();
         TabsChanged?.Invoke();
+        SaveOpen();
     }
 
     /// <summary>Pliega todos (o, si ya lo están, los despliega).</summary>

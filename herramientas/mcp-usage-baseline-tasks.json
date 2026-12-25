@@ -1,0 +1,21 @@
+{
+  "families": {
+    "canvas": ["canvas_list", "canvas_read", "canvas_create", "canvas_edit", "canvas_export", "canvas_open"],
+    "board": ["board_view", "board_screenshot", "board_draw", "board_edit", "board_present", "board_read", "board_add"],
+    "plan": ["plan_list", "plan_read", "plan_create", "plan_update"],
+    "progress": ["progress_update"],
+    "specialist": ["specialist_list", "specialist_ask", "specialist_status"],
+    "session": ["session_list", "session_read", "session_send"]
+  },
+  "tasks": [
+    {"id":"T1","expected":[],"required_tools":[],"allowed_tools":[]},
+    {"id":"T2","expected":[],"required_tools":[],"allowed_tools":[]},
+    {"id":"T3","expected":["canvas"],"required_tools":["canvas_create"],"allowed_tools":["canvas_create"]},
+    {"id":"T4","expected":["board"],"required_tools":["board_view","board_draw"],"allowed_tools":["board_view","board_draw","board_present"]},
+    {"id":"T5","expected":["plan"],"required_tools":["plan_create"],"allowed_tools":["plan_create"]},
+    {"id":"T6","expected":["progress"],"required_tools":["progress_update"],"allowed_tools":["progress_update"],"progress_states":["running","done_or_failed"]},
+    {"id":"T7","expected":[],"required_tools":[],"allowed_tools":[]},
+    {"id":"T8","expected":["canvas"],"required_tools":["canvas_create"],"allowed_tools":["canvas_create"]},
+    {"id":"T9","expected":[],"required_tools":[],"allowed_tools":[]}
+  ]
+}

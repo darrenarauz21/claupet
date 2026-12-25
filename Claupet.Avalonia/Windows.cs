@@ -30,7 +30,7 @@ sealed class PopupWindow : Window
     public PopupWindow()
     {
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         Topmost = true;
@@ -114,7 +114,7 @@ sealed class ToastWindow : Window
                 ? new AnswerWatch(session, request.Tool, request.InputJson)
                 : new AnswerWatch(session, notice.Kind == NoticeKind.Question ? "AskUserQuestion" : null);
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -366,10 +366,10 @@ static class Dialogs
 
     public static async Task<bool> Confirm(string text, Theme theme) => await Show(text, theme, [L.T("Sí"), L.T("No")]) == 0;
 
-    public static async Task<string?> Ask(string title, string label, string value, Theme theme)
+    public static async Task<string?> Ask(string title, string label, string value, Theme theme, bool secret = false, string? accept = null, string? cancel = null)
     {
-        var box = new TextBox { Text = value, Width = 280 };
-        var result = await Show(label, theme, [L.T("Aceptar"), L.T("Cancelar")], box, title);
+        var box = new TextBox { Text = value, Width = 280, PasswordChar = secret ? Ui.SecretChar : default };
+        var result = await Show(label, theme, [accept ?? L.T("Aceptar"), cancel ?? L.T("Cancelar")], box, title);
         var text = box.Text?.Trim();
         return result == 0 && !string.IsNullOrEmpty(text) ? text : null;
     }

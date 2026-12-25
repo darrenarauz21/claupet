@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -65,20 +66,50 @@ static class SessionTools
 
     // ── La pizarra del proyecto ─────────────────────────────────────────────────────────────
 
-    /// <summary>El título de la pizarra de un proyecto (así se la encuentra).</summary>
-    internal static string BoardTitle(string project) => "Pizarra · " + Path.GetFileName(Path.TrimEndingDirectorySeparator(project));
+    /// <summary>El título de la pizarra del proyecto, con el nombre del proyecto en {0}: L.T lo traduce.</summary>
+    const string BoardTitleFormat = "Pizarra del proyecto · {0}";
 
-    /// <summary>La pizarra del proyecto de esa carpeta (el repositorio principal, también desde un worktree); si no está, se crea.</summary>
+    /// <summary>Lo último de la ruta del proyecto: su nombre.</summary>
+    static string ProjectName(string project) => Path.GetFileName(Path.TrimEndingDirectorySeparator(project));
+
+    /// <summary>
+    /// El título de la pizarra de un proyecto, en el idioma de la app («Pizarra del proyecto · claupet»): así se crea. La
+    /// crea el servidor MCP (Claupet con --canvas-mcp), que toma el idioma de Ajustes antes de atender (Program.Main).
+    /// </summary>
+    internal static string BoardTitle(string project) => L.T(BoardTitleFormat, ProjectName(project));
+
+    /// <summary>
+    /// Los títulos con que se busca la que ya existe: el de ahora en cada idioma (pudo crearse con otro elegido) y el de
+    /// antes («Pizarra · claupet»). Así no se crea otra al cambiar de idioma ni al pasar a esta versión.
+    /// </summary>
+    internal static IReadOnlySet<string> BoardTitles(string project)
+    {
+        var name = ProjectName(project);
+        var titles = L.InEveryLanguage(BoardTitleFormat).Select(format => string.Format(CultureInfo.InvariantCulture, format, name)).ToHashSet(StringComparer.Ordinal);
+        titles.Add(BoardTitle(project));
+        titles.Add(OldBoardTitle(project));
+        return titles;
+    }
+
+    /// <summary>El título de antes de que se llamara «Pizarra del proyecto».</summary>
+    static string OldBoardTitle(string project) => "Pizarra · " + ProjectName(project);
+
+    /// <summary>
+    /// La pizarra del proyecto de esa carpeta (el repositorio principal, también desde un worktree); si no está, se crea. La
+    /// de antes («Pizarra · proyecto») toma el título de ahora la primera vez que se usa: es la misma, con sus notas.
+    /// </summary>
     internal static CanvasDoc Board(CanvasStore store, string folder, string? author)
     {
         var project = Path.TrimEndingDirectorySeparator(SessionWorktrees.ProjectOf(folder));
-        var title = BoardTitle(project);
+        var titles = BoardTitles(project);
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-        if (store.List().FirstOrDefault(c => c.Title == title && comparer.Equals(c.Project, project)) is { } found && store.Load(found.Id) is { } doc)
-            return doc;
-        return store.Create(title, author ?? CanvasJson.User,
-            [new CanvasOp("insert", Kind: CanvasKinds.Markdown, Title: "Notas",
-                Content: "Lo que comparten las sesiones de este proyecto: decisiones, acuerdos y lo que falta. Cada nota dice quién la dejó y cuándo.")],
+        if (store.List().FirstOrDefault(c => titles.Contains(c.Title) && comparer.Equals(c.Project, project)) is { } found && store.Load(found.Id) is { } doc)
+            return doc.Title == OldBoardTitle(project)
+                ? store.Apply(doc.Id, [new CanvasOp("title", Title: BoardTitle(project))], author ?? CanvasJson.User).Doc
+                : doc;
+        return store.Create(BoardTitle(project), author ?? CanvasJson.User,
+            [new CanvasOp("insert", Kind: CanvasKinds.Markdown, Title: L.T("Notas"),
+                Content: L.T("Lo que comparten las sesiones de este proyecto: decisiones, acuerdos y lo que falta. Cada nota dice quién la dejó y cuándo."))],
             project);
     }
 

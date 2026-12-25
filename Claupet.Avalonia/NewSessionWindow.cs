@@ -34,6 +34,7 @@ sealed class NewSessionWindow : Window
         Topmost = true;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Gfx.B(theme.Background);
+        Themes.PaintHints(Resources, Gfx.B(theme.Tertiary));
 
         var panel = new StackPanel { Margin = new Thickness(24), Spacing = 6, Width = 440 };
         panel.Children.Add(new TextBlock
@@ -93,7 +94,7 @@ sealed class NewSessionWindow : Window
 
         _model = new AutoCompleteBox
         {
-            ItemsSource = SessionLauncher.Models, Text = initial.Model ?? "", Watermark = Default,
+            ItemsSource = SessionLauncher.Models, Text = initial.Model ?? "", PlaceholderText = Default,
             FilterMode = AutoCompleteFilterMode.StartsWith, MinimumPrefixLength = 0, HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         Row(L.T("Modelo"), _model);

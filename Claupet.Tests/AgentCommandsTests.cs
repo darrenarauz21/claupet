@@ -97,4 +97,40 @@ public sealed class AgentCommandsTests
         }
         finally { window.Close(); }
     });
+
+    [Fact]
+    public void ElComandoDeUnaExtensionLoContestaEllaYNoElAgente() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        var window = new Avalonia.Controls.Window { Width = 520, Height = 800, Content = pane };
+        window.Show();
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(Path.GetTempPath()), a => a()), "cuenta");
+        pane.Add(tab);
+        Headless.Frame(window);
+        var input = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(pane).OfType<Avalonia.Controls.TextBox>().First(t => t.AcceptsReturn);
+        try
+        {
+            var asked = new List<(string Id, string Text)>();
+            pane.AskExtension = (id, text) => { asked.Add((id, text)); return true; };
+            pane.ExtensionCommands = [new("boveda", "Cuántas claves hay")];
+            input.Text = "/bov";
+            input.CaretIndex = input.Text.Length;
+            Assert.Contains("/boveda", pane.MentionChoices);
+
+            tab.Agent.Transcript.Ask("algo largo"); // el agente trabaja: su turno sigue
+            Assert.True(pane.Command(tab, "/boveda hoy"));
+            Assert.Equal("/boveda hoy", Assert.Single(asked).Text);
+            pane.ExtensionAnswered(asked[0].Id, "La Bóveda tiene 2 entradas.");
+            Assert.Equal((AgentBlockKind.Notice, "La Bóveda tiene 2 entradas."), (tab.Agent.Transcript.Blocks[^1].Kind, tab.Agent.Transcript.Blocks[^1].Text));
+            Assert.True(tab.Agent.Transcript.Busy);
+
+            // El de nadie va al agente; y si la bandeja se cierra, no queda esperando.
+            Assert.False(pane.Command(tab, "/compact"));
+            Assert.True(pane.Command(tab, "/boveda"));
+            pane.ExtensionsLost();
+            Assert.Equal(AgentBlockKind.Notice, tab.Agent.Transcript.Blocks[^1].Kind);
+            Assert.False(pane.Command(tab, "/boveda"));
+        }
+        finally { window.Close(); }
+    });
 }

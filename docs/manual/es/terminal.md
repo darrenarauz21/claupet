@@ -82,15 +82,28 @@ con su porcentaje; al pasar el mouse, también el uso de la sesión de 5 horas d
   sesión, sin abrir otra: desde el próximo pedido sigue sus instrucciones, con toda la conversación y las herramientas
   de la pestaña. Con Claude Code, si el especialista tiene modelo o esfuerzo, la sesión pasa a ellos y vuelve a los de
   antes al elegir **Sin especialista**. La elección se conserva al reabrir Claupet.
+- **Un equipo de especialistas.** En esa misma lista se pueden marcar varios: son el equipo de la pestaña. Desde el
+  próximo pedido, cada pedido va a todos a la vez, cada uno en su carril, y la sesión junta lo que digan. Si el pedido
+  menciona a alguno con `@`, va solo a ese. Quitar hasta dejar uno vuelve a trabajar como él.
 - **`@` llama a un especialista.** Al escribir `@` aparece la lista de sus especialistas; se elige con las flechas
   e **Intro** o **Tab** (**Esc** la cierra). `@revisor-de-prs revisa el PR 12` le pasa esa tarea, con lo que hace falta
-  de la conversación, y el agente le cuenta el resultado. En Claude Code, los especialistas de Claude Code son
+  de la conversación, y el agente le cuenta el resultado. Con varios (`@revisor-de-prs @tester`), los lanza a la vez y
+  junta sus resultados. En Claude Code, los especialistas de Claude Code son
   subagentes de la sesión: el trabajo queda dentro de ella, sin otra pestaña. En los demás agentes, o con un
   especialista creado después de abrir la pestaña, se delega aparte. **Abrir aparte**, en la lista, lo abre en una
   pestaña propia. El agente también puede llamarlos por su cuenta cuando una tarea encaja con el «cuándo usarlo» de un
   especialista.
-- **Lo que hacen los especialistas aparte** se ve arriba de la caja: cómo va, su último paso y cuánto lleva. **Ver su
-  sesión** abre su conversación en una pestaña; **Detener** lo para. Sus permisos se responden en la isla.
+- **Los carriles.** Lo que hace un subagente se ve debajo del paso **Delegó** que lo lanzó: cuántos pasos lleva, si está
+  pensando o escribiendo y sus últimos pasos (**Ver los N pasos** los muestra todos). No se mezcla con la respuesta de la
+  sesión; varios a la vez tienen cada uno el suyo. Lo que lanzó en segundo plano (un subagente o un comando) sigue
+  girando en su paso mientras trabaja, con cuántas herramientas usó y la última; al terminar dice su resumen y, si no está
+  mirando esa pestaña, Claupet avisa qué terminó.
+- **Lo que hacen los especialistas aparte** se ve arriba de la caja: cómo va, sus últimos pasos y cuánto lleva; al
+  terminar, su respuesta. **Ver su sesión** abre su conversación en una pestaña; **Detener** lo para. Sus permisos se
+  responden en la isla.
+- **Lo que corre, junto.** Arriba de la sesión, **N en curso** abre la lista de lo que trabaja en cualquier pestaña: las
+  sesiones con su paso actual, sus subagentes, las tareas en segundo plano, los comandos de las terminales y los
+  especialistas aparte. Un clic lleva a su pestaña. Sin nada corriendo no se ve.
 - **`#` trae el contexto de otra sesión.** Al escribir `#` aparecen las otras pestañas; `¿qué decidiste sobre el
   token? #arreglo-del-login` agrega al pedido de qué trata esa sesión, sus últimas respuestas y lo que editó.
 - **Enviar a…**: pase el mouse por una respuesta y toque la flecha para mandarla a otra pestaña. Queda arriba de su
@@ -108,7 +121,8 @@ con su porcentaje; al pasar el mouse, también el uso de la sesión de 5 horas d
 | **El pedido** | Lo que usted escribió, con **›** adelante y en negrita. |
 | **Pensando** | Tres puntos que se mueven mientras piensa; al terminar, «Pensó · 1.234 tokens». |
 | **La respuesta** | El texto, con los bloques de código aparte. |
-| **Un paso** | Qué hizo («Leyó», «Editó», «Creó», «Ejecutó», «Buscó», «Delegó»…) y sobre qué, con las líneas sumadas y quitadas (`+12 −3`). Un clic abre su diff o lo que devolvió. |
+| **Un paso** | Qué hizo («Leyó», «Editó», «Creó», «Ejecutó», «Buscó», «Delegó»…) y sobre qué, con las líneas sumadas y quitadas (`+12 −3`). Un clic abre su diff o lo que devolvió. Un comando en segundo plano que imprime su avance muestra debajo el porcentaje, lo que falta y una barra que se mueve sola. |
+| **Un paso de una herramienta MCP** | El servidor con su ícono (Canvas, Planes, Especialistas, Avance, Contratos o el nombre de la extensión), lo que hace («Editando el canvas» mientras trabaja, «Editó el canvas» al terminar), sus datos como etiquetas y lo que tardó. Un clic muestra todos sus datos y lo que devolvió; si falló, el motivo se ve sin abrirlo. Los pasos seguidos del mismo servidor van juntos y, al terminar, se resumen en una línea que se abre con un clic. |
 | **La lista de tareas** | En una línea, la que hace y cuántas van («2 de 5»). Un clic la abre: ☑ hecha, ◐ en curso, ☐ pendiente. |
 | **Un permiso o una pregunta** | Con **?** en ámbar y «pide permiso» hasta que responda. |
 | **El cierre del turno** | ✓ y cuánto tardó, los turnos y el costo si el agente lo informa; o ✕ con el error. |
@@ -285,13 +299,18 @@ El borde de la lista se arrastra para ensancharla, y el botón de arriba la camb
 
 ## El panel Ramas, Cambios y Procesos
 
-El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a la derecha con tres pestañas:
+El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a la derecha con estas pestañas:
 
 | Pestaña | Qué muestra |
 |---|---|
 | **Ramas** | Las ramas del repositorio, qué agente trabaja en cada una, si tiene worktree, lo que falta por commit y si su remota ya no está. Toque la rama actual o una con worktree para abrir ahí una sesión. |
 | **Cambios** | Los archivos sin commit con sus líneas sumadas y quitadas. Toque uno para ver su diff. |
 | **Procesos** | Lo que abrió cada sesión, con su memoria. **Detener** corta el proceso y lo que abrió. Se actualiza cada 3 segundos. |
+| **Avance** | Cómo va lo que tiene porcentaje, sin preguntarle al agente: las descargas de Claupet (modelo local, voces, extensiones, actualización), los comandos en segundo plano que imprimen su avance (barras de descarga, `45 %`, `12/25`), lo que el agente informa con `progress_update` (con sus etapas) y lo que un script informa con `cpt progress`. Toque lo de otra sesión para ir a su pestaña. Se actualiza cada 2 segundos. |
+
+> [!TIP]
+> Un script puede informar su avance con `cpt progress "<título>" <40 | 3/25 | done | failed> [detalle]`. Si lo corre un
+> agente de la Terminal, sale en la sesión de ese agente.
 
 <p align="center">
   <img src="../../capturas/manual/terminal-panel-ramas.png" alt="La pestaña Ramas del panel" width="48%">
@@ -347,7 +366,7 @@ arriba, vuelve a los valores de entrada.
 
 - **Cerrar Claupet Console cierra todas las sesiones** de la Terminal: ningún agente queda corriendo. Si alguna pestaña sigue trabajando (también con tareas en segundo plano), primero pregunta; lo mismo al cerrar esa pestaña o desvincular su proyecto.
 - **Si una sesión termina**, una franja sobre la caja lo dice y ofrece retomarla (o abrirla de nuevo). Lo que haya escrito se conserva y no se envía solo.
-- **Una sesión quieta se pausa sola** (si está encendido en Ajustes › Terminal): solo las de Claude Code, cuando terminaron su turno, no se ven (otra pestaña, otra sección de la Console o la ventana minimizada) y no dejaron nada corriendo: un permiso o una pregunta sin responder, tareas en segundo plano, especialistas, mensajes de otras sesiones por entregar, tareas programadas (CronCreate, también las de `/loop`), un `ScheduleWakeup` en su último turno o un `Monitor` sin detener. Lo programado se reconoce por los pasos de la conversación: lo que se programó fuera de ella no se ve. En la lista se ve como quieta, no como cerrada. Se retoma al volver a verla, o sola si le llega un mensaje de otra sesión o un pedido de Proyectos.
+- **Una sesión quieta se pausa sola** (si está encendido en Ajustes › Terminal): solo las de Claude Code, cuando terminaron su turno, no se ven (otra pestaña, otra sección de la Console o la ventana minimizada) y no dejaron nada corriendo: un permiso o una pregunta sin responder, tareas en segundo plano (también los subagentes lanzados en segundo plano, hasta que llega su aviso de fin), especialistas, mensajes de otras sesiones por entregar, tareas programadas (CronCreate, también las de `/loop`), un `ScheduleWakeup` en su último turno o un `Monitor` sin detener. Lo programado se reconoce por los pasos de la conversación: lo que se programó fuera de ella no se ve. Si el aviso de fin de una tarea no llega, deja de retenerla tras 6 horas sin noticias suyas. Tampoco se pausa la sesión que sirve una página abierta en el Navegador: si su agente, o un proceso que abrió (un servidor de desarrollo), escucha en el puerto de una pestaña local (`localhost`, `127.0.0.1`…), aunque el panel esté cerrado. En macOS, si no se puede leer quién escucha, mientras haya una página local abierta no se pausa ninguna sesión que haya abierto otros procesos. En la lista se ve como quieta, no como cerrada. Se retoma al volver a verla, o sola si le llega un mensaje de otra sesión o un pedido de Proyectos.
 - **Si un turno se corta por el límite de uso**, una franja sobre la caja dice a qué hora se reinicia: a esa hora se le pide que siga («Continue where you left off.»). No pasa si le escribe antes, si toca **Cancelar** o si faltan 24 horas o más. Si a esa hora hay algo escrito sin enviar en su caja, no se le pide y la franja lo dice. Funciona con Claude Code y Codex, mientras la Console esté abierta.
 - Los otros agentes tienen que estar instalados y con la sesión iniciada.
 

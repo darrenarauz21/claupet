@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Claupet</AssemblyName>
     <RootNamespace>Claupet</RootNamespace>
-    <Version>2.7.7</Version>
+    <Version>2.8.5</Version>
     <AssemblyTitle>Claupet</AssemblyTitle>
     <Product>Claupet</Product>
     <ApplicationIcon>..\app.ico</ApplicationIcon>
@@ -34,8 +34,15 @@
     <EmbeddedResource Include="..\Core\Skills\*\SKILL.md" LogicalName="skills/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Los paquetes de Contratos Claupet que vienen dentro del motor (los mismos que lleva cpt). -->
     <EmbeddedResource Include="..\Core\Contratos\Paquetes\**\*.md" LogicalName="contratos/%(RecursiveDir)%(Filename)%(Extension)" />
-    <!-- Mermaid (MIT), para los diagramas de Canvas que el dibujo propio no hace (secuencias, Gantt, clases…): sin internet. -->
+    <!-- Mermaid (MIT), para los diagramas de Canvas que el dibujo propio no hace (secuencias, Gantt, clases…) y los de lo
+         exportado, que lo lleva adentro con su licencia: sin internet. -->
     <EmbeddedResource Include="..\Console\Mermaid\mermaid.min.js" LogicalName="canvas/mermaid.min.js" />
+    <EmbeddedResource Include="..\Console\Mermaid\LICENSE" LogicalName="canvas/mermaid-LICENSE" />
+    <!-- La pizarra de Canvas: Excalidraw (MIT) armado en Console/Pizarra/web, con sus fuentes (OFL): sin internet. -->
+    <EmbeddedResource Include="..\Console\Pizarra\pagina\**\*" LogicalName="canvas/pizarra/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Las licencias de esas fuentes (OFL 1.1, MIT de Comic Shanns y el aviso de Liberation): fuera de pagina/, que
+         build.mjs rehace entera. La app lo deja al lado de LICENCIAS.txt. -->
+    <EmbeddedResource Include="..\Console\Pizarra\LICENCIAS-FUENTES.txt" LogicalName="canvas/pizarra/LICENCIAS-FUENTES.txt" />
     <!-- Las pruebas (Claupet.Tests) ven lo interno de la app. -->
     <InternalsVisibleTo Include="Claupet.Tests" />
   </ItemGroup>
@@ -48,10 +55,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
-    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.3.0" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <!-- SQLite (Core/Db.cs) con la biblioteca que ya trae cada sistema (winsqlite3, libsqlite3): sin binarios nativos en
          el paquete. Hoy lee la base de OpenCode; luego, métricas e índices de Claupet. -->
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.14" />
@@ -62,7 +69,11 @@
     <PackageReference Include="Markdig" Version="1.4.1" />
     <!-- En Windows, las secciones HTML y SVG de Claupet Canvas se ven vivas dentro del panel (CanvasLivePage): el motor
          de Edge (WebView2), que trae Windows. En Linux y macOS no se usa: ahí siguen con el botón del navegador. -->
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />    <!-- Los shells de Claupet Terminal en Linux y macOS: una pty abierta por su ayudante nativo (en Windows va la ConPTY
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <!-- El Navegador de la Console (BrowserPane): la vista web nativa de Avalonia (MIT), con el motor de cada sistema:
+         WebView2 en Windows, WKWebView en macOS y WPE o WebKitGTK en Linux. -->
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+    <!-- Los shells de Claupet Terminal en Linux y macOS: una pty abierta por su ayudante nativo (en Windows va la ConPTY
          propia, Core/PseudoConsole.cs). Su ConPTY de Windows no se usa: ni conpty.dll ni OpenConsole.exe en el paquete. -->
     <PackageReference Include="Porta.Pty" Version="2.2.3" />
     <PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.24.260710001" ExcludeAssets="all" />

@@ -78,7 +78,7 @@ public sealed class ExtensionMarketTests
             window.Show();
             Headless.Frame(window);
             if (Environment.GetEnvironmentVariable("CLAUPET_MARKET_SHOT") is { Length: > 0 } shot)
-                window.CaptureRenderedFrame()?.Save(shot.Replace(".png", dark ? "-oscuro.png" : "-claro.png"));
+                window.CaptureRenderedFrame()?.Save(shot.Replace(".png", dark ? "-oscuro.png" : "-claro.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
 
             // Explorar: todas, con el número de actualizaciones en su pestaña.
             var texts = Texts(window);

@@ -247,33 +247,60 @@ static partial class ClaudeHistory
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
-            while (reader.ReadLine() is { } line)
-            {
-                if (line.Length == 0 || line[0] != '{') continue;
-                JsonDocument doc;
-                try { doc = JsonDocument.Parse(line); }
-                catch (JsonException) { continue; }
-                using (doc)
-                {
-                    var r = doc.RootElement;
-                    if (Flag(r, "isSidechain")) continue;
-                    switch (Json.Str(r, "type"))
-                    {
-                        case "user" when Prompt(r) is { } prompt:
-                            transcript.Past(prompt);
-                            break;
-                        case "user":
-                        case "assistant":
-                            // Los resultados de los pasos traen el detalle (el diff) como toolUseResult en el .jsonl; la
-                            // línea ya leída va directo, sin volver a leerla.
-                            transcript.ApplyRecorded(r);
-                            break;
-                    }
-                }
-            }
+            while (reader.ReadLine() is { } line) ReplayLine(line, transcript);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         transcript.EndReplay(System.IO.Path.GetFileNameWithoutExtension(path));
+    }
+
+    /// <summary>
+    /// Sigue leyendo una sesión que todavía escribe otro proceso (un especialista que trabaja): desde from, en bytes, y
+    /// solo las líneas completas. Devuelve hasta dónde leyó, para seguir desde ahí la próxima vez.
+    /// </summary>
+    public static long ReplayMore(string path, AgentTranscript transcript, long from)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length <= from) return from;
+            stream.Position = from;
+            var bytes = new byte[stream.Length - from];
+            var read = 0;
+            while (read < bytes.Length && stream.Read(bytes, read, bytes.Length - read) is var n && n > 0) read += n;
+            // La última línea puede estar a medio escribir: se lee recién cuando termina.
+            var end = read == 0 ? -1 : Array.LastIndexOf(bytes, (byte)'\n', read - 1);
+            if (end < 0) return from;
+            foreach (var line in System.Text.Encoding.UTF8.GetString(bytes, 0, end + 1).Split('\n'))
+                ReplayLine(line.TrimEnd('\r'), transcript);
+            transcript.EndReplay(System.IO.Path.GetFileNameWithoutExtension(path));
+            return from + end + 1;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return from; }
+    }
+
+    static void ReplayLine(string line, AgentTranscript transcript)
+    {
+        if (line.Length == 0 || line[0] != '{') return;
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(line); }
+        catch (JsonException) { return; }
+        using (doc)
+        {
+            var r = doc.RootElement;
+            if (Flag(r, "isSidechain")) return;
+            switch (Json.Str(r, "type"))
+            {
+                case "user" when Prompt(r) is { } prompt:
+                    transcript.Past(prompt);
+                    break;
+                case "user":
+                case "assistant":
+                    // Los resultados de los pasos traen el detalle (el diff) como toolUseResult en el .jsonl; la línea ya
+                    // leída va directo, sin volver a leerla.
+                    transcript.ApplyRecorded(r);
+                    break;
+            }
+        }
     }
 
     [GeneratedRegex("[^A-Za-z0-9]")]

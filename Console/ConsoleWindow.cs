@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -19,7 +20,7 @@ using Avalonia.Styling;
 /// </summary>
 sealed partial class ConsoleWindow : Window
 {
-    enum Mode { Chat, Terminal, Editor, Canvas, Projects, Specialists, Settings }
+    enum Mode { Chat, Terminal, Editor, Canvas, Projects, Specialists, Settings, Extension }
 
     /// <summary>
     /// La letra y el tamaño elegidos (Ajustes › Apariencia). Primero que todo: la letra tiene que estar puesta antes de
@@ -34,6 +35,9 @@ sealed partial class ConsoleWindow : Window
         return text;
     }
 
+    /// <summary>Los ajustes de Canvas (Ajustes › Canvas): de la Console, como la letra.</summary>
+    readonly CanvasOptions _canvasOptions = CanvasOptions.Load();
+
     readonly ConsoleClient _client = new();
     readonly Grid _root = new() { RowDefinitions = new RowDefinitions("48,*") };
     /// <summary>El tamaño del texto: agranda toda la ventana (ConsoleText.Scale).</summary>
@@ -42,7 +46,8 @@ sealed partial class ConsoleWindow : Window
     IReadOnlyList<SettingsPage> _trayPages = [];
     /// <summary>El campo «Buscar en Ajustes» de arriba de la lista: Ctrl+K abre la búsqueda encima de él.</summary>
     Control? _searchField;
-    readonly Grid _body = new() { ColumnDefinitions = new ColumnDefinitions("60,210,*"), Margin = new Thickness(0, 0, 10, 10) };
+    /// <summary>El riel, la columna de la izquierda, la vista y, si el editor lleva sus archivos a la derecha, la de la derecha.</summary>
+    readonly Grid _body = new() { ColumnDefinitions = new ColumnDefinitions("60,210,*,0"), Margin = new Thickness(0, 0, 10, 10) };
     readonly Border _header = new();
     readonly Border _rail = new();
     readonly Border _asideTop = new();
@@ -78,7 +83,7 @@ sealed partial class ConsoleWindow : Window
     bool _canvasFiles = true;
     /// <summary>Cómo estaba la lista de canvas antes de abrir la mesa de diseño.</summary>
     bool _canvasFilesBeforeMesa = true;
-    /// <summary>El borde de la lista de la Terminal, que se arrastra para ensancharla (la Terminal recuerda la medida).</summary>
+    /// <summary>El borde de la lista de la Terminal o de los archivos del editor, que se arrastra para ensancharla (cada uno recuerda la medida).</summary>
     readonly Border _grip = new()
     {
         Width = 9,
@@ -135,7 +140,7 @@ sealed partial class ConsoleWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         // La barra de Windows se cambia por la propia; los bordes y las esquinas redondeadas siguen siendo los del sistema.
         ExtendClientAreaToDecorationsHint = true;
-        ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
+        WindowDrawnDecorations.SetTitleBarDecorations(this, TitleBarDecorations.None);
         ExtendClientAreaTitleBarHeightHint = -1;
         _ink = Ink.For(IsDark());
 
@@ -144,8 +149,9 @@ sealed partial class ConsoleWindow : Window
         _scroll.SizeChanged += (_, e) => _view.Width = Math.Clamp(e.NewSize.Width - 64, 0, 700);
         _view.Action += (key, value) =>
         {
-            // La letra y el tamaño son de la Console: no van a la bandeja.
+            // La letra, el tamaño y los de Canvas son de la Console: no van a la bandeja.
             if (key is ConsoleText.FontKey or ConsoleText.ScaleKey) TextOptions(key);
+            else if (key == CanvasOptions.BoardsKey) ToggleBoards();
             else _client.Send(new ConsoleMessage { Type = ConsoleLink.Action, Key = key, Value = value });
         };
         _view.Navigate += Select;
@@ -162,7 +168,19 @@ sealed partial class ConsoleWindow : Window
             var sent = _terminal.AskAgent(text, folder);
             if (!sent) SetMode(Mode.Terminal);
             return sent;
-        }, sessions: sessions);
+        }, sessions: sessions) { BoardsEnabled = _canvasOptions.Boards };
+        // «Encender» en el aviso de una pizarra o una mesa apagada: queda guardado, como en Ajustes › Canvas.
+        _canvas.BoardsTurnedOn += () => SetBoards(true);
+        _browser = CreateBrowser();
+        // Las capturas de pizarra que piden los agentes (board_screenshot).
+        _canvas.ServeShots();
+        // El micrófono y la voz de la pizarra son de la bandeja; sin ella, la página usa la voz del sistema.
+        _canvas.ToTray = message =>
+        {
+            if (!_client.IsConnected) return false;
+            _client.Send(message);
+            return true;
+        };
         _projects = new ProjectsPane(_terminal.ProjectFolders, _terminal.WorkingIn,
             ask: (text, folder) => { if (!_terminal.AskInFolder(text, folder)) SetMode(Mode.Terminal); },
             work: (text, folder) => { _terminal.WorkOn(text, folder); SetMode(Mode.Terminal); });
@@ -216,6 +234,15 @@ sealed partial class ConsoleWindow : Window
             SetMode(Mode.Canvas);
         });
         _canvas.Offered += _canvasNotices.Offer;
+        // Sobre la barra para pedir de Canvas, los avisos suben encima de ella en vez de taparla.
+        _canvasNotices.Dodge(_canvas, _root, () => _mode == Mode.Canvas);
+        // Un trabajo de Avance falló sin que su sesión lo mirara: el aviso va en la misma pila y lleva a su Avance.
+        _terminal.ProgressFailed += failure => _canvasNotices.OfferProgress(failure.Key, failure.Title, failure.Detail, failure.Session, () =>
+        {
+            SetMode(Mode.Terminal);
+            failure.Open();
+        }, failure.Closed);
+        _terminal.WatchProgressBoard();
         _chat.Request += OnChatRequest;
         _chat.FileLinkOpened += OpenChatFile;
         _editorFiles = _editor.Files.Visible;
@@ -237,12 +264,29 @@ sealed partial class ConsoleWindow : Window
             else _editor.Files.ShowFiles();
         };
         _editor.Files.HeaderChanged += () => { if (_mode == Mode.Editor && _editorFiles) _asideTop.Child = _editor.Files.Header(); };
+        _editor.Files.PlaceChanged += () => { if (_mode == Mode.Editor) Render(rebuild: true); };
+        _editor.MarkdownView = (text, folder) => _terminal.MarkdownView(text, folder);
+        // La Terminal del editor es esta misma Terminal (EditorPane.Dock.cs): se la lleva y se la devuelve.
+        _editor.TerminalTabs = _terminal.DockTabs;
+        _editor.TerminalChanged += () =>
+        {
+            PlaceTerminal();
+            if (_editor.TerminalShown) _terminal.FocusInput();
+            else _editor.FocusText();
+        };
+        _editor.TerminalOpened += () => SetMode(Mode.Terminal);
         _terminal.TabsChanged += () => { if (_mode == Mode.Terminal) _asideTop.Child = _terminal.Header(); };
         _terminal.ListChanged += () => { if (_mode == Mode.Terminal) Render(rebuild: true); };
         // Ctrl+Shift+K busca en toda la Console, desde cualquier sección; Ctrl+K, en Ajustes (en Canvas y en Proyectos, en
         // los suyos). Antes que nadie: el editor y la terminal no se lo quedan.
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            if (e.Key == Key.B && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+            {
+                ToggleBrowser();
+                e.Handled = true;
+                return;
+            }
             if (e.Key != Key.K) return;
             if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift)) OpenGlobalSearch();
             else if (e.KeyModifiers == KeyModifiers.Control && _mode == Mode.Settings) OpenSettingsSearch();
@@ -252,7 +296,9 @@ sealed partial class ConsoleWindow : Window
         // Los atajos del editor (Ctrl+N, O, S, W) mientras se ve.
         KeyDown += (_, e) =>
         {
-            if (_mode == Mode.Editor) _editor.HandleKey(e);
+            // Las del Navegador, con el foco en su panel (en la barra o las pestañas; en la página, las teclas son de ella).
+            if (BrowserTakesKeys) _browser.HandleKey(e);
+            else if (_mode == Mode.Editor) _editor.HandleKey(e);
             else if (_mode == Mode.Canvas) _canvas.HandleKey(e);
             else if (_mode == Mode.Projects) _projects.HandleKey(e);
             else if (_mode == Mode.Specialists) _specialists.HandleKey(e);
@@ -270,7 +316,13 @@ sealed partial class ConsoleWindow : Window
             _connected = connected;
             // La bandeja manda la lista de chats y la conversación al pedirla.
             if (connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.ChatOpen, Key = _chatId });
-            else Render(rebuild: true);
+            else
+            {
+                _terminal.VoiceLost(); // la bandeja escuchaba: ya no va a contestar
+                _terminal.ExtensionsLost();
+                _canvas.VoiceLost();
+                Render(rebuild: true);
+            }
         };
         _client.Received += OnMessage;
         // Los títulos cortos del historial los escribe el asistente de la bandeja (sin ella, se ve el pedido recortado).
@@ -280,9 +332,25 @@ sealed partial class ConsoleWindow : Window
             _client.Send(new ConsoleMessage { Type = ConsoleLink.SessionTitle, Key = id, Value = prompt });
             return true;
         };
+        // Los comandos de las extensiones los atiende la bandeja, que es quien las tiene abiertas.
+        _terminal.AskExtension = (id, text) =>
+        {
+            if (!_connected) return false;
+            _client.Send(new ConsoleMessage { Type = ConsoleLink.ExtensionCommand, Key = id, Value = text });
+            return true;
+        };
+        // El micrófono de la caja de la Terminal es el de la bandeja (como el del Chat): sin ella, no hay a quién pedírselo.
+        _terminal.AskVoice = (type, key) =>
+        {
+            if (!_connected) return false;
+            _client.Send(new ConsoleMessage { Type = type, Key = key });
+            return true;
+        };
         // El esqueleto se arma una vez; al cambiar el tema o el idioma se rehacen la barra y el contenido.
         _root.Children.Add(_header);
         Grid.SetRow(_body, 1);
+        _rail.Background = Brushes.Transparent;
+        _rail.PointerPressed += (_, _) => CloseBox(); // sus botones se quedan con su clic: esto es el espacio vacío
         _body.Children.Add(_rail);
         _aside.Children.Add(_asideTop);
         Grid.SetRow(_asideScroll, 1);
@@ -293,10 +361,7 @@ sealed partial class ConsoleWindow : Window
         _body.Children.Add(_grip);
         Grip();
         _sceneBox.Child = _scene;
-        Grid.SetColumn(_sceneBox, 2);
-        _body.Children.Add(_sceneBox);
-        Grid.SetColumn(_main, 2);
-        _body.Children.Add(_main);
+        LayoutWork();
         _root.Children.Add(_body);
         // Los avisos de canvas, sobre las vistas; la búsqueda, encima de todo, también de la barra de arriba.
         Grid.SetRowSpan(_canvasNotices, 2);
@@ -334,7 +399,9 @@ sealed partial class ConsoleWindow : Window
         Closed += (_, _) =>
         {
             _terminal.CloseAll();
+            _browser.Shutdown();
             _canvas.Close();
+            CanvasLive.Shutdown();
             _client.Dispose();
             _shut = true;
             // Se cerró para actualizarse: la nueva espera a que este proceso termine (--restart) y abre donde estaba.
@@ -420,6 +487,8 @@ sealed partial class ConsoleWindow : Window
                     L.Use(language);
                     rebuild = true;
                 }
+                if (message.ThemeMode is { } mode && Application.Current is { } app && Themes.Variant(mode) is var variant && app.RequestedThemeVariant != variant)
+                    app.RequestedThemeVariant = variant; // si cambia lo que se ve, ActualThemeVariantChanged repinta todo
                 if (message.Palette is { } palette && (palette != Claupet.Theme.SelectedPalette || message.CustomTheme != Claupet.Theme.SelectedCustom))
                 {
                     Claupet.Theme.SelectedPalette = palette;
@@ -429,7 +498,9 @@ sealed partial class ConsoleWindow : Window
                 }
                 rebuild |= _pages.Count == 0;
                 _trayPages = message.Pages ?? [];
-                _pages = _text.With(_trayPages);
+                _terminal.ExtensionCommands = message.Commands ?? [];
+                _pages = Pages();
+                TakeScreens(message);
                 ShowUpdate(message.Update, rebuild);
                 if (rebuild) Render(rebuild: true);
                 else (_stateGuard ??= new PressGuard(_aside, () => Render(false))).Run();
@@ -483,11 +554,31 @@ sealed partial class ConsoleWindow : Window
             case ConsoleLink.Chat when message.Chat is { } chat && chat.Id == _chatId:
                 _chat.Show(chat);
                 break;
+            // El micrófono de una pestaña de la Terminal: lo oído vuelve a esa pestaña, no al chat.
+            case ConsoleLink.ChatVoice when ConsoleLink.IsTerminalVoice(message.Key):
+                _terminal.Voice(message);
+                break;
+            // El de la barra de la pizarra: a la pizarra.
+            case ConsoleLink.ChatVoice when message.Key == ConsoleLink.BoardVoice:
+                _canvas.Voice(message);
+                break;
             case ConsoleLink.ChatVoice:
                 _chat.Voice(message);
                 break;
+            case ConsoleLink.Said when message.Key is { Length: > 0 } said:
+                _canvas.Said(said);
+                break;
             case ConsoleLink.SessionTitle when message.Key is { Length: > 0 } session:
                 _terminal.TitleArrived(session, message.Value);
+                break;
+            case ConsoleLink.ExtensionCommand when message.Key is { Length: > 0 } asked:
+                _terminal.ExtensionAnswered(asked, message.Value ?? "");
+                break;
+            case ConsoleLink.Screen when message.Key is { Length: > 0 } screen && message.Value is { Length: > 0 } reply:
+                _screenPane?.Answered(screen, reply);
+                break;
+            case ConsoleLink.ScreenReopen when message.Key is { Length: > 0 } reopened:
+                _screenPane?.Reopened(reopened);
                 break;
         }
     }
@@ -529,23 +620,24 @@ sealed partial class ConsoleWindow : Window
             _chat.SetInk(_ink);
             _editor.SetInk(_ink);
             _terminal.SetInk(_ink);
+            PaintBrowser();
             _canvas.SetInk(_ink);
             _canvasNotices.SetInk(_ink);
             _projects.SetInk(_ink);
             _specialists.SetInk(_ink);
-            _body.ColumnDefinitions[1].Width = new GridLength(_mode switch
+            var width = _mode switch
             {
                 Mode.Chat => 250,
                 Mode.Terminal => _terminal.ListWidth,
-                Mode.Editor => _editorFiles ? EditorFiles.Width : 0,
+                Mode.Editor => _editorFiles ? _editor.Files.PanelWidth : 0,
                 Mode.Canvas => _canvasFiles ? 260 : 0,
                 Mode.Projects => _projectsList ? 264 : 0,
                 Mode.Specialists => 272,
+                Mode.Extension => 0,
                 _ => 210,
-            });
-            // Sin columna (el editor con los archivos ocultos), nada de ella asoma.
-            _aside.IsVisible = _body.ColumnDefinitions[1].Width.Value > 0;
-            _grip.IsVisible = _mode == Mode.Terminal && _terminal.ListWidth > TerminalProjects.MinWidth - 1;
+            };
+            PlaceAside(width, right: _mode == Mode.Editor && _editor.Files.OnRight);
+            _grip.IsVisible = _mode == Mode.Terminal && _terminal.ListWidth > TerminalProjects.MinWidth - 1 || _mode == Mode.Editor && _editorFiles;
             ((Border)_grip.Child!).Background = _ink.Accent;
             _asideTop.Child = _mode switch { Mode.Chat => ChatsHeader(), Mode.Terminal => _terminal.Header(), Mode.Editor => _editor.Files.Header(), Mode.Canvas => CanvasHeader(), Mode.Projects => ProjectsHeader(), Mode.Specialists => SpecialistsHeader(), _ => _heading };
             _asideScroll.Content = _mode switch { Mode.Chat => _chatList, Mode.Terminal => _terminal.List, Mode.Editor => _editor.Files.Body, Mode.Canvas => _canvasList, Mode.Projects => _projects.List, Mode.Specialists => _specialists.List, _ => _sections };
@@ -553,8 +645,10 @@ sealed partial class ConsoleWindow : Window
         _heading.Text = L.T("Ajustes");
         _heading.Foreground = _ink.Text;
         _heading.Margin = new Thickness(10, 2, 10, 12);
+        PlaceBrowser();
 
-        // La Terminal, el editor y Canvas no necesitan a la bandeja.
+        // La Terminal, el editor y Canvas no necesitan a la bandeja. El Navegador va al lado (ConsoleWindow.Browser.cs).
+        PlaceTerminal();
         if (_mode == Mode.Terminal)
         {
             if (_main.Child != _terminal) _main.Child = _terminal;
@@ -587,6 +681,7 @@ sealed partial class ConsoleWindow : Window
             _sections.Children.Clear();
             _chatList.Children.Clear();
             _sectionsShown = _chatsShown = null;
+            _screenPane?.Reset();
             _main.Child = Waiting();
             return;
         }
@@ -594,6 +689,11 @@ sealed partial class ConsoleWindow : Window
         {
             RenderChatList();
             if (_main.Child != _chat) _main.Child = _chat;
+            return;
+        }
+        if (_mode == Mode.Extension)
+        {
+            RenderScreen();
             return;
         }
         // Una página de adentro que ya no está (la extensión se desinstaló, la revisión terminó) vuelve a su sección.
@@ -709,7 +809,7 @@ sealed partial class ConsoleWindow : Window
                 // Todo se arma de nuevo con la letra nueva (como al cambiar de tema).
                 _heading.FontFamily = Ink.Display;
                 _ink = Ink.For(IsDark());
-                _pages = _text.With(_trayPages);
+                _pages = Pages();
                 Render(rebuild: true);
             });
             return;
@@ -721,12 +821,57 @@ sealed partial class ConsoleWindow : Window
             _text.Scale = ConsoleText.Nearest(scale);
             _text.Save();
             _zoom.LayoutTransform = new ScaleTransform(_text.Scale, _text.Scale);
-            _pages = _text.With(_trayPages);
+            _pages = Pages();
             Render(rebuild: false);
         });
     }
 
-    /// <summary>Arrastrar el borde cambia el ancho de la lista (entre TerminalProjects.MinWidth y MaxWidth); al soltar, se guarda.</summary>
+    /// <summary>
+    /// Las secciones de la bandeja con lo de la Console: la letra y el tamaño en Apariencia, y la sección Canvas. Sin las de
+    /// la bandeja (todavía no llegaron), ninguna: la vista sigue esperándola.
+    /// </summary>
+    IReadOnlyList<SettingsPage> Pages() => _trayPages.Count == 0 ? [] : _canvasOptions.With(_text.With(_trayPages));
+
+    void ToggleBoards() => SetBoards(!_canvasOptions.Boards);
+
+    /// <summary>
+    /// Enciende o apaga la pizarra y la mesa (Ajustes › Canvas, o «Encender» en el aviso de Canvas): se guarda, y Canvas
+    /// deja de ofrecerlas y de mostrarlas (o vuelve).
+    /// </summary>
+    void SetBoards(bool on)
+    {
+        _canvasOptions.Boards = on;
+        _canvasOptions.Save();
+        _canvas.BoardsEnabled = on;
+        _pages = Pages();
+        Render(rebuild: false);
+    }
+
+    /// <summary>
+    /// La columna de al lado de la vista, con ese ancho: a la izquierda, junto al riel, o a la derecha (los archivos del
+    /// editor, si se pidió). Su borde para arrastrar va del lado de la vista. Sin ancho, nada de ella asoma.
+    /// </summary>
+    void PlaceAside(double width, bool right)
+    {
+        _body.ColumnDefinitions[1].Width = new GridLength(right ? 0 : width);
+        _body.ColumnDefinitions[AsideRight].Width = new GridLength(right ? width : 0);
+        Grid.SetColumn(_aside, right ? AsideRight : AsideLeft);
+        Grid.SetColumn(_grip, right ? AsideRight : AsideLeft);
+        _aside.Margin = right ? new Thickness(10, 6, 0, 0) : new Thickness(4, 6, 10, 0);
+        _grip.HorizontalAlignment = right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        _grip.Margin = right ? new Thickness(1, 0, 0, 0) : new Thickness(0, 0, 1, 0);
+        _aside.IsVisible = width > 0;
+    }
+
+    /// <summary>Las columnas de _body donde puede ir la de al lado.</summary>
+    const int AsideLeft = 1, AsideRight = 3;
+
+    int AsideColumn => Grid.GetColumn(_aside);
+
+    /// <summary>
+    /// Arrastrar el borde cambia el ancho de la columna (la lista de la Terminal o los archivos del editor, cada una entre
+    /// su mínimo y su máximo); al soltar, se guarda.
+    /// </summary>
     void Grip()
     {
         double? from = null;
@@ -738,15 +883,18 @@ sealed partial class ConsoleWindow : Window
         {
             if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed) return;
             from = e.GetPosition(_body).X;
-            width = _body.ColumnDefinitions[1].Width.Value;
+            width = _body.ColumnDefinitions[AsideColumn].Width.Value;
             e.Pointer.Capture(_grip);
             e.Handled = true;
         };
         _grip.PointerMoved += (_, e) =>
         {
             if (from is not { } start) return;
-            var next = Math.Clamp(width + e.GetPosition(_body).X - start, TerminalProjects.MinWidth, TerminalProjects.MaxWidth);
-            _body.ColumnDefinitions[1].Width = new GridLength(next);
+            // A la derecha, el borde está a su izquierda: hacia la izquierda la ensancha.
+            var moved = e.GetPosition(_body).X - start;
+            if (AsideColumn == AsideRight) moved = -moved;
+            var (min, max) = _mode == Mode.Editor ? (EditorFiles.MinWidth, EditorFiles.MaxWidth) : (TerminalProjects.MinWidth, TerminalProjects.MaxWidth);
+            _body.ColumnDefinitions[AsideColumn].Width = new GridLength(Math.Clamp(width + moved, min, max));
         };
         _grip.PointerReleased += (_, e) =>
         {
@@ -754,7 +902,9 @@ sealed partial class ConsoleWindow : Window
             from = null;
             e.Pointer.Capture(null);
             line.Opacity = 0;
-            _terminal.SetListWidth(_body.ColumnDefinitions[1].Width.Value);
+            var now = _body.ColumnDefinitions[AsideColumn].Width.Value;
+            if (_mode == Mode.Editor) _editor.Files.PanelWidth = now;
+            else _terminal.SetListWidth(now);
         };
     }
 
@@ -792,13 +942,28 @@ sealed partial class ConsoleWindow : Window
     bool _usageSettings;
     ScrollViewer? _usagePage;
 
+    /// <summary>
+    /// La Terminal va dentro del editor si se pidió ahí (la misma, con sus sesiones, no una copia); en cualquier otra vista
+    /// vuelve a ser suya, para que la vista Terminal la pueda mostrar.
+    /// </summary>
+    void PlaceTerminal()
+    {
+        var docked = _mode == Mode.Editor && _editor.TerminalShown;
+        if (docked) _editor.HoldTerminal(_terminal);
+        else _editor.ReleaseTerminal();
+        _terminal.Docked = docked;
+    }
+
     void SetMode(Mode mode)
     {
+        CloseBox();
         if (mode == _mode) return;
         if (_mode == Mode.Specialists) _specialists.Flush();
         // Al entrar se vuelven a leer: pudo cambiar un archivo o instalarse una extensión.
         if (mode == Mode.Specialists) _specialists.Reload();
         _mode = mode;
+        // Con el Navegador a todo el ancho, elegir una sección la muestra: el Navegador vuelve a su lado.
+        if (_browserWide) _browserWide = false;
         Render(rebuild: true);
         if (mode == Mode.Chat) _chat.FocusInput();
         if (mode == Mode.Editor) _editor.FocusText();
@@ -808,7 +973,8 @@ sealed partial class ConsoleWindow : Window
     // ── Cabeceras de las listas ─────────────────────────────────────────────────────────────
 
     /// <summary>«Canvas» y el botón de uno nuevo.</summary>
-    Control CanvasHeader() => ListHeader("Canvas", _canvas.New, L.T("Canvas nuevo"));
+    /// <summary>El «+» de Canvas ofrece los tipos (documento, mesa de trabajo, pizarra); Ctrl+N sigue creando un documento.</summary>
+    Control CanvasHeader() => ListHeader("Canvas", _canvas.New, L.T("Nuevo"), menu: _canvas.NewMenu);
 
     /// <summary>«Proyectos», el botón de uno nuevo y, debajo, su buscador y sus filtros.</summary>
     Control ProjectsHeader() => new StackPanel { Children = { ListHeader(L.T("Proyectos"), _projects.New, L.T("Proyecto nuevo")), _projects.ListTools() } };
@@ -833,7 +999,8 @@ sealed partial class ConsoleWindow : Window
     }
 
     /// <summary>El título de la columna y su botón «+».</summary>
-    Control ListHeader(string title, Action add, string addName)
+    /// <param name="menu">Si va, el «+» abre ese menú (con el botón de ancla) en vez de agregar directo.</param>
+    Control ListHeader(string title, Action add, string addName, Action<Control>? menu = null)
     {
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 2, 6, 10) };
         bar.Children.Add(new TextBlock
@@ -859,7 +1026,8 @@ sealed partial class ConsoleWindow : Window
                 Height = 24,
             },
         };
-        var button = Ui.Press(plus, add, (b, on) => b.Opacity = on ? 0.88 : 1, addName);
+        Border? button = null;
+        button = Ui.Press(plus, menu is null ? add : () => menu(button!), (b, on) => b.Opacity = on ? 0.88 : 1, addName);
         button.Width = 34;
         button.Height = 34;
         button.CornerRadius = new CornerRadius(999);
@@ -1081,9 +1249,15 @@ sealed partial class ConsoleWindow : Window
             bar.Children.Add(update);
         }
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        buttons.Children.Add(Caption("M2,6 L10,6", L.T("Minimizar"), () => WindowState = WindowState.Minimized));
-        buttons.Children.Add(Caption("M3,2 L9,2 Q10,2 10,3 L10,9 Q10,10 9,10 L3,10 Q2,10 2,9 L2,3 Q2,2 3,2 Z", L.T("Maximizar"), ToggleMaximized));
-        buttons.Children.Add(Caption("M2.5,2.5 L9.5,9.5 M9.5,2.5 L2.5,9.5", L.T("Cerrar"), Close, danger: true));
+        // El Navegador: se abre y se cierra desde cualquier sección (marcado mientras se ve).
+        var globe = Ui.IconButton(_ink, Icons.Globe, (_browserOpen ? L.T("Cerrar el Navegador") : L.T("Abrir el Navegador")) + " · Ctrl+Mayús+B",
+            ToggleBrowser, size: 30, glyph: 15, radius: 8, color: _browserOpen ? _ink.Accent : _ink.Secondary,
+            background: _browserOpen ? Ui.Translucent(_ink.Accent, 0.13) : null);
+        globe.Margin = new Thickness(0, 0, 6, 0);
+        buttons.Children.Add(globe);
+        buttons.Children.Add(Ui.Caption(_ink, Ui.MinimizeGlyph, L.T("Minimizar"), () => WindowState = WindowState.Minimized));
+        buttons.Children.Add(Ui.Caption(_ink, Ui.MaximizeGlyph, L.T("Maximizar"), ToggleMaximized));
+        buttons.Children.Add(Ui.Caption(_ink, Ui.CloseGlyph, L.T("Cerrar"), Close, danger: true));
         Grid.SetColumn(buttons, 3);
         bar.Children.Add(buttons);
         bar.PointerPressed += (_, e) =>
@@ -1099,10 +1273,10 @@ sealed partial class ConsoleWindow : Window
     const string TerminalIcon = "M4,5 H20 A1,1 0 0 1 21,6 V18 A1,1 0 0 1 20,19 H4 A1,1 0 0 1 3,18 V6 A1,1 0 0 1 4,5 Z M7,10 L10,12.5 L7,15 M12.5,15 H16.5";
     const string EditorIcon = "M14,3 H7 A1,1 0 0 0 6,4 V20 A1,1 0 0 0 7,21 H17 A1,1 0 0 0 18,20 V7 L14,3 Z M14,3 V7 H18 M9.5,12 H14.5 M9.5,16 H12.5";
     const string ProjectsIcon = "M4,6 H10 L12,8 H20 V19 H4 Z M8,15.5 V13 M12,15.5 V11 M16,15.5 V12.5";
-    const string SettingsIcon = "M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2.5 V5 M12,19 V21.5 M5.3,5.3 L7.1,7.1 M16.9,16.9 L18.7,18.7 M2.5,12 H5 "
+    internal const string SettingsIcon = "M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2.5 V5 M12,19 V21.5 M5.3,5.3 L7.1,7.1 M16.9,16.9 L18.7,18.7 M2.5,12 H5 "
         + "M19,12 H21.5 M5.3,18.7 L7.1,16.9 M16.9,7.1 L18.7,5.3";
 
-    /// <summary>El riel de la izquierda: Chat, Terminal, Editor, Canvas, Proyectos, Especialistas y Ajustes.</summary>
+    /// <summary>El riel de la izquierda: Chat, Terminal, Editor, Canvas, Proyectos, Especialistas, Ajustes y Extensiones, con las fijadas.</summary>
     Control Rail()
     {
         var rail = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
@@ -1113,7 +1287,8 @@ sealed partial class ConsoleWindow : Window
         rail.Children.Add(RailButton(ProjectsIcon, L.T("Proyectos"), _mode == Mode.Projects, () => SetMode(Mode.Projects)));
         rail.Children.Add(RailButton(SpecialistsPane.Icon, L.T("Especialistas"), _mode == Mode.Specialists, () => SetMode(Mode.Specialists)));
         rail.Children.Add(RailButton(SettingsIcon, L.T("Ajustes"), _mode == Mode.Settings, () => SetMode(Mode.Settings)));
-        return rail;
+        foreach (var button in ExtensionButtons()) rail.Children.Add(button);
+        return new ScrollViewer { Content = rail, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     }
 
     /// <summary>Un botón del riel; sin onClick está apagado y dice «próximamente».</summary>
@@ -1150,32 +1325,6 @@ sealed partial class ConsoleWindow : Window
     }
 
     void ToggleMaximized() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-
-    Border Caption(string path, string name, Action onClick, bool danger = false)
-    {
-        var icon = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(path),
-            Stroke = _ink.Secondary,
-            StrokeThickness = 1,
-            StrokeLineCap = PenLineCap.Round,
-            Width = 12,
-            Height = 12,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var hoverBrush = danger ? new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C)) : _ink.Pill;
-        var button = Ui.Press(icon, onClick, (b, on) =>
-        {
-            b.Background = on ? hoverBrush : Brushes.Transparent;
-            icon.Stroke = on && danger ? Brushes.White : _ink.Secondary;
-        }, name);
-        button.Width = 38;
-        button.Height = 32;
-        button.CornerRadius = new CornerRadius(8);
-        button.Focusable = false;
-        return button;
-    }
 
     /// <summary>Mientras no hay conexión con la bandeja: qué pasa y cómo abrir Claupet.</summary>
     Control Waiting()

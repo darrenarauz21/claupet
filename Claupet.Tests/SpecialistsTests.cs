@@ -269,7 +269,7 @@ public sealed class SpecialistsTests : IDisposable
                 Thread.Sleep(80);
                 Headless.Frame(scene.Window);
             }
-            Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(scene.Window)?.Save(shot + (dark ? ".oscuro.png" : ".claro.png"));
+            Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(scene.Window)?.Save(shot + (dark ? ".oscuro.png" : ".claro.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         }
     });
 

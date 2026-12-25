@@ -49,6 +49,8 @@ sealed record SettingsState
     public bool CustomThemesHere { get; init; }
     public string SoundPack { get; init; } = "";
     public string Palette { get; init; } = "";
+    /// <summary>El modo elegido, dicho para Ajustes (ThemeModes.Label).</summary>
+    public string ThemeMode { get; init; } = "";
     public string Mascot { get; init; } = "";
     public string MascotSize { get; init; } = "";
     public bool DesktopMascot { get; init; }
@@ -130,6 +132,9 @@ sealed record SettingsState
     public bool CheckUpdates { get; init; } = true;
     public string UpdateStatus { get; init; } = "";
     public string UpdateAction { get; init; } = "";
+    /// <summary>«Mantener Codex al día» y en qué va (CodexUpdates.Status); null: no hay Codex en este equipo y no hay fila.</summary>
+    public bool? KeepCodexUpdated { get; init; }
+    public string CodexStatus { get; init; } = "";
     /// <summary>Las skills de Claude Code de todas las cuentas (ClaudeSkills), para Ajustes › Skills.</summary>
     public IReadOnlyList<SkillState> Skills { get; init; } = [];
     /// <summary>Cómo terminó lo último con las skills (agregar una, quitarla); null, nada que decir.</summary>
@@ -287,7 +292,7 @@ static class SettingsPages
     /// <summary>
     /// Los temas propios (CustomThemes), aparte del color y solo en la Console, donde la bandeja los sabe hacer
     /// (CustomThemesHere): las tarjetas (Claupet sin tema, los guardados y el que se está creando), el cuadro para pedir uno
-    /// nuevo a Claude, la calidad y la importación. Usar, exportar y borrar van en cada tarjeta.
+    /// nuevo a Claude, la calidad y la importación. Arriba, el modo claro u oscuro, que vale con cualquier tema. Usar, exportar y borrar van en cada tarjeta.
     /// </summary>
     static IEnumerable<SettingsRow> ThemeRows(SettingsState s, CustomTheme? selected)
     {
@@ -295,6 +300,7 @@ static class SettingsPages
         cards.AddRange(CustomThemes.All().Select(t => new ThemeCard(t.Id, t.Name, Selected: t.Id == selected?.Id)));
         if (s.ThemeCreating is { } prompt) cards.Add(new ThemeCard("", prompt, Creating: true));
         yield return Caption(L.T("Temas"));
+        yield return Choice(L.T("Modo"), ThemeModeKey, s.ThemeMode);
         yield return new SettingsRow(RowKind.Themes, "", ThemeKey, Cards: cards);
         yield return new SettingsRow(RowKind.Input, L.T("Tema nuevo"), ThemeCreateKey, Placeholder: L.T("Por ejemplo, «otoñal, con una letra redonda»"),
             Submit: L.T("Crear"));
@@ -309,11 +315,11 @@ static class SettingsPages
     }
 
     /// <summary>
-    /// Las claves de los temas propios: las tarjetas (ThemeKey), el cuadro del prompt, cancelar el que se está creando, la
+    /// Las claves de Temas: el modo claro u oscuro y, de los temas propios, las tarjetas (ThemeKey), el cuadro del prompt, cancelar el que se está creando, la
     /// calidad e importar (con la ruta en Value). Usar, borrar y exportar llevan el id del tema detrás («tema-usar:playa»;
     /// el id vacío es Claupet) y exportar, la ruta elegida en Value.
     /// </summary>
-    public const string ThemeKey = "tema", ThemeCreateKey = "tema-crear", ThemeCancelKey = "tema-cancelar", ThemeQualityKey = "tema-calidad",
+    public const string ThemeModeKey = "tema-modo", ThemeKey = "tema", ThemeCreateKey = "tema-crear", ThemeCancelKey = "tema-cancelar", ThemeQualityKey = "tema-calidad",
         ThemeImportKey = "tema-importar", ThemeUseKey = "tema-usar:", ThemeDeleteKey = "tema-borrar:", ThemeExportKey = "tema-exportar:";
 
     static SettingsPage MascotPage(SettingsState s)
@@ -547,6 +553,12 @@ static class SettingsPages
             {
                 var row = Link(s.UpdateStatus, s.UpdateAction, "update");
                 rows.Add(s.UpdateAction.Length > 0 ? row : Full(row));
+            }
+            if (s.KeepCodexUpdated is { } keepCodex)
+            {
+                rows.Add(Full(Switch(L.T("Mantener Codex al día"), "codex-updates", keepCodex)));
+                rows.Add(Full(Note(L.T("Una vez al día. Si Codex se instaló con npm, lo actualiza cuando no hay sesiones suyas abiertas; si no, solo avisa."))));
+                if (keepCodex && s.CodexStatus.Length > 0) rows.Add(Full(Note(s.CodexStatus, RowTone.Normal)));
             }
         }
         return rows;

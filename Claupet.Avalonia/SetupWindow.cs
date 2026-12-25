@@ -127,7 +127,7 @@ sealed class SetupWindow : Window
         Background = Gfx.B(theme.Background);
         // Sin la barra del sistema, como Claupet Console: la × es propia y el fondo mueve la ventana.
         ExtendClientAreaToDecorationsHint = true;
-        ExtendClientAreaChromeHints = Avalonia.Platform.ExtendClientAreaChromeHints.NoChrome;
+        Avalonia.Controls.Chrome.WindowDrawnDecorations.SetTitleBarDecorations(this, Avalonia.Controls.Chrome.TitleBarDecorations.None);
         ExtendClientAreaTitleBarHeightHint = -1;
 
         // La columna de la izquierda: el ícono de Claupet, el nombre, los pasos y lo que viene.
@@ -293,7 +293,7 @@ sealed class SetupWindow : Window
         _scroll.Offset = default;
         // Enter sigue con «Siguiente»; en el último paso (o con «Siguiente» apagado) nada tiene el foco, así que un
         // Enter suelto no hace nada.
-        if (last || blocked) FocusManager?.ClearFocus();
+        if (last || blocked) FocusManager?.Focus(null);
         else _next.Focus();
     }
 

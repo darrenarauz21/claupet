@@ -54,6 +54,7 @@ sealed partial class TrayController : IConsoleApp
             Sound = s.Sound,
             SoundPack = SoundPackChoices().FirstOrDefault(p => p.Id == s.SoundPack).Label ?? Sounds.Packs[0].Label,
             Palette = Theme.PaletteLabel(s.Palette),
+            ThemeMode = ThemeModes.Label(s.ThemeMode),
             ThemeStatus = _themeStatus, ThemeProblem = _themeProblem, ThemeCreating = _themeCreating, CustomThemesHere = true,
             ThemeQuality = ThemeQualityText, ThemeProvider = _extensions?.ProviderFor(ExtensionSlots.Assistant)?.Manifest.Name.Text,
             Mascot = _pet is { } pet ? pet.Name : Mascots.Label(Mascots.ChoiceOf(s)),
@@ -126,6 +127,8 @@ sealed partial class TrayController : IConsoleApp
             CheckUpdates = s.CheckUpdates,
             UpdateStatus = _updates?.Row().Status ?? "",
             UpdateAction = _updates?.Row().Action ?? "",
+            KeepCodexUpdated = _codexUpdates is { Present: true } ? s.KeepCodexUpdated : null,
+            CodexStatus = _codexUpdates?.Status ?? "",
             Skills = SkillList(),
             SkillStatus = _skillStatus,
             SkillProblem = _skillProblem,
@@ -140,6 +143,7 @@ sealed partial class TrayController : IConsoleApp
     };
 
     string IConsoleApp.Palette => _settings.Palette;
+    string IConsoleApp.ThemeMode => _settings.ThemeMode;
     string? IConsoleApp.CustomTheme => _settings.CustomTheme;
 
     /// <summary>
@@ -189,6 +193,7 @@ sealed partial class TrayController : IConsoleApp
         {
             case "pack": Choose(SoundPackChoices(), _settings.SoundPack, id => _ = OnSettingAsync("pack:" + id)); break;
             case "palette": Choose(Theme.PaletteChoices(), _settings.Palette, id => _ = OnSettingAsync("palette:" + id)); break;
+            case SettingsPages.ThemeModeKey: Choose(ThemeModes.Choices(), _settings.ThemeMode, SetThemeMode); break;
             case "mascot": Choose(MascotChoices(), MascotChoice, id => _ = OnSettingAsync("mascot:" + id)); break;
             case "language": Choose(L.Choices, L.Language, id => _ = OnSettingAsync("language:" + id)); break;
             case "answerpreset":

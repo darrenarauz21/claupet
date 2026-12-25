@@ -39,6 +39,21 @@ public sealed class LanguageTests
         }
     }
 
+    /// <summary>
+    /// Una frase repetida en un archivo de idioma: al leerlo gana la última, así que la de arriba sobra y confunde al
+    /// traducir (dos uniones de ramas que agregan la misma frase la dejan dos veces).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Translated))]
+    public void NingunIdiomaRepiteUnaFrase(string id)
+    {
+        using var stream = typeof(L).Assembly.GetManifestResourceStream($"idiomas/{id}.json");
+        Assert.NotNull(stream);
+        using var document = JsonDocument.Parse(stream!);
+        var repeated = document.RootElement.EnumerateObject().GroupBy(p => p.Name).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        Assert.True(repeated.Count == 0, $"{id}: frases repetidas: {string.Join(" | ", repeated)}");
+    }
+
     /// <summary>Los estados de una tarea que el modelo escribe de vuelta: Plan los entiende en español o en inglés, no traducidos.</summary>
     static readonly (string Spanish, string English)[] PlanStates =
         [("«hecho»", "done"), ("«revision»", "review"), ("«bloqueado»", "blocked"), ("«en-curso»", "in-progress")];
