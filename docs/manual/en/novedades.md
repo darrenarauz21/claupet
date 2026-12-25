@@ -7,6 +7,8 @@ What each version brought, from newest to first. Full notes and downloads are in
 
 | Version | Date | In one line |
 |---|---|---|
+| [2.8.6](#286) | December 24, 2026 | Smoother, and plans and canvases keep every change. |
+| [2.8.5](#285) | December 23, 2026 | Extensions box and light or dark mode in Themes. |
 | [2.8.4](#284) | December 22, 2026 | Canvas and whiteboard on macOS and Linux; Codex settings. |
 | [2.8.3](#283) | December 18, 2026 | Live Canvas, editable diagrams and Terminal improvements. |
 | [2.8.2](#282) | December 15, 2026 | Whiteboard, Canvas, MCP steps, progress and Editor preview. |
@@ -37,6 +39,26 @@ What each version brought, from newest to first. Full notes and downloads are in
 | [2.1.0](#210) | October 24, 2026 | The pet talks, searches the web and has its own voice. |
 | [2.0.0](#200) | October 22, 2026 | Chibi, the desktop pet and appearance your way. |
 | [1.0.0](#100) | October 12, 2026 | The first version. |
+
+## 2.8.6
+
+*December 24, 2026.* Claupet does less work when nothing changes, and several sessions can save at once without losing changes.
+
+- **Smoother:** fewer reads and repaints in the Terminal, the chat and Consumption; the animated background pauses when the Console is not focused.
+- **Plans and canvases:** two sessions saving at the same time no longer overwrite each other. If a file is busy, Claupet tells you.
+- **Canvas:** diagrams in exported files are drawn without internet.
+- **Text fields:** hint text is easier to read, in light and dark.
+- **Terminal:** in the new tab, the arrow keys keep selecting after you show the terminals.
+- **Extensions:** they can ask for a PIN or a password in the island without showing it.
+
+## 2.8.5
+
+*December 23, 2026.* Extensions have their own place, and their screens open inside Claupet Console.
+
+- **Extensions:** a button below Settings opens the box with the ones that have a screen; you can pin them to the bar.
+- **Themes:** light, dark or system mode.
+- **Terminal:** extension commands are answered by the extension.
+- **Canvas:** the edges of what floats over a live page look smooth.
 
 ## 2.8.4
 
