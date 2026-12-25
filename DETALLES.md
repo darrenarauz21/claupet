@@ -366,7 +366,7 @@ Abrir `Claupet.exe` otra vez, sin argumentos, con Claupet ya abierto, también t
 
 Documentos de secciones tipadas que la persona y cualquier IA editan a la vez (`Core/Canvas/`, `Console/CanvasPane*.cs`).
 Cada canvas es un JSON en `Canvas/` de la carpeta de datos, con su historial en `Canvas/historial/`; el archivo se escribe
-con candado (`.candado`) y el panel sigue los cambios con un `FileSystemWatcher`, así que un agente en otro proceso se ve
+con candado (`.candado`; leer no lo toma ni impide reemplazarlo, `SharedFile`) y el panel sigue los cambios con un `FileSystemWatcher`, así que un agente en otro proceso se ve
 al momento.
 
 - **Servidor MCP:** `Claupet --canvas-mcp` (`CanvasMcp`), por stdio. Claude Code, Codex y los agentes ACP lo reciben al
@@ -376,6 +376,9 @@ al momento.
 - **Exportar:** Markdown, HTML, JSON, Word (`CanvasDocx`, Open XML directo) y PDF (`CanvasPdf`: la página HTML impresa por
   Edge, Chrome o Chromium sin ventana). Si no hay navegador, el PDF lo dice y no se crea. El diálogo de guardar lleva el
   tipo de cada formato (sin él, Windows ofrecía «Todos los archivos» y el nombre podía quedar sin extensión).
+- **Diagramas en lo exportado:** el HTML y el PDF los dibujan con el Mermaid de la app, que va dentro de la página
+  (sin internet; el HTML pesa unos 6 MB más) solo si hay alguno. Por eso `canvas_export` pide la ruta (`path`) para ese
+  HTML: como texto le llenaría el contexto al agente.
 - **PDF por partes:** cada sección HTML o SVG se imprime como su propia página (`CanvasExport.PrintPage`, en A4 y con sus
   fondos) y lo seguido que no es HTML va junto, con el título del canvas solo en la primera parte (`CanvasPdf.Parts`); se
   imprimen de a tres a la vez y `PdfJoin` las une en orden. En un iframe el HTML salía cortado o vacío: el navegador no
@@ -407,7 +410,8 @@ proyecto; la carpeta de datos solo guarda dónde están los que se agregaron a m
   vez que se ve un plan no se inventa historia. Quién fue: lo que dice la tarea (`por`) o «Usted», si se cambió desde aquí.
 - **Avance:** una tarea cuenta el día en que Claupet la vio terminar; si no lo vio, el día en que debía terminar, nunca
   después de hoy (`PlanBurn`). Todavía no hay costo ni commits por tarea: hace falta enlazar sesiones con tareas.
-- **Cambiar un estado:** pasa por `PlanTools.SetState`, el mismo camino atómico que `plan_update`.
+- **Cambiar un estado:** pasa por `PlanTools.SetState`, el mismo camino atómico que `plan_update`. Leer, cambiar y escribir
+  va con un candado entre procesos (`planes-actividad/.candado`): dos sesiones que marcan tareas a la vez no se pisan.
 - **Pedidos a una IA:** siempre a una sesión de la carpeta del plan (`TerminalPane.AskInFolder`). Si no hay, y en «Trabajar en
   esto», se abre una con el texto ya escrito: no se gasta nada hasta que la persona lo envía.
 - **Canvas ligado:** `CanvasDoc.Plan` guarda la ruta del plan y cambia con la operación `plan` (`canvas_edit`, o `plan` en
@@ -965,6 +969,15 @@ La clave se crea con `Claupet --extension-keygen <clave.pem>` y su privada nunca
 paquete (`Claupet --release-sign <clave.pem> <versión> <archivo>…`, que deja `<archivo>.firma`): las firmas se suben a la
 Release junto a los paquetes.
 
+### Codex al día
+
+Con **Ajustes › Sistema › Mantener Codex al día** (`KeepCodexUpdated`, apagado de entrada; solo se ve si hay Codex), una
+vez al día se compara el Codex que usa la Terminal con el último de `registry.npmjs.org` (`Core/CodexUpdates.cs`). Si lo
+puso npm, corre `npm install -g @openai/codex@<versión>` en la misma carpeta (`npm_config_prefix`) y comprueba la versión
+que quedó; si hay una sesión de ese Codex abierta, en Claupet o en otra terminal, espera a que se cierre. Si viene de VS
+Code o de otro instalador, solo avisa, una vez por versión. Los fallos van a `errores.log`. Una copia de prueba
+(`--preview`) no busca ni instala. Claude Code se actualiza por su cuenta.
+
 ## Avisos
 
 | Aviso | Cuándo | Se va solo |
@@ -1020,6 +1033,10 @@ dotnet test Claupet.Tests                               # las pruebas (en Window
 python herramientas/empaquetar.py                       # los paquetes de los tres sistemas en paquetes/
 python herramientas/empaquetar.py --key <clave.pem>   # y la firma de cada uno (<paquete>.firma), ver Versiones nuevas
 ```
+
+**En GitHub** (`.github/workflows/pruebas.yml`), cada PR compila la app y `cpt` en Windows, Linux y macOS, y corre todas las
+pruebas en Windows, en cuatro partes a la vez. Qué falló sale en el resumen de la corrida. No usa claves: firmar y publicar
+se hace fuera de GitHub.
 
 `empaquetar.py` (solo biblioteca estándar) genera en `paquetes/` `Claupet-windows-x64.exe`,
 `Claupet-linux-x64.tar.gz` y `Claupet-macos-{arm64,x64}.zip`, con los permisos de ejecución

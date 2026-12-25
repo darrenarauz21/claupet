@@ -49,6 +49,10 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     readonly Dictionary<string, string> _modeIds = [];
     List<string> _modes = [], _models = [], _efforts = [];
     string? _modeConfig, _modelConfig, _effortConfig;
+    /// <summary>El esfuerzo que anunció el agente (currentValue de thought_level).</summary>
+    string? _effortNow;
+
+    public string? AnnouncedEffort => _effortNow;
     IReadOnlyList<AgentCommand> _commands = AgentCommands.Known(kind);
 
     public string Name => AgentKinds.Label(kind);
@@ -86,6 +90,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         Launch(start, path);
         // El proxy de Windows, que ninguno mira por su cuenta; Gemini y Copilot corren en Node.
         SystemProxy.AddTo(start.Environment, node: kind != AgentKinds.OpenCode);
+        start.Environment[ProgressBoard.SessionVariable] = CanvasKey;
         // OpenCode lo abre como subcomando; los demás, con la opción.
         start.ArgumentList.Add(kind == AgentKinds.OpenCode ? "acp" : "--acp");
         // Copilot toma el esfuerzo al abrir (vale para toda la sesión); Gemini CLI no tiene esfuerzo.
@@ -390,6 +395,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 case "thought_level":
                     _effortConfig = id;
                     _efforts = values;
+                    _effortNow = current;
                     break;
             }
         }

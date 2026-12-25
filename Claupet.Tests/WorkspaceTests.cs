@@ -202,7 +202,7 @@ public sealed class WorkspaceWarningViewTests
             Kind = AgentBlockKind.Permission, Tool = "Bash", Text = "git stash", Input = new JsonObject { ["command"] = "git stash" },
             Suggestions = new JsonArray(new JsonObject { ["type"] = "addRules" }), Warning = warning,
         };
-        IEnumerable<string?> Texts(AgentBlock block) => ((Avalonia.Controls.Control)method.Invoke(pane, [block])!)
+        IEnumerable<string?> Texts(AgentBlock block) => ((Avalonia.Controls.Control)method.Invoke(pane, [block, null])!)
             .GetLogicalDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text);
 
         var warning = "Hay otra sesión en esta carpeta (Codex).";

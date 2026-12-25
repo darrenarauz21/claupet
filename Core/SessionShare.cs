@@ -43,7 +43,7 @@ sealed class SessionMessage
 /// y un buzón por sesión («sesiones/buzon/&lt;clave&gt;/»). Lo que llega de otra sesión es información para el agente, no
 /// órdenes de la persona: las notas lo dicen.
 /// </summary>
-static class SessionShare
+static partial class SessionShare
 {
     public const int MaxTurns = 6, MaxAsk = 600, MaxReply = 1500, MaxMessage = 4000;
 
@@ -178,9 +178,6 @@ static class SessionShare
 
     // ── Archivos ────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Una clave es la de CanvasAgentModel.NewKey (hexadecimal): nada que salga de la carpeta.</summary>
-    public static bool IsKey(string? key) => key is { Length: > 0 and <= 32 } && key.All(char.IsAsciiHexDigit);
-
     static void Write<T>(string file, T value)
     {
         try
@@ -197,17 +194,6 @@ static class SessionShare
     {
         try { return File.Exists(file) ? JsonSerializer.Deserialize<T>(File.ReadAllText(file), Options) : null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
-    }
-
-    static bool Alive(int pid)
-    {
-        if (pid == Environment.ProcessId) return true;
-        try
-        {
-            using var process = Process.GetProcessById(pid);
-            return !process.HasExited;
-        }
-        catch (Exception) { return false; }
     }
 
     static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";

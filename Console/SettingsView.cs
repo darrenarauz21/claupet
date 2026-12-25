@@ -5,6 +5,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -30,6 +31,8 @@ sealed class SettingsView : StackPanel
     int _galleryIndex;
     /// <summary>Las tarjetas de las extensiones (Extensiones), si la página las tiene, y su fila.</summary>
     ExtensionMarket? _market;
+    /// <summary>Ajustes › Extensiones ya se ve: sus instaladas o, si no, lo que hay para explorar.</summary>
+    public void OpenMarket(bool installed) => _market?.Open(installed);
     int _marketIndex;
     readonly TextBlock _title = new() { FontFamily = Ink.Display, FontSize = 26, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _description = new() { FontSize = 13.5, FontFamily = Ink.Sans, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
@@ -103,6 +106,7 @@ sealed class SettingsView : StackPanel
                 _gallery = new ThemeGallery(Act);
                 _galleryIndex = i;
                 _gallery.Show(row.Cards ?? [], ink);
+                if (card is not null) _gallery.Margin += new Thickness(0, 12, 0, 0); // debajo de otra fila, el mismo aire que abajo
                 Children.Add(_gallery);
                 _loose[i] = _gallery;
                 card = null;
@@ -452,8 +456,8 @@ sealed class RowView
         var box = new TextBox
         {
             Text = row.Secret ? "" : row.Value,
-            Watermark = row.Placeholder,
-            PasswordChar = row.Secret ? '•' : default,
+            PlaceholderText = row.Placeholder,
+            PasswordChar = row.Secret ? Ui.SecretChar : default,
             FontFamily = Ink.Sans,
             FontSize = 13.5,
             Foreground = ink.Text,
@@ -472,8 +476,6 @@ sealed class RowView
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = ink.Tertiary;
         // Intro guarda; Esc vuelve a lo que había. Al salir del cuadro también se guarda, salvo si tiene su botón.
         box.KeyDown += (_, e) =>
         {
@@ -585,7 +587,7 @@ sealed class RowView
         }
         if (_box is not null)
         {
-            _box.Watermark = row.Placeholder;
+            _box.PlaceholderText = row.Placeholder;
             // Lo que se está escribiendo no se pisa: solo cambia si llegó otro valor y el cuadro no tiene el foco.
             if (!row.Secret && !_box.IsFocused && row.Value != before.Value) _box.Text = row.Value;
         }

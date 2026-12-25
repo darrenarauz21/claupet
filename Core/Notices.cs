@@ -142,6 +142,13 @@ sealed class NoticeDetector
                 if (line.Trim().Length == 0) continue;
                 using var doc = JsonDocument.Parse(line);
                 var r = doc.RootElement;
+                // Un aviso de la propia Claupet (Post): lo que terminó en segundo plano en la Terminal.
+                if (r.TryGetProperty(OwnNotice, out var own) && own.ValueKind == JsonValueKind.Object)
+                {
+                    var kind = Json.Str(own, "kind") == "failed" ? NoticeKind.Failed : NoticeKind.Done;
+                    notices.Add(new Notice(kind, Json.Str(own, "title") ?? "", Json.Str(own, "subtitle") ?? "", Json.Str(own, "detail") ?? "", Json.Str(own, "session")));
+                    continue;
+                }
                 var message = Json.Str(r, "message") ?? "";
                 var type = Json.Str(r, "notification_type") ?? "";
                 var isPermission = type.Contains("permission", StringComparison.OrdinalIgnoreCase)
@@ -158,6 +165,30 @@ sealed class NoticeDetector
         }
         catch (Exception) { }
         return notices;
+    }
+
+    /// <summary>La clave de los avisos que deja la propia Claupet en events.jsonl (los demás son del hook).</summary>
+    const string OwnNotice = "claupet_notice";
+
+    /// <summary>
+    /// Deja un aviso para la bandeja (la Console es otro proceso): lo lee con los eventos del hook y lo muestra como los
+    /// demás (globo, mascota, sonido), si los avisos están encendidos. failed: terminó mal.
+    /// </summary>
+    public static void Post(string title, string subtitle, string detail, string? sessionId = null, bool failed = false)
+    {
+        try
+        {
+            var line = new System.Text.Json.Nodes.JsonObject();
+            line[OwnNotice] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["kind"] = failed ? "failed" : "done", ["title"] = title, ["subtitle"] = subtitle, ["detail"] = detail, ["session"] = sessionId,
+            };
+            var bytes = Encoding.UTF8.GetBytes(line.ToJsonString() + "\n");
+            Directory.CreateDirectory(Path.GetDirectoryName(EventsPath)!);
+            using var fs = new FileStream(EventsPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+            fs.Write(bytes); // de una sola vez, como el hook
+        }
+        catch (Exception) { }
     }
 
     /// <summary>Lo que ejecuta Claude Code como hook: guarda el evento y termina, sin escribir nada.</summary>

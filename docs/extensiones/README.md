@@ -140,6 +140,7 @@ más nueva que la instalada, la revisión dice eso en vez de una lista de cosas 
 | `sounds` | Con `sounds` | Sección 10 |
 | `mcp` | Con `mcp` | Sección 11 |
 | `agents` | Con `agent` | Sección 11 |
+| `screen` | No | Solo con `skill`: su pantalla dentro de Claupet Console ([Una pantalla](#una-pantalla-screen)) |
 
 Un texto por idioma se muestra en el idioma de la app; si falta ese idioma, en inglés, y si tampoco está,
 el primero.
@@ -161,6 +162,49 @@ el primero.
 `key` sigue el patrón `^[a-zA-Z][a-zA-Z0-9_]{0,31}$`. La extensión recibe los valores **como texto** (o
 `null`), con las claves incluidas, en `initialize` y en `settings/changed`. Si una extensión tiene un ajuste
 llamado `model`, ese es el modelo que se usa (en vez de `runtime.model`).
+
+### Una pantalla (`screen`)
+
+Una habilidad puede traer una pantalla propia. Sale en el box **Extensiones** de Claupet Console (el botón de debajo de
+Ajustes), se puede fijar en la barra de la izquierda y se abre en el espacio principal.
+
+```json
+"screen": {
+  "page": "ui/index.html",
+  "icon": "M4,6 H20 M4,12 H20 M4,18 H12",
+  "color": "#2B3A63",
+  "iconColor": "#B9CCFF"
+}
+```
+
+| Campo | Obligatorio | Qué es |
+|---|---|---|
+| `page` | Sí | Un `.html` del paquete, de hasta 4 MB, con sus estilos y su código adentro: no puede cargar otros archivos ni salir a internet |
+| `icon` | No | Los trazos de un ícono de 24×24 (los datos de un `path` de SVG, hasta 4000 caracteres). Se dibuja sin relleno |
+| `color`, `iconColor` | No | El fondo y el ícono de su teja, en `#RRGGBB` |
+
+La cabecera (el nombre, fijar y ajustes) la pone Claupet. La página recibe:
+
+- `claupet.call(método, params, opciones)`: le pide algo a la extensión, que lo atiende en `screen/request`. Devuelve una
+  promesa con su respuesta; si la extensión contesta con un error, se rechaza con su mensaje. Con `{ wait: true }` espera
+  hasta 10 minutos: para lo que depende de la persona, como `files/pick`.
+- `claupet.language` y `claupet.dark`: el idioma de la app y si el tema es oscuro. Al cambiarlos, la página se vuelve a cargar.
+- Los colores y la letra del tema, como variables de CSS: `--claupet-window`, `--claupet-surface` (el fondo de la
+  pantalla), `--claupet-raised`, `--claupet-pill`, `--claupet-line`, `--claupet-text`, `--claupet-secondary`,
+  `--claupet-tertiary`, `--claupet-accent`, `--claupet-on-accent`, `--claupet-ok`, `--claupet-warn`, `--claupet-danger` y
+  `--claupet-font`.
+
+```html
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>body { margin: 0; padding: 20px; font: 14px var(--claupet-font); color: var(--claupet-text); background: var(--claupet-surface) }</style>
+</head><body><p id="total"></p>
+<script>claupet.call("contar").then((r) => { document.getElementById("total").textContent = r.total; });</script>
+</body></html>
+```
+
+Si la extensión se cierra o no contesta a tiempo, Claupet lo dice en lugar de la página y ofrece reabrirla. Un Claupet
+anterior a la 2.8.5 ignora `screen`: la extensión funciona igual, sin pantalla.
 
 ---
 
@@ -328,6 +372,7 @@ de Claupet, la extensión puede pedirle algo a Claupet y esperar su respuesta (l
 | `settings/changed` (notificación) | La persona cambió un ajuste | Los ajustes, como en `initialize` | — | — |
 | `skill/command` | La persona escribió `/comando texto` | `command`, `text`, `language` | `{"reply": "…"}` | 5 min |
 | `skill/event` (notificación) | Un evento que escucha (sección 7) | `event`, `data` | — | — |
+| `screen/request` | Su pantalla pidió algo con `claupet.call` ([Una pantalla](#una-pantalla-screen)) | `method`, `params`, `language` | Lo que quiera devolverle a la página | 30 s, o 10 min con `wait` |
 | `speechToText/transcribe` | Pasar la voz a texto | `audio` (PCM de 16 bits, mono, en base64), `sampleRate` (16000), `language` | `{"text": "…"}` | 2 min |
 | `textToSpeech/synthesize` | Leer en voz alta | `text`, `voice` (o `null`), `language`, `stream: true` | `{}`, o `{"audio", "sampleRate"}` con lo que no mandó por avances | 5 min |
 | `assistant/respond` | Una pregunta a la mascota o la isla | `system`, `messages [{role: "user"/"assistant", text}]` (los últimos 8 turnos; la pregunta va al final), `model`, `language`, `stream: true` | `{"text": "…", "model": "…"}` | 5 min |
@@ -386,7 +431,7 @@ archivos que eligió la persona) y por la API local responde `-32601`.
 | `notice/show` | `notices` | Sí | `title` (hasta 80), `text` (hasta 300) | `null` |
 | `island/card` | `island` | Sí | `title` (hasta 80), `text` (hasta 4000) | `null` |
 | `island/choose` | `island` | Sí | `title` (hasta 80), `text` (hasta 1000), `options` (de 1 a 6: textos o `{id, label}`), `default` | `{"choice"}`: el `id` elegido, o `null` |
-| `island/ask` | `island` | Sí | `title` (hasta 80), `text` (hasta 1000), `placeholder` (hasta 80), `value` | `{"text"}`: lo escrito, o `null` |
+| `island/ask` | `island` | Sí | `title` (hasta 80), `text` (hasta 1000), `placeholder` (hasta 80), `value`, `secret`, `accept` y `cancel` (hasta 30) | `{"text"}`: lo escrito, o `null` |
 | `voice/speak` | `voice` | Sí | `text` (hasta 4000), `voice`, `language` | `null`, cuando termina de hablar (o lo cortan) |
 | `voice/stop` | `voice` | Sí | — | `{"stopped"}` |
 | `voice/voices` | `voice` | Sí | — | `{"voices": [{id, name}], "current", "languages", "synthesize", "listen"}` |
@@ -442,6 +487,8 @@ archivos que eligió la persona) y por la API local responde `-32601`.
 - **Preguntas que esperan.** `island/choose` e `island/ask` muestran una tarjeta en la isla, con el nombre de la
   extensión, y responden cuando la persona elige o escribe; `null` si la descarta, si otra pregunta la reemplaza o a los
   10 minutos. Con la isla apagada, preguntan en una ventana. En `options`, un texto vale como `id` y como botón.
+  En `island/ask`, `secret: true` oculta lo que se escribe (un PIN, una contraseña), y `accept` y `cancel` cambian lo que
+  dicen los botones («Enviar» y «Cancelar» de entrada). Una versión de Claupet que no los conoce los ignora.
 - `files/pick` abre el diálogo del sistema para elegir archivos, con el nombre de la extensión en el título. Las
   `extensions` de cada filtro van sin punto (`["txt", "md"]`); con `multiple`, hasta 20 archivos.
 - `assistant/ask` responde como la mascota, repartido según **Ajustes › Respuestas** (sin IA, el modelo local o la
@@ -613,7 +660,7 @@ servidor y habla con él, no Claupet. Así, cualquier servidor MCP que ya exista
 | `type` | `stdio` (un programa) o `http` (Streamable HTTP). Si falta, `http` cuando hay `url` |
 | `command` | Solo `stdio`: un archivo del paquete (o uno por plataforma, como en `runtime`) |
 | `program` | Solo `stdio`: un programa del sistema por su nombre (`node`, `python`, `uvx`…). Uno de los dos con `command` |
-| `args`, `env` | Solo `stdio`. Al proceso se le suman `CLAUPET_EXTENSION_ID`, `CLAUPET_PACKAGE`, `CLAUPET_DATA` y `CLAUPET_LANGUAGE` |
+| `args`, `env` | Solo `stdio`. Al proceso se le suman `CLAUPET_EXTENSION_ID`, `CLAUPET_PACKAGE`, `CLAUPET_DATA`, `CLAUPET_LANGUAGE` y, con el permiso `voice`, `CLAUPET_EXE` |
 | `url`, `headers` | Solo `http`. https (o http en este equipo), a un host declarado en `permissions` |
 
 En `args`, `env`, `url` y `headers` van `{package}`, `{data}` y `{setting:clave}`. Una clave (un ajuste
@@ -632,6 +679,62 @@ En `args`, `env`, `url` y `headers` van `{package}`, `{data}` y `{setting:clave}
   que los acepta (`mcpCapabilities.http`).
 - En Windows, `npx` es un `.cmd`: para un paquete de npm, use `"program": "node"` con la ruta al script del
   paquete, o tráigalo dentro del `.claupet`.
+
+### Cómo se ven sus herramientas en la Terminal
+
+Cada paso de una herramienta de la extensión se ve con el nombre de la extensión y el de la herramienta, sus datos
+como etiquetas y lo que tardó. La primera vez que aparece un paso de su servidor, Claupet lo abre por su cuenta
+(como lo abre el agente: el mismo programa, los mismos argumentos y el mismo entorno, con sus ajustes), le pregunta
+sus herramientas (`initialize` y `tools/list`, siguiendo `nextCursor`, sin llamar ninguna) y lo cierra. Lo que
+contesta se guarda hasta la próxima versión de la extensión o el próximo cambio de idioma; si no contesta en 20
+segundos, no se guarda nada y se vuelve a intentar a los 10 minutos. Por eso el servidor no debe hacer nada al
+arrancar más que esperar pedidos. Solo se abre a los servidores `stdio`; los `http` se ven con el nombre de la
+herramienta en palabras.
+
+- El nombre sale del `title` de la herramienta (o de `annotations.title`). Si no tiene, del comienzo de su
+  `description` hasta el primer punto, coma, paréntesis o dos puntos, si queda corto («Genera la voz (audio/…)» →
+  «Genera la voz»). Si no, de su nombre en palabras (`voice_generate` → «Voice generate»).
+- Escriba el `title` como una acción corta («Generar la voz»), en el idioma de `CLAUPET_LANGUAGE`.
+- Los datos del pedido van primero los que dicen sobre qué trabaja (`title`, `name`, `project`, `scene`, `path`,
+  `id`…). No se muestran los que parecen claves: nombres con `token`, `secret`, `password`, `pwd` o `apiKey`, ni
+  valores con forma de token; en una dirección o una cadena de conexión, la clave se reemplaza por `•••`.
+
+### Narrar con la voz de Claupet
+
+Un servidor MCP con el permiso `voice` recibe en `CLAUPET_EXE` la ruta de Claupet. Con ella puede narrar textos
+largos con la voz de Claupet, sin la bandeja abierta ni la API local:
+
+```
+"%CLAUPET_EXE%" --narrate trabajos.json
+```
+
+```json
+{
+  "voice": "F4",
+  "language": "es",
+  "jobs": [
+    { "text": "Primera escena.
+
+Segunda escena.", "out": "C:/proyecto/audio/intro.wav" }
+  ]
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `voice` | `F4` (femenina) o `M1` (masculina). Por trabajo o para todos; si falta, `F4` |
+| `language` | Uno de los 31 idiomas de la voz de Claupet. Por trabajo o para todos; si falta, el de la app |
+| `text` | Lo que se dice. Una línea en blanco separa párrafos: entre ellos queda una pausa de 0,6 s |
+| `out` | Ruta completa del WAV (16 bits, un canal, 44,1 kHz) |
+| `json` | Opcional: dónde va el JSON de la narración; si falta, junto al WAV con extensión `.json` |
+
+Por cada trabajo escribe un JSON con `texto`, `duracion`, `motor`, `voz`, `idioma`, `alineado` y `words`
+(`[{ "text", "start", "end" }]`, en segundos). Las palabras son las del texto, una por una, separadas por
+espacios. Si el modelo del micrófono (Whisper) está descargado, el tiempo de cada palabra sale de escuchar el
+audio (`alineado: "whisper"`); si no, se estima por su largo (`"estimado"`).
+
+A la salida estándar va una línea JSON por trabajo terminado (`done`, `of`, `out`, `json`, `seconds`) o una con
+`error`. Sale con 0 si terminó todo y con 1 si no. Si falta descargar la voz, lo dice en `error`.
 
 Hay un ejemplo completo, sin dependencias, en [`ejemplos/mcp`](ejemplos/mcp).
 

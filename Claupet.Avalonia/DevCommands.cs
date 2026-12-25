@@ -144,6 +144,28 @@ static class DevCommands
             return ClaupetVoiceModel.Ready ? 0 : 1;
         }
 
+        // --narrate trabajos.json: narraciones con la voz de Claupet para las extensiones (un WAV y sus palabras con tiempo
+        // por trabajo; ver Narration). Una línea JSON por trabajo terminado. Las extensiones lo encuentran en CLAUPET_EXE.
+        if (Array.IndexOf(args, Narration.Flag) is var nr and >= 0 && nr + 1 < args.Length)
+        {
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            if (!ClaupetVoiceModel.Ready) { Console.WriteLine(Narration.Error("Falta descargar la voz de Claupet (Ajustes › Asistente).")); return 1; }
+            List<Narration.Job> jobs;
+            try { jobs = Narration.ReadJobs(args[nr + 1]); }
+            catch (InvalidDataException ex) { Console.WriteLine(Narration.Error(ex.Message)); return 1; }
+            using var engine = new Supertonic(ClaupetVoiceModel.Folder);
+            var voices = new Dictionary<string, Supertonic.Voice>();
+            using var transcriber = VoiceModel.Ready ? new Transcriber() : null;
+            return Narration.Run(jobs, engine.SampleRate,
+                (text, voice, language) =>
+                {
+                    if (!voices.TryGetValue(voice, out var style)) voices[voice] = style = Supertonic.LoadVoice(ClaupetVoiceModel.VoiceFile(voice));
+                    return engine.Speak(text, style, language);
+                },
+                transcriber is null ? null : (pcm, language) => transcriber.WordsAsync(pcm, language).GetAwaiter().GetResult(),
+                Console.Out);
+        }
+
         // --say <F4|M1> <texto>: lo dice con la voz de Claupet (ya descargada), como al leer una respuesta, y dice cuánto tardó.
         if (Array.IndexOf(args, "--say") is var t and >= 0 && t + 2 < args.Length)
         {

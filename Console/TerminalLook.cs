@@ -189,7 +189,9 @@ sealed class TerminalLook
 
 /// <summary>
 /// Los proyectos de la Terminal: las carpetas vinculadas (quedan en la lista aunque no tengan sesiones), las plegadas y
-/// el ancho de la lista. Desvincular solo quita la carpeta de la lista: no la borra. Se guarda en terminal-proyectos.json.
+/// el ancho de la lista. Desvincular solo quita la carpeta de la lista: no la borra. También lo del Navegador de la Console
+/// (dónde va, su ancho al lado, su alto abajo, su ventana aparte y la última página de cada proyecto) y las extensiones fijadas. Se guarda en
+/// terminal-proyectos.json.
 /// </summary>
 sealed class TerminalProjects
 {
@@ -203,30 +205,89 @@ sealed class TerminalProjects
 
     public const double MinWidth = 190, MaxWidth = 460, PanelMin = 220, PanelMax = 560;
 
+    /// <summary>El ancho del Navegador cuando se abre al lado de la Terminal (su borde se arrastra).</summary>
+    public double BrowserWidth { get; set; } = 520;
+    /// <summary>El alto del Navegador debajo de la sección (su borde se arrastra).</summary>
+    public double BrowserHeight { get; set; } = 360;
+    /// <summary>Dónde va el Navegador: «beside» (al lado de la sección), «below» (debajo) o «window» (en su ventana).</summary>
+    public string BrowserAt { get; set; } = "beside";
+    /// <summary>La última posición dentro de la Console («beside» o «below»): ahí lo deja «Volver al panel».</summary>
+    public string BrowserDock { get; set; } = "beside";
+    /// <summary>La ventana aparte del Navegador: dónde quedó y su tamaño. null: nunca se abrió.</summary>
+    public BrowserWindowBounds? BrowserWindow { get; set; }
+    /// <summary>La última página del Navegador en cada proyecto, la más reciente primero.</summary>
+    public List<ProjectPage> Pages { get; set; } = [];
+    /// <summary>Las extensiones con pantalla fijadas en la barra de la izquierda (sus ids), en el orden en que se fijaron.</summary>
+    public List<string> PinnedScreens { get; set; } = [];
+    /// <summary>La última página abierta sin un proyecto (sin pestañas en la Terminal).</summary>
+    public string? LastPage { get; set; }
+
+    public const double BrowserMin = 320, BrowserMax = 1600, BrowserMinHeight = 200, BrowserMaxHeight = 1600;
+    /// <summary>Cuántos proyectos recuerdan su página: los más viejos se olvidan.</summary>
+    const int PagesKept = 40;
+
+    /// <summary>La última página de ese proyecto; sin proyecto, la última abierta sin él. null si no hay.</summary>
+    public string? PageOf(string? folder) =>
+        folder is null ? LastPage : Pages.FirstOrDefault(p => Same(p.Folder, folder))?.Address;
+
+    /// <summary>Recuerda la página de ese proyecto (o la de sin proyecto). True si cambió algo (hay que guardar).</summary>
+    public bool RememberPage(string? folder, string address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return false;
+        if (folder is null)
+        {
+            if (LastPage == address) return false;
+            LastPage = address;
+            return true;
+        }
+        if (Pages.Count > 0 && Same(Pages[0].Folder, folder) && Pages[0].Address == address) return false;
+        Pages.RemoveAll(p => Same(p.Folder, folder));
+        Pages.Insert(0, new ProjectPage { Folder = folder, Address = address });
+        if (Pages.Count > PagesKept) Pages.RemoveRange(PagesKept, Pages.Count - PagesKept);
+        return true;
+    }
+
     static string FilePath => DataFolder.In("terminal-proyectos.json");
 
     public static TerminalProjects Load()
     {
         try
         {
-            if (File.Exists(FilePath) && JsonSerializer.Deserialize(File.ReadAllText(FilePath), CompactJson.Default.TerminalProjects) is { } projects)
-            {
-                projects.ListWidth = Math.Clamp(projects.ListWidth, MinWidth, MaxWidth);
-                projects.PanelWidth = Math.Clamp(projects.PanelWidth, PanelMin, PanelMax);
-                if (projects.PanelTab is not ("ramas" or "cambios" or "procesos" or "historial")) projects.PanelTab = "ramas";
-                return projects;
-            }
+            if (File.Exists(FilePath) && Read(File.ReadAllText(FilePath)) is { } projects) return projects;
         }
         catch (Exception) { }
         return new();
     }
 
+    /// <summary>Lo guardado, con cada medida en su rango y cada opción entre las que hay. null si no es un objeto.</summary>
+    internal static TerminalProjects? Read(string json)
+    {
+        if (JsonSerializer.Deserialize(json, CompactJson.Default.TerminalProjects) is not { } projects) return null;
+        projects.ListWidth = Math.Clamp(projects.ListWidth, MinWidth, MaxWidth);
+        projects.PanelWidth = Math.Clamp(projects.PanelWidth, PanelMin, PanelMax);
+        if (projects.PanelTab is not ("ramas" or "cambios" or "procesos" or "avance" or "historial")) projects.PanelTab = "ramas";
+        projects.BrowserWidth = Math.Clamp(projects.BrowserWidth, BrowserMin, BrowserMax);
+        projects.BrowserHeight = Math.Clamp(projects.BrowserHeight, BrowserMinHeight, BrowserMaxHeight);
+        projects.BrowserAt = BrowserLayout.Name(BrowserLayout.Parse(projects.BrowserAt));
+        projects.BrowserDock = BrowserLayout.Name(BrowserLayout.Docked(projects.BrowserDock));
+        if (projects.BrowserWindow is { Width: < BrowserWindowBounds.MinWidth } or { Height: < BrowserWindowBounds.MinHeight }) projects.BrowserWindow = null;
+        projects.PinnedScreens = [.. (projects.PinnedScreens ?? []).Where(p => p is { Length: > 0 }).Distinct()];
+        projects.Pages = (projects.Pages ?? []).Where(p => p is { Folder.Length: > 0, Address.Length: > 0 }).Take(PagesKept).ToList();
+        return projects;
+    }
+
+    /// <summary>
+    /// Se escribe aparte y después se pone en su lugar: si el proceso muere a mitad de escribir, queda el archivo de antes
+    /// entero (con sus carpetas, worktrees y plegados), no uno cortado.
+    /// </summary>
     public void Save()
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, CompactJson.Default.TerminalProjects));
+            var temporary = FilePath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(this, CompactJson.Default.TerminalProjects));
+            File.Move(temporary, FilePath, overwrite: true);
         }
         catch (Exception) { }
     }
@@ -270,6 +331,29 @@ sealed class TerminalProjects
         Worktrees.Add(added);
         return added;
     }
+}
+
+/// <summary>La última página que se abrió en el Navegador de la Console para un proyecto.</summary>
+sealed class ProjectPage
+{
+    public string Folder { get; set; } = "";
+    public string Address { get; set; } = "";
+}
+
+/// <summary>
+/// La ventana aparte del Navegador: dónde quedó y su tamaño, en píxeles de la pantalla (como quedó sin maximizar), y si
+/// quedó maximizada.
+/// </summary>
+sealed class BrowserWindowBounds
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public bool Maximized { get; set; }
+
+    /// <summary>Más chica que esto no es una ventana que se pueda usar: se olvida y abre con el tamaño de siempre.</summary>
+    public const int MinWidth = 200, MinHeight = 150;
 }
 
 /// <summary>

@@ -6,6 +6,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -69,6 +70,8 @@ sealed partial class CanvasPane : Grid
     readonly Border _timeline = new();
     readonly Border _viewing = new();
     readonly Border _toast = new();
+    /// <summary>El visor de una imagen ampliada (ImageZoomView), o vacío.</summary>
+    readonly Border _zoom = new();
     readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(1.8) };
     /// <summary>
     /// Los «hace cuánto» de la lista, con su fecha y cómo reacomodar su fila: se rehacen solos mientras la lista se ve (antes
@@ -89,8 +92,6 @@ sealed partial class CanvasPane : Grid
     TextBox? _editor;
     DateTimeOffset _editingSince;
     bool _renamingTitle;
-    /// <summary>Lo que cambió otro hace un momento: la sección y el color de quien la cambió.</summary>
-    readonly Dictionary<string, string?> _flash = [];
     /// <summary>Quién editó hace un momento (su cara late arriba).</summary>
     readonly Dictionary<string, DateTime> _busy = [];
     /// <summary>Las secciones ya mostradas: solo las nuevas entran con animación.</summary>
@@ -98,7 +99,7 @@ sealed partial class CanvasPane : Grid
     /// <summary>La vista elegida de cada sección que tiene varias (página o código, tabla o gráfico…). No se guarda.</summary>
     readonly Dictionary<string, string> _views = [];
     /// <summary>Las páginas vivas (HTML y SVG, en Windows) de lo último dibujado: al redibujar, las que no cambiaron se reusan.</summary>
-    readonly Dictionary<string, CanvasLivePage> _live = [];
+    readonly Dictionary<string, ICanvasLivePage> _live = [];
     readonly HashSet<string> _liveShown = [];
     /// <summary>WebView2 falló una vez: hasta cerrar, las páginas vuelven al botón del navegador.</summary>
     bool _liveOff;
@@ -119,23 +120,35 @@ sealed partial class CanvasPane : Grid
         Children.Add(_scroll);
         InitDesk();
         Children.Add(_deskArea);
+        Grid.SetRow(_boardArea, 1);
+        Children.Add(_boardArea);
         foreach (var overlay in new[] { _timeline, _viewing, _toast })
         {
             Grid.SetRow(overlay, 1);
             Children.Add(overlay);
         }
+        // El visor de imágenes tapa todo el panel, también la barra de arriba.
+        Grid.SetRowSpan(_zoom, 2);
+        _zoom.IsVisible = false;
+        Children.Add(_zoom);
         _scroll.ScrollChanged += (_, _) =>
         {
             PaintBarLine();
             FillNear(); // las secciones que esperaban, si ya se acercan
         };
-        // Un clic fuera de la sección que se edita la guarda.
+        // Un clic fuera de la sección que se edita la guarda; uno fuera de una pizarra en la que se dibuja la deja de dibujar
+        // (los clics dentro de la pizarra son de su página y no llegan aquí).
         _scroll.AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (_editing is { } id && e.Source is Visual v && !IsInside(v, id)) SaveEditing();
+            StopDrawing();
         }, RoutingStrategies.Tunnel);
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); ShowOverlay(_toast, false); };
-        _glowTimer.Tick += (_, _) => Calm();
+        // Canvas en vivo: lo que escriben los agentes de la Terminal (CanvasPane.Writing.cs) y el aviso «escribe allá».
+        InitAway();
+        _writeTimer.Tick += (_, _) => WriteTick();
+        ListenWriters();
+        if (_sessions is not null) _sessions.Changed += ListenWriters;
         _busyTimer.Tick += (_, _) => Rest();
         _bumpTimer.Tick += (_, _) => { _bumpTimer.Stop(); if (_versionPill is not null) _versionPill.RenderTransform = TransformOperations.Parse("scale(1)"); };
         _search.TextChanged += (_, _) => RenderList();
@@ -257,68 +270,94 @@ sealed partial class CanvasPane : Grid
     {
         if (EnsureLoaded(id))
         {
+            OpenDesk();
             ListChanged?.Invoke();
             return;
         }
-        if (_doc?.Id == id) return;
+        if (_doc?.Id == id)
+        {
+            OpenDesk();
+            return;
+        }
         SaveEditing(); // lo que se estaba escribiendo se guarda: el clic en la lista no pasa por el documento
         LeavePast();
+        if (_mesa) LeaveMesa();
+        _expanded = null;
         _doc = _store.Load(id);
         _seen.Clear();
         _views.Clear();
         _scroll.Offset = default;
         Render();
+        OpenDesk();
         ListChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Una mesa de trabajo se abre en la mesa, a pantalla completa (una pizarra ya se ve entera en Render). También si es
+    /// la primera que se abre o la que ya se veía: si no, quedaba su documento, vacío.
+    /// </summary>
+    void OpenDesk()
+    {
+        if (!_mesa && BoardsEnabled && _doc is { } doc && CanvasTypes.Of(doc) == CanvasTypes.Desk) EnterMesa();
     }
 
     /// <summary>Un canvas nuevo, con una sección de texto lista para escribir.</summary>
     public void New()
-    {
-        _pending = false; // el nuevo se dibuja abajo: no hace falta dibujar antes el último
-        try
-        {
-            var doc = _store.Create(L.T("Canvas sin título"), CanvasJson.User, [new CanvasOp("insert", Kind: CanvasKinds.Markdown, Content: "")]);
-            Reload();
-            LeavePast();
-            _doc = doc;
-            _seen.Clear();
-            StartEditing(doc.Sections[0]);
-            _renamingTitle = true;
-            Render();
-            ListChanged?.Invoke();
-        }
-        catch (CanvasException ex) { Toast(ex.Message, Icons.Warn); }
-    }
+        => New(CanvasTypes.Document);
 
     /// <summary>Los atajos mientras se ve Canvas: Ctrl+K (comandos), Ctrl+N (nuevo), Ctrl+J (pedir a la IA).</summary>
     public void HandleKey(KeyEventArgs e)
     {
-        if (_mesa)
+        // La pizarra entera sin su página es de solo lectura, sin barra para pedir: valen los atajos del documento. Apagada,
+        // se ve el aviso: también.
+        if ((_mesa || (FullBoard() is not null && FullPage() is not null)) && !ShowsBoardsOff())
         {
+            // Ctrl+J: a la barra de pedir (la de la mesa o la de la pizarra).
             if (e.Key == Key.J && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
-                if (!_chatOpen) ToggleChat();
-                _chatInput.Focus();
+                FocusAsk();
                 e.Handled = true;
             }
-            else if (e.Key == Key.Escape && _picking)
+            else if (_mesa && e.Key == Key.Escape && _picking)
             {
                 _picking = false;
                 PostDesk(new { t = "pick", on = false });
-                RenderChat();
+                RenderAsk();
                 e.Handled = true;
             }
-            return;
+            if (_mesa || e.Handled) return;
         }
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
         switch (e.Key)
         {
             case Key.K: Palette(); break;
             case Key.N: New(); break;
-            case Key.J when _doc is not null: AskPopup(_bar, null); break;
+            case Key.J when _doc is not null: AskShortcut(); break;
             default: return;
         }
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// Pedir a la IA (Ctrl+J, el botón de arriba o Ctrl+K): en la mesa o en la pizarra entera, a su barra (hay un solo lugar
+    /// para pedir); en un documento, el cuadro para pedir sobre el canvas. La pizarra sin su página o apagada no tiene
+    /// barra: como en un documento.
+    /// </summary>
+    void AskShortcut(Control? anchor = null)
+    {
+        if ((_mesa || (FullBoard() is not null && FullPage() is not null)) && !ShowsBoardsOff()) FocusAsk();
+        else if (_doc is not null) AskPopup(anchor ?? _bar, null);
+    }
+
+    /// <summary>El foco a la barra de pedir: la de la página, en la pizarra entera con su página; si no, la de Avalonia.</summary>
+    void FocusAsk()
+    {
+        if (!_mesa && FullPage() is { } page)
+        {
+            page.FocusPage();
+            page.Post("""{"t":"ask-focus"}""");
+        }
+        else _askInput.Focus();
     }
 
     void Reload() => _list = _store.List();
@@ -340,11 +379,15 @@ sealed partial class CanvasPane : Grid
             }
             else if (fresh.Version != doc.Version)
             {
-                // Lo que tocaron otros desde la versión que se veía: se marca con su color y su cara late.
+                // Lo que tocaron otros desde la versión que se veía: lo de un agente que se veía escribir termina (queda
+                // marcado y su aviso ofrece «Deshacer»); lo de afuera llega entero y se anima (CanvasPane.Arrivals.cs).
+                var seen = doc;
                 foreach (var change in fresh.Changes.Where(c => c.Version > doc.Version && c.Author != CanvasJson.User))
                 {
-                    foreach (var section in change.Sections) _flash[section] = change.Author;
-                    if (change.Author is { } author) _busy[author] = DateTime.UtcNow;
+                    var then = _store.LoadVersion(id, change.Version - 1) ?? seen;
+                    var after = _store.LoadVersion(id, change.Version) ?? fresh;
+                    if (_writers.FirstOrDefault(w => w.DocId == id && w.Name == change.Author && w.Complete) is { } writer) Finished(writer, change, then, after);
+                    else Arrived(change, then, after);
                 }
                 if (_editing is { } editing && fresh.Section(editing) is { } s && s.Updated > _editingSince && s.Author != CanvasJson.User)
                     Toast(L.T("{0} también cambió esta sección", CanvasJson.AuthorLabel(s.Author)), Icons.Warn);
@@ -358,31 +401,20 @@ sealed partial class CanvasPane : Grid
             _doc = _store.Load(_list[0].Id);
             Render();
         }
+        // Otro canvas: si se ve insertado en este, se pone al día.
+        if (_doc is { } current && current.Id != id) RefreshInserted(id);
         if (!before.SequenceEqual(_list)) ListChanged?.Invoke();
         else RenderList();
     }
 
-    /// <summary>Al rato, las marcas se apagan (con transición) y las caras dejan de latir.</summary>
+    /// <summary>Al rato, las caras dejan de latir (las marcas de lo nuevo se apagan solas: TickArrivals).</summary>
     void ScheduleCalm()
     {
-        _glowTimer.Stop();
-        _glowTimer.Start();
         _busyTimer.Stop();
         _busyTimer.Start();
     }
 
-    readonly DispatcherTimer _glowTimer = new() { Interval = TimeSpan.FromSeconds(2.4) };
     readonly DispatcherTimer _busyTimer = new() { Interval = TimeSpan.FromSeconds(6) };
-
-    void Calm()
-    {
-        _glowTimer.Stop();
-        _flash.Clear();
-        foreach (var glow in this.GetVisualDescendants().OfType<Border>().Where(b => b.Tag is "glow")) glow.Opacity = 0;
-        // Con la marca ya apagada, esas secciones se ven como sin marca: el próximo dibujo las reusa en vez de rehacerlas.
-        foreach (var (id, (key, block)) in _blocks.ToList())
-            if (key.Flash) _blocks[id] = (key with { Flash = false, FlashBy = null }, block);
-    }
 
     void Rest()
     {
@@ -397,13 +429,15 @@ sealed partial class CanvasPane : Grid
     {
         SaveEditing();
         _watcher?.Dispose();
-        _glowTimer.Stop();
+        _writeTimer.Stop();
         _busyTimer.Stop();
         _toastTimer.Stop();
         _agoTimer.Stop();
         _bumpTimer.Stop();
-        _chatTimer.Stop();
-        Watch(null);
+        _askTimer.Stop();
+        WatchAsk([]);
+        StopShots();
+        StopSaying();
         ClosePopover();
     }
 
@@ -447,7 +481,7 @@ sealed partial class CanvasPane : Grid
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
-            Watermark = section.Kind switch
+            PlaceholderText = section.Kind switch
             {
                 CanvasKinds.Markdown => L.T("Escriba…"),
                 CanvasKinds.Image => "https://… · C:\\… · data:image/…",
@@ -500,7 +534,7 @@ sealed partial class CanvasPane : Grid
         for (Visual? v = visual; v is not null; v = v.GetVisualParent())
             if (v is Control { Tag: string tag } && tag == "blk:" + sectionId) return true;
         // Lo que está en una ventana emergente (un menú) no cuenta como «afuera».
-        return visual.GetVisualRoot() is PopupRoot;
+        return TopLevel.GetTopLevel(visual) is PopupRoot;
     }
 
     /// <summary>Un plan de partida: una etapa y dos tareas, para ver el resumen, el tablero y el cronograma de una vez.</summary>
@@ -526,6 +560,7 @@ sealed partial class CanvasPane : Grid
             CanvasKinds.Data when view == "chart" => "Día,Valor\nLun,42\nMar,58\nMié,51\nJue,77\nVie,93\n",
             CanvasKinds.Data => "{\n  \n}\n",
             CanvasKinds.Plan => PlanTemplate(),
+            CanvasKinds.Board => CanvasBoard.Empty,
             _ => "",
         };
         if (!Apply(new CanvasOp("insert", Kind: kind, Language: language, Content: content, After: after))) return;
@@ -551,24 +586,53 @@ sealed partial class CanvasPane : Grid
     void Render(bool keepScroll = false)
     {
         var offset = _scroll.Offset;
-        var mesa = ShowingMesa();
+        // Con la pizarra y la mesa apagadas (Ajustes › Canvas), la mesa no queda abierta.
+        if (_mesa && !BoardsEnabled)
+        {
+            LeaveMesa();
+            return;
+        }
+        // Una pizarra o una mesa apagadas: el aviso para encenderlas, en lugar de su vista.
+        var off = ShowsBoardsOff();
+        var mesa = !off && ShowingMesa();
+        // Una pizarra a pantalla completa: la de un canvas pizarra o la sección que se pidió ver entera.
+        var board = mesa || off ? null : FullBoard();
         _bar.Child = Bar();
         var shown = _past ?? _doc;
         _liveShown.Clear();
-        _scroll.IsVisible = !mesa;
+        _scroll.IsVisible = !mesa && board is null;
         _deskArea.IsVisible = mesa;
+        _boardArea.IsVisible = board is not null;
         if (shown?.Id != _blocksOf)
         {
             ForgetBlocks(); // otro canvas: nada de lo dibujado se reusa
+            _pagesOff.Clear(); // ni lo que se había caído: sus páginas se intentan de nuevo
             _blocksOf = shown?.Id;
         }
-        _scroll.Content = mesa ? null : shown is null ? Empty() : Document(shown);
+        _scroll.Content = off ? BoardsOffState() : mesa || board is not null ? null : shown is null ? Empty() : Document(shown);
+        // Una mesa de trabajo donde no hay página viva: como documento, con el motivo arriba (vacía no queda en blanco).
+        // Apagada manda el aviso de apagada.
+        if (!off && _scroll.Content is Panel column && shown is not null && DeskOffline(shown) is { } offline) column.Children.Insert(0, offline);
         if (mesa) RenderDesk(_doc!);
+        if (board is { } full)
+        {
+            RenderFullBoard(full.Doc, full.Section);
+            // «Pedir a la IA» de arriba va si la pizarra quedó con su página (AskTarget): se sabe recién ahora.
+            _bar.Child = Bar();
+            RenderAsk();
+        }
+        else
+        {
+            // En la mesa la barra ya la puso RenderDesk.
+            if (!mesa) HideAsk();
+            _boardArea.Children.Clear();
+        }
         foreach (var id in _live.Keys.Where(id => !_liveShown.Contains(id)).ToList())
         {
             _live.Remove(id);
             _blocks.Remove(id); // su sección guardada llevaba esa página: la próxima vez se hace de nuevo
         }
+        NoteOpenBoards(); // las pizarras abiertas, para board_draw con Mermaid (CanvasPane.Diagrams)
         if (keepScroll) Dispatcher.UIThread.Post(() => _scroll.Offset = offset, DispatcherPriority.Loaded);
         if (_doc is { } doc && doc.Version != _shownVersion && _shownVersion != 0 && _past is null) Bump();
         _shownVersion = _doc?.Version ?? 0;
@@ -592,6 +656,9 @@ sealed partial class CanvasPane : Grid
         if (_doc is not { } doc) return bar;
 
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        // Una pizarra del documento vista entera: se vuelve al documento.
+        if (_expanded is not null)
+            left.Children.Add(IconButton(Icons.Back, L.T("Volver al documento"), () => { _expanded = null; Render(); }));
         if (_renamingTitle && _past is null)
         {
             var box = new TextBox
@@ -648,10 +715,15 @@ sealed partial class CanvasPane : Grid
             link = IconButton(Icons.Link, doc.Plan is null ? L.T("Ligar a un plan") : L.T("Cambiar el plan ligado"), () => _ = LinkMenuAsync(link!), on: doc.Plan is not null);
             right.Children.Add(link);
         }
-        if (_past is null && !_liveOff && DeskAvailable && CanvasDesk.HasScreens(doc))
+        // También en una mesa de trabajo sin pantallas: es lo que la vuelve a abrir. Con la mesa apagada o sin página viva, no.
+        if (_past is null && LiveOn && BoardsEnabled && CanMesa(doc))
             right.Children.Add(IconButton(Icons.Desk, L.T("Mesa de diseño"), EnterMesa, accent: true));
-        ask = IconButton(Icons.Spark, L.T("Pedir a la IA") + " · Ctrl+J", () => AskPopup(ask!, null));
-        right.Children.Add(ask);
+        // En la pizarra entera, pedir es en su barra: el botón la enfoca (sin barra, como en una versión vieja, no va).
+        if (FullBoard() is null || AskTarget() is not null)
+        {
+            ask = IconButton(Icons.Spark, L.T("Pedir a la IA") + " · Ctrl+J", () => AskShortcut(ask!));
+            right.Children.Add(ask);
+        }
         right.Children.Add(IconButton(Icons.History, L.T("Versiones"), ToggleHistory, on: _history));
         right.Children.Add(IconButton(Icons.Play, L.T("Ver en el navegador"), () => Preview(doc, null)));
         export = IconButton(Icons.Export, L.T("Exportar"), () => ExportPopup(export!));
@@ -673,21 +745,45 @@ sealed partial class CanvasPane : Grid
     /// <summary>Quiénes editaron hace poco (hasta cuatro, usted al final); la de quien edita ahora late.</summary>
     Control Faces(CanvasDoc doc)
     {
-        var authors = doc.Changes.AsEnumerable().Reverse().Select(c => c.Author ?? CanvasJson.User).Where(a => a != CanvasJson.User)
-            .Distinct().Take(3).Append(CanvasJson.User).ToList();
+        // Quien escribe ahora va primero (Canvas en vivo).
+        var writing = Active();
+        var authors = writing.Select(w => w.Name).Concat(doc.Changes.AsEnumerable().Reverse().Select(c => c.Author ?? CanvasJson.User))
+            .Where(a => a != CanvasJson.User).Distinct().Take(3).Append(CanvasJson.User).ToList();
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         foreach (var author in authors)
         {
-            var face = Avatar(author, 28);
+            var writer = writing.FirstOrDefault(w => w.Name == author);
+            var face = Avatar(author, 28, writer?.Color);
             face.Margin = new Thickness(row.Children.Count == 0 ? 0 : -7, 0, 0, 0);
             face.BorderBrush = _ink.Surface;
             face.BorderThickness = new Thickness(2);
-            var busy = _busy.TryGetValue(author, out var at) && DateTime.UtcNow - at < TimeSpan.FromSeconds(5);
-            ToolTip.SetTip(face, busy ? L.T("{0} · editando", CanvasJson.AuthorLabel(author)) : CanvasJson.AuthorLabel(author));
-            if (busy) Pulse(face, AuthorColor(author));
+            var busy = writer is not null || (_busy.TryGetValue(author, out var at) && DateTime.UtcNow - at < TimeSpan.FromSeconds(5));
+            var tip = writer is not null ? WritingWhere(writer) is { } where ? L.T("{0} · escribiendo en «{1}»", author, where) : L.T("{0} · escribiendo en una sección", author)
+                : busy ? L.T("{0} · editando", CanvasJson.AuthorLabel(author)) : CanvasJson.AuthorLabel(author);
+            ToolTip.SetTip(face, tip);
+            var color = writer is not null ? new SolidColorBrush(writer.Color) : AuthorColor(author);
+            // Sin animaciones, quieta con un anillo de 2 px de su color.
+            if (busy && TerminalPane.Animate) Pulse(face, color);
+            else if (busy) face.BoxShadow = new BoxShadows(new BoxShadow { Spread = 2, Color = ((ISolidColorBrush)color).Color });
+            if (writer is not null)
+            {
+                // Tocarla lleva la vista a donde escribe.
+                face.Cursor = new Cursor(StandardCursorType.Hand);
+                face.PointerPressed += (_, e) => { e.Handled = true; GoTo(writer); };
+            }
             row.Children.Add(face);
         }
         return row;
+    }
+
+    /// <summary>Dónde escribe un agente, para la leyenda de su cara: el nombre de la sección, o null si no tiene.</summary>
+    string? WritingWhere(Writer w)
+    {
+        var op = w.Draft?.Ops.LastOrDefault(o => o.Op is "insert" or "edit" or "replace" or "append");
+        var section = op?.Id is { } id ? _doc?.Section(id) : null;
+        var name = section is not null ? SectionName(section) : op?.Op == "insert" && op.Kind is null or CanvasKinds.Markdown && op.Content is { } c
+            ? SectionName(new CanvasSection { Kind = CanvasKinds.Markdown, Content = c, Title = op.Title }) : op?.Title;
+        return name;
     }
 
     /// <summary>La píldora de la versión crece y vuelve, como un latido, cuando sube la versión (con transiciones).</summary>
@@ -710,7 +806,8 @@ sealed partial class CanvasPane : Grid
         panel.Children.Add(new TextBlock { Text = "Canvas", FontFamily = Ink.Display, FontSize = 22, FontWeight = FontWeight.SemiBold, Foreground = _ink.Text, HorizontalAlignment = HorizontalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = L.T("Usted y cualquier IA, en el mismo documento."), Foreground = _ink.Secondary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-        var create = IconButton(Icons.Plus, L.T("Canvas nuevo") + " · Ctrl+N", New, size: 44, glyph: 20);
+        Border? create = null;
+        create = IconButton(Icons.Plus, L.T("Nuevo"), () => NewMenu(create!), size: 44, glyph: 20);
         create.Background = _ink.Accent;
         create.Tag = "solid";
         ((Avalonia.Controls.Shapes.Path)((Viewbox)create.Child!).Child!).Stroke = Ink.On(_ink.Accent);
@@ -831,7 +928,7 @@ sealed partial class CanvasPane : Grid
         _listState = state;
         _listView.Children.Clear();
         _agoLabels.Clear();
-        _search.Watermark = L.T("Buscar");
+        _search.PlaceholderText = L.T("Buscar");
         Plain(_search);
         _search.Background = _ink.Pill;
         _search.BorderThickness = new Thickness(0);
@@ -861,12 +958,21 @@ sealed partial class CanvasPane : Grid
             var folded = filter.Length == 0 && _folded.Contains(group.Key);
             if (headed) _listView.Children.Add(GroupHead(group.Key, group.Count(), folded));
             if (folded) continue;
-            foreach (var summary in group)
+            // Dentro del proyecto, por tipo (documentos, mesas de trabajo, pizarras), cada uno con su título si hay de
+            // varios; dentro de cada tipo, del más reciente al más viejo.
+            var mixed = group.Select(s => s.Type).Distinct().Count() > 1;
+            foreach (var type in CanvasTypes.All)
             {
-                var row = ListRow(summary);
-                if (!_listIds.Contains(summary.Id)) Enter(row, i++ * 30, distance: 6);
-                shown.Add(summary.Id);
-                _listView.Children.Add(row);
+                var ofType = group.Where(s => (CanvasTypes.IsValid(s.Type) ? s.Type : CanvasTypes.Document) == type).ToList();
+                if (ofType.Count == 0) continue;
+                if (mixed) _listView.Children.Add(TypeHead(type, ofType.Count));
+                foreach (var summary in ofType)
+                {
+                    var row = ListRow(summary);
+                    if (!_listIds.Contains(summary.Id)) Enter(row, i++ * 30, distance: 6);
+                    shown.Add(summary.Id);
+                    _listView.Children.Add(row);
+                }
             }
         }
         _listIds.Clear();
@@ -958,19 +1064,32 @@ sealed partial class CanvasPane : Grid
     {
         var current = summary.Id == _doc?.Id;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-        // Una miniatura: líneas de un documento, la primera del color de quien lo cambió.
-        var thumb = new StackPanel { Spacing = 3, Width = 34, Height = 40, Margin = new Thickness(0, 0, 10, 0) };
-        var lines = new StackPanel { Spacing = 3 };
-        lines.Children.Add(new Border { Height = 3, Width = 15, CornerRadius = new CornerRadius(2), Background = AuthorColor(summary.LastAuthor), HorizontalAlignment = HorizontalAlignment.Left });
-        foreach (var w in new[] { 24.0, 20, 24, 14 }) lines.Children.Add(new Border { Height = 3, Width = w, CornerRadius = new CornerRadius(2), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Left });
-        var sheet = new Card(_ink, 7)
+        // Una miniatura: un documento, con sus líneas (la primera del color de quien lo cambió); una mesa o una
+        // pizarra, el ícono de su tipo.
+        var type = CanvasTypes.IsValid(summary.Type) ? summary.Type : CanvasTypes.Document;
+        if (type == CanvasTypes.Document)
         {
-            Width = 34, Height = 40, 
-            Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
-        };
-        grid.Children.Add(sheet);
+            var lines = new StackPanel { Spacing = 3 };
+            lines.Children.Add(new Border { Height = 3, Width = 15, CornerRadius = new CornerRadius(2), Background = AuthorColor(summary.LastAuthor), HorizontalAlignment = HorizontalAlignment.Left });
+            foreach (var w in new[] { 24.0, 20, 24, 14 }) lines.Children.Add(new Border { Height = 3, Width = w, CornerRadius = new CornerRadius(2), Background = _ink.Pill, HorizontalAlignment = HorizontalAlignment.Left });
+            var sheet = new Card(_ink, 7)
+            {
+                Width = 34, Height = 40, 
+                Padding = new Thickness(5, 6), Margin = new Thickness(0, 0, 10, 0), Child = lines,
+            };
+            grid.Children.Add(sheet);
+        }
+        else
+        {
+            var tile = TypeTile(type);
+            tile.Margin = new Thickness(0, 0, 10, 0);
+            tile.VerticalAlignment = VerticalAlignment.Center;
+            grid.Children.Add(tile);
+        }
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(Ui.Text(summary.Title, 14, _ink.Text, FontWeight.Medium));
+        var name = Ui.Text(summary.Title, 14, _ink.Text, current ? FontWeight.SemiBold : FontWeight.Medium);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.Children.Add(name);
         text.Children.Add(Authors(summary));
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
@@ -1070,7 +1189,7 @@ sealed partial class CanvasPane : Grid
             var dir = Path.Combine(_store.Root, "vista");
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, doc.Id + (section is null ? "" : "-" + section.Id) + ".html");
-            File.WriteAllText(file, CanvasExport.Html(doc, section?.Id), new UTF8Encoding(false));
+            File.WriteAllText(file, CanvasExport.Html(section is null ? _store.Expanded(doc) : doc, section?.Id), new UTF8Encoding(false));
             Shell.Open(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(ex.Message, Icons.Warn); }
@@ -1099,7 +1218,7 @@ sealed partial class CanvasPane : Grid
         var copy = doc.Clone();
         try
         {
-            await Task.Run(() => CanvasExport.Save(format, copy, path));
+            await Task.Run(() => CanvasExport.Save(format, _store.Expanded(copy), path));
             Toast(L.T("Exportado"), Icons.Check);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { Toast(ex.Message, Icons.Warn); }
@@ -1127,14 +1246,48 @@ sealed partial class CanvasPane : Grid
             ShowOverlay(_toast, false);
             act.Run();
         }) : null);
+        // «Detener» lleva su cuadrado relleno, como en el botón.
+        if (icon == Icons.Stop && _toast.Child.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().FirstOrDefault() is { } stop)
+        {
+            stop.Fill = stop.Stroke;
+            stop.Stroke = null;
+        }
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
         _toast.Margin = new Thickness(0, 0, 0, _history ? 74 : 22);
-        _toast.IsHitTestVisible = action is not null;
         ShowOverlay(_toast, true);
+        // Con «Deshacer» se tiene que poder tocar (ShowOverlay lo deja sin recibir el mouse, como un aviso sin acción).
+        _toast.IsHitTestVisible = action is not null;
         _toastTimer.Stop();
         _toastTimer.Interval = TimeSpan.FromSeconds(action is null ? 1.8 : 7);
         _toastTimer.Start();
+    }
+
+    /// <summary>Si hay una imagen ampliada a la vista.</summary>
+    public bool ZoomOpen => _zoom.Child is not null;
+
+    /// <summary>Abre la imagen en el visor, sobre todo el panel. Si ya hay una abierta, no hace nada.</summary>
+    void OpenZoom(Avalonia.Media.Imaging.Bitmap bitmap, string? file)
+    {
+        if (ZoomOpen) return;
+        var view = new ImageZoomView(_ink, bitmap, file);
+        view.Closed += CloseZoom;
+        _zoom.Child = view;
+        _zoom.IsVisible = true;
+        // Las páginas vivas (WebView2) se dibujan encima de todo: con el visor en la lista, se esconden.
+        _overlaysOn.Add(_zoom);
+        // Después del acomodo, cuando el visor ya tiene su tamaño.
+        Dispatcher.UIThread.Post(RefitPages, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() => view.Focus());
+    }
+
+    void CloseZoom()
+    {
+        if (!ZoomOpen) return;
+        _zoom.Child = null;
+        _zoom.IsVisible = false;
+        _overlaysOn.Remove(_zoom);
+        RefitPages();
     }
 
     /// <summary>Muestra u oculta una pieza flotante subiendo o bajando un poco, con transición.</summary>

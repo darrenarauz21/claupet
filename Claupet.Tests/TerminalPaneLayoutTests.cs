@@ -47,7 +47,7 @@ public sealed class TerminalPaneLayoutTests
     });
 
     [Fact]
-    public void ConVariasLineasLoEscritoOcupaTodoElAnchoYLosBotonesVanAbajo() => Headless.Run(() =>
+    public void LoEscritoVaArribaYLaBarraDebajoConUnaLineaOConVarias() => Headless.Run(() =>
     {
         using var dir = new TempDir();
         var (pane, window) = Open(1400, 900);
@@ -56,30 +56,14 @@ public sealed class TerminalPaneLayoutTests
         var (input, chip) = Composer(pane);
         try
         {
-            // Una línea corta: todo en una fila, la cuenta al lado de lo escrito.
-            input.Text = "hola";
-            Headless.Frame(window);
-            Assert.False(pane.ComposerStacked);
-            Assert.Equal(1, Grid.GetColumnSpan(input));
-            Assert.True(In(chip, pane).Y < In(input, pane).Bottom, "la cuenta, en la misma fila");
-
-            // Varias líneas: lo escrito ocupa todo el ancho y la cuenta, el modelo y el envío quedan debajo, no a media altura.
-            input.Text = "uno\ndos\ntres\ncuatro";
-            Headless.Frame(window);
-            Assert.True(pane.ComposerStacked);
-            Assert.Equal(4, Grid.GetColumnSpan(input));
-            Assert.True(In(chip, pane).Y >= In(input, pane).Bottom, "la cuenta, debajo de lo escrito");
-
-            // Una sola línea larga, que ya no cabe al lado de los botones: también.
-            input.Text = string.Join(" ", Enumerable.Repeat("palabra", 40));
-            Headless.Frame(window);
-            Assert.True(pane.ComposerStacked);
-
-            // Al borrar, vuelve a una fila.
-            input.Text = "";
-            Headless.Frame(window);
-            Assert.False(pane.ComposerStacked);
-            Assert.Equal(1, Grid.GetColumnSpan(input));
+            // Dos niveles siempre: con una línea corta, con varias o con una larga, la cuenta, el modelo y el envío quedan
+            // debajo de lo escrito, en el mismo lugar (antes saltaban de la fila de lo escrito a una barra abajo).
+            foreach (var text in new[] { "hola", "uno\ndos\ntres\ncuatro", string.Join(" ", Enumerable.Repeat("palabra", 40)), "" })
+            {
+                input.Text = text;
+                Headless.Frame(window);
+                Assert.True(In(chip, pane).Y >= In(input, pane).Bottom, $"la cuenta, debajo de lo escrito ({text.Length} letras)");
+            }
         }
         finally { Close(pane, window); }
     });
@@ -88,12 +72,12 @@ public sealed class TerminalPaneLayoutTests
     public void LaCajaDeUnaTerminalNoHeredaLoQueLeDejoLaDeClaudeCode() => Headless.Run(() =>
     {
         using var dir = new TempDir();
-        // Angosta: la cuenta, el modelo y el envío pasan debajo y la caja de Claude Code ocupa todo el ancho.
+        // Angosta: la barra de la caja de Claude Code queda con sus íconos.
         var (pane, window) = Open(520, 700);
         pane.Add(ClaudeTab(dir.Path));
         Headless.Frame(window);
         var (input, _) = Composer(pane);
-        Assert.Equal(4, Grid.GetColumnSpan(input));
+        Assert.True(pane.ComposerNarrow);
 
         pane.Add(ShellTab(dir.Path));
         Headless.Frame(window);
@@ -199,13 +183,13 @@ public sealed class TerminalPaneLayoutTests
         Shell = new ShellSession(new ShellChoice(ShellKind.PowerShell, "PowerShell", "pwsh.exe"), folder, a => a()),
     };
 
-    /// <summary>La caja de la pestaña de Claude Code y la etiqueta de su cuenta (en la misma fila de la caja de abajo).</summary>
-    static (TextBox Input, Control Chip) Composer(TerminalPane pane)
+    /// <summary>La caja de la pestaña de Claude Code y la etiqueta de su cuenta (en la barra de la misma tarjeta).</summary>
+    internal static (TextBox Input, Control Chip) Composer(TerminalPane pane)
     {
         var label = pane.GetVisualDescendants().OfType<TextBlock>()
-            .First(t => t.Text == Account && t.GetVisualAncestors().OfType<Grid>().First().Children.OfType<TextBox>().Any());
-        var line = label.GetVisualAncestors().OfType<Grid>().First();
-        return (line.Children.OfType<TextBox>().Single(), label.GetVisualAncestors().OfType<Border>().First());
+            .First(t => t.Text == Account && t.GetVisualAncestors().OfType<Card>().FirstOrDefault()?.GetVisualDescendants().OfType<TextBox>().Any() == true);
+        var card = label.GetVisualAncestors().OfType<Card>().First();
+        return (card.GetVisualDescendants().OfType<TextBox>().Single(), label.GetVisualAncestors().OfType<Border>().First());
     }
 
     /// <summary>Dónde está un control dentro de otro.</summary>

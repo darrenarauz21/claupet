@@ -82,14 +82,27 @@ has used (a bar with its percentage; hovering also shows the account's 5-hour se
   without opening another: from the next message it follows its instructions, with the whole conversation and the tab's
   tools. With Claude Code, if the specialist has a model or effort, the session switches to them and goes back to the
   previous ones when you pick **No specialist**. The choice is kept when Claupet reopens.
+- **A team of specialists.** In that same list you can check several: they are the tab's team. From the next request,
+  each request goes to all of them at once, each in its own lane, and the session combines what they say. If the
+  request mentions one with `@`, it goes only to that one. Unchecking down to one goes back to working as that one.
 - **`@` calls a specialist.** Typing `@` shows your specialists; pick one with the arrows and **Enter** or **Tab**
   (**Esc** closes the list). `@pr-reviewer review PR 12` hands it that task, with what it needs from the conversation,
-  and the agent tells you the result. In Claude Code, your Claude Code specialists are subagents of the session: the
+  and the agent tells you the result. With several (`@pr-reviewer @tester`), it starts them at once and combines their
+  results. In Claude Code, your Claude Code specialists are subagents of the session: the
   work stays inside it, with no other tab. In the other agents, or with a specialist created after the tab opened, it is
   delegated separately. **Open separately**, in the list, opens it in its own tab. The agent can also call them on its
   own when a task matches a specialist's "when to use it".
-- **What separate specialists are doing** shows above the box: how it's going, its last step and how long it's been. **Open its
-  session** opens its conversation in a tab; **Stop** stops it. Its permissions are answered in the island.
+- **Lanes.** What a subagent does shows under the **Delegated** step that started it: how many steps it has taken,
+  whether it is thinking or writing and its last steps (**See all N steps** shows them all). It doesn't mix with the
+  session's reply; several at once each get their own. Whatever it started in the background (a subagent or a command)
+  keeps spinning in its step while it works, with how many tools it used and the last one; when done it shows its
+  summary and, if you aren't looking at that tab, Claupet tells you what finished.
+- **What separate specialists are doing** shows above the box: how it's going, its last steps and how long it's been;
+  when done, its answer. **Open its session** opens its conversation in a tab; **Stop** stops it. Its permissions are
+  answered in the island.
+- **What's running, together.** Above the session, **N running** opens the list of what is working in any tab: sessions
+  with their current step, their subagents, background tasks, terminal commands and separate specialists. A click takes
+  you to its tab. With nothing running it doesn't show.
 - **`#` brings another session's context.** Typing `#` shows the other tabs; `what did you decide about the token?
   #login-fix` adds what that session is about, its latest answers and what it edited.
 - **Send to…**: hover over an answer and tap the arrow to send it to another tab. It waits above that tab's box ("Goes
@@ -107,7 +120,8 @@ has used (a bar with its percentage; hovering also shows the account's 5-hour se
 | **Your prompt** | What you wrote, in bold with **›** in front. |
 | **Thinking…** | While it thinks; when it's done, "Thought · 1,234 tokens". |
 | **The answer** | The text, with code blocks set apart. |
-| **A step** | What it did ("read", "edited", "created", "ran", "searched", "delegated"…) and on what, with lines added and removed (`+12 −3`). A click opens its diff or what it returned. |
+| **A step** | What it did ("read", "edited", "created", "ran", "searched", "delegated"…) and on what, with lines added and removed (`+12 −3`). A click opens its diff or what it returned. A background command that prints its progress shows the percentage, the time left and a bar that moves on its own underneath. |
+| **An MCP tool step** | The server with its icon (Canvas, Plans, Specialists, Progress, Contracts or the extension's name), what it does ("editing the canvas" while it works, "edited the canvas" when done), its data as tags and how long it took. A click shows all its data and what it returned; if it failed, the reason shows without opening it. Consecutive steps from the same server go together and, once they finish, fold into one line that opens with a click. |
 | **The task list** | ☑ done, ◐ in progress, ☐ pending. |
 | **A permission or a question** | Amber border until you answer. |
 | **End of turn** | ✓ and how long it took, the turns and the cost if the agent reports them; or ✕ with the error. |
@@ -286,13 +300,18 @@ Drag the edge of the list to widen it, and the button at the top switches it to 
 ## The Branches, Changes and Processes panel
 
 The **Branches, changes and processes** button, at the top of the session, opens a panel on the right with
-three tabs:
+these tabs:
 
 | Tab | What it shows |
 |---|---|
 | **Branches** | The repository's branches, which agent is working on each one, whether it has a worktree, what's left to commit and whether its remote is gone. Tap the current branch or one with a worktree to open a session there. |
 | **Changes** | Uncommitted files with their added and removed lines. Tap one to see its diff. |
 | **Processes** | What each session started, with its memory. **Stop** ends the process and whatever it started. Refreshes every 3 seconds. |
+| **Progress** | How anything with a percentage is going, without asking the agent: Claupet downloads (local model, voices, extensions, update), background commands that print their progress (download bars, `45%`, `12/25`), what the agent reports with `progress_update` (with its stages) and what a script reports with `cpt progress`. Tap an item from another session to go to its tab. Refreshes every 2 seconds. |
+
+> [!TIP]
+> A script can report its progress with `cpt progress "<title>" <40 | 3/25 | done | failed> [detail]`. If an agent of the
+> Terminal runs it, it shows up in that agent's session.
 
 <p align="center">
   <img src="../../capturas/manual/terminal-panel-ramas.png" alt="The panel's Branches tab" width="48%">
@@ -348,7 +367,7 @@ back to the original values.
 
 - **Closing Claupet Console closes every Terminal session**: no agent is left running. If a tab is still working (background tasks included), it asks first; the same goes for closing that tab or unlinking its project.
 - **If a session ends**, a strip above the box says so and offers to resume it (or open it again). What you typed is kept and isn't sent on its own.
-- **An idle session pauses on its own** (if it's on in Settings › Terminal): only Claude Code ones, once they finished their turn, aren't shown (another tab, another Console section or the window minimized) and left nothing running: an unanswered permission or question, background tasks, specialists, messages from other sessions waiting, scheduled tasks (CronCreate, including those of `/loop`), a `ScheduleWakeup` in its last turn or a `Monitor` not stopped. Scheduled work is recognized from the steps of the conversation: anything scheduled outside it isn't seen. The list shows it as idle, not closed. It resumes when you see it again, or on its own if a message from another session or a request from Projects reaches it.
+- **An idle session pauses on its own** (if it's on in Settings › Terminal): only Claude Code ones, once they finished their turn, aren't shown (another tab, another Console section or the window minimized) and left nothing running: an unanswered permission or question, background tasks (including subagents launched in the background, until their completion notice arrives), specialists, messages from other sessions waiting, scheduled tasks (CronCreate, including those of `/loop`), a `ScheduleWakeup` in its last turn or a `Monitor` not stopped. Scheduled work is recognized from the steps of the conversation: anything scheduled outside it isn't seen. If a task's completion notice never arrives, it stops holding the session after 6 hours with no news from it. A session that serves a page open in the Browser doesn't pause either: if its agent, or a process it started (a development server), listens on the port of a local tab (`localhost`, `127.0.0.1`…), even with the panel closed. On macOS, if it can't read which process listens, no session that started other processes pauses while a local page is open. The list shows it as idle, not closed. It resumes when you see it again, or on its own if a message from another session or a request from Projects reaches it.
 - **If a turn is cut off by the usage limit**, a strip above the box says when it resets: at that time the agent is asked to continue ("Continue where you left off."). It won't happen if you write to it first, press **Cancel** or the reset is 24 hours or more away. If there's unsent text in its box at that time, it isn't asked and the strip says so. It works with Claude Code and Codex, while the Console is open.
 - The other agents need to be installed and signed in.
 

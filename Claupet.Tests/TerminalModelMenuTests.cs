@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -54,7 +55,7 @@ public sealed class TerminalModelMenuTests
         Dispatcher.UIThread.RunJobs();
         Headless.Frame(window);
 
-        var search = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Watermark == L.T("Buscar modelo"));
+        var search = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == L.T("Buscar modelo"));
         var card = search.GetVisualAncestors().OfType<Border>().First(b => b.Child is DockPanel);
         var cardRect = In(card, window);
         var anchorRect = In(anchor, window);
@@ -112,10 +113,12 @@ public sealed class TerminalModelMenuTests
         Dispatcher.UIThread.RunJobs();
         Headless.Frame(window);
 
-        Assert.NotNull(Find(window, "Opus 5.5"));
-        Assert.NotNull(Find(window, "Fable 5.1"));
+        // Cada botón dice la versión bajo el nombre de su familia; su nombre completo lo lleva para el lector de pantalla.
+        Assert.Contains("Opus 5.5", Names(window));
+        Assert.Contains("Fable 5.1", Names(window));
+        Assert.NotNull(Find(window, "Opus"));
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("(1M)") == true);
-        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), t => t.Watermark == L.T("Buscar modelo"));
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), t => t.PlaceholderText == L.T("Buscar modelo"));
         Close(pane, window);
     });
 
@@ -136,12 +139,31 @@ public sealed class TerminalModelMenuTests
 
         var menu = window.GetVisualDescendants().OfType<DockPanel>().Single(d => d.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == L.T("Modelo")));
         var scroll = menu.GetVisualDescendants().OfType<ScrollViewer>().Single();
-        Assert.Equal(["Haiku 5.5", "Sonnet 5.5", "Opus 5.5", "Fable 5.2", "Fable 5.1", "Opus 5.5 + Sonnet 5.5 (plan)"], VisibleChips(scroll).Skip(1));
+        Assert.Equal(["Haiku 5.5", "Sonnet 5.5", "Opus 5.5", "Fable 5.2", "Fable 5.1", "Opus 5.5 + Sonnet 5.5 (plan)"], VisibleNames(scroll).Skip(1));
+        // Por familia, con su nombre a la izquierda y la versión en cada botón; las combinaciones, en su propio grupo.
+        var texts = scroll.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("Fable", texts);
+        Assert.Contains(L.T("Combinados"), texts);
+        Assert.Equal("5.1", ChipNamed(scroll, "Fable 5.1").GetVisualDescendants().OfType<TextBlock>().Last().Text);
         // Respondió la 5.1 y se abrió con «fable»: ese es el elegido, no la 5.2.
-        Assert.True(Selected(ChipOf(scroll, "Fable 5.1")));
-        Assert.False(Selected(ChipOf(scroll, "Fable 5.2")));
+        Assert.True(Selected(ChipNamed(scroll, "Fable 5.1")));
+        Assert.False(Selected(ChipNamed(scroll, "Fable 5.2")));
         Close(pane, window);
     });
+
+    [Fact]
+    public void ConOpenCodeElEsfuerzoQueAnunciaQuedaMarcado()
+    {
+        // OpenCode dice su esfuerzo (currentValue «medium») sin que se haya elegido ninguno: antes no quedaba marcado.
+        using var dir = new TempDir();
+        var agent = new TerminalAgent(new AgentOptions(dir.Path, Kind: AgentKinds.OpenCode), a => a());
+        agent.Driver.Apply(Options(["opencode/gpt-5.5"], current: "opencode/gpt-5.5"), []);
+        Assert.Equal("medium", agent.Effort);
+        Assert.Equal((2, 3), TerminalPane.EffortBars(agent.Driver.Efforts, agent.Effort));
+        // Lo que se elige manda sobre lo anunciado.
+        agent.SetEffort("high");
+        Assert.Equal("high", agent.Effort);
+    }
 
     /// <summary>Lo que ofreció Claude Code (lo de ClaudeModelsTests, sin los modelos anteriores).</summary>
     const string ClaudeModelsOffered = """
@@ -193,6 +215,20 @@ public sealed class TerminalModelMenuTests
         .Where(w => w.IsEffectivelyVisible)
         .SelectMany(w => w.Children.Where(c => c.IsVisible))
         .Select(c => c.GetVisualDescendants().OfType<TextBlock>().Last().Text)];
+
+    /// <summary>Los botones de modelo que se ven (el nombre completo de cada uno, el del lector de pantalla), en orden.</summary>
+    static List<string?> VisibleNames(ScrollViewer scroll) => [.. scroll.GetVisualDescendants().OfType<WrapPanel>()
+        .Where(w => w.IsEffectivelyVisible)
+        .SelectMany(w => w.Children.Where(c => c.IsVisible))
+        .Select(AutomationProperties.GetName)];
+
+    static Border ChipNamed(ScrollViewer scroll, string name) => scroll.GetVisualDescendants().OfType<WrapPanel>()
+        .SelectMany(w => w.Children).OfType<Border>()
+        .Single(c => AutomationProperties.GetName(c) == name);
+
+    /// <summary>Los nombres de los botones que se ven en la ventana.</summary>
+    static List<string?> Names(Window window) => [.. window.GetVisualDescendants().OfType<Border>()
+        .Where(b => b.IsEffectivelyVisible).Select(AutomationProperties.GetName).Where(n => n is not null)];
 
     static Border ChipOf(ScrollViewer scroll, string text) => scroll.GetVisualDescendants().OfType<WrapPanel>()
         .SelectMany(w => w.Children).OfType<Border>()

@@ -71,6 +71,8 @@ sealed class AppSettings
     /// por defecto y se guardaba aunque nadie la eligiera; al leerlo, pasa a Arena una sola vez (SettingsStore.Load).
     /// </summary>
     public int ColorsVersion { get; set; }
+    /// <summary>Claro, oscuro o como el sistema (ThemeModes), para las ventanas de Claupet y su Console.</summary>
+    public string ThemeMode { get; set; } = ThemeModes.System;
     /// <summary>El tema propio elegido (CustomThemes: el id de su archivo en temas/); null, ninguno y manda Palette.</summary>
     public string? CustomTheme { get; set; }
     /// <summary>Con qué calidad se crean los temas propios (CustomThemes.Qualities).</summary>
@@ -194,37 +196,12 @@ sealed class AppSettings
     public DateTimeOffset? UpdatesChecked { get; set; }
     /// <summary>La última versión nueva de la que se avisó: de cada una se avisa una sola vez.</summary>
     public string? UpdateNotified { get; set; }
-}
-
-/// <summary>
-/// La carpeta de datos de la app: %APPDATA%\Claupet (en Linux y macOS, ~/.config/Claupet). Antes se
-/// llamaba ClaudeUsageTray: mientras no se haya movido, se sigue usando esa. Las rutas se arman en cada
-/// uso (no se guardan), para que después de Migrate todas apunten a la nueva.
-/// </summary>
-static class DataFolder
-{
-    static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-    static string Current => Path.Combine(AppData, "Claupet");
-    static string Before => Path.Combine(AppData, "ClaudeUsageTray");
-
-    /// <summary>En las pruebas, otra carpeta: así nunca tocan los proyectos, los ajustes ni las conversaciones de verdad.</summary>
-    internal static string? RootForTests { get; set; }
-
-    public static string Root => RootForTests ?? (Directory.Exists(Current) || !Directory.Exists(Before) ? Current : Before);
-
-    public static string In(params string[] parts) => Path.Combine([Root, .. parts]);
-
-    /// <summary>
-    /// Mueve la carpeta de antes, entera (ajustes, historial, sonidos, modelos), a la de Claupet. Lo hace
-    /// solo la app al abrirse, no los hooks ni las herramientas de línea de comandos. Si no se puede (la
-    /// tiene abierta la versión anterior), sigue con la de antes y lo intenta la próxima vez.
-    /// </summary>
-    public static void Migrate()
-    {
-        if (RootForTests is not null || Directory.Exists(Current) || !Directory.Exists(Before)) return;
-        try { Directory.Move(Before, Current); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
+    /// <summary>Actualizar Codex solo, si lo instaló npm (CodexUpdates). Apagado de entrada: instala algo que no es de Claupet.</summary>
+    public bool KeepCodexUpdated { get; set; }
+    /// <summary>Cuándo se miró por última vez si hay un Codex más nuevo (null: nunca).</summary>
+    public DateTimeOffset? CodexChecked { get; set; }
+    /// <summary>La última versión de Codex de la que se avisó.</summary>
+    public string? CodexNotified { get; set; }
 }
 
 static class SettingsStore

@@ -67,7 +67,7 @@ public sealed class CanvasDiagramTests
                     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                     Dispatcher.UIThread.RunJobs();
                 }
-                window.CaptureRenderedFrame()?.Save(shot);
+                window.CaptureRenderedFrame()?.Save(shot, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             }
         }
         finally

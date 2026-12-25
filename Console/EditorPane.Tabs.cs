@@ -24,7 +24,7 @@ sealed partial class EditorPane
     const string UngroupIcon = "M6,4 H9 A2,2 0 0 1 11,6 V9 A2,2 0 0 1 9,11 H6 A2,2 0 0 1 4,9 V6 A2,2 0 0 1 6,4 Z "
         + "M15,13 H18 A2,2 0 0 1 20,15 V18 A2,2 0 0 1 18,20 H15 A2,2 0 0 1 13,18 V15 A2,2 0 0 1 15,13 Z";
     const string OutIcon = "M14,5 H19 V19 H14 M10,8 L6,12 L10,16 M6,12 H15";
-    const string DragFormat = "claupet/editor-pestana";
+    static readonly DataFormat<string> DragFormat = DataFormat.CreateStringApplicationFormat("claupet.editor-pestana");
 
     readonly List<EditorGroup> _groups = [];
     Popup? _groupPopup;
@@ -48,8 +48,9 @@ sealed partial class EditorPane
             }
             else _tabs.Children.Add(Tab(doc));
         }
-        _tools.IsVisible = _current is not null && !_confirm.IsVisible;
-        if (_current is null && _body.Child == _stage) _body.Child = Start();
+        _tools.IsVisible = !_confirm.IsVisible;
+        if (_current is null && _body.Child == _work) _body.Child = Start();
+        RenderCrumbs();
         UpdateStatus();
         if (_openGroup is { } open)
         {
@@ -76,6 +77,7 @@ sealed partial class EditorPane
         var title = Ui.Text(doc.Title, 13, current ? _ink.Text : _ink.Tertiary);
         title.MaxWidth = 180;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (doc.Preview) title.FontStyle = FontStyle.Italic;
         row.Children.Add(title);
         // El punto de «sin guardar» y la × comparten lugar: al pasar el puntero, la ×.
         var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = _ink.Accent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -104,13 +106,20 @@ sealed partial class EditorPane
         tab.Padding = new Thickness(14, 0, 8, 0);
         tab.CornerRadius = new CornerRadius(999);
         if (current) tab.Background = _ink.Pill;
-        ToolTip.SetTip(tab, (doc.Path ?? doc.Title) + "\n" + L.T("Clic derecho: agrupar · clic del medio: cerrar"));
-        // Clic del medio: cerrar; derecho: los grupos. Arrastrar sobre un grupo: agregarla.
+        ToolTip.SetTip(tab, (doc.Path ?? doc.Title) + "\n" + (doc.Preview ? L.T("Vista previa: doble clic la deja fija") + "\n" : "")
+            + L.T("Clic derecho: agrupar · clic del medio: cerrar"));
+        // Doble clic: la deja fija; clic del medio: cerrar; derecho: los grupos. Arrastrar sobre un grupo: agregarla.
         Point? pressedAt = null;
+        PointerPressedEventArgs? pressed = null;
         tab.AddHandler(PointerPressedEvent, (_, e) =>
         {
             var point = e.GetCurrentPoint(tab);
-            if (point.Properties.IsMiddleButtonPressed)
+            if (e.ClickCount == 2 && point.Properties.IsLeftButtonPressed && doc.Preview)
+            {
+                Pin(doc);
+                e.Handled = true;
+            }
+            else if (point.Properties.IsMiddleButtonPressed)
             {
                 Close(doc);
                 e.Handled = true;
@@ -120,22 +129,20 @@ sealed partial class EditorPane
                 TabMenu(tab, doc);
                 e.Handled = true;
             }
-            else if (point.Properties.IsLeftButtonPressed) pressedAt = point.Position;
+            else if (point.Properties.IsLeftButtonPressed) (pressedAt, pressed) = (point.Position, e);
         }, RoutingStrategies.Tunnel);
-        tab.AddHandler(PointerReleasedEvent, (_, _) => pressedAt = null, RoutingStrategies.Tunnel);
+        tab.AddHandler(PointerReleasedEvent, (_, _) => (pressedAt, pressed) = (null, null), RoutingStrategies.Tunnel);
         tab.PointerMoved += async (_, e) =>
         {
-            if (pressedAt is not { } from || _groups.Count == 0 || !e.GetCurrentPoint(tab).Properties.IsLeftButtonPressed) return;
+            if (pressedAt is not { } from || pressed is not { } click || _groups.Count == 0 || !e.GetCurrentPoint(tab).Properties.IsLeftButtonPressed) return;
             var now = e.GetPosition(tab);
             if (Math.Abs(now.X - from.X) + Math.Abs(now.Y - from.Y) < 8) return;
-            pressedAt = null;
+            (pressedAt, pressed) = (null, null);
             _dragging = doc;
-#pragma warning disable CS0618 // DataTransfer recién llega en 11.3 y todavía no la usa el resto de la app
-            var data = new DataObject();
-            data.Set(DragFormat, doc.BackupId);
-            try { await DragDrop.DoDragDrop(e, data, DragDropEffects.Move); }
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.Create(DragFormat, doc.BackupId));
+            try { await DragDrop.DoDragDropAsync(click, data, DragDropEffects.Move); }
             finally { _dragging = null; }
-#pragma warning restore CS0618
         };
         return tab;
     }
@@ -404,11 +411,20 @@ sealed partial class EditorPane
 
     // ── Agrupar ─────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>La pone en el grupo, junto a las demás del grupo (las pestañas de un grupo van seguidas).</summary>
+    /// <summary>La pestaña de vista previa queda fija: el próximo clic en el árbol abre otra al lado.</summary>
+    void Pin(EditorDoc doc)
+    {
+        if (!doc.Preview) return;
+        doc.Preview = false;
+        Refresh();
+    }
+
+    /// <summary>La pone en el grupo, junto a las demás del grupo (las pestañas de un grupo van seguidas). Agrupada queda fija.</summary>
     internal void AddToGroup(EditorDoc doc, string group)
     {
         var was = doc.Group;
         doc.Group = group;
+        doc.Preview = false;
         var last = _docs.FindLastIndex(d => d.Group == group && d != doc);
         if (last >= 0)
         {

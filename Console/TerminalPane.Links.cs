@@ -8,7 +8,8 @@ using Avalonia.Media;
 
 /// <summary>
 /// Los enlaces de Claupet Terminal: las URL y los archivos que nombra un agente se pintan en azul y subrayados; con un
-/// clic (sin arrastrar), una URL se abre en el navegador y un archivo en su vista (TerminalPane.Viewer.cs). El texto se
+/// clic (sin arrastrar), una URL local se abre en el Navegador de Claupet, otra URL en el navegador del sistema y un
+/// archivo en su vista (TerminalPane.Viewer.cs). El texto se
 /// sigue seleccionando y copiando como siempre.
 /// </summary>
 sealed partial class TerminalPane
@@ -118,10 +119,20 @@ sealed partial class TerminalPane
     /// <summary>Cómo se abre una URL o una carpeta: con el sistema (las pruebas lo cambian para no abrirlo).</summary>
     internal static Action<string> OpenUrl { get; set; } = Shell.Open;
 
-    /// <summary>Una URL, en el navegador; una carpeta, en el explorador del sistema; un archivo, en su vista.</summary>
+    /// <summary>
+    /// Dónde se abre una dirección local (localhost, 127.0.0.1, [::1], 0.0.0.0): en el Navegador de la Console, al lado de
+    /// la Terminal. La pone la ventana; sin ella, va al navegador del sistema como las demás.
+    /// </summary>
+    internal Action<string>? OpenLocal { get; set; }
+
+    /// <summary>
+    /// Una URL local, en el Navegador de Claupet; otra URL, en el navegador del sistema; una carpeta, en el explorador del
+    /// sistema; un archivo, en su vista.
+    /// </summary>
     void OpenLink(TextLink link)
     {
-        if (link.Kind is LinkKind.Url or LinkKind.Folder) OpenUrl(link.Target);
+        if (link.Kind == LinkKind.Url && OpenLocal is { } local && BrowserAddress.IsLocal(link.Target)) local(link.Target);
+        else if (link.Kind is LinkKind.Url or LinkKind.Folder) OpenUrl(link.Target);
         else OpenFile(link.Target, link.Line);
     }
 }

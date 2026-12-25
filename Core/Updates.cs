@@ -371,6 +371,8 @@ sealed class Updates : IDisposable
             Problem = null;
         });
         string? staged = null, problem = null;
+        // También en la pestaña Avance de la Terminal.
+        var tracker = ProgressTracker.Start("download-update", L.T("Actualización de Claupet"), latest.Version.ToString());
         try
         {
             var http = client ?? SystemProxy.Client(TimeSpan.FromSeconds(30));
@@ -384,6 +386,7 @@ sealed class Updates : IDisposable
             await ModelDownload.FetchAsync(asset.Url, file, signature.Size, signature.Sha256,
                 new Progress<long>(have => _post(() =>
                 {
+                    tracker.Report((double)have / Math.Max(1, signature.Size));
                     var percent = (int)(have * 100 / signature.Size);
                     if (percent == Percent || Step != UpdateStep.Downloading) return;
                     Percent = percent;
@@ -401,6 +404,7 @@ sealed class Updates : IDisposable
         {
             if (_download == cancel) _download = null;
             cancel.Dispose();
+            tracker.Finish(staged is not null ? ProgressStates.Done : problem is not null ? ProgressStates.Failed : ProgressStates.Stopped, problem);
         }
         Set(() =>
         {

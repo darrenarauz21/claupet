@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -129,7 +130,7 @@ sealed partial class IslandWindow : Window
     public IslandWindow()
     {
         Title = "Claupet";
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -158,8 +159,8 @@ sealed partial class IslandWindow : Window
             _box.Resources["TextControlBackground" + state] = Gfx.B(Card);
             _box.Resources["TextControlBorderBrush" + state] = Brushes.Transparent;
             _box.Resources["TextControlForeground" + state] = Gfx.B(Ink);
-            _box.Resources["TextControlPlaceholderForeground" + state] = Gfx.B(Faint);
         }
+        Themes.PaintHints(_box.Resources, Gfx.B(Faint));
         _box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         _box.Resources["TextControlThemeMinHeight"] = 0.0;
         _box.AddHandler(KeyDownEvent, OnBoxKey, RoutingStrategies.Tunnel);
@@ -549,8 +550,8 @@ sealed partial class IslandWindow : Window
     // ── Pedir un texto (island/ask de una extensión) ────────────────────────────────────────
 
     const string AskSend = "ask:send", AskCancel = "ask:cancel";
-    /// <summary>La pregunta de la tarjeta pide un texto: lo que dice el campo vacío. null: es una pregunta con botones.</summary>
-    string? _choiceInput;
+    /// <summary>La pregunta de la tarjeta pide un texto: su campo. null: es una pregunta con botones.</summary>
+    AskField? _choiceInput;
     /// <summary>Lo que había escrito en el campo del chat cuando llegó la pregunta: vuelve al terminar.</summary>
     string? _chatDraft;
 
@@ -558,22 +559,54 @@ sealed partial class IslandWindow : Window
     /// Pide un texto con una tarjeta como la de Choose y un campo para escribir: Enter o «Enviar» responden lo escrito y
     /// «Cancelar», null (también si otra pregunta la reemplaza). Lo que había en el campo del chat vuelve al terminar.
     /// </summary>
-    public Task<string?> Ask(string title, string detail, string placeholder, string? value)
+    public Task<string?> Ask(string title, string detail, AskField field)
     {
-        var task = Choose(title, detail, [(AskSend, L.T("Enviar")), (AskCancel, L.T("Cancelar"))], AskSend);
+        var task = Choose(title, detail, [(AskSend, field.Accept ?? L.T("Enviar")), (AskCancel, field.Cancel ?? L.T("Cancelar"))], AskSend);
         _chatDraft = _box.Text;
-        _choiceInput = placeholder;
-        _box.Text = value ?? "";
+        _choiceInput = field;
+        Mask(field.Secret);
+        _box.Text = field.Value ?? "";
         FocusText();
         return task;
     }
 
+    /// <summary>Oculta lo que se escribe en el campo. Sin deshacer: Ctrl+Z en el chat traería de vuelta lo secreto.</summary>
+    void Mask(bool secret)
+    {
+        _box.IsUndoEnabled = !secret;
+        _box.PasswordChar = secret ? Ui.SecretChar : default;
+    }
+
+    /// <summary>
+    /// El campo del chat y el de la tarjeta son el mismo: al salir de una tarjeta que pide algo secreto, lo que iba escrito
+    /// se borra y vuelve el borrador del chat; al volver a ella, el campo empieza vacío.
+    /// </summary>
+    void GuardSecret(Page next)
+    {
+        if (_choiceInput is not { Secret: true } || next == Page.Choice == SecretInField) return;
+        if (SecretInField)
+        {
+            _box.Text = _chatDraft ?? "";
+            Mask(false);
+        }
+        else
+        {
+            _chatDraft = _box.Text;
+            Mask(true);
+            _box.Text = "";
+        }
+    }
+
+    bool SecretInField => _box.PasswordChar != default;
+
     /// <summary>Deja de pedir el texto: el campo vuelve a ser el del chat, con lo que tenía.</summary>
     void EndAsk()
     {
-        if (_choiceInput is null) return;
+        if (_choiceInput is not { } field) return;
         _choiceInput = null;
-        _box.Text = _chatDraft ?? "";
+        // Con lo secreto ya fuera del campo (GuardSecret), ahí está lo del chat.
+        if (!field.Secret || SecretInField) _box.Text = _chatDraft ?? "";
+        Mask(false);
         _chatDraft = null;
     }
 
@@ -605,6 +638,7 @@ sealed partial class IslandWindow : Window
         if (page == Page.Analysis) _analysisSeen = true;
         if (page != Page.Chat) HideInput(); // y si iba a tomar el foco, ya no: si no, la isla no se plegaría
         var changed = page != _page || _shape != Shape.Open;
+        GuardSecret(page);
         _page = page;
         _clickOpened = true;
         ShowShape(Shape.Open);
@@ -926,7 +960,11 @@ sealed partial class IslandWindow : Window
     void OnOutsideClick(PixelPoint? at)
     {
         if (_shape != Shape.Open || !IsVisible) return;
-        if (_page is Page.Permission or Page.Question or Page.Choice) _page = Page.Home; // la compacta la vuelve a abrir
+        if (_page is Page.Permission or Page.Question or Page.Choice)
+        {
+            GuardSecret(Page.Home);
+            _page = Page.Home; // la compacta la vuelve a abrir
+        }
         _reopenForAnswer = _asking;
         _clickOpened = false;
         ShowShape(Resting);
@@ -952,9 +990,9 @@ sealed partial class IslandWindow : Window
         Canvas.SetTop(_box, _inputBounds.Y);
         _box.Width = _inputBounds.Width;
         _box.Height = _inputBounds.Height;
-        var cue = asking ? _choiceInput!
+        var cue = asking ? _choiceInput!.Placeholder
             : _asking ? L.T("Respondiendo… (clic en el botón para cancelar)") : L.T("Pregunte algo o suelte un archivo aquí…");
-        if (_box.Watermark != cue) _box.Watermark = cue;
+        if (_box.PlaceholderText != cue) _box.PlaceholderText = cue;
         _box.IsVisible = true;
         if (_focusPending)
         {
@@ -1174,9 +1212,7 @@ sealed partial class IslandWindow : Window
     }
 
     static string[] FilesOf(DragEventArgs e) =>
-#pragma warning disable CS0618 // DataTransfer recién llega en 11.3 y todavía no la usa el resto de la app
-        e.Data.GetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
-#pragma warning restore CS0618
+        e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
 
     void OnDragEnter(object? sender, DragEventArgs e)
     {

@@ -37,9 +37,20 @@ sealed partial class TrayController
             voice.Toggle(); // ya escuchaba para la Console: termina y lo pasa a texto
             return;
         }
-        if (voice.Listening) return; // le hablan a la isla o a la mascota: no se corta
+        if (voice.Listening)
+        {
+            // Le hablan a la isla o a la mascota: no se corta, y se dice por qué no empieza.
+            ConsoleHost.Voice(chat, ConsoleLink.VoiceOff, L.T("El micrófono ya está escuchando a la mascota o a la isla."));
+            return;
+        }
         _micForConsole = chat;
         voice.Toggle();
+    }
+
+    /// <summary>Esc en la caja que pidió el micrófono: deja de escuchar sin pasar nada a texto (OnVoiceCanceled lo avisa).</summary>
+    void IConsoleApp.StopListening(string chat)
+    {
+        if (_voice is { } voice && (_voiceToConsole ?? _micForConsole) == chat) voice.Cancel();
     }
     CancellationTokenSource? _modelDownload, _speechDownload;
     int? _modelPercent, _speechPercent;
@@ -60,7 +71,13 @@ sealed partial class TrayController
             voice.Started += OnVoiceStarted;
             voice.Level += level =>
             {
-                if (_voiceToConsole is not null) return;
+                if (_voiceToConsole is { } chat)
+                {
+                    // La Terminal dibuja la onda con el nivel real (el Chat no la tiene).
+                    if (ConsoleLink.IsTerminalVoice(chat))
+                        ConsoleHost.Voice(chat, ConsoleLink.VoiceLevel, level.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                    return;
+                }
                 if (_voiceToIsland) _island?.SetVoiceLevel(level);
                 else _chatBubble?.SetLevel(level);
             };
@@ -218,6 +235,14 @@ sealed partial class TrayController
     // ── Leer en voz alta ────────────────────────────────────────────────────────────────────
 
     /// <summary>
+    /// Lo que pide leer Claupet Console (la explicación de una pizarra), con la voz elegida en Ajustes aunque «Leer en voz
+    /// alta» esté apagado: ahí lo pidió la persona con el botón de la voz.
+    /// </summary>
+    void IConsoleApp.Say(string text, Action finished) => (_readAloud ??= new ReadAloud()).Say(text, _settings.ReadAloudVoice, finished: finished);
+
+    void IConsoleApp.StopSaying() => _readAloud?.Stop();
+
+    /// <summary>
     /// Lee la respuesta en voz alta, si se pidió (Ajustes › Asistente › Voz). show corre en el hilo de la interfaz
     /// cuando la voz empieza a sonar, para mostrar el texto a la vez; sin voz, enseguida.
     /// </summary>
@@ -326,22 +351,27 @@ sealed partial class TrayController
         _modelError = null;
         _modelPercent = 0;
         PushSettings();
+        var tracker = ProgressTracker.Start("download-voice-model", L.T("Modelo de voz"), "Whisper");
+        var (state, why) = (ProgressStates.Done, (string?)null);
         var progress = new Progress<double>(p =>
         {
+            tracker.Report(p);
             var percent = (int)(p * 100);
             if (_modelDownload != cancel || percent == _modelPercent) return;
             _modelPercent = percent;
             PushSettings();
         });
         try { await VoiceModel.DownloadAsync(progress, cancel.Token); }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { (state, why) = (ProgressStates.Stopped, L.T("Se canceló")); }
         catch (Exception ex)
         {
             ErrorLog.Write(ex);
             _modelError = ex is IOException ? ex.Message.TrimEnd('.') : L.T("el servidor no respondió");
+            (state, why) = (ProgressStates.Failed, _modelError);
         }
         finally
         {
+            tracker.Finish(state, why);
             _modelDownload = null;
             _modelPercent = null;
             cancel.Dispose();
@@ -357,22 +387,27 @@ sealed partial class TrayController
         _speechError = null;
         _speechPercent = 0;
         PushSettings();
+        var tracker = ProgressTracker.Start("download-claupet-voice", L.T("Voz de Claupet"));
+        var (state, why) = (ProgressStates.Done, (string?)null);
         var progress = new Progress<double>(p =>
         {
+            tracker.Report(p);
             var percent = (int)(p * 100);
             if (_speechDownload != cancel || percent == _speechPercent) return;
             _speechPercent = percent;
             PushSettings();
         });
         try { await ClaupetVoiceModel.DownloadAsync(progress, cancel.Token); }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { (state, why) = (ProgressStates.Stopped, L.T("Se canceló")); }
         catch (Exception ex)
         {
             ErrorLog.Write(ex);
             _speechError = ex is IOException ? ex.Message.TrimEnd('.') : L.T("el servidor no respondió");
+            (state, why) = (ProgressStates.Failed, _speechError);
         }
         finally
         {
+            tracker.Finish(state, why);
             _speechDownload = null;
             _speechPercent = null;
             cancel.Dispose();

@@ -9,12 +9,67 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// El panel de la derecha de una sesión, con tres íconos: Ramas (qué agente trabaja en cada rama, su worktree y lo que
-/// falta subir o bajar), Cambios (los archivos sin commit con sus líneas; al tocar uno se ve su cambio) y Procesos (lo
-/// que abrió cada sesión, con su memoria y el botón para detenerlo). Se oculta con su botón y su borde se arrastra.
+/// El panel de la derecha de una sesión, con sus íconos: Ramas (qué agente trabaja en cada rama, su worktree y lo que
+/// falta subir o bajar), Cambios (los archivos sin commit con sus líneas; al tocar uno se ve su cambio), Procesos (lo
+/// que abrió cada sesión, con su memoria y el botón para detenerlo), Avance (cómo va lo que tiene porcentaje:
+/// TerminalPane.Progress.cs) e Historial. Se oculta con su botón y su borde se arrastra. Con el
+/// Navegador al lado, la Console lo pone después del Navegador (ISidePanelSection): el mismo panel, sin rehacer la sesión.
 /// </summary>
-sealed partial class TerminalPane
+sealed partial class TerminalPane : ISidePanelSection
 {
+    /// <summary>El panel de ahora (null: cerrado, o una pestaña sin panel) y su borde izquierdo (afuera no lleva: es una tarjeta).</summary>
+    Control? _side;
+    Border? _sideEdge;
+    /// <summary>La Console lo tiene afuera, después del Navegador.</summary>
+    bool _sideOutside;
+
+    public event Action? SideChanged;
+
+    public Control? OutsideSide => _sideOutside ? _side : null;
+
+    public bool SideOutside
+    {
+        get => _sideOutside;
+        set
+        {
+            if (_sideOutside == value) return;
+            _sideOutside = value;
+            if (_side is not { } side)
+            {
+                SideChanged?.Invoke();
+                return;
+            }
+            if (_sideEdge is { } edge) edge.BorderThickness = new Thickness(value ? 0 : 1, 0, 0, 0);
+            if (value)
+            {
+                Children.Remove(side);
+                ColumnDefinitions = new ColumnDefinitions("*");
+                SideChanged?.Invoke(); // la Console lo pone afuera
+                return;
+            }
+            SideChanged?.Invoke(); // la Console lo suelta
+            ColumnDefinitions = new ColumnDefinitions("*,Auto");
+            PutSideInside(side);
+        }
+    }
+
+    /// <summary>Lo que el panel le quita a la sesión: su ancho si está adentro; afuera, nada.</summary>
+    double InsideSideWidth => _side is not null && !_sideOutside ? _projects.PanelWidth : 0;
+
+    /// <summary>El panel en la columna de la derecha de la sesión (si seguía en otro lugar, sale de ahí).</summary>
+    void PutSideInside(Control side)
+    {
+        switch (side.Parent)
+        {
+            case Panel panel: panel.Children.Remove(side); break;
+            case Decorator decorator: decorator.Child = null; break;
+            case ContentControl content: content.Content = null; break;
+        }
+        Grid.SetColumn(side, 1);
+        Grid.SetRowSpan(side, 3);
+        Children.Add(side);
+    }
+
     const string PanelIcon = "M4,5 H20 V19 H4 Z M15,5 V19";
     const string CambiosIcon = "M7,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H7 A1,1 0 0 1 6,20 V4 A1,1 0 0 1 7,3 Z M12.5,9 V15 M9.5,12 H15.5 M9.5,18 H15.5";
     const string ProcesosIcon = "M8,8 H16 V16 H8 Z M5,5 H19 V19 H5 Z M9,2 V5 M15,2 V5 M9,19 V22 M15,19 V22 M2,9 H5 M2,15 H5 M19,9 H22 M19,15 H22";
@@ -26,6 +81,8 @@ sealed partial class TerminalPane
     /// no se vea, y ponerlo en otro hacía fallar el acomodo de la ventana entera (dejaba de mostrar lo nuevo).
     /// </summary>
     StackPanel _sideBody = new() { Spacing = 2 };
+    /// <summary>El panel que se ve (su ancho cambia al arrastrar el borde).</summary>
+    Grid? _sidePanel;
     DispatcherTimer? _processTimer;
     /// <summary>El botón apretado sobre el panel: Procesos no lo rehace en ese momento.</summary>
     PressGuard? _sideGuard;
@@ -51,6 +108,8 @@ sealed partial class TerminalPane
     {
         _processTimer?.Stop();
         _processTimer = null;
+        _progressTimer?.Stop();
+        _progressTimer = null;
         _sideVersion++;
     }
 
@@ -58,6 +117,9 @@ sealed partial class TerminalPane
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Width = _projects.PanelWidth };
         grid.Children.Add(SideGrip(grid));
+        _sidePanel = grid;
+        _progressDot = null;
+        _progressTabButton = null;
 
         var panel = new Grid { RowDefinitions = new RowDefinitions("44,*") };
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(10, 0, 12, 0) };
@@ -65,14 +127,22 @@ sealed partial class TerminalPane
         // Un archivo fijado que ya no está en la lista (se quitó) no se muestra.
         if (tab.SideFile is { } stale && !tab.Docked.Contains(stale)) tab.SideFile = null;
         var file = tab.SideFile;
-        foreach (var (id, icon, name) in new[] { ("ramas", Icons.Branch, L.T("Ramas")), ("cambios", CambiosIcon, L.T("Cambios")), ("procesos", ProcesosIcon, L.T("Procesos")), ("historial", HistoryIcon, L.T("Historial")) })
-            tabs.Children.Add(SideTab(icon, name, file is null && _projects.PanelTab == id, () =>
+        foreach (var (id, icon, name) in new[] { ("ramas", Icons.Branch, L.T("Ramas")), ("cambios", CambiosIcon, L.T("Cambios")), ("procesos", ProcesosIcon, L.T("Procesos")), ("avance", ProgressIcon, L.T("Avance")), ("historial", HistoryIcon, L.T("Historial")) })
+        {
+            var button = SideTab(icon, name, file is null && _projects.PanelTab == id, () =>
             {
                 tab.SideFile = null;
                 _projects.PanelTab = id;
                 _projects.Save();
                 Build();
-            }));
+            }, badge: id == "avance" ? ProgressBadge() : null);
+            if (id == "avance")
+            {
+                _progressTabButton = button;
+                PaintProgressDot(animate: false);
+            }
+            tabs.Children.Add(button);
+        }
         // Los archivos fijados, cada uno con su ícono (al costado, su nombre).
         foreach (var docked in tab.Docked)
             tabs.Children.Add(SideTab(IsImage(docked) ? ImageFileIcon : Icons.File, Path.GetFileName(docked), file == docked, () =>
@@ -100,9 +170,18 @@ sealed partial class TerminalPane
         }
         else
         {
-            var text = Ui.Text(_projects.PanelTab switch { "cambios" => L.T("Cambios"), "procesos" => L.T("Procesos"), "historial" => L.T("Historial"), _ => L.T("Ramas") }, 12.5, _ink.Tertiary);
+            var text = Ui.Text(_projects.PanelTab switch { "cambios" => L.T("Cambios"), "procesos" => L.T("Procesos"), "avance" => L.T("Avance"), "historial" => L.T("Historial"), _ => L.T("Ramas") }, 12.5, _ink.Tertiary);
             text.HorizontalAlignment = HorizontalAlignment.Right;
             text.VerticalAlignment = VerticalAlignment.Center;
+            // Angosto, el ícono elegido ya dice qué vista es.
+            text.IsVisible = grid.Width >= PanelTitleMin;
+            grid.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != WidthProperty) return;
+                text.IsVisible = grid.Width >= PanelTitleMin;
+                // Avance cambia sus chips y la cuenta de etapas por debajo de 260: se repinta al cruzar ese ancho.
+                if (_projects.PanelTab == "avance" && e.OldValue is double before && (before < ProgressNarrow) != (grid.Width < ProgressNarrow)) RepaintProgress();
+            };
             title = text;
             if (_projects.PanelTab == "historial") title = HistoryTitle(tab);
         }
@@ -126,7 +205,8 @@ sealed partial class TerminalPane
             panel.Children.Add(scroll);
         }
 
-        var border = new Border { BorderBrush = _ink.Hairline, BorderThickness = new Thickness(1, 0, 0, 0), Child = panel };
+        var border = new Border { BorderBrush = _ink.Hairline, BorderThickness = new Thickness(_sideOutside ? 0 : 1, 0, 0, 0), Child = panel };
+        _sideEdge = border;
         Grid.SetColumn(border, 1);
         grid.Children.Add(border);
         if (file is null) LoadSide(tab);
@@ -134,9 +214,12 @@ sealed partial class TerminalPane
     }
 
     /// <summary>Un ícono de la franja del panel (una vista o un archivo fijado), resaltado si es el que se ve.</summary>
-    Border SideTab(string icon, string name, bool selected, Action onClick, IBrush? brush = null)
+    Border SideTab(string icon, string name, bool selected, Action onClick, IBrush? brush = null, Control? badge = null)
     {
-        var button = Ui.Press(Ui.Icon(icon, brush ?? (selected ? _ink.Text : _ink.Tertiary), 15, 1.7), onClick,
+        Control glyph = Ui.Icon(icon, brush ?? (selected ? _ink.Text : _ink.Tertiary), 15, 1.7);
+        // El punto de aviso (Avance) va arriba a la derecha, dentro del botón.
+        if (badge is not null) glyph = new Grid { Children = { glyph, badge } };
+        var button = Ui.Press(glyph, onClick,
             selected ? null : (b, on) => b.Background = on ? _ink.Pill : Brushes.Transparent, name);
         button.Width = 30;
         button.Height = 28;
@@ -152,7 +235,7 @@ sealed partial class TerminalPane
         var line = new Border { Width = 2, CornerRadius = new CornerRadius(1), Background = _ink.Accent, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center };
         var grip = new Border { Width = 7, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeWestEast), Child = line, Margin = new Thickness(0, 0, -4, 0), ZIndex = 1 };
         double? from = null;
-        double width = 0;
+        double width = 0, room = 0;
         grip.PointerEntered += (_, _) => line.Opacity = 0.6;
         grip.PointerExited += (_, _) => { if (from is null) line.Opacity = 0; };
         grip.PointerPressed += (_, e) =>
@@ -160,14 +243,17 @@ sealed partial class TerminalPane
             if (!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
             from = e.GetPosition(this).X;
             width = panel.Width;
+            // Lo que se reparten la sesión y el panel: adentro, el ancho de la Terminal; afuera, ese más el del panel.
+            room = _sideOutside ? Bounds.Width + width : Bounds.Width;
             e.Pointer.Capture(grip);
             e.Handled = true;
         };
         grip.PointerMoved += (_, e) =>
         {
             if (from is not { } start) return;
-            // Hacia la izquierda se ensancha.
-            panel.Width = Math.Clamp(width - (e.GetPosition(this).X - start), TerminalProjects.PanelMin, Math.Min(TerminalProjects.PanelMax, Bounds.Width - 320));
+            // Hacia la izquierda se ensancha, dejándole a la sesión sus 320.
+            var most = Math.Max(TerminalProjects.PanelMin, Math.Min(TerminalProjects.PanelMax, room - 320));
+            panel.Width = Math.Clamp(width - (e.GetPosition(this).X - start), TerminalProjects.PanelMin, most);
         };
         grip.PointerReleased += (_, e) =>
         {
@@ -194,6 +280,9 @@ sealed partial class TerminalPane
                 _processTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
                 _processTimer.Tick += (_, _) => ShowProcesses();
                 _processTimer.Start();
+                return;
+            case "avance":
+                StartProgress(tab);
                 return;
             case "historial":
                 _deletingSession = null;
@@ -516,7 +605,7 @@ sealed partial class TerminalPane
         if (_historySearch?.Parent is Panel { Parent: { } holder } kept && holder == _sideBody && _historyRows?.Parent == _sideBody)
             return (kept, _historyRows);
         _sideBody.Children.Clear();
-        var box = _historySearch = new TextBox { Text = _historyQuery, Watermark = L.T("Buscar en el historial"), MinHeight = 0 };
+        var box = _historySearch = new TextBox { Text = _historyQuery, PlaceholderText = L.T("Buscar en el historial"), MinHeight = 0 };
         Plain(box);
         box.FontFamily = Ink.Sans;
         box.FontSize = 12.5;

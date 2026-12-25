@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -57,6 +58,7 @@ sealed partial class TrayController
         _settings.Selected ??= _settings.Accounts.FirstOrDefault()?.ConfigDir;
         Sounds.EnsureDefaults();
 
+        app.RequestedThemeVariant = Themes.Variant(_settings.ThemeMode);
         Theme.SelectedPalette = _settings.Palette;
         Theme.SelectedCustom = _settings.CustomTheme;
         Mascots.Choose(_settings, Mascots.ChoiceOf(_settings)); // deja en orden lo guardado por versiones anteriores
@@ -115,6 +117,7 @@ sealed partial class TrayController
         WatchMascotScreens(); // también sin mascota: con la sesión bloqueada se pausa la isla
         StartConsole();
         StartUpdates();
+        StartCodexUpdates();
         StartSkills();
         _ = StartExtensionsAsync();
         PushSettings();
@@ -454,6 +457,7 @@ sealed partial class TrayController
                 case "setup": await ShowSetupAsync(); break;
                 case "diag": await CopyDiagnosticsAsync(); break;
                 case "updates": ToggleUpdates(); break;
+                case "codex-updates": ToggleCodexUpdates(); break;
                 case SettingsPages.UpdatesNowKey: _ = _updates?.CheckNowAsync(); break;
                 case "update": await OnUpdateAsync(); break;
                 case "unsetup":
@@ -527,6 +531,15 @@ sealed partial class TrayController
         Theme.SelectedPalette = palette;
         Theme.SelectedCustom = null;
         ApplyTheme();
+    }
+
+    /// <summary>Claro, oscuro o como el sistema: cambia ya en las ventanas de Claupet (ApplyTheme) y en la Console.</summary>
+    void SetThemeMode(string mode)
+    {
+        _settings.ThemeMode = ThemeModes.Known(mode);
+        SettingsStore.Save(_settings);
+        _app.RequestedThemeVariant = Themes.Variant(_settings.ThemeMode);
+        PushSettings();
     }
 
     /// <summary>Lo elegido en «Mascota»: la mascota de los avisos y la animación al actualizar.</summary>
@@ -665,7 +678,7 @@ sealed partial class TrayController
 
     void OpenNotice(Notice notice)
     {
-        if (notice == _updateNotice)
+        if (notice == _updateNotice || notice == _codexNotice)
         {
             _ = OpenConsoleAsync("general");
             return;

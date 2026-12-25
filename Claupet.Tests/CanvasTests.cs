@@ -192,6 +192,28 @@ public sealed class CanvasTests : IDisposable
         Assert.True(File.Exists(path));
     }
 
+    [Fact]
+    public void Un_html_con_mermaid_no_vuelve_entero_al_agente()
+    {
+        var server = new CanvasMcp.Server(_store, null, null);
+        string Export(CanvasDoc doc, string? path, bool error) => ToolText(Ask(server, 1, "tools/call",
+            new { name = "canvas_export", arguments = path is null ? (object)new { id = doc.Id, format = "html" } : new { id = doc.Id, format = "html", path } }), error);
+
+        var diagram = _store.Create("Con diagrama", CanvasJson.User, [new("insert", Kind: "diagram", Language: "mermaid", Content: "sequenceDiagram\n A->>B: hola")]);
+        var text = Export(diagram, null, error: true);
+        Assert.Contains("path", text);
+        Assert.True(text.Length < 1000);
+
+        // Con ruta va al archivo, con Mermaid adentro, y al agente solo le vuelve dónde quedó.
+        var path = Path.Combine(_root, "mcp.html");
+        Assert.True(Export(diagram, path, error: false).Length < 1000);
+        Assert.True(new FileInfo(path).Length > 1_000_000);
+
+        // Sin diagramas de Mermaid, la página sigue volviendo como texto.
+        var plain = _store.Create("Sin diagrama", CanvasJson.User, [new("insert", Kind: "markdown", Content: "Hola")]);
+        Assert.Contains("<!doctype html>", Export(plain, null, error: false), StringComparison.OrdinalIgnoreCase);
+    }
+
     // ── MCP ─────────────────────────────────────────────────────────────────────────────
 
     static JsonElement Ask(CanvasMcp.Server server, int id, string method, object? parameters = null)
@@ -220,7 +242,8 @@ public sealed class CanvasTests : IDisposable
         Assert.Null(server.Handle("""{"jsonrpc":"2.0","method":"notifications/initialized"}"""));
 
         var tools = Ask(server, 2, "tools/list").GetProperty("result").GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).ToList();
-        Assert.Equal(["canvas_list", "canvas_create", "canvas_read", "canvas_edit", "canvas_export", "canvas_open", "plan_list", "plan_read", "plan_create", "plan_update",
+        Assert.Equal(["canvas_list", "canvas_create", "canvas_read", "canvas_edit", "canvas_export", "canvas_open", "board_view", "board_screenshot", "board_draw", "board_edit", "board_present",
+            "plan_list", "plan_read", "plan_create", "plan_update", "progress_update",
             "specialist_list", "specialist_ask", "specialist_status", "session_list", "session_read", "session_send", "board_read", "board_add"], tools);
         Assert.Equal(JsonRpcException.MethodNotFound, Ask(server, 3, "nada").GetProperty("error").GetProperty("code").GetInt32());
     }

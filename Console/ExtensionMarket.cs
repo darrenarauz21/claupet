@@ -57,7 +57,7 @@ sealed class ExtensionMarket : StackPanel
         _act = act;
         _navigate = navigate;
         Margin = new Thickness(0, 24, 0, 0);
-        _search.Watermark = L.T("Buscar extensiones");
+        _search.PlaceholderText = L.T("Buscar extensiones");
         AutomationName(_search, L.T("Buscar extensiones"));
         _search.TextChanged += (_, _) => Fill();
         _tabsBox.Child = _tabs;
@@ -233,9 +233,21 @@ sealed class ExtensionMarket : StackPanel
         return chip;
     }
 
+    /// <summary>El color de una extensión: siempre el mismo para el mismo id.</summary>
+    public static Color Tint(string id) => Tints[id.Aggregate(0, (h, c) => h * 31 + c & 0x7fffffff) % Tints.Length];
+
+    /// <summary>Muestra las instaladas o, si no, lo que hay para explorar, sin lo que se había filtrado.</summary>
+    public void Open(bool installed)
+    {
+        _tab = installed ? Tab.Installed : Tab.Explore;
+        _kind = null;
+        _search.Text = "";
+        Fill();
+    }
+
     Control Card(ExtensionCard card, Ink ink)
     {
-        var tint = Tints[card.Id.Aggregate(0, (h, c) => h * 31 + c & 0x7fffffff) % Tints.Length];
+        var tint = Tint(card.Id);
         var icon = new Border
         {
             Width = 44,

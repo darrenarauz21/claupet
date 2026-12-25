@@ -26,8 +26,15 @@ sealed record ConsoleMessage
     public string? Palette { get; init; }
     /// <summary>Con «estado»: el tema propio elegido (su id en temas/); sin él, ninguno.</summary>
     public string? CustomTheme { get; init; }
+    /// <summary>Con «estado»: claro, oscuro o como el sistema (ThemeModes).</summary>
+    public string? ThemeMode { get; init; }
     public IReadOnlyList<SettingsPage>? Pages { get; init; }
     public IReadOnlyList<ConsoleOption>? Options { get; init; }
+    /// <summary>Con «estado»: los comandos de las extensiones encendidas, que la Terminal también atiende.</summary>
+    public IReadOnlyList<AgentCommand>? Commands { get; init; }
+    /// <summary>Con «estado»: las extensiones encendidas con pantalla y cuántas hay instaladas (null: esta bandeja no las carga).</summary>
+    public IReadOnlyList<ExtensionScreen>? Screens { get; init; }
+    public int? Extensions { get; init; }
     public IReadOnlyList<ChatSummary>? Chats { get; init; }
     public ChatView? Chat { get; init; }
     /// <summary>Con «chat-enviar»: los archivos adjuntos (rutas completas, de una misma carpeta).</summary>
@@ -61,16 +68,53 @@ static class ConsoleLink
     /// </summary>
     public const string ChatMic = "chat-microfono", ChatVoice = "chat-voz";
 
+    /// <summary>Console → bandeja (Key: la de ChatMic): deja de escuchar sin pasar nada a texto (Esc); responde VoiceOff.</summary>
+    public const string ChatMicCancel = "chat-microfono-cancelar";
+
     /// <summary>
     /// Cómo va la voz (Token de ChatVoice): apagada (con un aviso, si algo faltó), escuchando, lo que va entendiendo,
-    /// pasándolo a texto y lo oído (Value; vacío si no entendió nada).
+    /// pasándolo a texto y lo oído (Value; vacío si no entendió nada). VoiceLevel: el nivel del micrófono (Value, de 0 a 1,
+    /// con punto), cada 100 ms mientras escucha; solo para la Terminal, que lo dibuja como onda.
     /// </summary>
-    public const int VoiceOff = 0, VoiceListening = 1, VoicePartial = 2, VoiceConverting = 3, VoiceHeard = 4;
+    public const int VoiceOff = 0, VoiceListening = 1, VoicePartial = 2, VoiceConverting = 3, VoiceHeard = 4, VoiceLevel = 5;
+
+    /// <summary>
+    /// La clave de ChatMic y ChatVoice cuando el micrófono es el de una pestaña de la Terminal (y no un chat): lo oído
+    /// vuelve a esa pestaña.
+    /// </summary>
+    public const string TerminalVoice = "terminal:";
+
+    public static bool IsTerminalVoice(string? key) => key?.StartsWith(TerminalVoice, StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// El micrófono de la barra de la pizarra (Key de ChatMic y de ChatVoice): lo oído vuelve a la pizarra, no a un chat.
+    /// </summary>
+    public const string BoardVoice = "~pizarra";
+
+    /// <summary>
+    /// Leer en voz alta desde la Console (la explicación de una pizarra): Say (Console → bandeja, Key: un id, Value: el
+    /// texto) lo dice con la voz elegida en Ajustes; Said (bandeja → Console, el mismo Key) avisa que terminó; SayStop corta.
+    /// </summary>
+    public const string Say = "decir", Said = "dicho", SayStop = "decir-parar";
+
     /// <summary>
     /// El título corto de una sesión del historial: la Console manda su id (Key) y su primer pedido (Value); la bandeja
     /// responde con el mismo id y el título (Value null si el asistente no pudo).
     /// </summary>
     public const string SessionTitle = "titulo-sesion";
+
+    /// <summary>
+    /// Un «/comando» de una extensión escrito en la Terminal: la Console manda un id (Key) y lo escrito (Value); la bandeja
+    /// lo pasa a la extensión y responde con el mismo id y lo que contestó.
+    /// </summary>
+    public const string ExtensionCommand = "comando-extension";
+
+    /// <summary>
+    /// La pantalla de una extensión (Key: su id). Screen: lo que pide su página (Value, un JSON) y, de vuelta, la respuesta.
+    /// ScreenReopen: la extensión no responde y la persona la quiere reabrir; la bandeja la detiene y contesta igual cuando
+    /// ya se puede volver a abrir la página.
+    /// </summary>
+    public const string Screen = "pantalla", ScreenReopen = "pantalla-reabrir";
 
     /// <summary>La conversación de la isla y la nubecita, que la Console muestra arriba de las guardadas.</summary>
     public const string QuickChat = "rapida";

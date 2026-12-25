@@ -51,6 +51,9 @@ static class Icons
     public const string Docx = "M14,3 H6.5 V21 H17.5 V6.5 Z M14,3 V6.5 H17.5 M9,11 H15 M9,14 H15 M9,17 H12.5";
     public const string Json = "M8,4 C6,4 6,6 6,8 C6,10 5,11 4,12 C5,13 6,14 6,16 C6,18 6,20 8,20 M16,4 C18,4 18,6 18,8 C18,10 19,11 20,12 C19,13 18,14 18,16 C18,18 18,20 16,20";
 
+    /// <summary>Una pizarra con un trazo a mano.</summary>
+    public const string Board = "M3.5,4.5 H20.5 V16.5 H3.5 Z M8.5,20.5 L12,16.5 L15.5,20.5 M7,12.5 C8.5,8.5 10.5,13.5 12.5,10 C14,7.5 15.5,9.5 17,8";
+
     public static string Of(string kind) => kind switch
     {
         CanvasKinds.Markdown => Text,
@@ -61,8 +64,25 @@ static class Icons
         CanvasKinds.Data => Table,
         CanvasKinds.Image => Image,
         CanvasKinds.Plan => PlanTimeline,
+        CanvasKinds.Board => Board,
         _ => Text,
     };
+
+    // El Navegador de la Console.
+    public const string Globe = "M12,3.5 A8.5,8.5 0 1 0 12.01,3.5 Z M3.5,12 H20.5 M12,3.5 C9,6.5 9,17.5 12,20.5 M12,3.5 C15,6.5 15,17.5 12,20.5";
+    public const string Forward = "M9,6 L15,12 L9,18";
+    /// <summary>Una caja con una flecha que sale: abrir en el navegador del sistema.</summary>
+    public const string External = "M13.5,4.5 H19.5 V10.5 M19.5,4.5 L11,13 M17,14 V18.5 A1,1 0 0 1 16,19.5 H5.5 A1,1 0 0 1 4.5,18.5 V8 A1,1 0 0 1 5.5,7 H10";
+    /// <summary>Dos flechas hacia las esquinas: ver en grande (el Navegador como sección).</summary>
+    public const string Expand = "M14,4.5 H19.5 V10 M19.5,4.5 L13.5,10.5 M10,19.5 H4.5 V14 M4.5,19.5 L10.5,13.5";
+    /// <summary>Dónde va el Navegador: una ventana con su parte de la derecha (al lado) o de abajo (abajo).</summary>
+    public const string DockRight = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M14,4.5 V19.5";
+    public const string DockBottom = "M6.5,4.5 H17.5 A3,3 0 0 1 20.5,7.5 V16.5 A3,3 0 0 1 17.5,19.5 H6.5 A3,3 0 0 1 3.5,16.5 V7.5 A3,3 0 0 1 6.5,4.5 Z M3.5,13 H20.5";
+    /// <summary>Dos ventanas, una delante de la otra: el Navegador en una ventana aparte.</summary>
+    public const string PopOut = "M8,8.5 V6 A1.5,1.5 0 0 1 9.5,4.5 H18.5 A1.5,1.5 0 0 1 20,6 V13 A1.5,1.5 0 0 1 18.5,14.5 H16 "
+        + "M5.5,8.5 H14.5 A1.5,1.5 0 0 1 16,10 V18 A1.5,1.5 0 0 1 14.5,19.5 H5.5 A1.5,1.5 0 0 1 4,18 V10 A1.5,1.5 0 0 1 5.5,8.5 Z";
+    /// <summary>Lo contrario de External: una flecha que entra en la caja (volver al panel de la Console).</summary>
+    public const string DockIn = "M19.5,4.5 L11,13 M11,7.5 V13 H16.5 M17,14 V18.5 A1,1 0 0 1 16,19.5 H5.5 A1,1 0 0 1 4.5,18.5 V8 A1,1 0 0 1 5.5,7 H10";
 
     // La mesa de diseño de Canvas.
     public const string Desk = "M3.5,5.5 H11 V12 H3.5 Z M13,5.5 H20.5 V9.5 H13 Z M13,11.5 H20.5 V18.5 H13 Z M3.5,14 H11 V18.5 H3.5 Z";
@@ -70,8 +90,14 @@ static class Icons
     public const string Desktop = "M3,4.5 H21 V16.5 H3 Z M8,20 H16 M12,16.5 V20";
     public const string Tablet = "M5,3 H19 V21 H5 Z M11,18 H13";
     public const string Phone = "M7,3 H17 V21 H7 Z M11,18 H13";
+    /// <summary>Girar (vertical u horizontal): dos flechas que dan la vuelta.</summary>
+    public const string Rotate = "M4.5,10.5 A7.5,7.5 0 0 1 18.3,6.8 M18.8,3 V7.3 H14.5 M19.5,13.5 A7.5,7.5 0 0 1 5.7,17.2 M5.2,21 V16.7 H9.5";
+    /// <summary>Un alfiler: algo que se conserva (la consola al recargar).</summary>
+    public const string Pin = "M9,3.5 H15 M10,3.5 V9.5 L6.5,14 H17.5 L14,9.5 V3.5 M12,14 V20.5";
     public const string Minus = "M6,12 H18";
-    public const string Split = "M3.5,4.5 H20.5 V19.5 H3.5 Z M14,4.5 V19.5";
+    /// <summary>Lo contrario de Expand: las flechas hacia adentro (volver a su tamaño).</summary>
+    public const string Collapse = "M19.5,4.5 L14,10 M14,5 V10 H19 M4.5,19.5 L10,14 M5,14 H10 V19";
+    public const string Split ="M3.5,4.5 H20.5 V19.5 H3.5 Z M14,4.5 V19.5";
     public const string Pointer = "M5,4 L11.5,20 L13.8,13.8 L20,11.5 Z";
     public const string Chat = "M20,11.5 A8,8 0 0 1 8.3,18.6 L4,20 L5.4,15.8 A8,8 0 1 1 20,11.5 Z";
     public const string Arc = "M12,4 A8,8 0 0 1 20,12";
@@ -92,6 +118,12 @@ static class Icons
     public const string Speaker = "M11,5 L6,9 H3 V15 H6 L11,19 Z M15.5,8.5 A5,5 0 0 1 15.5,15.5 M18.5,5.5 A9,9 0 0 1 18.5,18.5";
     public const string Bot = "M7,8 H17 A3,3 0 0 1 20,11 V17 A3,3 0 0 1 17,20 H7 A3,3 0 0 1 4,17 V11 A3,3 0 0 1 7,8 Z M12,4 V8 M9,14 V14.5 M15,14 V14.5";
     public const string Bolt = "M13,2 L4,14 H11 L10,22 L19,10 H12 Z";
+    // La caja de escribir (la Terminal y el Chat): adjuntar, el modelo, el especialista y los modos de permisos.
+    public const string Attach = "M20,11.5 L12.5,19 A5,5 0 0 1 5.5,12 L13,4.5 A3.5,3.5 0 0 1 18,9.5 L10.5,17 A2,2 0 0 1 7.5,14 L14.5,7";
+    public const string Model = "M8.5,6 H15.5 A2.5,2.5 0 0 1 18,8.5 V15.5 A2.5,2.5 0 0 1 15.5,18 H8.5 A2.5,2.5 0 0 1 6,15.5 V8.5 A2.5,2.5 0 0 1 8.5,6 Z M10,2.5 V5.5 M14,2.5 V5.5 M10,18.5 V21.5 M14,18.5 V21.5 M2.5,10 H5.5 M2.5,14 H5.5 M18.5,10 H21.5 M18.5,14 H21.5";
+    public static readonly string Specialist = Circle(10, 8, 3.5) + "M3.5,20 A6.5,6.5 0 0 1 16.5,20 M19,3 V8 M16.5,5.5 H21.5";
+    public static readonly string Ask = Circle(12, 12, 9) + "M9.6,9.4 A2.5,2.5 0 1 1 13,11.8 C12.4,12.1 12,12.6 12,13.3 V13.7 M12,17 H12.01";
+    public const string Plan = "M7,4 H17 A2,2 0 0 1 19,6 V19 A2,2 0 0 1 17,21 H7 A2,2 0 0 1 5,19 V6 A2,2 0 0 1 7,4 Z M9,3.5 H15 V5.5 H9 Z M9,10 H15 M9,14 H15 M9,18 H12";
     public static readonly string Paw = Circle(7, 10, 2) + Circle(17, 10, 2) + Circle(10, 5.5, 1.8) + Circle(14, 5.5, 1.8)
         + "M8,17 C8,14 10,12 12,12 C14,12 16,14 16,17 C16,20 14,20 12,20 C10,20 8,20 8,17 Z";
     public static readonly string Music = "M9,18 V5 L21,3 V16 " + Circle(6, 18, 3) + Circle(18, 16, 3);

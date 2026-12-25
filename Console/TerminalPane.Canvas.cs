@@ -1,6 +1,6 @@
 namespace Claupet;
 
-/// <summary>Lo que Claupet Canvas y Proyectos le piden a la Terminal: que un agente haga un cambio.</summary>
+/// <summary>Lo que Claupet Canvas, Proyectos y el Navegador le piden a la Terminal: que un agente haga un cambio o lea algo.</summary>
 sealed partial class TerminalPane
 {
     /// <summary>¿Hay una sesión trabajando en esa carpeta? (el punto de la lista de Proyectos)</summary>
@@ -16,6 +16,15 @@ sealed partial class TerminalPane
 
     /// <summary>Las carpetas vinculadas, para buscar en ellas los planes.</summary>
     internal IReadOnlyList<string> ProjectFolders() => Projects();
+
+    /// <summary>El proyecto de la pestaña elegida (el Navegador recuerda la última página de cada uno); null sin pestañas.</summary>
+    internal string? CurrentProject => _current?.ProjectFolder;
+
+    /// <summary>
+    /// Los ajustes de la Terminal, los mismos que ella guarda: el Navegador escribe ahí lo suyo (con otra copia, una pisaría
+    /// lo que guardó la otra).
+    /// </summary>
+    internal TerminalProjects ProjectSettings => _projects;
 
     /// <summary>
     /// Un pedido de la sección Proyectos: va a una sesión de esa misma carpeta (nunca a la de otro proyecto). Si no hay, se
@@ -75,6 +84,20 @@ sealed partial class TerminalPane
         _input.Text = text;
         _input.CaretIndex = text.Length;
         return false;
+    }
+
+    /// <summary>
+    /// «Pasar a la sesión» del Navegador (los errores de la consola de una página): el texto queda en la caja de la sesión de
+    /// agente elegida, donde está el cursor (como al pegar), sin enviarlo: la persona lo revisa y lo manda. Si ya había algo
+    /// escrito, va en un párrafo aparte. Nunca en la caja de una terminal de comandos (Intro lo ejecutaría). false si la
+    /// pestaña elegida no es de un agente.
+    /// </summary>
+    internal bool PutInBox(string text)
+    {
+        if (_creating || _current is not { Shell: null } || string.IsNullOrWhiteSpace(text)) return false;
+        var before = (_input.Text ?? "")[..Math.Clamp(Math.Min(_input.SelectionStart, _input.SelectionEnd), 0, (_input.Text ?? "").Length)];
+        InsertInBox(before.Trim().Length == 0 ? text : (before.EndsWith('\n') ? "\n" : "\n\n") + text);
+        return true;
     }
 
     /// <summary>Una pestaña de agente que puede recibir un pedido: corre, o se pausó sola y se retoma (Wake) al mandárselo.</summary>

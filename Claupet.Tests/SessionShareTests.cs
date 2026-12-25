@@ -125,12 +125,12 @@ public sealed class SessionShareTests : IDisposable
         var project = _dir["proyecto"];
         Directory.CreateDirectory(project);
         var codex = new CanvasMcp.Server(store, "Codex", project, "aaaa1111bbbb2222");
-        Assert.Contains("Pizarra · proyecto", Call(codex, "board_read", new { }));
+        Assert.Contains("Pizarra del proyecto · proyecto", Call(codex, "board_read", new { }));
         Call(codex, "board_add", new { text = "Usamos JWT con 15 minutos." });
         var claude = new CanvasMcp.Server(store, "Claude Code", project, "cccc3333dddd4444");
         Call(claude, "board_add", new { text = "El webhook queda para mañana." });
 
-        var boards = store.List().Where(c => c.Title == "Pizarra · proyecto").ToList();
+        var boards = store.List().Where(c => c.Title == "Pizarra del proyecto · proyecto").ToList();
         var board = store.Load(Assert.Single(boards).Id)!; // la misma para las dos sesiones
         var notes = board.Sections[0].Content;
         Assert.Contains("**Codex**", notes);

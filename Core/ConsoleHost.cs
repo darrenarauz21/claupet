@@ -14,6 +14,8 @@ interface IConsoleApp
     string Palette { get; }
     /// <summary>El tema propio elegido (su id en temas/); null, ninguno.</summary>
     string? CustomTheme => null;
+    /// <summary>Claro, oscuro o como el sistema (ThemeModes).</summary>
+    string ThemeMode => ThemeModes.System;
     /// <summary>La cápsula de la versión nueva en la barra de la Console; null, ninguna.</summary>
     UpdateBanner? UpdateBanner => null;
     /// <summary>Hace la acción de una fila; si muestra una lista para elegir, la pasa por ConsoleHost.Offer.</summary>
@@ -40,6 +42,12 @@ interface IConsoleApp
     /// y lo oído se le cuentan con ConsoleHost.Voice.
     /// </summary>
     void ListenFor(string chat) { }
+    /// <summary>Si escucha para ese chat o esa pestaña de la Terminal, deja de escuchar sin pasarlo a texto (Esc).</summary>
+    void StopListening(string chat) { }
+    /// <summary>Lo dice con la voz elegida en Ajustes; finished corre al terminar (o al cortarse), en cualquier hilo.</summary>
+    void Say(string text, Action finished) => finished();
+    /// <summary>Corta lo que se esté diciendo.</summary>
+    void StopSaying() { }
     /// <summary>El modelo que dice la cabecera del chat.</summary>
     string ChatModel { get; }
     bool ReadAloud { get; }
@@ -47,6 +55,12 @@ interface IConsoleApp
     void Post(Action action);
     /// <summary>Un título corto para una sesión del historial, escrito por el asistente elegido; null si no pudo.</summary>
     Task<string?> SessionTitleAsync(string prompt, CancellationToken cancel) => Task.FromResult<string?>(null);
+    /// <summary>Los «/comandos» de las extensiones encendidas.</summary>
+    IReadOnlyList<AgentCommand> ExtensionCommands => [];
+    /// <summary>Lo que contesta la extensión que atiende ese «/comando …».</summary>
+    Task<string> ExtensionCommandAsync(string text) => Task.FromResult("");
+    /// <summary>Las extensiones de esta bandeja, con sus pantallas; null si no las carga.</summary>
+    ExtensionManager? ExtensionManager => null;
 }
 
 /// <summary>
@@ -146,6 +160,18 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             case ConsoleLink.ChatMic when message.Key is { Length: > 0 } listen:
                 app.ListenFor(listen);
                 break;
+            case ConsoleLink.ChatMicCancel when message.Key is { Length: > 0 } stop:
+                app.StopListening(stop);
+                break;
+            case ConsoleLink.Say when message.Key is { Length: > 0 } say && message.Value is { Length: > 0 } spoken:
+                app.Say(spoken.Length > 2000 ? spoken[..2000] : spoken, () => app.Post(() =>
+                {
+                    if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.Said, Key = say });
+                }));
+                break;
+            case ConsoleLink.SayStop:
+                app.StopSaying();
+                break;
             case ConsoleLink.ChatStop when message.Key is { Length: > 0 } id:
                 if (id == ConsoleLink.QuickChat) app.StopQuick();
                 else if (_asking.Remove(id, out var asking)) asking.Cancel();
@@ -171,7 +197,45 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             case ConsoleLink.SessionTitle when message.Key is { Length: > 0 } session && message.Value is { Length: > 0 } prompt:
                 _ = TitleAsync(session, prompt);
                 break;
+            case ConsoleLink.ExtensionCommand when message.Key is { Length: > 0 } asked && message.Value is { Length: > 0 } command:
+                _ = CommandAsync(asked, command);
+                break;
+            case ConsoleLink.Screen when message.Key is { Length: > 0 } screen && message.Value is { Length: > 0 } request && app.ExtensionManager is { } manager:
+                _ = ScreenAsync(manager, screen, request);
+                break;
+            case ConsoleLink.ScreenReopen when message.Key is { Length: > 0 } reopen && app.ExtensionManager is { } stopping:
+                _ = ReopenAsync(stopping, reopen);
+                break;
         }
+    }
+
+    async Task CommandAsync(string id, string text)
+    {
+        string answer;
+        try { answer = await app.ExtensionCommandAsync(text); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ErrorLog.Write(ex);
+            answer = ex.Message;
+        }
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.ExtensionCommand, Key = id, Value = answer });
+    }
+
+    async Task ScreenAsync(ExtensionManager manager, string id, string request)
+    {
+        try
+        {
+            var reply = await ExtensionScreens.AnswerAsync(manager, id, request);
+            if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.Screen, Key = id, Value = reply });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { ErrorLog.Write(ex); }
+    }
+
+    async Task ReopenAsync(ExtensionManager manager, string id)
+    {
+        try { await manager.StopAsync(id); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { ErrorLog.Write(ex); }
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.ScreenReopen, Key = id });
     }
 
     /// <summary>De a dos títulos a la vez: un historial largo no abre un montón de consultas juntas.</summary>
@@ -232,10 +296,14 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             Language = L.Language,
             Palette = app.Palette,
             CustomTheme = app.CustomTheme,
+            ThemeMode = app.ThemeMode,
             Pages = _extensions is { } extensions ? extensions.Merge(pages) : pages,
             AppVersion = ConsoleLink.AppVersion,
             AppPath = Environment.ProcessPath,
             Update = app.UpdateBanner,
+            Commands = app.ExtensionCommands,
+            Screens = app.ExtensionManager is { } manager ? ExtensionScreens.Of(manager) : null,
+            Extensions = app.ExtensionManager?.Installed.Count,
         });
         // El modelo y «leer en voz alta» también están en la cabecera del chat.
         PushChat(_chatId);

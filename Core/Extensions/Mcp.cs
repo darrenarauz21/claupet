@@ -34,6 +34,12 @@ static class ExtensionMcp
 {
     public const int MaxServers = 8;
 
+    /// <summary>
+    /// Claupet.exe, para los servidores de las extensiones con el permiso «voice» (CLAUPET_EXE): narran con la voz de
+    /// Claupet sin la API local (Claupet.exe --narrate, Narration). Lo cambian las pruebas.
+    /// </summary>
+    internal static string? ClaupetExe { get; set; } = Environment.ProcessPath;
+
     static readonly Regex NamePattern = new(@"^[a-z][a-z0-9_-]{0,31}$", RegexOptions.CultureInvariant);
     static readonly Regex ProgramPattern = new(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", RegexOptions.CultureInvariant);
     static readonly Regex EnvPattern = new(@"^[A-Za-z_][A-Za-z0-9_]{0,63}$", RegexOptions.CultureInvariant);
@@ -220,6 +226,7 @@ static class ExtensionMcp
             ["CLAUPET_DATA"] = ext.DataFolder,
             ["CLAUPET_LANGUAGE"] = L.Language,
         };
+        if (ext.Manifest.Permissions.Contains(ExtensionPermissions.Voice) && ClaupetExe is { } exe) env["CLAUPET_EXE"] = exe;
         foreach (var (k, v) in spec.Env) env[k] = Fill(v);
         return new McpServer(spec.Name, spec.Type, command, [.. spec.Args.Select(Fill)], env, null, new Dictionary<string, string>(), ext.Id);
     }

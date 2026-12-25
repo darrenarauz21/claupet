@@ -218,6 +218,41 @@ sealed class Transcriber : IDisposable
     }
 
     /// <summary>
+    /// Las palabras que oye, cada una con su inicio y su fin en segundos (para alinear una narración con su texto,
+    /// Narration). Sin pista: el texto lo sabe quien pregunta.
+    /// </summary>
+    public async Task<IReadOnlyList<HeardWord>> WordsAsync(short[] pcm, string language, CancellationToken cancel = default)
+    {
+        if (!HasVoice(pcm)) return [];
+        await _one.WaitAsync(cancel);
+        try
+        {
+            return await Task.Run(async () =>
+            {
+                await using var processor = Factory().CreateBuilder()
+                    .WithLanguage(language)
+                    .WithThreads(Threads)
+                    .WithTokenTimestamps()
+                    .SplitOnWord()
+                    .WithMaxSegmentLength(1)
+                    .Build();
+                using var wav = Wav(Padded(pcm));
+                var words = new List<HeardWord>();
+                await foreach (var segment in processor.ProcessAsync(wav, cancel))
+                    if (segment.Text.Trim() is { Length: > 0 } text && !text.StartsWith('['))
+                        words.Add(new HeardWord(text, segment.Start.TotalSeconds, segment.End.TotalSeconds));
+                return (IReadOnlyList<HeardWord>)words;
+            }, cancel);
+        }
+        finally
+        {
+            lock (_gate)
+                if (_disposed) { _factory?.Dispose(); _factory = null; }
+            _one.Release();
+        }
+    }
+
+    /// <summary>
     /// Trozos de 100 ms sobre Quiet que hacen falta para que haya voz: uno o dos sueltos son un golpe o el micrófono que
     /// se acomoda al abrirse (algunos dan un pico en su primer medio segundo), y con eso Whisper inventa frases.
     /// </summary>

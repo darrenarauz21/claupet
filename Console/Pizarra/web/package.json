@@ -1,0 +1,22 @@
+{
+  "name": "claupet-pizarra",
+  "private": true,
+  "version": "0.0.0",
+  "description": "La página de la pizarra de Claupet Canvas, con Excalidraw.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "spike": "node prueba/spike.mjs",
+    "foto": "node prueba/foto.mjs",
+    "test": "node --test prueba/puente.mjs prueba/voz.mjs prueba/pagina.mjs prueba/mermaid.mjs"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
+    "@excalidraw/mermaid-to-excalidraw": "3.6.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

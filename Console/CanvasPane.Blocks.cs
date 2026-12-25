@@ -32,7 +32,7 @@ sealed partial class CanvasPane
     /// </summary>
     readonly record struct BlockKey(
         string Kind, string? Language, string? Title, string Content, string? Author, DateTimeOffset Updated, string? View,
-        TextBox? Editor, bool Flash, string? FlashBy, int OpenComments, bool ReadOnly, Ink Ink, string? Folder, bool LiveOff);
+        TextBox? Editor, bool Flash, string? FlashBy, int OpenComments, bool ReadOnly, Ink Ink, string? Folder, LiveIssue Live);
 
     /// <summary>Las secciones del último dibujo, con lo que tenían: se reusan las que no cambiaron.</summary>
     readonly Dictionary<string, (BlockKey Key, Control Block)> _blocks = [];
@@ -55,10 +55,14 @@ sealed partial class CanvasPane
     {
         var views = Views(section);
         var view = views.Length == 0 ? null : _views.TryGetValue(section.Id, out var v) && views.Contains(v) ? v : views[0];
-        var flash = _flash.TryGetValue(section.Id, out var by);
+        // Lo recién cambiado por un agente (Canvas en vivo): mientras se ve marcado, la sección se dibuja aparte.
+        // La nota de «mismo tramo» también: mientras se ve, la sección no se reusa.
+        var noted = _notes.ContainsKey(section.Id);
+        var flash = _fresh.TryGetValue(section.Id, out var fresh) || noted;
+        var by = flash ? $"{fresh?.Phase}|{(noted ? "nota" : "")}" : null;
         return new BlockKey(section.Kind, section.Language, section.Title, section.Content, section.Author, section.Updated, view,
             _editing == section.Id ? _editor : null, flash, by, doc.Comments.Count(c => c.SectionId == section.Id && !c.Resolved),
-            _past is not null, _ink, doc.Folder, _liveOff);
+            _past is not null, _ink, doc.Folder, LiveProblem);
     }
 
     Control Document(CanvasDoc doc)
@@ -70,10 +74,34 @@ sealed partial class CanvasPane
         // Lo que se ve (y lo de arriba, para que no salte) se dibuja ya; lo que hay que rehacer más abajo espera a acercarse.
         var budget = Math.Max(_scroll.Viewport.Height, 800) + _scroll.Offset.Y + LazyMargin;
         var height = 0.0;
+        // Canvas en vivo: las secciones que los agentes escriben ahora (las nuevas todavía no están en el canvas).
+        _liveHosts.Clear();
+        var fresh = _past is null ? LiveNew().ToList() : [];
+        var ids = doc.Sections.Select(s => s.Id).ToHashSet();
+        void AddNew(string after)
+        {
+            foreach (var n in fresh.Where(n => n.After == after || (after == "end" && (n.After is null || (n.After != "start" && !ids.Contains(n.After))))))
+            {
+                column.Children.Add(new Border { Height = 18 });
+                column.Children.Add(LiveBlock(doc, n.Key, n.Kind, n.Language, n.Writer.Name, [n.Writer], n.Text, isNew: true));
+                if (after == "end" && _liveHosts.TryGetValue(n.Key, out var host)) host.AtEnd = true;
+            }
+        }
+        AddNew("start");
         for (var i = 0; i < doc.Sections.Count; i++)
         {
             var section = doc.Sections[i];
             column.Children.Add(Line(lines, i == 0 ? "start" : doc.Sections[i - 1].Id, false));
+            if (_past is null && _editing != section.Id && LiveText(section, out var writers) is { } liveText)
+            {
+                var id = section.Id;
+                var live = LiveBlock(doc, id, section.Kind, section.Language, section.Author, writers,
+                    () => (_doc?.Section(id) is { } now ? LiveText(now, out _) : null) ?? liveText, isNew: false);
+                if (i == doc.Sections.Count - 1 && _liveHosts.TryGetValue(id, out var host)) host.AtEnd = true;
+                column.Children.Add(live);
+                AddNew(section.Id);
+                continue;
+            }
             var key = KeyOf(doc, section);
             Control block;
             if (_blocks.TryGetValue(section.Id, out var known) && known.Key == key)
@@ -91,7 +119,9 @@ sealed partial class CanvasPane
             blocks[section.Id] = (key, block);
             height += block.Bounds.Height > 0 ? block.Bounds.Height : Estimate(section);
             column.Children.Add(block);
+            AddNew(section.Id);
         }
+        AddNew("end");
         column.Children.Add(Line(lines, doc.Sections.Count == 0 ? "start" : doc.Sections[^1].Id, true));
         foreach (var s in doc.Sections) _seen.Add(s.Id);
         foreach (var id in _lazy.Keys.Where(id => !blocks.ContainsKey(id)).ToList()) _lazy.Remove(id);
@@ -121,6 +151,7 @@ sealed partial class CanvasPane
             CanvasKinds.Code or CanvasKinds.Data => Math.Clamp(lines * 20 + 42, 60, 470),
             CanvasKinds.Html or CanvasKinds.Svg => 400,
             CanvasKinds.Plan => 420,
+            CanvasKinds.Board => BoardHeight,
             _ => 300,
         };
     }
@@ -194,18 +225,9 @@ sealed partial class CanvasPane
         if (defer) _lazy[section.Id] = body;
         host.Children.Add(body);
 
-        // El color de quien la acaba de cambiar, que se apaga solo.
-        if (_flash.TryGetValue(section.Id, out var by))
-        {
-            var color = AuthorColor(by);
-            var glow = new Border
-            {
-                Tag = "glow", CornerRadius = new CornerRadius(12), BorderBrush = color, BorderThickness = new Thickness(1.5), IsHitTestVisible = false,
-                BoxShadow = new BoxShadows(new BoxShadow { Spread = 4, Color = WithAlpha(color, 0x2A).Color }),
-                Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(900) }],
-            };
-            host.Children.Add(glow);
-        }
+        // Lo que un agente acaba de cambiar: el fondo suave de su color, la píldora «Llegó de…» (CanvasPane.Arrivals.cs).
+        PaintFresh(host, body, section);
+        PaintNote(body, section);
 
         // A la izquierda: el tipo y el asa; arriba a la derecha: las herramientas. Aparecen al pasar el mouse.
         var gutter = new StackPanel { Spacing = 2, Margin = new Thickness(-42, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
@@ -276,7 +298,12 @@ sealed partial class CanvasPane
             Fade(gutter, 0, slide: true);
             if (tools is not null) Fade(tools, 0, scale: true);
         };
-        if (!_seen.Contains(section.Id)) Enter(host, Math.Min(index, 10) * 45);
+        // La sección nueva de un agente entra en 160 ms, sin desplazarse; las demás, como siempre.
+        if (!_seen.Contains(section.Id))
+        {
+            if (_fresh.ContainsKey(section.Id)) FadeIn(host, 160);
+            else Enter(host, Math.Min(index, 10) * 45);
+        }
         return host;
     }
 
@@ -305,19 +332,26 @@ sealed partial class CanvasPane
             return new TextBlock { Text = L.T("Vacía"), FontSize = 14, Foreground = _ink.Tertiary, FontStyle = FontStyle.Italic };
         var views = Views(section);
         var view = views.Length == 0 ? "" : _views.TryGetValue(section.Id, out var v) && views.Contains(v) ? v : views[0];
+        // Lo recién cambiado lleva sus marcas en el texto (FreshText) y se ponen después de dibujarlo (MarkFresh).
+        var marked = FreshText(section);
         var content = (section.Kind, view) switch
         {
+            (CanvasKinds.Markdown, _) when marked is not null => MarkedView(Markdown(doc, marked), section),
+            (CanvasKinds.Code, _) when marked is not null => MarkedView(Code(marked, section.Language ?? section.Kind), section),
             (CanvasKinds.Markdown, _) => Markdown(doc, section.Content),
             (CanvasKinds.Plan, "code") => Code(section.Content, "json"),
             (_, "code") => Code(section.Content, section.Language ?? section.Kind),
-            (CanvasKinds.Html or CanvasKinds.Svg, _) => Live(doc, section) ?? Stage(doc, section),
+            (CanvasKinds.Html or CanvasKinds.Svg, "split") => Split(Live(doc, section) ?? WithPageNote(section.Id, Stage(doc, section)), max => SplitCode(section, max)),
+            (CanvasKinds.Html or CanvasKinds.Svg, _) => Live(doc, section) ?? WithPageNote(section.Id, Stage(doc, section)),
             // Un flujo, con el dibujo propio; lo demás (secuencias, Gantt, clases…), con Mermaid; sin WebView2, el código.
-            (CanvasKinds.Diagram, _) => Diagram(section.Content, animate: !_seen.Contains(section.Id)) ?? LiveDiagram(doc, section) ?? Code(section.Content, "mermaid"),
-            (CanvasKinds.Data, "chart") => Chart(section.Content, animate: !_seen.Contains(section.Id) || _flash.ContainsKey(section.Id)) ?? CsvGrid(section.Content),
+            (CanvasKinds.Diagram, _) => Diagram(section.Content, animate: !_seen.Contains(section.Id)) ?? LiveDiagram(doc, section) ?? WithPageNote(section.Id, Code(section.Content, "mermaid")),
+            (CanvasKinds.Data, "chart") => Chart(section.Content, animate: !_seen.Contains(section.Id) || _fresh.ContainsKey(section.Id)) ?? CsvGrid(section.Content),
             (CanvasKinds.Data, "table") => CsvGrid(section.Content),
             (CanvasKinds.Data, _) => Code(PrettyJson(section.Content), "json"),
             (CanvasKinds.Image, _) => ImageView(section.Content.Trim()),
             (CanvasKinds.Plan, _) => PlanSection(section.Content, view) ?? Code(section.Content, "json"),
+            (CanvasKinds.Board, _) => BoardOrOff(section.Id, doc, section),
+            (CanvasKinds.Embed, _) => Inserted(doc, section),
             _ => Code(section.Content, section.Language ?? ""),
         };
         if (views.Length < 2) return content;
@@ -346,7 +380,7 @@ sealed partial class CanvasPane
     /// <summary>Las vistas de cada tipo, la primera es la de siempre.</summary>
     static string[] Views(CanvasSection s) => s.Kind switch
     {
-        CanvasKinds.Html or CanvasKinds.Svg => ["stage", "code"],
+        CanvasKinds.Html or CanvasKinds.Svg => PageViews,
         CanvasKinds.Diagram => ["render", "code"],
         CanvasKinds.Plan => ["summary", "board", "timeline", "graph", "code"],
         CanvasKinds.Data when (s.Language ?? "").Equals("csv", StringComparison.OrdinalIgnoreCase) => ["table", "chart", "code"],
@@ -356,6 +390,7 @@ sealed partial class CanvasPane
     static string ViewIcon(string view) => view switch
     {
         "stage" or "render" => Icons.Eye,
+        "split" => Icons.Split,
         "table" => Icons.Table,
         "chart" => Icons.Chart,
         "summary" => Icons.PlanSummary,
@@ -368,6 +403,7 @@ sealed partial class CanvasPane
     static string ViewName(string view) => view switch
     {
         "stage" or "render" => L.T("Ver"),
+        "split" => L.T("Ver y código"),
         "table" => L.T("Tabla"),
         "chart" => L.T("Gráfico"),
         "summary" => L.T("Resumen"),
@@ -465,7 +501,7 @@ sealed partial class CanvasPane
     /// </summary>
     Control? LiveDiagram(CanvasDoc doc, CanvasSection section)
     {
-        if (_liveOff || !CanvasLivePage.Available || !(section.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!LiveOn || !(section.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase)) return null;
         var text = (_ink.Text as ISolidColorBrush)?.Color is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : "inherit";
         if (!MermaidFileIn(System.IO.Path.Combine(_store.Root, "vista"))) return null;
         return Live(doc, section, CanvasExport.LiveMermaid(section, _ink.Dark, text));
@@ -503,14 +539,28 @@ sealed partial class CanvasPane
     /// </summary>
     Control? Live(CanvasDoc doc, CanvasSection section, string? html = null)
     {
-        if (_liveOff || !CanvasLivePage.Available) return null;
+        if (!LiveOn || _pagesOff.Contains(section.Id)) return null;
         html ??= CanvasExport.Live(section);
         _live.TryGetValue(section.Id, out var before);
         if (before?.Html == html)
         {
             _liveShown.Add(section.Id);
             before.SetBackground(PageBackground()); // el tema pudo cambiar
-            return Detach(before);
+            return Detach(before.View);
+        }
+        // Otra versión de una página que ya se ve: se reescribe su archivo y se recarga en su lugar, así la anterior queda a
+        // la vista hasta que la nueva está lista (antes se hacía otra página, que se veía en blanco mientras cargaba).
+        if (before is { Fill: false })
+        {
+            try
+            {
+                File.WriteAllText(before.File, html, new UTF8Encoding(false));
+                before.Reload(html);
+                _liveShown.Add(section.Id);
+                before.SetBackground(PageBackground());
+                return Detach(before.View);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); }
         }
         string file;
         try
@@ -525,22 +575,18 @@ sealed partial class CanvasPane
             ErrorLog.Write(ex);
             return null;
         }
-        var page = new CanvasLivePage(file, html, before?.Height ?? 360, PageBackground(), () => _overlaysOn);
+        var page = CanvasLive.Create(file, html, before?.Height ?? 360, PageBackground(), () => _overlaysOn);
         page.Wheel += dy =>
         {
             // Lo mismo que avanza la rueda en el canvas (unos 50 por paso; el navegador manda 100).
             var max = Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height);
             _scroll.Offset = new Vector(_scroll.Offset.X, Math.Clamp(_scroll.Offset.Y + dy / 2, 0, max));
         };
-        page.Failed += () =>
-        {
-            if (_liveOff) return;
-            _liveOff = true;
-            Render(keepScroll: true);
-        };
+        page.Failed += LiveFailed;
+        page.PageFailed += () => LivePageFailed(section.Id, page);
         _live[section.Id] = page;
         _liveShown.Add(section.Id);
-        return page;
+        return page.View;
     }
 
     /// <summary>El fondo del panel, detrás de la página viva.</summary>
@@ -669,7 +715,7 @@ sealed partial class CanvasPane
                 stream = File.OpenRead(source);
             if (stream is not null)
                 using (stream)
-                    return new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Child = new Image { Source = new Bitmap(stream), MaxHeight = 520, Stretch = Stretch.Uniform } };
+                    return Zoomable(new Bitmap(stream), stream is FileStream ? source : null);
         }
         catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { }
         // Una URL no se descarga sola: un marco con su botón para abrirla.
@@ -688,6 +734,32 @@ sealed partial class CanvasPane
             frame.Children.Add(open);
         }
         return frame;
+    }
+
+    /// <summary>
+    /// La imagen en el documento, con alto máximo; un clic (o su botón, que aparece al pasar el mouse) la abre en el visor,
+    /// donde se acerca y se mueve.
+    /// </summary>
+    Control Zoomable(Bitmap bitmap, string? file)
+    {
+        var image = new Image { Source = bitmap, MaxHeight = 520, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
+        var grid = new Grid { Cursor = new Cursor(StandardCursorType.Hand), Background = Brushes.Transparent };
+        grid.Children.Add(image);
+        var expand = IconButton(Icons.Expand, L.T("Ampliar"), () => OpenZoom(bitmap, file), size: 30, glyph: 14);
+        var chip = Floating(expand, new Thickness(2));
+        chip.HorizontalAlignment = HorizontalAlignment.Right;
+        chip.VerticalAlignment = VerticalAlignment.Top;
+        chip.Margin = new Thickness(8);
+        chip.Opacity = 0;
+        chip.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(140) }];
+        grid.Children.Add(chip);
+        grid.PointerEntered += (_, _) => chip.Opacity = 1;
+        grid.PointerExited += (_, _) => chip.Opacity = 0;
+        ToolTip.SetTip(image, L.T("Clic para ampliar"));
+        // El botón y el clic en la imagen llegan los dos: OpenZoom no abre otro si ya hay uno.
+        grid.Tapped += (_, _) => OpenZoom(bitmap, file);
+        return new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Child = grid };
     }
 
     // ── Diagramas Mermaid (flujos), dibujados aquí ──────────────────────────────────────
@@ -932,15 +1004,36 @@ sealed partial class CanvasPane
     IBrush AuthorColor(string? author)
     {
         if (author is null or CanvasJson.User) return _ink.Tertiary;
+        // Un especialista firma con su nombre: su color es el de su ficha.
+        if (SpecialistColor(author) is { } own) return new SolidColorBrush(own);
         if (Colors.TryGetValue(author, out var known)) return new SolidColorBrush(_ink.Dark && author == "Cursor" ? Colors["Claude Code"] : known);
         var hash = author.Aggregate(17, (h, c) => h * 31 + c);
         return new SolidColorBrush(Spare[Math.Abs(hash % Spare.Length)]);
     }
 
-    Border Avatar(string? author, double size)
+    /// <summary>El código de una página en «Ver y código»: el bloque de siempre, con el alto máximo de su lugar.</summary>
+    Control SplitCode(CanvasSection section, double max)
+    {
+        var code = Code(section.Content, section.Language ?? section.Kind);
+        if (code is Border { Child: ScrollViewer scroll }) scroll.MaxHeight = max;
+        return code;
+    }
+
+    /// <summary>Lo dibujado de una sección con las marcas de lo recién cambiado.</summary>
+    Control MarkedView(Control content, CanvasSection section)
+    {
+        MarkFresh(content, section);
+        return content;
+    }
+
+    /// <summary>El color de un especialista por su nombre, o null si no es uno (las pruebas ponen otro).</summary>
+    internal Func<string, Color?> SpecialistColor { get; set; } = SpecialistColors.Of;
+
+    /// <summary>La cara de un autor (tint: el color de quien escribe, si se le dio otro porque el suyo ya estaba en uso).</summary>
+    Border Avatar(string? author, double size, Color? tint = null)
     {
         var user = author is null or CanvasJson.User;
-        var color = AuthorColor(author);
+        IBrush color = tint is { } t ? new SolidColorBrush(t) : AuthorColor(author);
         Control content = user
             ? Ui.Icon(Icons.Pen, Brushes.White, size * 0.5)
             : new TextBlock { Text = Initial(author!), FontSize = size * 0.42, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

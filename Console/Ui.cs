@@ -2,15 +2,20 @@ namespace Claupet;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using SD = System.Drawing;
 
 /// <summary>Las piezas chicas de la Console: textos, lo que se toca, el chevrón y el ícono de Claupet.</summary>
 static class Ui
 {
+    /// <summary>Lo que se ve en vez de cada letra en un campo secreto.</summary>
+    public const char SecretChar = '•';
+
     public static readonly Cursor Hand = new(StandardCursorType.Hand);
 
     /// <summary>
@@ -24,6 +29,27 @@ static class Ui
         Decorator { Child: Panel inner } => inner,
         _ => null,
     };
+
+    /// <summary>
+    /// Lo que está abierto en las capas de arriba de la ventana: los menús, las listas y los globos. Desde Avalonia 12 los
+    /// Popup no van en OverlayLayer sino en una capa suya, que no es pública: se buscan en todas las del VisualLayerManager.
+    /// </summary>
+    public static IEnumerable<Control> Floating(Visual anchor) =>
+        anchor.GetVisualAncestors().OfType<VisualLayerManager>().SelectMany(m => m.GetVisualChildren()).OfType<Canvas>()
+            .Where(layer => layer is not AdornerLayer).SelectMany(layer => layer.Children).Where(child => child.IsVisible);
+
+    /// <summary>Después de cada acomodo, si cambió lo que flota encima (covers) o su lugar, corre changed.</summary>
+    public static void WatchCovers(Control owner, Func<IEnumerable<Control>> covers, Action changed)
+    {
+        List<(Control, Rect)> last = [];
+        owner.LayoutUpdated += (_, _) =>
+        {
+            var now = covers().Select(c => (c, c.Bounds)).ToList();
+            if (now.SequenceEqual(last)) return;
+            last = now;
+            changed();
+        };
+    }
 
     /// <summary>
     /// Un ícono de trazo: un path de 24×24 al tamaño pedido, con las puntas y las uniones redondeadas. fill: relleno en vez
@@ -53,11 +79,11 @@ static class Ui
     /// colores. color: el del ícono (Secondary); background: el fondo quieto (transparente); hover: el fondo al pasar el
     /// mouse (Pill); fade: al pasar el mouse baja la opacidad en vez de cambiar el fondo; still: no cambia al pasar el
     /// mouse (un botón ya marcado). Con Tag «solid» (un fondo de color puesto después) el fondo no cambia, y con Tag true
-    /// queda con el de hover.
+    /// queda con el de hover. glyphHover: el color del ícono al pasar el mouse (el mismo).
     /// </summary>
     public static Border IconButton(Ink ink, string path, string name, Action onClick, double size = 34, double glyph = 17,
         double thickness = 1.7, bool fill = false, IBrush? color = null, IBrush? background = null, IBrush? hover = null,
-        double radius = 999, double? height = null, bool fade = false, bool still = false)
+        double radius = 999, double? height = null, bool fade = false, bool still = false, IBrush? glyphHover = null)
     {
         var idle = background ?? Brushes.Transparent;
         var over = hover ?? ink.Pill;
@@ -67,6 +93,7 @@ static class Ui
             {
                 if (b.Tag is "solid") return;
                 b.Background = on || b.Tag is true ? over : idle;
+                if (glyphHover is not null && b.Child is Viewbox { Child: Avalonia.Controls.Shapes.Path glyphPath }) glyphPath.Stroke = on ? glyphHover : color ?? ink.Secondary;
             };
         var button = Press(Icon(path, color ?? ink.Secondary, glyph, thickness, fill), onClick, onHover, name);
         button.Width = size;
@@ -74,6 +101,38 @@ static class Ui
         button.CornerRadius = new CornerRadius(radius);
         button.Background = idle;
         ToolTip.SetTip(button, name);
+        return button;
+    }
+
+    /// <summary>Los dibujos de los botones de una ventana propia, en un cuadro de 12: minimizar, maximizar y cerrar.</summary>
+    public const string MinimizeGlyph = "M2,6 L10,6";
+    public const string MaximizeGlyph = "M3,2 L9,2 Q10,2 10,3 L10,9 Q10,10 9,10 L3,10 Q2,10 2,9 L2,3 Q2,2 3,2 Z";
+    public const string CloseGlyph = "M2.5,2.5 L9.5,9.5 M9.5,2.5 L2.5,9.5";
+
+    /// <summary>Un botón de la barra de una ventana propia (la Console, el Navegador aparte); el de cerrar se pone rojo.</summary>
+    public static Border Caption(Ink ink, string path, string name, Action onClick, bool danger = false)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(path),
+            Stroke = ink.Secondary,
+            StrokeThickness = 1,
+            StrokeLineCap = PenLineCap.Round,
+            Width = 12,
+            Height = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var hoverBrush = danger ? new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C)) : ink.Pill;
+        var button = Press(icon, onClick, (b, on) =>
+        {
+            b.Background = on ? hoverBrush : Brushes.Transparent;
+            icon.Stroke = on && danger ? Brushes.White : ink.Secondary;
+        }, name);
+        button.Width = 38;
+        button.Height = 32;
+        button.CornerRadius = new CornerRadius(8);
+        button.Focusable = false;
         return button;
     }
 
@@ -220,7 +279,7 @@ static class Ui
         using var bmp = new RenderTargetBitmap(new PixelSize(64, 64), new Vector(96, 96));
         using (var dc = bmp.CreateDrawingContext()) PaintLogo(dc, new Rect(0, 0, 64, 64));
         var stream = new MemoryStream();
-        bmp.Save(stream);
+        bmp.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         return new WindowIcon(stream);
     }

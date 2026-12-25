@@ -19,7 +19,7 @@ using Microsoft.Web.WebView2.Core;
 /// Avalonia no recorta las ventanas nativas: esta se recorta sola a lo visible del canvas y deja ver lo que flota
 /// encima (el aviso, la línea de las versiones…), con una región de Windows.
 /// </summary>
-sealed class CanvasLivePage : NativeControlHost
+sealed class CanvasLivePage : NativeControlHost, ICanvasLivePage
 {
     /// <summary>El alto de la sección: entre esto y Tallest, según su contenido; más alta, se desplaza por dentro.</summary>
     const double Shortest = 60, Tallest = 2400;
@@ -38,11 +38,51 @@ sealed class CanvasLivePage : NativeControlHost
 
     /// <summary>La rueda que la sección no usó, en píxeles: el canvas se desplaza eso.</summary>
     public event Action<double>? Wheel;
-    /// <summary>WebView2 no arrancó: el canvas vuelve al botón del navegador.</summary>
+    /// <summary>
+    /// El motor no arrancó (no se pudo crear el entorno de WebView2 o la ventana de la página): el canvas apaga todas las
+    /// páginas vivas.
+    /// </summary>
     public event Action? Failed;
 
+    /// <summary>
+    /// Esta página sola se cayó (ProcessFailed) o, si se mira (watchReady), no estuvo lista a tiempo: solo ella vuelve a lo
+    /// de sin página viva, con «Reintentar»; las demás siguen.
+    /// </summary>
+    public event Action? PageFailed;
+
+    /// <summary>Lo que se le da a la pizarra entera y a la mesa para avisar que están listas («ready») desde que arrancan.</summary>
+    public static readonly TimeSpan ReadyWait = TimeSpan.FromSeconds(10);
+
+    readonly bool _watchReady;
+
     /// <summary>La página que muestra: si no cambió, el canvas la reusa al redibujarse (sin volver a cargarla).</summary>
-    public string Html { get; }
+    public string Html { get; private set; }
+
+    /// <summary>El control que va en el panel: ella misma.</summary>
+    public Control View => this;
+
+    /// <summary>El archivo que carga (para reescribirlo y recargarla en su lugar: la página anterior queda a la vista).</summary>
+    public string File { get; }
+
+    /// <summary>El radio de sus esquinas de abajo (0: rectas).</summary>
+    public double BottomRadius { get; set; }
+
+    /// <summary>
+    /// Mientras un agente la construye (Canvas en vivo), el marco solo crece, en 200 ms: no se achica con cada parte que llega.
+    /// </summary>
+    public bool GrowOnly
+    {
+        get => _growOnly;
+        set
+        {
+            _growOnly = value;
+            Transitions = value && TerminalPane.Animate
+                ? [new Avalonia.Animation.DoubleTransition { Property = HeightProperty, Duration = TimeSpan.FromMilliseconds(200), Easing = new Avalonia.Animation.Easings.SplineEasing(0.16, 1, 0.3, 1) }]
+                : null;
+        }
+    }
+
+    bool _growOnly;
 
     /// <summary>
     /// Ocupa todo el lugar que le dan (la mesa de diseño, CanvasDesk) en vez de medir su contenido. Entonces sus
@@ -55,12 +95,28 @@ sealed class CanvasLivePage : NativeControlHost
 
     readonly List<string> _pending = [];
     bool _ready;
+    /// <summary>
+    /// El host virtual, si la página se sirve desde uno (https://host/…, con los archivos de su carpeta) en vez de file://:
+    /// así sus fuentes y su exportación son del mismo origen. Con él, todo pedido que no sea de ese origen se bloquea.
+    /// </summary>
+    readonly string? _host, _hostFolder;
 
     /// <param name="file">La página ya escrita (CanvasExport.Live), que se carga desde el disco.</param>
     /// <param name="above">Lo que flota encima en ese momento: esa parte no se tapa.</param>
-    public CanvasLivePage(string file, string html, double height, Color background, Func<IEnumerable<Control>> above, bool fill = false)
+    /// <param name="host">Si va: el host virtual que sirve la carpeta de file; la página se abre como https://host/archivo.</param>
+    /// <param name="watchReady">Con fill: si la página no dice «ready» dentro de ReadyWait, cuenta como que falló.</param>
+    public CanvasLivePage(string file, string html, double height, Color background, Func<IEnumerable<Control>> above, bool fill = false, string? host = null,
+        bool watchReady = false)
     {
-        _page = new Uri(file);
+        _watchReady = fill && watchReady;
+        if (host is not null)
+        {
+            _host = host;
+            _hostFolder = System.IO.Path.GetDirectoryName(file);
+            _page = new Uri($"https://{host}/{Uri.EscapeDataString(System.IO.Path.GetFileName(file))}");
+        }
+        else _page = new Uri(file);
+        File = file;
         Html = html;
         Fill = fill;
         if (!fill) Height = Math.Clamp(height, Shortest, Tallest);
@@ -77,6 +133,12 @@ sealed class CanvasLivePage : NativeControlHost
 
     /// <summary>Si se puede: Windows con WebView2 (viene con Windows 11 y con Edge en Windows 10).</summary>
     public static bool Available => OperatingSystem.IsWindows() && (_available ??= Probe());
+
+    /// <summary>Por qué no se puede en este equipo (None si se puede): otro sistema, o Windows sin WebView2.</summary>
+    public static LiveIssue Issue => !OperatingSystem.IsWindows() ? LiveIssue.OtherSystem : Available ? LiveIssue.None : LiveIssue.NoWebView2;
+
+    /// <summary>«Reintentar»: la próxima vez se vuelve a mirar si está WebView2 (se pudo instalar con la Console abierta).</summary>
+    public static void Recheck() => _available = null;
 
     static bool Probe()
     {
@@ -139,6 +201,7 @@ sealed class CanvasLivePage : NativeControlHost
 
     protected override void DestroyNativeControlCore(IPlatformHandle control)
     {
+        Smooth([], 1);
         _hwnd = _holder = IntPtr.Zero;
         _ready = false;
         var controller = _controller;
@@ -150,6 +213,7 @@ sealed class CanvasLivePage : NativeControlHost
 
     async Task StartAsync(IntPtr hwnd)
     {
+        if (_watchReady) WatchReady(hwnd);
         try
         {
             var engine = await Engine();
@@ -194,6 +258,27 @@ sealed class CanvasLivePage : NativeControlHost
             web.DownloadStarting += (_, e) => e.Cancel = true;
             web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             web.WebMessageReceived += OnMessage;
+            // Si el motor o la página se cierran, no queda un rectángulo vacío: el canvas vuelve a lo de sin página viva.
+            web.ProcessFailed += (_, e) =>
+            {
+                if (!Fatal(e.ProcessFailedKind)) return;
+                ErrorLog.Write(new InvalidOperationException($"WebView2: {e.ProcessFailedKind} ({e.Reason})"));
+                // Sin su proceso, ese motor ya no sirve: el próximo arranque hace otro.
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) _engine = null;
+                if (hwnd == _hwnd) Dispatcher.UIThread.Post(FailPage);
+            };
+            if (_host is { } host && _hostFolder is { } folder)
+            {
+                web.SetVirtualHostNameToFolderMapping(host, folder, CoreWebView2HostResourceAccessKind.Deny);
+                // Nada sale a internet: lo que no es del host virtual (ni data: ni blob:) se responde 403 sin pedirlo.
+                web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+                web.WebResourceRequested += (_, e) =>
+                {
+                    if (Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri)
+                        && (uri.Scheme is "data" or "blob" || (uri.Scheme == Uri.UriSchemeHttps && uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase)))) return;
+                    e.Response = engine.CreateWebResourceResponse(null, 403, "Forbidden", "");
+                };
+            }
             Fit();
             web.Navigate(_page.AbsoluteUri);
         }
@@ -203,6 +288,24 @@ sealed class CanvasLivePage : NativeControlHost
             if (hwnd == _hwnd) Failed?.Invoke();
         }
     }
+
+    /// <summary>
+    /// Si la página quedó sin su proceso (el motor entero o el de la página): los demás (la GPU, un iframe…) se rehacen
+    /// solos o no tocan a la página.
+    /// </summary>
+    internal static bool Fatal(CoreWebView2ProcessFailedKind kind) =>
+        kind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited;
+
+    /// <summary>La página que no avisa que está lista a tiempo (la pizarra entera, la mesa) cuenta como que falló.</summary>
+    void WatchReady(IntPtr hwnd) => DispatcherTimer.RunOnce(() =>
+    {
+        if (hwnd != _hwnd || _ready) return;
+        ErrorLog.Write(new TimeoutException($"La página viva no estuvo lista en {ReadyWait.TotalSeconds:0} s: {_page}"));
+        FailPage();
+    }, ReadyWait);
+
+    /// <summary>Esta página se cayó o no estuvo lista a tiempo (las pruebas lo provocan desde aquí).</summary>
+    internal void FailPage() => PageFailed?.Invoke();
 
     bool Ours(string uri) => Uri.TryCreate(uri, UriKind.Absolute, out var other)
         && Uri.Compare(other, _page, UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
@@ -233,12 +336,23 @@ sealed class CanvasLivePage : NativeControlHost
             {
                 // El borde del marco (1 px arriba y abajo) va aparte del alto del contenido.
                 var next = Math.Clamp(Math.Ceiling(height) + 2, Shortest, Tallest);
-                if (Math.Abs(next - Height) > 1) Height = next;
+                if (Math.Abs(next - Height) > 1 && !(GrowOnly && next < Height)) Height = next;
             }
             else if (root.TryGetProperty("w", out var w) && w.ValueKind == JsonValueKind.Number && w.GetDouble() is var dy && double.IsFinite(dy))
                 Wheel?.Invoke(Math.Clamp(dy, -4000, 4000));
         }
         catch (JsonException) { }
+    }
+
+    /// <summary>
+    /// Vuelve a cargar su página, que ya se reescribió en el disco con html (la vista previa del editor, al cambiar el
+    /// archivo). Si todavía no arrancó, la cargará así de todas formas.
+    /// </summary>
+    public void Reload(string html)
+    {
+        Html = html;
+        try { _controller?.CoreWebView2.Reload(); }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException) { ErrorLog.Write(ex); }
     }
 
     /// <summary>Le manda un mensaje (JSON) a la mesa; si todavía no está lista, cuando lo esté.</summary>
@@ -289,21 +403,24 @@ sealed class CanvasLivePage : NativeControlHost
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var full = new Rect(Bounds.Size);
         var visible = _hasViewport ? full.Intersect(_viewport) : full;
-        var holes = new List<Rect>();
+        var holes = new List<OverlayShape>();
         if (visible.Width > 0 && visible.Height > 0)
-            foreach (var cover in _above())
-            {
-                if (!cover.IsEffectivelyVisible || cover.GetVisualParent() is not { } parent || parent.TransformToVisual(this) is not { } toHere) continue;
-                // Bounds y no la transformación: lo que entra subiendo se mide donde va a quedar.
-                var area = cover.Bounds.TransformToAABB(toHere).Inflate(2).Intersect(visible);
-                if (area.Width > 0 && area.Height > 0) holes.Add(area);
-            }
-        if (holes.Count == 0 && visible == full)
+            holes.AddRange(_above().SelectMany(cover => OverlayShapes.Of(cover, this)).Where(shape => shape.Area.Intersects(visible)));
+        if (holes.Count == 0 && visible == full && BottomRadius <= 0)
         {
+            Smooth([], scale);
             SetWindowRgn(_holder, IntPtr.Zero, true);
             return;
         }
+        Smooth(holes, scale);
         var region = visible.Width > 0 && visible.Height > 0 ? Region(visible, scale) : CreateRectRgn(0, 0, 0, 0);
+        if (BottomRadius > 0)
+        {
+            // Redondeada por debajo: el mismo rectángulo, que empieza un radio más arriba para que las de arriba queden rectas.
+            var round = Region(new OverlayShape(new Rect(full.X, full.Y - BottomRadius, full.Width, full.Height + BottomRadius), BottomRadius), scale);
+            CombineRgn(region, region, round, RgnAnd);
+            DeleteObject(round);
+        }
         foreach (var hole in holes)
         {
             var cut = Region(hole, scale);
@@ -314,12 +431,81 @@ sealed class CanvasLivePage : NativeControlHost
         if (SetWindowRgn(_holder, region, true) == 0) DeleteObject(region);
     }
 
+    readonly List<OverlayRim> _rims = [];
+    readonly HashSet<Visual> _painted = [];
+    /// <summary>Windows no dejó crear el contorno: quedan las curvas del recorte, sin suavizar.</summary>
+    static bool _noRims;
+
+    /// <summary>Si esa superficie lleva su contorno suavizado encima de la página: tiene curvas y un color liso.</summary>
+    static bool HasRim(OverlayShape shape, double scale) => !_noRims && shape.Paint is not null && shape.Radius * scale > OverlayRim.Inset;
+
+    /// <summary>Un contorno suave por cada superficie con curvas, al día con su lugar y sus colores.</summary>
+    void Smooth(IReadOnlyList<OverlayShape> holes, double scale)
+    {
+        var smooth = holes.Where(h => HasRim(h, scale)).ToList();
+        while (_rims.Count > smooth.Count)
+        {
+            _rims[^1].Dispose();
+            _rims.RemoveAt(_rims.Count - 1);
+        }
+        for (var i = 0; i < smooth.Count; i++)
+        {
+            if (i == _rims.Count)
+            {
+                try { _rims.Add(new OverlayRim(_holder)); }
+                catch (Win32Exception ex)
+                {
+                    ErrorLog.Write(ex);
+                    _noRims = true;
+                    Smooth([], scale);
+                    return;
+                }
+            }
+            var (shape, paint) = (smooth[i], smooth[i].Paint!.Value);
+            var line = paint.Thickness > 0 ? Math.Max(1, Math.Round(paint.Thickness * scale)) : 0;
+            _rims[i].Show(Pixels(shape.Area, scale), shape.Radius * scale, line, paint.Fill, paint.Line);
+        }
+        var sources = smooth.Select(s => s.Source!).ToHashSet();
+        foreach (var gone in _painted.Except(sources).ToList())
+        {
+            gone.PropertyChanged -= OnPainted;
+            _painted.Remove(gone);
+        }
+        foreach (var source in sources) if (_painted.Add(source)) source.PropertyChanged += OnPainted;
+    }
+
+    /// <summary>La superficie cambió de color (el foco, el tema): su contorno también.</summary>
+    void OnPainted(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property.Name is nameof(Border.Background) or nameof(Border.BorderBrush) or nameof(Border.BorderThickness) or nameof(Border.CornerRadius)) Refit();
+    }
+
+    static PixelRect Pixels(Rect r, double scale)
+    {
+        int Px(double value) => (int)Math.Round(value * scale);
+        return new PixelRect(new PixelPoint(Px(r.X), Px(r.Y)), new PixelPoint(Px(r.Right), Px(r.Bottom)));
+    }
+
     static IntPtr Region(Rect r, double scale) => CreateRectRgn(
         (int)Math.Floor(r.X * scale), (int)Math.Floor(r.Y * scale), (int)Math.Ceiling(r.Right * scale), (int)Math.Ceiling(r.Bottom * scale));
 
+    /// <summary>
+    /// El hueco de una superficie, con sus esquinas. Avalonia la dibuja en píxeles enteros: se redondea al más cercano, sin
+    /// margen. CreateRoundRectRgn no cuenta la última fila ni la última columna, y pide el ancho de la esquina (dos radios).
+    /// </summary>
+    static IntPtr Region(OverlayShape shape, double scale)
+    {
+        // Con el contorno suavizado aparte, el hueco empieza más adentro: sus dientes quedan debajo de él.
+        var inset = HasRim(shape, scale) ? OverlayRim.Inset : 0;
+        var (r, corner) = (Pixels(shape.Area, scale), (int)Math.Round(shape.Radius * 2 * scale) - 2 * inset);
+        var (left, top, right, bottom) = (r.X + inset, r.Y + inset, r.Right - inset, r.Bottom - inset);
+        return corner < 2 ? CreateRectRgn(left, top, right, bottom)
+            : CreateRoundRectRgn(left, top, right + 1, bottom + 1, corner, corner);
+    }
+
     static System.Drawing.Color Drawing(Color c) => System.Drawing.Color.FromArgb(255, c.R, c.G, c.B);
 
-    const int RgnDiff = 4;
+    const int RgnAnd = 1, RgnDiff = 4;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Native32Rect { public int Left, Top, Right, Bottom; }
@@ -327,6 +513,7 @@ sealed class CanvasLivePage : NativeControlHost
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Native32Rect rect);
     [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
     [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
     [DllImport("gdi32.dll")] static extern int CombineRgn(IntPtr destination, IntPtr first, IntPtr second, int mode);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr handle);
 }
