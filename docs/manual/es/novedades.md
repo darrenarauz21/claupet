@@ -7,6 +7,8 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 
 | Versión | Fecha | En una línea |
 |---|---|---|
+| [2.8.6](#286) | 24 de diciembre de 2026 | Más fluida, y los planes y canvas no pierden cambios. |
+| [2.8.5](#285) | 23 de diciembre de 2026 | Box de extensiones y modo claro u oscuro en Temas. |
 | [2.8.4](#284) | 22 de diciembre de 2026 | Canvas y pizarra en macOS y Linux; ajustes para Codex. |
 | [2.8.3](#283) | 18 de diciembre de 2026 | Canvas en vivo, diagramas editables y mejoras en Terminal. |
 | [2.8.2](#282) | 15 de diciembre de 2026 | Pizarra, Canvas, pasos MCP, avance y vista previa del Editor. |
@@ -37,6 +39,26 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 | [2.1.0](#210) | 24 de octubre de 2026 | La mascota habla, busca en internet y tiene su voz. |
 | [2.0.0](#200) | 22 de octubre de 2026 | Chibi, la mascota en el escritorio y apariencia a su gusto. |
 | [1.0.0](#100) | 12 de octubre de 2026 | La primera versión. |
+
+## 2.8.6
+
+*24 de diciembre de 2026.* Claupet trabaja menos cuando nada cambia, y varias sesiones pueden guardar a la vez sin perder cambios.
+
+- **Más fluida:** menos lecturas y repintados en la Terminal, el chat y Consumo; el fondo animado se pausa cuando la Console no tiene el foco.
+- **Planes y canvas:** dos sesiones que guardan a la vez ya no se pisan. Si un archivo está ocupado, Claupet avisa.
+- **Canvas:** los diagramas de lo exportado se dibujan sin internet.
+- **Campos de texto:** el texto de ayuda se lee mejor, en claro y en oscuro.
+- **Terminal:** en la pestaña nueva, las flechas siguen eligiendo después de mostrar las terminales.
+- **Extensiones:** pueden pedir un PIN o una contraseña en la isla sin que se vea.
+
+## 2.8.5
+
+*23 de diciembre de 2026.* Las extensiones tienen su propio lugar y sus pantallas se abren dentro de Claupet Console.
+
+- **Extensiones:** un botón debajo de Ajustes abre el box con las que tienen pantalla; se pueden fijar en la barra.
+- **Temas:** modo claro, oscuro o como el sistema.
+- **Terminal:** los comandos de las extensiones los contesta la extensión.
+- **Canvas:** los bordes de lo que flota sobre una página viva se ven suaves.
 
 ## 2.8.4
 
