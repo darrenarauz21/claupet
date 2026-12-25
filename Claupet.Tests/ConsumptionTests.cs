@@ -78,6 +78,30 @@ public sealed class ConsumptionTests : IDisposable
     }
 
     [Fact]
+    public void LaCacheSeGuardaSoloSiSeLeyoAlgoNuevo()
+    {
+        object Answer(string id) => new { type = "assistant", timestamp = Ts(Noon), message = new { id, model = "claude-sonnet-5-5", usage = new { input_tokens = 1, output_tokens = 2 } } };
+        Lines("claude/projects/p/s.jsonl", Answer("a"));
+        var sources = new UsageSources([("principal", _dir["claude"])], []);
+        var cache = _dir["consumo.json"];
+        var ledger = Ledger();
+        ledger.Refresh(sources, Since);
+        ledger.Save();
+        var before = File.ReadAllText(cache);
+
+        File.Delete(cache);
+        ledger.Refresh(sources, Since);
+        ledger.Save();
+        Assert.False(File.Exists(cache)); // nada cambió: no se escribe
+
+        Lines("claude/projects/p/s.jsonl", Answer("b"));
+        ledger.Refresh(sources, Since);
+        ledger.Save();
+        Assert.NotEqual(before, File.ReadAllText(cache));
+        Assert.Equal(4, Ledger().Refresh(sources, Since).Sum(r => r.Sums.Output)); // y lo guardado sirve al abrir de nuevo
+    }
+
+    [Fact]
     public void CodexCuentaCadaAumentoDeSusTotales()
     {
         object Count(int input, int cached, int output, int reasoning, int minutes) => new

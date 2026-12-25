@@ -167,7 +167,12 @@ sealed class ConsumptionPane : Border
                     _last = (records, limits, print, _updated.Value);
                     // Con los mismos datos, la página cambia solo con la hora (el día, los reinicios, las minilíneas).
                     var report = Build();
-                    if (same && Moment(report) == _drawnMoment) return;
+                    if (same && Moment(report) == _drawnMoment)
+                    {
+                        // Aunque no se redibuje, un aviso de antes (una lectura que falló) ya no vale.
+                        _status.Text = Idle();
+                        return;
+                    }
                     Draw(report);
                 });
             }
@@ -182,6 +187,8 @@ sealed class ConsumptionPane : Border
             }
         });
     }
+
+    static string Idle() => L.T("Se actualiza cada minuto; solo vuelve a leer los archivos que cambiaron.");
 
     // ── La página ───────────────────────────────────────────────────────────────────────────
 
@@ -198,7 +205,7 @@ sealed class ConsumptionPane : Border
             Child = page;
             return;
         }
-        _status.Text = L.T("Se actualiza cada minuto; solo vuelve a leer los archivos que cambiaron.");
+        _status.Text = Idle();
         page.Children.Add(Strip(report));
         Control[] left = [Trend(report), ModelTable(report)];
         Control[] right = [Donut(report), Heat(report), Limits(), Projects(report), Notes()];

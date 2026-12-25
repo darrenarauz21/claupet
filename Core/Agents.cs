@@ -630,6 +630,8 @@ sealed class FileResults<T>
 
     public T Get(FileInfo file, Func<FileInfo, T> read)
     {
+        // El tamaño que trae la lista de una carpeta se queda viejo en Windows mientras quien lo escribe no lo cierre.
+        file.Refresh();
         lock (_results)
             if (_results.TryGetValue(file.FullName, out var known) && known.Length == file.Length && known.Written == file.LastWriteTimeUtc)
                 return known.Value;

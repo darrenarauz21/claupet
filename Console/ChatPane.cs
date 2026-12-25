@@ -107,6 +107,8 @@ sealed class ChatPane : Grid
     public void SetInk(Ink ink)
     {
         if (ReferenceEquals(ink, _ink)) return;
+        // Lo que esperaba para pintarse entra antes de rehacer: si no, se perdería.
+        FlushStream();
         _ink = ink;
         Build();
         if (_chat is { } chat)
@@ -155,6 +157,7 @@ sealed class ChatPane : Grid
 
     void FlushStream()
     {
+        _streamTimer?.Dispose();
         _streamTimer = null;
         if (_pendingStream is not { } chat) return;
         _pendingStream = null;
