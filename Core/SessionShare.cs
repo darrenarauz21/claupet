@@ -148,11 +148,25 @@ static partial class SessionShare
         if (!IsKey(to)) throw new ArgumentException("bad session key", nameof(to));
         var message = new SessionMessage
         {
-            Id = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..6],
+            Id = NewId(DateTime.UtcNow),
             To = to, From = from, FromTitle = Clip(fromTitle, 80), Text = Clip(text.Trim(), MaxMessage), Time = DateTimeOffset.Now,
         };
         Write(Path.Combine(Inbox, to, message.Id + ".json"), message);
         return message.Id;
+    }
+
+    static readonly object IdGate = new();
+    static long _lastId;
+
+    /// <summary>
+    /// El id de un mensaje: la hora, que da el orden del buzón, y algo al azar por si otro proceso manda a la vez. Dentro
+    /// del proceso la hora siempre avanza: dos mensajes del mismo instante salen en el orden en que se mandaron.
+    /// </summary>
+    internal static string NewId(DateTime now)
+    {
+        long ticks;
+        lock (IdGate) ticks = _lastId = Math.Max(now.Ticks, _lastId + 1);
+        return new DateTime(ticks, DateTimeKind.Utc).ToString("yyyyMMddHHmmssfffffff", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..6];
     }
 
     /// <summary>Los mensajes que esperan a la sesión to, en orden, y los saca del buzón.</summary>

@@ -23,6 +23,8 @@ public sealed class PasosMcpTests
     /// <summary>Un catálogo con el servidor del Editor de video, que contesta sin abrir ningún programa.</summary>
     static (TempDir Dir, List<string> Asked) Editor(Dictionary<string, McpToolInfo>? tools = null)
     {
+        // Una pregunta de la prueba anterior que no ha terminado se contaría en esta.
+        Until(() => !McpToolCatalog.Busy);
         var dir = new TempDir();
         var asked = new List<string>();
         McpToolCatalog.File = dir["mcp.json"];

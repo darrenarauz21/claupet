@@ -80,6 +80,17 @@ public sealed class SessionShareTests : IDisposable
     }
 
     [Fact]
+    public void DosMensajesDelMismoInstanteConservanSuOrden()
+    {
+        // El buzón se lee por nombre de archivo, que es el id: con la misma hora, el orden no puede quedar al azar.
+        var now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var ids = Enumerable.Range(0, 50).Select(_ => SessionShare.NewId(now)).ToList();
+        Assert.Equal(ids, ids.Order(StringComparer.Ordinal));
+        // Uno que ya esperaba con el id de antes (en milisegundos) sale primero.
+        Assert.True(string.CompareOrdinal("20260101120000000-ffffff", ids[0]) < 0);
+    }
+
+    [Fact]
     public void LasNotasMarcanElOrigenYElHistorialNoLasMuestra()
     {
         var message = new SessionMessage { From = "cccc3333dddd4444", FromTitle = "Pagos", Text = "hola" };
