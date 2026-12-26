@@ -249,7 +249,7 @@ Spanish) are in [DETALLES.md](DETALLES.md#personajes).
 | | |
 |---|---|
 | Runtime | .NET 10 (C#) |
-| UI | Avalonia 11, the same on Windows, Linux and macOS |
+| UI | Avalonia 12, the same on Windows, Linux and macOS |
 | Speech to text | Whisper.net (whisper.cpp) |
 | Text to speech | ONNX Runtime, plus System.Speech for Windows voices |
 | Agents | The CLIs of Claude Code, Codex, Gemini, Copilot and OpenCode, each with your own account |
