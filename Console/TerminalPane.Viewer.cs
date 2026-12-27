@@ -81,7 +81,8 @@ sealed partial class TerminalPane
 
     /// <summary>
     /// La tarjeta flotante, si la pestaña tiene un archivo abierto: del lado derecho de la sesión, debajo de su franja.
-    /// Se arrastra por su cabecera; soltada cerca del borde derecho (o sobre el panel), queda fijada en el panel.
+    /// Se arrastra por su cabecera; soltada cerca del borde derecho (o sobre el panel), queda fijada en el panel. Su borde
+    /// izquierdo, el de abajo y la esquina entre los dos cambian su tamaño (ViewerGrips).
     /// </summary>
     void AddPreview(Tab tab)
     {
@@ -150,12 +151,8 @@ sealed partial class TerminalPane
         var move = new TranslateTransform();
         var card = new Card(_ink, 12)
         {
-            Width = Math.Clamp(SessionWidth() * 0.5, 320, 680),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(16, 54, 16, 16),
             BoxShadow = BoxShadows.Parse("0 8 28 0 #40000000"),
             ClipToBounds = true,
-            RenderTransform = move,
             Child = body,
             Focusable = true,
         };
@@ -165,7 +162,13 @@ sealed partial class TerminalPane
             e.Handled = true;
             ClosePreview();
         };
-        layer.Children.Add(card);
+        // La tarjeta y, encima de su borde, de dónde se agarra para cambiar su tamaño.
+        var frame = new Panel { HorizontalAlignment = HorizontalAlignment.Right, Margin = ViewerMargin, RenderTransform = move, ClipToBounds = false };
+        frame.Children.Add(card);
+        ViewerGrips(frame, layer, move);
+        FitViewer(frame, new Size(SessionWidth(), Bounds.Height));
+        layer.SizeChanged += (_, e) => FitViewer(frame, e.NewSize);
+        layer.Children.Add(frame);
 
         // Arrastrar por la cabecera; los botones no arrastran (Ui.Press se queda con su clic).
         head.Cursor = new Cursor(StandardCursorType.SizeAll);
@@ -198,6 +201,104 @@ sealed partial class TerminalPane
         };
         Children.Add(layer);
         Dispatcher.UIThread.Post(() => card.Focus(), DispatcherPriority.Input);
+    }
+
+    /// <summary>Lo que queda libre alrededor de la tarjeta; arriba, la franja de la sesión.</summary>
+    static readonly Thickness ViewerMargin = new(16, 54, 16, 16);
+
+    /// <summary>
+    /// El tamaño de la tarjeta en ese lugar: el que se eligió o el de siempre (la mitad del ancho y todo el alto), sin pasar
+    /// de lo que hay. Lo elegido no se pierde al achicar la ventana: vuelve cuando hay lugar otra vez.
+    /// </summary>
+    void FitViewer(Panel frame, Size space)
+    {
+        var room = space.Deflate(ViewerMargin);
+        frame.Width = Within(_projects.ViewerWidth ?? Math.Min(space.Width * 0.5, 680), TerminalProjects.ViewerMinWidth, room.Width);
+        frame.VerticalAlignment = _projects.ViewerHeight is null ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        frame.Height = _projects.ViewerHeight is { } height ? Within(height, TerminalProjects.ViewerMinHeight, room.Height) : double.NaN;
+    }
+
+    /// <summary>Entre el mínimo y lo que hay; si no hay ni para el mínimo, lo que hay.</summary>
+    static double Within(double wanted, double least, double most) => Math.Max(0, Math.Min(Math.Max(wanted, least), most));
+
+    /// <summary>
+    /// Los bordes de la tarjeta que se arrastran: el izquierdo (ancho), el de abajo (alto) y la esquina entre los dos. Van
+    /// casi todos por fuera, para no tapar las barras de desplazamiento. Al soltar, el tamaño se recuerda para el próximo archivo.
+    /// </summary>
+    void ViewerGrips(Panel frame, Panel layer, TranslateTransform move)
+    {
+        const double thick = 8, outside = 6, corner = 16;
+        void Add(bool wide, bool tall, StandardCursorType cursor)
+        {
+            var line = new Border { Background = _ink.Accent, CornerRadius = new CornerRadius(1), Opacity = 0, IsHitTestVisible = false };
+            var grip = new Border
+            {
+                Background = Brushes.Transparent,
+                Cursor = new Cursor(cursor),
+                Child = line,
+                Tag = wide && tall ? "visor-esquina" : wide ? "visor-izquierda" : "visor-abajo",
+                HorizontalAlignment = wide ? HorizontalAlignment.Left : HorizontalAlignment.Stretch,
+                VerticalAlignment = tall ? VerticalAlignment.Bottom : VerticalAlignment.Stretch,
+                Margin = new Thickness(wide ? -outside : corner, 0, 0, tall ? -outside : corner),
+            };
+            if (wide) grip.Width = tall ? corner : thick;
+            if (tall) grip.Height = wide ? corner : thick;
+            if (wide && tall)
+            {
+                line.Width = line.Height = 6;
+                line.CornerRadius = new CornerRadius(3);
+            }
+            else if (wide) line.Width = 2;
+            else line.Height = 2;
+
+            Point? from = null;
+            Size start = default;
+            var moved = false;
+            grip.PointerEntered += (_, _) => line.Opacity = 0.6;
+            grip.PointerExited += (_, _) => { if (from is null) line.Opacity = 0; };
+            grip.PointerPressed += (_, e) =>
+            {
+                if (!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
+                from = e.GetPosition(this);
+                start = frame.Bounds.Size;
+                moved = false;
+                e.Pointer.Capture(grip);
+                e.Handled = true;
+            };
+            grip.PointerMoved += (_, e) =>
+            {
+                if (from is not { } origin) return;
+                var delta = e.GetPosition(this) - origin;
+                if (delta == default && !moved) return;
+                moved = true;
+                // La tarjeta corrida de su lugar tiene menos hacia ese lado.
+                var room = layer.Bounds.Size.Deflate(ViewerMargin);
+                if (wide) frame.Width = Within(start.Width - delta.X, TerminalProjects.ViewerMinWidth, room.Width + Math.Min(0, move.X));
+                if (!tall) return;
+                frame.VerticalAlignment = VerticalAlignment.Top;
+                frame.Height = Within(start.Height + delta.Y, TerminalProjects.ViewerMinHeight, room.Height - Math.Max(0, move.Y));
+            };
+            void Finish()
+            {
+                if (from is null) return;
+                from = null;
+                line.Opacity = 0;
+                if (!moved) return;
+                if (wide) _projects.ViewerWidth = frame.Width;
+                if (tall) _projects.ViewerHeight = frame.Height;
+                _projects.Save();
+            }
+            grip.PointerReleased += (_, e) =>
+            {
+                Finish();
+                e.Pointer.Capture(null);
+            };
+            grip.PointerCaptureLost += (_, _) => Finish();
+            frame.Children.Add(grip);
+        }
+        Add(wide: true, tall: false, StandardCursorType.SizeWestEast);
+        Add(wide: false, tall: true, StandardCursorType.SizeNorthSouth);
+        Add(wide: true, tall: true, StandardCursorType.BottomLeftCorner);
     }
 
     /// <summary>El ancho de la sesión (sin el panel de la derecha).</summary>
