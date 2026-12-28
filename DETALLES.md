@@ -8,8 +8,8 @@ se compila y cuáles son los límites conocidos.
 ```text
 Core/                    núcleo común, sin interfaz: uso, sesiones, actividad, avisos, sonidos,
                          hook, credenciales, inicio con el sistema, diagnóstico y la voz (Voice/)
-Console/                 Claupet Console (Avalonia 11), la ventana grande: el mismo Claupet.exe con --console
-Claupet.Avalonia/        la app (Avalonia 11), la misma en Windows, Linux y macOS: bandeja, mascota, isla, voz
+Console/                 Claupet Console (Avalonia 12), la ventana grande: el mismo Claupet.exe con --console
+Claupet.Avalonia/        la app (Avalonia 12), la misma en Windows, Linux y macOS: bandeja, mascota, isla, voz
 Claupet.Tests/           pruebas (xUnit)
 herramientas/            empaquetado (empaquetar.py), scripts de instalación y Info.plist de macOS
 app.ico                  ícono de la mascota
@@ -277,7 +277,7 @@ con su memoria y los otros agentes— y Sistema).
 Las barras de desplazamiento y los globos de ayuda son los del diseño (`Console/Themes.cs`); las listas para elegir y
 los menús, una tarjeta flotante dentro de la ventana con la elegida marcada y las acciones («Elegir otra carpeta…»)
 separadas abajo, que se maneja también con las flechas, Intro y Esc (`Console/DropList.cs`). Es el mismo `Claupet.exe`
-en otro proceso (`Claupet.exe --console`, código en `Console/`, Avalonia 11): se abre solo cuando se pide y se
+en otro proceso (`Claupet.exe --console`, código en `Console/`, Avalonia 12): se abre solo cuando se pide y se
 cierra con su ventana. La bandeja no carga Avalonia ni Skia; solo ese proceso. Una sola ventana a la vez:
 abrirla de nuevo la trae al frente. Tiene su propia barra de arriba (el ícono de Claupet, minimizar, maximizar y cerrar) y las esquinas
 redondeadas de Windows 11; sigue el modo claro u oscuro de Windows y el color elegido en Apariencia.
@@ -1119,7 +1119,7 @@ registradas y vivas, y el hook. Lo habitual:
 - La app **no renueva** el token, para no pisar la sesión de Claude Code: si una cuenta no se usa
   en horas, su token vence y la ventana pide abrir Claude Code con esa cuenta.
 - El estado de las sesiones sale de archivos internos de Claude Code, que no están documentados.
-- Linux: Avalonia 11 necesita `libICE`, `libSM` y `fontconfig` (vienen en los escritorios
+- Linux: Avalonia 12 necesita `libICE`, `libSM` y `fontconfig` (vienen en los escritorios
   habituales). En GNOME, el ícono de la bandeja necesita la extensión AppIndicator.
 - Windows 11 deja los íconos nuevos en el desbordamiento (^).
 - Las extensiones y el modelo local son solo de Windows por ahora, y los atajos (el del chat y la tecla Copilot) aún no
