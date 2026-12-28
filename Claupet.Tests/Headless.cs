@@ -40,4 +40,19 @@ static class Headless
         window.CaptureRenderedFrame();
         Dispatcher.UIThread.RunJobs();
     }
+
+    /// <summary>
+    /// Espera a que pase algo que depende de un temporizador de la interfaz (RunJobs no los atiende); si no pasa, la prueba falla.
+    /// </summary>
+    public static void Until(Func<bool> done, double seconds = 10)
+    {
+        var frame = new DispatcherFrame();
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+        poll.Tick += (_, _) => frame.Continue = !done() && DateTime.UtcNow < deadline;
+        poll.Start();
+        Dispatcher.UIThread.PushFrame(frame);
+        poll.Stop();
+        Assert.True(done());
+    }
 }
