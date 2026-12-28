@@ -976,7 +976,20 @@ vez al día se compara el Codex que usa la Terminal con el último de `registry.
 puso npm, corre `npm install -g @openai/codex@<versión>` en la misma carpeta (`npm_config_prefix`) y comprueba la versión
 que quedó; si hay una sesión de ese Codex abierta, en Claupet o en otra terminal, espera a que se cierre. Si viene de VS
 Code o de otro instalador, solo avisa, una vez por versión. Los fallos van a `errores.log`. Una copia de prueba
-(`--preview`) no busca ni instala. Claude Code se actualiza por su cuenta.
+(`--preview`) no busca ni instala.
+
+### Claude Code al día
+
+Con **Ajustes › Sistema › Mantener Claude Code al día** (`KeepClaudeUpdated`, encendido de entrada; solo se ve si hay
+Claude Code), al minuto de abrir la app y una vez al día se compara `claude --version` con la última de su canal
+(`autoUpdatesChannel`; los `dist-tags` de `registry.npmjs.org`). Si hay una más nueva corre `claude update`
+(`Core/ClaudeCodeUpdates.cs`), que sabe cómo se instaló, y comprueba la versión que quedó. Las sesiones abiertas siguen con
+la suya; el de npm en Windows espera a que se cierren, porque su ejecutable está ocupado. Después le pide a la versión nueva
+su lista de modelos (`initialize`, sin mandar ningún mensaje), para que los menús la muestren sin abrir una sesión.
+
+Si la persona apagó las actualizaciones de Claude Code (`DISABLE_AUTOUPDATER`, o `autoUpdates: false` en `.claude.json` sin
+`autoUpdatesProtectedForNative`), no se actualiza sin preguntar: avisa una vez por versión y Ajustes muestra **Actualizar
+ahora**. Con `DISABLE_UPDATES` no busca ni ofrece nada. Los fallos van a `errores.log`.
 
 ## Avisos
 

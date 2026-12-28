@@ -202,6 +202,12 @@ sealed class AppSettings
     public DateTimeOffset? CodexChecked { get; set; }
     /// <summary>La última versión de Codex de la que se avisó.</summary>
     public string? CodexNotified { get; set; }
+    /// <summary>Actualizar Claude Code al abrir la app y una vez al día (ClaudeCodeUpdates). Si la persona apagó sus actualizaciones, solo avisa.</summary>
+    public bool KeepClaudeUpdated { get; set; } = true;
+    /// <summary>Cuándo se miró por última vez si hay un Claude Code más nuevo (null: nunca).</summary>
+    public DateTimeOffset? ClaudeChecked { get; set; }
+    /// <summary>La última versión de Claude Code de la que se avisó.</summary>
+    public string? ClaudeNotified { get; set; }
 }
 
 static class SettingsStore
