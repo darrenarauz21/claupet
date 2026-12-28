@@ -339,7 +339,7 @@ public sealed class SpecialistToolsTests : IDisposable
             .Last(b => Avalonia.Automation.AutomationProperties.GetName(b) == name && b.IsEffectivelyVisible);
         void Click(string name)
         {
-            // La fila se redibuja cada segundo y la conversación baja sola (con animación) cuando llega algo: se espera a que el
+            // La conversación baja sola (con animación) cuando llega algo: se espera a que el
             // botón, buscado recién dibujado, sea lo que queda bajo el puntero.
             Avalonia.Controls.Border target = null!;
             var center = default(Avalonia.Point);
@@ -361,6 +361,10 @@ public sealed class SpecialistToolsTests : IDisposable
         {
             // Pide permiso: su fila trae la tarjeta, y «Permitir» deja la respuesta para el proceso que la corre.
             pane.Track(Run(RunStates.Waiting, pending));
+            // Su reloj, que rehace la fila cada segundo, se para: con el equipo ocupado la rehacía entre dibujarla y apretar, y
+            // el clic caía donde todavía no se había dibujado nada. Lo que cambia lo dibuja cada Track.
+            var clock = (Avalonia.Threading.DispatcherTimer)typeof(TerminalPane).GetField("_runsTimer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(pane)!;
+            clock.Stop();
             Headless.Frame(window);
             // Con CLAUPET_PERMISO_SHOT, las capturas de la fila y de la vista en vivo, para revisar el diseño.
             var shot = Environment.GetEnvironmentVariable("CLAUPET_PERMISO_SHOT");
@@ -463,9 +467,9 @@ public sealed class SpecialistToolsTests : IDisposable
         SpecialistRunner.Open = options => new Quick(options, "nunca", TimeSpan.FromMinutes(5));
         string? id = null;
         var run = SpecialistRunner.RunAsync(new SpecialistRequest(Specialists.All()[0], "Algo largo", _dir.Path), r => id ??= r.Id);
-        await Task.Delay(300);
+        await Espera.HastaAsync(() => id is not null);
         SpecialistRunner.RequestStop(id!);
-        var done = await run.WaitAsync(TimeSpan.FromSeconds(5));
+        var done = await run.WaitAsync(Espera.Tope);
         Assert.Equal(RunStates.Stopped, done.State);
         Assert.False(File.Exists(Path.Combine(SpecialistRunner.Folder, id + ".detener"))); // el aviso se limpia
     }

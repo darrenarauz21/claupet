@@ -29,6 +29,8 @@ sealed partial class BrowserPane
     readonly ScrollViewer _consoleScroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     /// <summary>La lista se rehace una vez por tanda (una página puede mandar muchos seguidos).</summary>
     bool _consoleQueued;
+    /// <summary>Con el botón apretado sobre el cajón, se rehace al soltar: si no, el clic se perdía (ver PressGuard).</summary>
+    PressGuard _drawerGuard = null!;
 
     /// <summary>
     /// «Pasar a la sesión»: pone el texto en la caja de la sesión de la Terminal, sin enviarlo. false si no hay una sesión
@@ -43,6 +45,7 @@ sealed partial class BrowserPane
     {
         _capture = new BrowserConsoleCapture(_pageConsole);
         _consoleScroll.Content = _consoleRows;
+        _drawerGuard = new PressGuard(_drawer, () => { if (_drawerOpen) RenderDrawer(); });
         // Puede llegar desde otro hilo (las herramientas del agente): la vista se rehace en el suyo.
         _pageConsole.Changed += () =>
         {
@@ -57,12 +60,15 @@ sealed partial class BrowserPane
     {
         if (_consoleQueued) return;
         _consoleQueued = true;
-        DispatcherTimer.RunOnce(() =>
-        {
-            _consoleQueued = false;
-            RenderCounter();
-            if (_drawerOpen) RenderDrawer();
-        }, TimeSpan.FromMilliseconds(150));
+        DispatcherTimer.RunOnce(ShowConsole, TimeSpan.FromMilliseconds(150));
+    }
+
+    /// <summary>Pone al día el contador y el cajón con lo que llegó (lo llama el reloj de QueueConsole; las pruebas, a mano).</summary>
+    internal void ShowConsole()
+    {
+        _consoleQueued = false;
+        RenderCounter();
+        _drawerGuard.Run();
     }
 
     /// <summary>Abre o cierra el cajón de la consola.</summary>

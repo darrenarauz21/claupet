@@ -273,7 +273,7 @@ public sealed class CanvasEnVivoTests
     {
         using var s = new Scene();
         s.Store.Apply(s.Doc, [new CanvasOp("append", Id: "s2", Content: "\n- Grabar el video.")], "Codex");
-        var until = DateTime.UtcNow.AddSeconds(5);
+        var until = DateTime.UtcNow + Espera.Tope;
         while (DateTime.UtcNow < until && s.Button(L.T("{0} lo escribió desde otra app. Esos cambios llegan terminados: solo se ve en vivo lo que se escribe desde la Terminal de Claupet.", "Codex")) is null)
         {
             Thread.Sleep(30);

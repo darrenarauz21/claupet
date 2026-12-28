@@ -376,7 +376,7 @@ public sealed class ShellTranscriptTests
 
     static async Task Until(Func<bool> done, object gate)
     {
-        var limit = DateTime.UtcNow.AddSeconds(30);
+        var limit = DateTime.UtcNow + Espera.Tope;
         while (DateTime.UtcNow < limit)
         {
             lock (gate)

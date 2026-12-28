@@ -129,6 +129,7 @@ sealed class ManagerFixture : IAsyncDisposable
         Manager = new ExtensionManager(store, () => Settings, change => change(Settings), Secrets)
         {
             HostApi = Api,
+            InitializeTimeout = Espera.Tope,
             NativeHostCommand = (dll, single) => (Path.Combine(AppContext.BaseDirectory, "Claupet.exe"),
                 single ? [NativeExtensionHost.Flag, dll, NativeExtensionHost.SingleFlag] : [NativeExtensionHost.Flag, dll]),
         };
