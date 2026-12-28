@@ -183,6 +183,17 @@ Claude Code, Codex, Gemini CLI, Copilot CLI and OpenCode. Claupet reads the sess
 
 In **Settings › General**. That is also where **Copy diagnostics** lives, which is handy to paste into a bug report. The diagnostics do not include emails or tokens.
 
+### Do I need an API key?
+
+No. Claupet drives the agent CLIs you already use, so sign in with each provider CLI first. If a session fails to start, check that the same CLI works in a terminal.
+
+### A provider session will not start. What should I check?
+
+1. Run the provider CLI by itself in a terminal and confirm that you are signed in.
+2. Check that the CLI is on your `PATH`.
+3. Restart Claupet and try a new session.
+4. If it still fails, open an issue with your operating system, Claupet version, provider name and the error text, with any secrets removed.
+
 ## How to get help
 
 1. In **Settings › General**, press **Copy diagnostics**.
