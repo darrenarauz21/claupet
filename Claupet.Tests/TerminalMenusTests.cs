@@ -119,6 +119,7 @@ public sealed class TerminalMenusTests
     /// </summary>
     static void WithMenu(double width, bool more, Action<TerminalPane, Window> scene, bool animate = false, string? kind = null)
     {
+        using var recents = new RecientesAparte();
         using var dir = new TempDir();
         var before = (Specialists.Folder, Specialists.FromExtensions, TerminalPane.Animate);
         Specialists.Folder = dir["especialistas"];
@@ -150,7 +151,6 @@ public sealed class TerminalMenusTests
         finally
         {
             (Specialists.Folder, Specialists.FromExtensions, TerminalPane.Animate) = before;
-            TerminalRecents.RememberMoreOptions(false);
         }
     }
 

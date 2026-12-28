@@ -124,6 +124,7 @@ public sealed class TerminalNewTabTests
     [InlineData(true)]
     public void ElBuscadorDeRamasSeVeComoLosDemas(bool dark) => Headless.Run(() =>
     {
+        using var recents = new RecientesAparte();
         using var dir = new TempDir();
         var project = Directory.CreateDirectory(Path.Combine(dir.Path, "mi-proyecto")).FullName;
         Directory.CreateDirectory(Path.Combine(project, ".git"));
@@ -152,7 +153,6 @@ public sealed class TerminalNewTabTests
         }
         finally
         {
-            TerminalRecents.RememberMoreOptions(false);
             pane.CloseAll();
             window.Close();
         }
@@ -161,6 +161,7 @@ public sealed class TerminalNewTabTests
     [Fact]
     public void EnUnaVentanaBajaElMenuNoSeSaleYLasFlechasSiguenCambiandoLaOpcion() => Headless.Run(() =>
     {
+        using var recents = new RecientesAparte();
         var pane = new TerminalPane();
         pane.SetInk(Ink.For(true));
         var window = new Window { Width = 1000, Height = 420, Content = new Panel { Children = { pane } } };
@@ -200,6 +201,7 @@ public sealed class TerminalNewTabTests
     [Fact]
     public void AlMostrarLasTerminalesElMenuSigueRecibiendoLasTeclas() => Headless.Run(() =>
     {
+        using var recents = new RecientesAparte();
         var (pane, window) = Open();
         try
         {

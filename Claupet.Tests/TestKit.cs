@@ -57,6 +57,24 @@ static class Espera
     }
 }
 
+/// <summary>
+/// Lo último elegido en el menú de la pestaña nueva empieza de cero y, al terminar, vuelve a lo que había. El archivo es de
+/// todas las pruebas: si una dejaba elegida una terminal, a la siguiente no le salía «Más» y fallaba según el orden.
+/// </summary>
+sealed class RecientesAparte : IDisposable
+{
+    static string FilePath => DataFolder.In("terminal-recientes.json");
+    readonly string? _before = File.Exists(FilePath) ? File.ReadAllText(FilePath) : null;
+
+    public RecientesAparte() => File.Delete(FilePath);
+
+    public void Dispose()
+    {
+        if (_before is null) File.Delete(FilePath);
+        else File.WriteAllText(FilePath, _before);
+    }
+}
+
 /// <summary>Una carpeta temporal que se borra al terminar la prueba.</summary>
 sealed class TempDir : IDisposable
 {
