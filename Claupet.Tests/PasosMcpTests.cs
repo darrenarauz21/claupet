@@ -45,7 +45,7 @@ public sealed class PasosMcpTests
 
     static void Until(Func<bool> done)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var deadline = DateTime.UtcNow + Espera.Tope;
         while (!done() && DateTime.UtcNow < deadline) Thread.Sleep(10);
         Assert.True(done());
     }

@@ -181,10 +181,10 @@ public sealed class CanvasEnVivoTests
             Headless.Frame(Window);
         }
 
-        /// <summary>Espera, dibujando, lo que va con el reloj de verdad (los temporizadores de Avalonia, no Clock): a lo más 5 s.</summary>
+        /// <summary>Espera, dibujando, lo que va con el reloj de verdad (los temporizadores de Avalonia, no Clock).</summary>
         public void WaitUntil(Func<bool> done)
         {
-            var until = DateTime.UtcNow.AddSeconds(5);
+            var until = DateTime.UtcNow + Espera.Tope;
             while (!done() && DateTime.UtcNow < until)
             {
                 Thread.Sleep(15);

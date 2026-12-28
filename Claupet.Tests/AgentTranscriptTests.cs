@@ -262,10 +262,10 @@ public sealed class AgentTranscriptTests
         using var answered = new CancellationTokenSource();
         var waiting = Approvals.AskAppAsync(line.Replace("\"Write\"", "\"Bash\""), answered.Token, pipe);
         // Se cancela cuando la isla ya muestra la tarjeta (no tras un tiempo fijo: con las pruebas en paralelo no alcanza).
-        await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await received.Task.WaitAsync(Espera.Tope);
         answered.Cancel();
         Assert.Null(await waiting);
-        await withdrawn.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await withdrawn.Task.WaitAsync(Espera.Tope);
     }
 
     [Fact]
