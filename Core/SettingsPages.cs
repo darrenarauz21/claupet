@@ -135,6 +135,10 @@ sealed record SettingsState
     /// <summary>«Mantener Codex al día» y en qué va (CodexUpdates.Status); null: no hay Codex en este equipo y no hay fila.</summary>
     public bool? KeepCodexUpdated { get; init; }
     public string CodexStatus { get; init; } = "";
+    /// <summary>«Mantener Claude Code al día», en qué va y si espera el botón (ClaudeCodeUpdates); null: no hay Claude Code y no hay fila.</summary>
+    public bool? KeepClaudeUpdated { get; init; }
+    public string ClaudeStatus { get; init; } = "";
+    public bool ClaudeOffered { get; init; }
     /// <summary>Las skills de Claude Code de todas las cuentas (ClaudeSkills), para Ajustes › Skills.</summary>
     public IReadOnlyList<SkillState> Skills { get; init; } = [];
     /// <summary>Cómo terminó lo último con las skills (agregar una, quitarla); null, nada que decir.</summary>
@@ -553,6 +557,13 @@ static class SettingsPages
             {
                 var row = Link(s.UpdateStatus, s.UpdateAction, "update");
                 rows.Add(s.UpdateAction.Length > 0 ? row : Full(row));
+            }
+            if (s.KeepClaudeUpdated is { } keepClaude)
+            {
+                rows.Add(Full(Switch(L.T("Mantener Claude Code al día"), "claude-updates", keepClaude)));
+                rows.Add(Full(Note(L.T("Al abrir Claupet y una vez al día. Así los modelos nuevos salen en los menús. Las sesiones abiertas siguen con su versión."))));
+                if (keepClaude && s.ClaudeStatus.Length > 0)
+                    rows.Add(Full(s.ClaudeOffered ? Link(s.ClaudeStatus, L.T("Actualizar ahora"), "claude-update") : Note(s.ClaudeStatus, RowTone.Normal)));
             }
             if (s.KeepCodexUpdated is { } keepCodex)
             {

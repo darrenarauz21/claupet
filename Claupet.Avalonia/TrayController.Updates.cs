@@ -75,6 +75,7 @@ sealed partial class TrayController
         _updates?.Apply(ExePath);
         _updates?.Dispose();
         _codexUpdates?.Dispose();
+        _claudeUpdates?.Dispose();
     }
 
     CodexUpdates? _codexUpdates;
@@ -99,5 +100,29 @@ sealed partial class TrayController
         _settings.KeepCodexUpdated = !_settings.KeepCodexUpdated;
         SettingsStore.Save(_settings);
         if (!Program.Args.Contains("--preview")) _ = _codexUpdates?.CheckAsync();
+    }
+
+    ClaudeCodeUpdates? _claudeUpdates;
+    /// <summary>El aviso de Claude Code: un clic lleva a Ajustes › Sistema, donde está su interruptor y, si espera, su botón.</summary>
+    Notice? _claudeNotice;
+
+    void StartClaudeUpdates()
+    {
+        var claude = _claudeUpdates = new ClaudeCodeUpdates(_settings, () => SettingsStore.Save(_settings), action => Dispatcher.UIThread.Post(action));
+        claude.Changed += PushSettings;
+        claude.Notify += (title, detail) =>
+        {
+            if (_settings.Notifications) ShowNotice(_claudeNotice = new Notice(NoticeKind.Extension, title, detail, ""));
+        };
+        // Una copia de prueba (--preview) muestra el interruptor, pero no instala nada.
+        claude.Start(watch: !Program.Args.Contains("--preview"));
+    }
+
+    /// <summary>«Mantener Claude Code al día»: al encenderlo, mira ya.</summary>
+    void ToggleClaudeUpdates()
+    {
+        _settings.KeepClaudeUpdated = !_settings.KeepClaudeUpdated;
+        SettingsStore.Save(_settings);
+        if (!Program.Args.Contains("--preview")) _ = _claudeUpdates?.CheckAsync();
     }
 }

@@ -118,6 +118,7 @@ sealed partial class TrayController
         StartConsole();
         StartUpdates();
         StartCodexUpdates();
+        StartClaudeUpdates();
         StartSkills();
         _ = StartExtensionsAsync();
         PushSettings();
@@ -458,6 +459,8 @@ sealed partial class TrayController
                 case "diag": await CopyDiagnosticsAsync(); break;
                 case "updates": ToggleUpdates(); break;
                 case "codex-updates": ToggleCodexUpdates(); break;
+                case "claude-updates": ToggleClaudeUpdates(); break;
+                case "claude-update": _ = _claudeUpdates?.CheckAsync(asked: true); break;
                 case SettingsPages.UpdatesNowKey: _ = _updates?.CheckNowAsync(); break;
                 case "update": await OnUpdateAsync(); break;
                 case "unsetup":
@@ -678,7 +681,7 @@ sealed partial class TrayController
 
     void OpenNotice(Notice notice)
     {
-        if (notice == _updateNotice || notice == _codexNotice)
+        if (notice == _updateNotice || notice == _codexNotice || notice == _claudeNotice)
         {
             _ = OpenConsoleAsync("general");
             return;
