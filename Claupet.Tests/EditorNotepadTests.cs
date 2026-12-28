@@ -350,10 +350,12 @@ public sealed class EditorNotepadTests
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Settle(window);
         Border Pill() => window.GetVisualDescendants().OfType<Border>().First(b => Equals(b.Tag, "grupo:" + group.Id));
+        // El clic que cierra la lista no la vuelve a abrir al soltarse, aunque el equipo ocupado tarde en soltarlo…
+        editor.ReopenAfter = Espera.Tope;
         Click(window, Pill());
         Assert.Null(FindAnywhere(window, "a.cs"));
-        // El clic que cierra la lista no la vuelve a abrir al soltarse; otro clic, un rato después, sí.
-        Thread.Sleep(350);
+        // …y otro clic, un rato después, sí.
+        editor.ReopenAfter = TimeSpan.Zero;
         Click(window, Pill());
         Assert.NotNull(FindAnywhere(window, "a.cs"));
         Assert.NotNull(FindAnywhere(window, "b.cs"));
