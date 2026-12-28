@@ -96,7 +96,7 @@ sealed partial class EditorFiles
     (Border Field, StackPanel Options) Field(TextBox box)
     {
         if (box.Parent is Panel old) old.Children.Remove(box);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) box.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, box);
         box.CaretBrush = _ink.Accent;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         grid.Children.Add(box);
@@ -106,25 +106,17 @@ sealed partial class EditorFiles
         return (new Border { Child = grid, Background = _ink.Pill, CornerRadius = new CornerRadius(10), Height = 32, Padding = new Thickness(10, 0, 4, 0) }, options);
     }
 
-    static TextBox SearchBox(string hint)
+    static TextBox SearchBox(string hint) => new()
     {
-        var box = new TextBox
-        {
-            PlaceholderText = hint,
-            FontSize = 13,
-            FontFamily = Ink.Sans,
-            BorderThickness = new Thickness(0),
-            Background = Brushes.Transparent,
-            Padding = new Thickness(0),
-            MinHeight = 0,
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        return box;
-    }
+        PlaceholderText = hint,
+        FontSize = 13,
+        FontFamily = Ink.Sans,
+        BorderThickness = new Thickness(0),
+        Background = Brushes.Transparent,
+        Padding = new Thickness(0),
+        MinHeight = 0,
+        VerticalContentAlignment = VerticalAlignment.Center,
+    };
 
     /// <summary>Un botón chico que se prende y se apaga (Aa, ab, .*, el ojo).</summary>
     Border Toggle(string? label, string name, bool on, Action flip, bool underline = false)

@@ -814,8 +814,9 @@ sealed partial class TerminalPane
             back.Padding = new Thickness(10, 7);
             back.CornerRadius = new CornerRadius(8);
             page.Children.Add(back);
-            var filter = new TextBox { PlaceholderText = L.T("Buscar una rama"), MinHeight = 0, FontSize = 12.5, Margin = new Thickness(6, 2, 6, 4) };
-            page.Children.Add(filter);
+            var (field, filter) = SearchBox(L.T("Buscar una rama"));
+            field.Margin = new Thickness(6, 2, 6, 4);
+            page.Children.Add(field);
             var rows = new StackPanel { Spacing = 1 };
             page.Children.Add(rows);
             var main = SessionWorktrees.Default(where);
@@ -863,7 +864,8 @@ sealed partial class TerminalPane
                     Fill();
                 });
             });
-            filter.Focus();
+            // La página todavía no está en la ventana: el foco se pide cuando ya se acomodó.
+            Dispatcher.UIThread.Post(() => filter.Focus(), DispatcherPriority.Background);
         }
 
         void ShowProjects()

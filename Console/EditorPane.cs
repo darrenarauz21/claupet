@@ -1096,14 +1096,7 @@ sealed partial class EditorPane : Grid
             VerticalContentAlignment = VerticalAlignment.Center,
             SelectionBrush = _colors.SelectionCode,
         };
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        foreach (var key in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            box.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, box);
         var pill = new Border { Child = box, Background = _ink.Pill, CornerRadius = new CornerRadius(999), Height = 30, Width = width, Padding = new Thickness(12, 0) };
         return (pill, box);
     }
