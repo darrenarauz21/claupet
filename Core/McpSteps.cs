@@ -30,8 +30,6 @@ static partial class McpSteps
         return cut > 0 && cut + 2 < rest.Length ? (rest[..cut], rest[(cut + 2)..]) : null;
     }
 
-    public static bool IsMcp(string? tool) => Parse(tool) is not null;
-
     // Las partes de Claupet y los contratos: su nombre, ícono y color.
     const string Canvas = "canvas", Plans = "plan", Specialists = "specialist", Sessions = "session", Board = "board", Whiteboard = "whiteboard", Progress = "progress", Contracts = "contracts";
 

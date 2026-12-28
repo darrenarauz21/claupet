@@ -1421,12 +1421,6 @@ sealed class ProjectsPane : Panel
     }
 
     /// <summary>Para las pruebas: lo mismo que hace la persona.</summary>
-    internal void SelectTask(string? id)
-    {
-        _taskId = id;
-        RenderDrawer();
-    }
-
     internal bool DrawerOpen => _drawer.Width > 0;
     internal string? SelectedPath => _selected;
     internal IReadOnlyList<PlanEntry> Entries => _entries;

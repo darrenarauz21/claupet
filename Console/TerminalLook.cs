@@ -147,13 +147,6 @@ sealed class TerminalLook
         _ => L.T("El del tema"),
     };
 
-    public static string BackgroundLabel(string background) => background switch
-    {
-        "profundo" => L.T("Más profundo"),
-        "negro" => L.T("Negro, de consola"),
-        _ => L.T("El del tema"),
-    };
-
     public static string PaletteLabel(string palette) => palette switch
     {
         "suave" => L.T("Suave"),

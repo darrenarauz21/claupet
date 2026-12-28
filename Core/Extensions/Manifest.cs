@@ -61,9 +61,6 @@ static class ExtensionPermissions
 
     static readonly string[] Plain = [Pet, Notices, Island, Voice, Microphone, SystemAudio, Claude, Assistant, Sessions, Clipboard, Network];
 
-    /// <summary>Uno de los permisos sin argumento (pet, voice…), no network:host ni files:ruta.</summary>
-    public static bool IsPlain(string permission) => Plain.Contains(permission);
-
     static readonly Regex Host = new(@"^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:\d{1,5})?$", RegexOptions.CultureInvariant);
 
     /// <summary>Uno de la lista, «network:&lt;host&gt;» o «files:&lt;ruta&gt;».</summary>

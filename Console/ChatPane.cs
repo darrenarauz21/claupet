@@ -100,9 +100,6 @@ sealed class ChatPane : Grid
         _input.Focus();
     }
 
-    /// <summary>El id de la conversación que se muestra (null: todavía ninguna).</summary>
-    public string? ChatId => _chat?.Id;
-
     /// <summary>Con otro tema (claro u oscuro, otro color) se rehace todo; con el mismo no se toca nada.</summary>
     public void SetInk(Ink ink)
     {
