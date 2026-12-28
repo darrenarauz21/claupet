@@ -182,6 +182,17 @@ Claude Code, Codex, Gemini CLI, Copilot CLI y OpenCode. Claupet lee las sesiones
 
 En **Ajustes › General**. Ahí está también **Copiar diagnóstico**, que viene bien para pegarlo en un informe de error. El diagnóstico no lleva correos ni tokens.
 
+### ¿Necesito una clave de API?
+
+No. Claupet usa las CLI de agentes que usted ya usa, así que inicie sesión primero con la CLI de cada proveedor. Si una sesión no arranca, compruebe que esa misma CLI funciona en una terminal.
+
+### Una sesión de un proveedor no arranca. ¿Qué reviso?
+
+1. Ejecute la CLI del proveedor por sí sola en una terminal y confirme que tiene la sesión iniciada.
+2. Compruebe que la CLI está en su `PATH`.
+3. Reinicie Claupet y pruebe con una sesión nueva.
+4. Si sigue fallando, abra un issue con su sistema operativo, la versión de Claupet, el nombre del proveedor y el texto del error, sin secretos.
+
 ## Cómo pedir ayuda
 
 1. En **Ajustes › General**, pulse **Copiar diagnóstico**.
