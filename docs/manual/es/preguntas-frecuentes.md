@@ -145,7 +145,7 @@ falta uno, revise que esté instalado.
 
 ### No me avisa de las versiones nuevas
 
-- Revise que **Ajustes › General › Buscar actualizaciones** esté encendido. Mira una vez al día.
+- Revise que **Ajustes › General › Buscar actualizaciones** esté encendido. Mira cada 6 horas y solo avisa. No instala nada por su cuenta.
 - Las versiones anteriores a la 2.3.0 no buscan solas: instale la última a mano desde
   [Releases](https://github.com/darrenarauz21/claupet/releases).
 
@@ -173,6 +173,14 @@ Claupet arma el evento y lo abre en su app de calendario: hace falta un clic par
 ### La isla no asoma en Linux
 
 Con Wayland, la isla solo ve el cursor mientras está sobre una app de X11, y puede no asomar al acercarlo.
+
+### ¿Con qué agentes funciona Claupet?
+
+Claude Code, Codex, Gemini CLI, Copilot CLI y OpenCode. Claupet lee las sesiones y el uso que cada agente ya guarda en su equipo, así que inicie sesión primero con el propio agente si una cuenta no aparece.
+
+### ¿Dónde veo la versión y el diagnóstico?
+
+En **Ajustes › General**. Ahí está también **Copiar diagnóstico**, que viene bien para pegarlo en un informe de error. El diagnóstico no lleva correos ni tokens.
 
 ## Cómo pedir ayuda
 
