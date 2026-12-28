@@ -145,7 +145,7 @@ is missing, check that it's installed.
 
 ### It doesn't tell me about new versions
 
-- Check that **Settings › General › Check for updates** is on. It checks once a day.
+- Check that **Settings › General › Check for updates** is on. It checks every 6 hours and only lets you know. It does not install anything on its own.
 - Versions before 2.3.0 don't check on their own: install the latest one by hand from
   [Releases](https://github.com/darrenarauz21/claupet/releases).
 
@@ -174,6 +174,14 @@ Claupet puts the event together and opens it in your calendar app: it takes one 
 
 With Wayland, the island only sees the cursor while it's over an X11 app, and may not peek out when you move
 the cursor close.
+
+### Which agents does Claupet work with?
+
+Claude Code, Codex, Gemini CLI, Copilot CLI and OpenCode. Claupet reads the sessions and usage each agent already keeps on your computer, so sign in with the agent itself first if an account does not show up.
+
+### Where do I find the version and diagnostics?
+
+In **Settings › General**. That is also where **Copy diagnostics** lives, which is handy to paste into a bug report. The diagnostics do not include emails or tokens.
 
 ## How to get help
 
