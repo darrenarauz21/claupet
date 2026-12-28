@@ -431,7 +431,7 @@ archivos que eligió la persona) y por la API local responde `-32601`.
 | `notice/show` | `notices` | Sí | `title` (hasta 80), `text` (hasta 300) | `null` |
 | `island/card` | `island` | Sí | `title` (hasta 80), `text` (hasta 4000) | `null` |
 | `island/choose` | `island` | Sí | `title` (hasta 80), `text` (hasta 1000), `options` (de 1 a 6: textos o `{id, label}`), `default` | `{"choice"}`: el `id` elegido, o `null` |
-| `island/ask` | `island` | Sí | `title` (hasta 80), `text` (hasta 1000), `placeholder` (hasta 80), `value` | `{"text"}`: lo escrito, o `null` |
+| `island/ask` | `island` | Sí | `title` (hasta 80), `text` (hasta 1000), `placeholder` (hasta 80), `value`, `secret`, `accept` y `cancel` (hasta 30) | `{"text"}`: lo escrito, o `null` |
 | `voice/speak` | `voice` | Sí | `text` (hasta 4000), `voice`, `language` | `null`, cuando termina de hablar (o lo cortan) |
 | `voice/stop` | `voice` | Sí | — | `{"stopped"}` |
 | `voice/voices` | `voice` | Sí | — | `{"voices": [{id, name}], "current", "languages", "synthesize", "listen"}` |
@@ -487,6 +487,8 @@ archivos que eligió la persona) y por la API local responde `-32601`.
 - **Preguntas que esperan.** `island/choose` e `island/ask` muestran una tarjeta en la isla, con el nombre de la
   extensión, y responden cuando la persona elige o escribe; `null` si la descarta, si otra pregunta la reemplaza o a los
   10 minutos. Con la isla apagada, preguntan en una ventana. En `options`, un texto vale como `id` y como botón.
+  En `island/ask`, `secret: true` oculta lo que se escribe (un PIN, una contraseña), y `accept` y `cancel` cambian lo que
+  dicen los botones («Enviar» y «Cancelar» de entrada). Una versión de Claupet que no los conoce los ignora.
 - `files/pick` abre el diálogo del sistema para elegir archivos, con el nombre de la extensión en el título. Las
   `extensions` de cada filtro van sin punto (`["txt", "md"]`); con `multiple`, hasta 20 archivos.
 - `assistant/ask` responde como la mascota, repartido según **Ajustes › Respuestas** (sin IA, el modelo local o la

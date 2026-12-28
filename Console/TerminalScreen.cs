@@ -104,10 +104,36 @@ sealed class TerminalScreen : Control
     FormattedText Text(string text, Typeface face, IBrush brush) =>
         new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, _size, brush);
 
+    /// <summary>Un tramo ya armado: el texto, la letra, el color y el subrayado o tachado (0 nada, 1 subrayado, 2 tachado).</summary>
+    readonly record struct RunKey(string Text, Typeface Face, IBrush Brush, int Decoration);
+
+    /// <summary>
+    /// Los FormattedText del cuadro anterior y los de este: un tramo que no cambió (casi todos, entre un cuadro y otro) se
+    /// reutiliza en vez de medirse otra vez. Lo que no se usó en un cuadro se suelta en el siguiente. La letra, el tamaño y
+    /// el tema son de esta pantalla: si cambian, la Terminal arma otra y la caché empieza vacía.
+    /// </summary>
+    Dictionary<RunKey, FormattedText> _texts = [], _lastTexts = [];
+
+    FormattedText CachedText(string text, Typeface face, IBrush brush, int decoration)
+    {
+        var key = new RunKey(text, face, brush, decoration);
+        if (_texts.TryGetValue(key, out var formatted)) return formatted;
+        if (!_lastTexts.Remove(key, out formatted))
+        {
+            formatted = Text(text, face, brush);
+            if (decoration == 1) formatted.SetTextDecorations(TextDecorations.Underline);
+            else if (decoration == 2) formatted.SetTextDecorations(TextDecorations.Strikethrough);
+        }
+        _texts[key] = formatted;
+        return formatted;
+    }
+
     // ── Dibujo ──────────────────────────────────────────────────────────────────────────────
 
     public override void Render(DrawingContext context)
     {
+        (_lastTexts, _texts) = (_texts, _lastTexts);
+        _texts.Clear();
         // Todo el cuadro recibe el mouse, no solo donde hay texto: Avalonia busca qué hay bajo el puntero en lo dibujado,
         // y sin un fondo propio la rueda y los clics de las celdas vacías se los llevaba el marco (no le llegaban al programa).
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
@@ -179,9 +205,8 @@ sealed class TerminalScreen : Control
         if (background is not null) context.FillRectangle(background, rect);
         if (attributes.IsInvisible() || string.IsNullOrWhiteSpace(text)) return;
         var face = attributes.IsBold() ? attributes.IsItalic() ? _boldItalic : _bold : attributes.IsItalic() ? _italic : _regular;
-        var formatted = Text(text, face, foreground ?? _ink.Text);
-        if (attributes.IsUnderline()) formatted.SetTextDecorations(TextDecorations.Underline);
-        else if (attributes.IsStrikethrough()) formatted.SetTextDecorations(TextDecorations.Strikethrough);
+        var decoration = attributes.IsUnderline() ? 1 : attributes.IsStrikethrough() ? 2 : 0;
+        var formatted = CachedText(text, face, foreground ?? _ink.Text, decoration);
         using (attributes.IsDim() ? context.PushOpacity(0.6) : default(DrawingContext.PushedState?))
             context.DrawText(formatted, new Point(rect.X, rect.Y + (_cellHeight - formatted.Height) / 2));
     }

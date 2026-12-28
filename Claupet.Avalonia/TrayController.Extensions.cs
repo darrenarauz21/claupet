@@ -506,12 +506,12 @@ sealed partial class TrayController : IExtensionsHost
             return await choosing.WaitAsync(cancel);
         }
 
-        public async Task<string?> AskTextAsync(string extensionId, string title, string text, string? placeholder, string? value, CancellationToken cancel)
+        public async Task<string?> AskTextAsync(string extensionId, string title, string text, AskField field, CancellationToken cancel)
         {
             var detail = Signed(extensionId, text);
             var (island, asking) = await OnUiAsync<(IslandWindow?, Task<string?>)>(() => app._island is { } i
-                ? (i, i.Ask(title, detail, placeholder ?? L.T("Escriba aquí…"), value))
-                : (null, Dialogs.Ask(title, detail, value ?? "", app._theme)));
+                ? (i, i.Ask(title, detail, field with { Placeholder = field.Placeholder ?? L.T("Escriba aquí…") }))
+                : (null, Dialogs.Ask(title, detail, field.Value ?? "", app._theme, field.Secret, field.Accept, field.Cancel)));
             using var registration = cancel.Register(() => Dispatcher.UIThread.Post(() => island?.CancelChoice(asking)));
             return await asking.WaitAsync(cancel);
         }

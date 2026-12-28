@@ -27,7 +27,7 @@ static class UsageGate
 
     static readonly object Lock = new();
 
-    sealed class Entry
+    internal sealed class Entry
     {
         /// <summary>La última respuesta buena, tal cual llegó.</summary>
         public string? Body { get; set; }
@@ -116,7 +116,7 @@ static class UsageGate
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
                 var temp = FilePath + ".tmp";
-                File.WriteAllText(temp, JsonSerializer.Serialize(all));
+                File.WriteAllText(temp, JsonSerializer.Serialize(all, CompactJson.Default.UsageGateEntries));
                 File.Move(temp, FilePath, overwrite: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -129,7 +129,7 @@ static class UsageGate
         try
         {
             if (File.Exists(FilePath)
-                && JsonSerializer.Deserialize<Dictionary<string, Entry>>(Json.ReadShared(FilePath)) is { } all)
+                && JsonSerializer.Deserialize(Json.ReadShared(FilePath), CompactJson.Default.UsageGateEntries) is { } all)
                 return new(all, StringComparer.OrdinalIgnoreCase);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }

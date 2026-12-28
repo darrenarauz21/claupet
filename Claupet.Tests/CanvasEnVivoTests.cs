@@ -181,6 +181,17 @@ public sealed class CanvasEnVivoTests
             Headless.Frame(Window);
         }
 
+        /// <summary>Espera, dibujando, lo que va con el reloj de verdad (los temporizadores de Avalonia, no Clock): a lo más 5 s.</summary>
+        public void WaitUntil(Func<bool> done)
+        {
+            var until = DateTime.UtcNow.AddSeconds(5);
+            while (!done() && DateTime.UtcNow < until)
+            {
+                Thread.Sleep(15);
+                Frame();
+            }
+        }
+
         public IEnumerable<string> Texts() =>
             Window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Inlines is { Count: > 0 } i ? string.Concat(i.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text)) : t.Text ?? "");
 
@@ -262,7 +273,8 @@ public sealed class CanvasEnVivoTests
         s.Advance(1);
         Assert.Contains("Texto a medias", s.Texts());
         s.Click(s.Button(L.T("Detener a {0}", "Claude Code"))!);
-        s.Advance(0.4);
+        // La sección se va en 150 ms del reloj de verdad.
+        s.WaitUntil(() => !s.Texts().Contains("Texto a medias"));
         Assert.DoesNotContain("Texto a medias", s.Texts());
         Assert.Contains(L.T("Se detuvo a {0}. Lo que iba escribiendo no se guardó.", "Claude Code"), s.Texts());
         Assert.Equal(2, s.Store.Load(s.Doc)!.Sections.Count);

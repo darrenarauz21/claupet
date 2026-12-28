@@ -31,6 +31,10 @@ Claupet is where your coding agents work. Run them in its Terminal, hand them a 
 limit and change in view without jumping between terminals. A little desktop pet keeps you company by the clock while
 they work.
 
+See Claupet in 37 seconds (in Spanish):
+
+https://github.com/user-attachments/assets/f485583a-d59d-4d39-a61a-3e455258784c
+
 ## What it does
 
 <table>
@@ -121,6 +125,10 @@ Your 5-hour session and weekly limits for every account, with reset times, plus 
 **[User guide](docs/manual/en/README.md):** every feature, step by step, with screenshots.
 
 ## Meet the pets
+
+A day with Chibi (in Spanish):
+
+https://github.com/user-attachments/assets/368f3412-b938-417f-a4dc-2b7b60f3c1f9
 
 <table>
   <tr>
@@ -241,7 +249,7 @@ Spanish) are in [DETALLES.md](DETALLES.md#personajes).
 | | |
 |---|---|
 | Runtime | .NET 10 (C#) |
-| UI | Avalonia 11, the same on Windows, Linux and macOS |
+| UI | Avalonia 12, the same on Windows, Linux and macOS |
 | Speech to text | Whisper.net (whisper.cpp) |
 | Text to speech | ONNX Runtime, plus System.Speech for Windows voices |
 | Agents | The CLIs of Claude Code, Codex, Gemini, Copilot and OpenCode, each with your own account |

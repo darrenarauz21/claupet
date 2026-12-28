@@ -211,14 +211,8 @@ sealed class SpecialistsPane : Panel
         _search.FontSize = 13.5;
         _search.MinHeight = 0;
         _search.CaretBrush = _ink.Accent;
-        var box = new Panel { Margin = new Thickness(2, 0, 2, 8) };
-        if (_search.Parent is Panel previous) previous.Children.Remove(_search);
-        box.Children.Add(_search);
-        var lens = Ui.Icon(SearchIcon, _ink.Tertiary, 14, 1.8);
-        lens.HorizontalAlignment = HorizontalAlignment.Left;
-        lens.Margin = new Thickness(11, 0, 0, 0);
-        lens.IsHitTestVisible = false;
-        box.Children.Add(lens);
+        var box = Ui.SearchField(_ink, _search, size: 14, left: 11, icon: SearchIcon);
+        box.Margin = new Thickness(2, 0, 2, 8);
         _listView.Children.Insert(0, box);
     }
 
@@ -904,8 +898,6 @@ sealed class SpecialistsPane : Panel
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(framed ? 1.5 : 0);
         foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
             box.Resources[key] = foreground;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
         box.Resources["ControlCornerRadius"] = new CornerRadius(framed ? 12 : 8);
         box.CornerRadius = new CornerRadius(framed ? 12 : 8);
     }

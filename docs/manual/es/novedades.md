@@ -7,6 +7,29 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 
 | Versión | Fecha | En una línea |
 |---|---|---|
+| [2.8.6](#286) | 24 de diciembre de 2026 | Más fluida, y los planes y canvas no pierden cambios. |
+| [2.8.5](#285) | 23 de diciembre de 2026 | Box de extensiones y modo claro u oscuro en Temas. |
+| [2.8.4](#284) | 22 de diciembre de 2026 | Canvas y pizarra en macOS y Linux; ajustes para Codex. |
+| [2.8.3](#283) | 18 de diciembre de 2026 | Canvas en vivo, diagramas editables y mejoras en Terminal. |
+| [2.8.2](#282) | 15 de diciembre de 2026 | Pizarra, Canvas, pasos MCP, avance y vista previa del Editor. |
+| [2.8.1](#281) | 12 de diciembre de 2026 | Especialistas, tareas en segundo plano y Navegador. |
+| [2.8.0](#280) | 8 de diciembre de 2026 | Navegador integrado, Editor y más idiomas. |
+| [2.7.7](#277) | 5 de diciembre de 2026 | Las extensiones pueden usar la voz y más funciones. |
+| [2.7.6](#276) | 4 de diciembre de 2026 | Corrige el menú y conserva las opciones al retomar sesiones. |
+| [2.7.5](#275) | 4 de diciembre de 2026 | Adjunte archivos y dicte en el chat de Console. |
+| [2.7.4](#274) | 4 de diciembre de 2026 | Diagramas Mermaid, comandos de barra y sesiones en pausa. |
+| [2.7.3](#273) | 30 de noviembre de 2026 | Consumo de agentes, especialistas y textos largos. |
+| [2.7.2](#272) | 20 de noviembre de 2026 | Especialistas, sesiones compartidas y búsqueda. |
+| [2.7.1](#271) | 19 de noviembre de 2026 | Modelos al día, Canvas por proyecto y papelera. |
+| [2.7.0](#270) | 10 de noviembre de 2026 | Mesa de diseño, Editor renovado e historial de agentes. |
+| [2.6.3](#263) | 8 de noviembre de 2026 | Corrige la vista de páginas HTML en Canvas. |
+| [2.6.2](#262) | 8 de noviembre de 2026 | OpenCode, Skills y trabajo desde los planes. |
+| [2.6.1](#261) | 6 de noviembre de 2026 | Proyectos, música y temas con más detalle. |
+| [2.6.0](#260) | 6 de noviembre de 2026 | Canvas, Planes y más protección contra perder trabajo. |
+| [2.5.4](#254) | 2 de noviembre de 2026 | Corrige Terminal, Editor y permisos. |
+| [2.5.3](#253) | 1 de noviembre de 2026 | Imágenes pegadas, enlaces y vista de archivos. |
+| [2.5.2](#252) | 31 de octubre de 2026 | Terminales reales y programas de pantalla completa. |
+| [2.5.1](#251) | 31 de octubre de 2026 | Corrige bloqueos y lentitud en Terminal. |
 | [2.5.0](#250) | 31 de octubre de 2026 | Claupet Terminal y .NET 10. |
 | [2.4.1](#241) | 30 de octubre de 2026 | Correcciones: Gemini CLI, otros agentes, espacio en disco. |
 | [2.4.0](#240) | 30 de octubre de 2026 | Una sola app en los tres sistemas, instalador en Windows, temas en tarjetas. |
@@ -16,6 +39,202 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 | [2.1.0](#210) | 24 de octubre de 2026 | La mascota habla, busca en internet y tiene su voz. |
 | [2.0.0](#200) | 22 de octubre de 2026 | Chibi, la mascota en el escritorio y apariencia a su gusto. |
 | [1.0.0](#100) | 12 de octubre de 2026 | La primera versión. |
+
+## 2.8.6
+
+*24 de diciembre de 2026.* Claupet trabaja menos cuando nada cambia, y varias sesiones pueden guardar a la vez sin perder cambios.
+
+- **Más fluida:** menos lecturas y repintados en la Terminal, el chat y Consumo; el fondo animado se pausa cuando la Console no tiene el foco.
+- **Planes y canvas:** dos sesiones que guardan a la vez ya no se pisan. Si un archivo está ocupado, Claupet avisa.
+- **Canvas:** los diagramas de lo exportado se dibujan sin internet.
+- **Campos de texto:** el texto de ayuda se lee mejor, en claro y en oscuro.
+- **Terminal:** en la pestaña nueva, las flechas siguen eligiendo después de mostrar las terminales.
+- **Extensiones:** pueden pedir un PIN o una contraseña en la isla sin que se vea.
+
+## 2.8.5
+
+*23 de diciembre de 2026.* Las extensiones tienen su propio lugar y sus pantallas se abren dentro de Claupet Console.
+
+- **Extensiones:** un botón debajo de Ajustes abre el box con las que tienen pantalla; se pueden fijar en la barra.
+- **Temas:** modo claro, oscuro o como el sistema.
+- **Terminal:** los comandos de las extensiones los contesta la extensión.
+- **Canvas:** los bordes de lo que flota sobre una página viva se ven suaves.
+
+## 2.8.4
+
+*22 de diciembre de 2026.* Canvas y pizarra ya están disponibles en macOS y Linux, y puede mantener Codex al día.
+
+- **Canvas:** las páginas vivas y la pizarra funcionan también en macOS y Linux.
+- **Codex:** puede activar que Claupet lo mantenga actualizado.
+- **Canvas:** las páginas que ocupan la ventana se ajustan al cambiar entre escritorio, tableta y móvil; los controles conservan sus esquinas redondeadas.
+
+## 2.8.3
+
+*18 de diciembre de 2026.* Canvas en vivo, diagramas editables y mejoras en Terminal.
+
+- **Canvas en vivo:** vea cómo los agentes editan el canvas y páginas HTML, y detenga o deshaga cambios.
+- **Pizarra:** los diagramas Mermaid se convierten en piezas que usted y los agentes pueden editar.
+- **Terminal:** el menú de modelo y esfuerzo, las pestañas en columnas y la vista Avance muestran mejor las sesiones y sus problemas.
+- **Correcciones:** la barra de Canvas se adapta a nombres largos.
+
+## 2.8.2
+
+*15 de diciembre de 2026.* La pizarra y Canvas suman herramientas para trabajar con agentes y documentos.
+
+- **Pizarra y Canvas:** dibuje con la IA en vivo, use distintos tipos de canvas y ponga uno dentro de otro. La pizarra funciona sin salir a internet.
+- **Terminal:** los pasos MCP, el avance de tareas y los comandos en segundo plano se ven con más detalle.
+- **Editor:** abra vistas previas de Markdown y HTML y mueva el panel de archivos.
+- **Protección:** la IA pide confirmación antes de cambiar o borrar lo que usted dibujó.
+
+## 2.8.1
+
+*12 de diciembre de 2026.* Especialistas y tareas en segundo plano se integran mejor con sus sesiones.
+
+- **Especialistas:** trabaje con varios a la vez y vea su actividad en carriles separados.
+- **Segundo plano:** vea las tareas que Claude Code deja corriendo y reciba un aviso cuando terminen.
+- **Navegador:** use pestañas y elija dónde mostrarlo; Canvas permite ampliar imágenes.
+- **Extensiones:** Claupet puede narrar textos largos con tiempos por palabra.
+
+## 2.8.0
+
+*8 de diciembre de 2026.* La Console suma un Navegador integrado, mejoras de rendimiento y nuevos idiomas.
+
+- **Navegador:** vea páginas dentro de Claupet Console.
+- **Editor:** abra archivos del proyecto, busque con Ctrl+P, busque texto en archivos y vea imágenes.
+- **Terminal:** use worktrees por sesión, pause sesiones quietas y consulte mejor cada paso.
+- **Idiomas y voz:** llegan portugués de Brasil, francés, alemán, japonés y chino simplificado; la voz puede hablar mientras llega la respuesta.
+- **Apariencia y Console:** llega el color Arena y el aviso de versión nueva aparece en la barra superior.
+
+## 2.7.7
+
+*5 de diciembre de 2026.* Las extensiones pueden usar la voz de Claupet y más funciones del asistente.
+
+- Las extensiones pueden hablar, escuchar el micrófono, transcribir audio, usar sonidos y preguntar al asistente o a la persona.
+- Antes de instalar, Claupet comprueba que la extensión sea compatible con las funciones disponibles.
+
+## 2.7.6
+
+*4 de diciembre de 2026.* Corrige el menú de Terminal y conserva las opciones al retomar una sesión.
+
+- El menú de modelo y esfuerzo vuelve a abrirse; las opciones elegidas antes de retomar una pestaña en pausa se conservan y se aplican.
+
+## 2.7.5
+
+*4 de diciembre de 2026.* El chat de Console permite adjuntar archivos y dictar mensajes.
+
+- **Archivos y voz:** adjunte archivos de una carpeta o dicte un mensaje con el micrófono.
+- **Correcciones:** vuelven a funcionar las listas y confirmaciones de Console, y la letra elegida se aplica en Ajustes y Terminal.
+
+## 2.7.4
+
+*4 de diciembre de 2026.* Canvas, Terminal y Ajustes suman opciones para trabajar con más control.
+
+- **Canvas y Terminal:** cree diagramas Mermaid y use los comandos de barra del agente.
+- **Sesiones:** las pestañas en pausa vuelven a abrirse sin arrancar solas.
+- **Console y Ajustes:** el chat de inicio, la búsqueda y la letra se muestran mejor; los cambios de código son más claros.
+- **Correcciones:** el historial y Uso dejan de mostrar sesiones vacías o que no corresponden.
+
+## 2.7.3
+
+*30 de noviembre de 2026.* Consulte el consumo de los agentes y trabaje con especialistas en Terminal.
+
+- **Consumo:** compare el uso de los agentes por periodo, modelo, proyecto y cuenta, y exporte los datos a CSV.
+- **Terminal y chat:** elija especialistas dentro de una sesión y pegue textos largos sin llenar la conversación.
+- **Mejoras:** los textos largos usan menos memoria y los paneles de Uso e Historial aclaran qué tokens cuentan.
+- **Correcciones:** la actividad en segundo plano se refleja mejor y Codex vuelve a mostrar cuándo se reinician sus límites.
+
+## 2.7.2
+
+*20 de noviembre de 2026.* Los especialistas, sesiones y proyectos pueden colaborar dentro de Claupet.
+
+- **Especialistas y sesiones:** delegue tareas, comparta contexto entre pestañas y envíe respuestas a otra sesión.
+- **Proyectos y búsqueda:** use una pizarra compartida y encuentre opciones, sesiones, archivos y canvas desde la búsqueda.
+- **Mejoras:** Console abre Canvas más tarde para iniciar antes; la caja de Terminal se adapta a varias líneas.
+- **Correcciones:** las mascotas y Canvas se recuperan mejor, y los proyectos muestran resultados actuales.
+- **Seguridad:** las extensiones oficiales y su catálogo llevan una clave nueva; la anterior deja de ser válida.
+
+## 2.7.1
+
+*19 de noviembre de 2026.* Canvas muestra mejor sus proyectos, agentes e historial.
+
+- **Modelos y Canvas:** la lista de modelos de Claude se actualiza desde Claude Code; Canvas se agrupa por proyecto, muestra todos los agentes y tiene papelera por 30 días.
+- **Terminal y proyectos:** inicie sesiones en su propio worktree y continúe una conversación con otra cuenta.
+- **Mejoras y correcciones:** el menú de modelos tiene búsqueda; Canvas y Terminal encuentran y muestran mejor sus cambios.
+- **Seguridad:** Claupet viene con .NET 10.0.15, que corrige vulnerabilidades conocidas de las versiones anteriores.
+
+## 2.7.0
+
+*10 de noviembre de 2026.* Llegan la Mesa de diseño, un Editor renovado y el historial de más agentes.
+
+- **Canvas y Editor:** use la Mesa de diseño con el chat al lado, busque y reemplace texto en el Editor, y organice sus archivos en grupos de pestañas.
+- **Extensiones:** explore el catálogo oficial e instale extensiones y servidores MCP.
+- **Historial y Terminal:** consulte sesiones de otros agentes y abra la Terminal desde la isla.
+- **Mejoras:** Canvas actualiza solo lo que cambió y las pestañas de Terminal vuelven al abrir Console.
+
+## 2.6.3
+
+*8 de noviembre de 2026.* Corrige la vista de páginas HTML en Canvas.
+
+- Los diseños y páginas HTML ya no dejan Claupet Console en blanco; si no se pueden mostrar dentro de Canvas, puede abrirlos en el navegador.
+
+## 2.6.2
+
+*8 de noviembre de 2026.* OpenCode, Skills y los planes se integran con Terminal.
+
+- **OpenCode:** úselo en Terminal y consulte su actividad en Uso.
+- **Sesiones y proyectos:** los agentes coordinan el trabajo en una carpeta; abra una sesión desde un plan con su pedido ya enviado.
+- **Skills:** Claupet incluye claupet-plan y permite agregar otras.
+- **Canvas y Ajustes:** vea HTML y SVG en vivo, exporte cada formato correctamente y actualice desde Sistema.
+
+## 2.6.1
+
+*6 de noviembre de 2026.* Proyectos reúne sus planes, y la mascota puede controlar la música.
+
+- **Proyectos:** consulte planes en seis vistas, búsquelos y exporte un informe PDF; vincule un Canvas a un plan.
+- **Música y temas:** pida cambiar o repetir canciones, y los temas Media y Alta muestran más detalles.
+- **Correcciones:** pegue rutas de archivos, abra las rutas mencionadas y vea el clima con el modelo local.
+
+## 2.6.0
+
+*6 de noviembre de 2026.* Llegan Canvas y Planes, con más opciones para proteger su trabajo.
+
+- **Canvas y Planes:** usted y los agentes pueden editar documentos, código, diagramas y páginas juntos, con comentarios, versiones y exportación.
+- **Permisos:** las pestañas de Claude Code respetan el modo de la sesión y muestran el permiso activo.
+- **Proyectos e historial:** es más fácil elegir una carpeta y rama, retomar sesiones terminadas y encontrar acciones.
+- **Protección del trabajo:** antes de cerrar o desvincular con tareas activas, Claupet pregunta; el Editor detecta cambios externos antes de guardar.
+
+## 2.5.4
+
+*2 de noviembre de 2026.* Corrige Terminal, Editor y permisos, y simplifica algunos botones.
+
+- **Terminal y Console:** los botones con íconos muestran su nombre al pasar el mouse; los textos largos ya no tapan títulos.
+- **Editor y permisos:** se leen y guardan bien archivos ANSI, y los avisos de permiso permanecen hasta que usted responda.
+- **Chat:** vaciar una conversación pide confirmación y copiar código muestra cuándo terminó.
+
+## 2.5.3
+
+*1 de noviembre de 2026.* Claupet Terminal permite pegar imágenes y abrir enlaces y archivos.
+
+- **Imágenes y enlaces:** pegue imágenes en el pedido y abra URL o archivos mencionados por el agente.
+- **Vista de archivos:** vea código, imágenes y Markdown; fije archivos al panel y abra planes propuestos.
+- **Historial y selección:** retome sesiones anteriores de Claude Code y copie texto de la pantalla completa.
+- **Mejoras y correcciones:** Terminal ofrece transparencia y se ajusta mejor al cambiar de vista.
+
+## 2.5.2
+
+*31 de octubre de 2026.* Terminal suma consolas reales en Linux y macOS y permite usar programas de pantalla completa.
+
+- **Nueva pestaña y terminales:** abra un agente o terminal desde un menú; use zsh, bash y PowerShell 7 en Linux y macOS.
+- **Programas interactivos:** use vim, nano, htop y otros en la sesión completa, con teclado, rueda y pegado.
+- **Copiar y ajustes:** seleccione texto, copie pedidos y respuestas, y configure terminales con vista previa.
+- **Mejoras y correcciones:** la sesión y la lista de pestañas son más claras; Interrumpir y Ctrl+C funcionan mejor.
+
+## 2.5.1
+
+*31 de octubre de 2026.* Corrige bloqueos y lentitud en Claupet Terminal.
+
+- La Terminal ya no deja de mostrar respuestas al cambiar de pestaña, vista o tema; las sesiones largas muestran primero sus bloques recientes.
+- La lista de sesiones se actualiza menos mientras trabaja otra pestaña, y al desvincular un proyecto también se cierran sus shells.
 
 ## 2.5.0
 

@@ -61,7 +61,7 @@ static class L
         try
         {
             using var stream = typeof(L).Assembly.GetManifestResourceStream($"idiomas/{language}.json");
-            return stream is null ? new() : JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? new();
+            return stream is null ? new() : JsonSerializer.Deserialize(stream, CompactJson.Default.DictionaryStringString) ?? new();
         }
         catch (Exception) { return new(); }
     }

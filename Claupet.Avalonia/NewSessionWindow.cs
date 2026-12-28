@@ -34,6 +34,7 @@ sealed class NewSessionWindow : Window
         Topmost = true;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Gfx.B(theme.Background);
+        Themes.PaintHints(Resources, Gfx.B(theme.Tertiary));
 
         var panel = new StackPanel { Margin = new Thickness(24), Spacing = 6, Width = 440 };
         panel.Children.Add(new TextBlock

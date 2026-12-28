@@ -551,7 +551,7 @@ sealed class CanvasStore(string root)
             try
             {
                 if (!File.Exists(file)) return null;
-                var doc = JsonSerializer.Deserialize<CanvasDoc>(File.ReadAllText(file), CanvasJson.Options);
+                var doc = JsonSerializer.Deserialize<CanvasDoc>(SharedFile.ReadAllText(file), CanvasJson.Options);
                 return doc is { Id.Length: > 0 } ? doc : null;
             }
             catch (IOException) when (attempt < 5) { Thread.Sleep(40); }
@@ -565,11 +565,18 @@ sealed class CanvasStore(string root)
         WriteFile(FileOf(doc.Id), doc);
     }
 
+    /// <summary>
+    /// Si no se puede escribir (el disco lleno, otro programa que lo tiene abierto), sale como CanvasException: lo que
+    /// muestran los avisos de la Console y lo que lee el agente.
+    /// </summary>
     static void WriteFile(string file, CanvasDoc doc)
     {
-        var tmp = file + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(doc, CanvasJson.Options), new UTF8Encoding(false));
-        File.Move(tmp, file, overwrite: true);
+        try { SharedFile.Replace(file, JsonSerializer.Serialize(doc, CanvasJson.Options)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(ex);
+            throw new CanvasException(L.T("No se pudo guardar: {0}", ex.Message));
+        }
     }
 
     static void TryDelete(string file)
@@ -578,21 +585,9 @@ sealed class CanvasStore(string root)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>Un candado entre procesos: un archivo abierto sin compartir. Si otro lo tiene, se espera (hasta 5 s).</summary>
-    T WithLock<T>(Func<T> action)
-    {
-        Directory.CreateDirectory(Root);
-        var path = Path.Combine(Root, ".candado");
-        var until = DateTime.UtcNow.AddSeconds(5);
-        while (true)
-        {
-            FileStream? handle = null;
-            try { handle = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException) when (DateTime.UtcNow < until) { Thread.Sleep(25); continue; }
-            catch (IOException) { throw new CanvasException(L.T("El canvas está ocupado; intente de nuevo.")); }
-            using (handle) return action();
-        }
-    }
+    /// <summary>El candado de los canvas, entre procesos (SharedFile.WithLock).</summary>
+    T WithLock<T>(Func<T> action) =>
+        SharedFile.WithLock(Path.Combine(Root, ".candado"), () => L.T("El canvas está ocupado; intente de nuevo."), action);
 
     void WithLock(Action action) => WithLock(() => { action(); return 0; });
 }

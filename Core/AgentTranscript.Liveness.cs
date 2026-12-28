@@ -142,7 +142,7 @@ sealed partial class AgentTranscript
     void StepResult(string? toolUseId, bool failed, JsonElement r)
     {
         if (_live.Count == 0 || FindTask(null, toolUseId) is not { } task) return;
-        var detail = r.TryGetProperty("tool_use_result", out var d) && d.ValueKind == JsonValueKind.Object ? d : default;
+        var detail = Detail(r) is { ValueKind: JsonValueKind.Object } d ? d : default;
         if (failed || (detail.ValueKind == JsonValueKind.Object && Json.Str(detail, "status") == "completed"))
         {
             _live.Remove(task);

@@ -1909,6 +1909,7 @@
   "No está la versión {0}.": "版本 {0} 不可用。",
   "volvió a la versión {0}": "恢复到版本 {0}",
   "El canvas está ocupado; intente de nuevo.": "canvas 正忙；请重试。",
+  "El plan está ocupado; intente de nuevo.": "计划正忙；请重试。",
   "Formato «{0}» no válido; puede ser: {1}.": "格式“{0}”无效；可以是：{1}。",
   "{0} cambió esta sección mientras usted la editaba. Si guarda, queda lo suyo.": "在您编辑时，{0} 更改了此部分。如果保存，将保留您的版本。",
   "Escriba en Markdown: # títulos, **negrita**, listas, tablas…": "使用 Markdown 编写：# 标题、**粗体**、列表、表格…",

@@ -121,8 +121,8 @@ static class CanvasExport
 
     /// <summary>
     /// Una página que se abre sola. El HTML y el SVG de las secciones van en un iframe aislado (sandbox: sin acceso a la
-    /// página ni a los archivos), los diagramas Mermaid se dibujan con su script (necesita internet), y el Markdown no
-    /// deja pasar HTML crudo.
+    /// página ni a los archivos), los diagramas Mermaid se dibujan con el script de la app, que va adentro (sin
+    /// internet) solo si hay alguno, y el Markdown no deja pasar HTML crudo.
     /// </summary>
     /// <param name="print">Para el PDF: los diagramas en claro, como el papel, aunque el sistema esté en oscuro.</param>
     public static string Html(CanvasDoc doc, string? only = null, bool print = false) =>
@@ -148,7 +148,7 @@ static class CanvasExport
                     body.Append($"<iframe sandbox=\"{Sandbox}\" srcdoc=\"{WebUtility.HtmlEncode(CanvasViewport.Fix(FramePage(s), devices: false) + FrameHeight)}\"></iframe>");
                     frames = true;
                     break;
-                case CanvasKinds.Diagram when (s.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase):
+                case CanvasKinds.Diagram when IsMermaid(s):
                     mermaid = true;
                     body.Append($"<pre class=\"mermaid\">{E(s.Content)}</pre>");
                     break;
@@ -179,9 +179,10 @@ static class CanvasExport
             }
             body.Append("</section>\n");
         }
+        // deterministicIds: numera los diagramas uno por uno. Sin eso usa la hora, y en el PDF (el navegador imprime con el reloj
+        // detenido) varios quedaban con el mismo id: se dibujaban uno sobre otro, diminutos.
         var script = mermaid
-            ? "<script type=\"module\">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';"
-              + "mermaid.initialize({startOnLoad:true,theme:" + (print ? "'default'" : "matchMedia('(prefers-color-scheme: dark)').matches?'dark':'default'") + "});</script>"
+            ? MermaidInside() + "<script>mermaid.initialize({startOnLoad:true,securityLevel:'strict',deterministicIds:true,theme:" + (print ? "'default'" : "matchMedia('(prefers-color-scheme: dark)').matches?'dark':'default'") + "});</script>"
             : "";
         if (frames) script += FrameListener;
         return $$"""
@@ -200,6 +201,25 @@ static class CanvasExport
             </body>
             </html>
             """;
+    }
+
+    static bool IsMermaid(CanvasSection s) =>
+        s.Kind == CanvasKinds.Diagram && (s.Language ?? "mermaid").Equals("mermaid", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Su página HTML lleva Mermaid adentro: varios megas, que van a un archivo y nunca como respuesta a un agente.</summary>
+    public static bool CarriesMermaid(CanvasDoc doc) => doc.Sections.Any(IsMermaid);
+
+    /// <summary>
+    /// El Mermaid de la app (el mismo de los diagramas vivos) para llevarlo dentro de la página, que se abre en cualquier
+    /// lado y sin internet. Pesa varios megas. Con su licencia: quien comparte la página también lo reparte.
+    /// </summary>
+    static string MermaidInside() => $"<!-- Mermaid\n{Resource("canvas/mermaid-LICENSE").Trim()}\n-->\n<script>{Resource("canvas/" + MermaidFile)}</script>\n";
+
+    static string Resource(string name)
+    {
+        using var stream = typeof(CanvasExport).Assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException(name);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
     }
 
     /// <summary>

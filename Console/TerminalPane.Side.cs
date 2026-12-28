@@ -605,20 +605,9 @@ sealed partial class TerminalPane : ISidePanelSection
         if (_historySearch?.Parent is Panel { Parent: { } holder } kept && holder == _sideBody && _historyRows?.Parent == _sideBody)
             return (kept, _historyRows);
         _sideBody.Children.Clear();
-        var box = _historySearch = new TextBox { Text = _historyQuery, PlaceholderText = L.T("Buscar en el historial"), MinHeight = 0 };
-        Plain(box);
-        box.FontFamily = Ink.Sans;
-        box.FontSize = 12.5;
-        box.Padding = new Thickness(30, 6, 8, 6);
-        var field = new Panel { Margin = new Thickness(0, 2, 0, 6) };
-        field.Children.Add(new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(9) });
-        field.Children.Add(box);
-        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 13, 1.8);
-        lens.HorizontalAlignment = HorizontalAlignment.Left;
-        lens.VerticalAlignment = VerticalAlignment.Center;
-        lens.Margin = new Thickness(10, 0, 0, 0);
-        lens.IsHitTestVisible = false;
-        field.Children.Add(lens);
+        var (field, box) = SearchBox(L.T("Buscar en el historial"), _historyQuery);
+        _historySearch = box;
+        field.Margin = new Thickness(0, 2, 0, 6);
         ToolTip.SetTip(field, L.T("Busca en los títulos y en lo que se pidió"));
         box.TextChanged += (_, _) =>
         {

@@ -203,6 +203,12 @@ sealed class TerminalProjects
     public string PanelTab { get; set; } = "ramas";
     public double PanelWidth { get; set; } = 290;
 
+    /// <summary>El tamaño de la vista de un archivo (la tarjeta flotante), si se cambió arrastrando sus bordes. null: el de siempre.</summary>
+    public double? ViewerWidth { get; set; }
+    public double? ViewerHeight { get; set; }
+
+    public const double ViewerMinWidth = 320, ViewerMinHeight = 180;
+
     public const double MinWidth = 190, MaxWidth = 460, PanelMin = 220, PanelMax = 560;
 
     /// <summary>El ancho del Navegador cuando se abre al lado de la Terminal (su borde se arrastra).</summary>
@@ -262,9 +268,12 @@ sealed class TerminalProjects
     /// <summary>Lo guardado, con cada medida en su rango y cada opción entre las que hay. null si no es un objeto.</summary>
     internal static TerminalProjects? Read(string json)
     {
-        if (JsonSerializer.Deserialize<TerminalProjects>(json) is not { } projects) return null;
+        if (JsonSerializer.Deserialize(json, CompactJson.Default.TerminalProjects) is not { } projects) return null;
         projects.ListWidth = Math.Clamp(projects.ListWidth, MinWidth, MaxWidth);
         projects.PanelWidth = Math.Clamp(projects.PanelWidth, PanelMin, PanelMax);
+        // Un máximo no hace falta: al mostrarla se ajusta al lugar que haya.
+        if (projects.ViewerWidth is < ViewerMinWidth) projects.ViewerWidth = ViewerMinWidth;
+        if (projects.ViewerHeight is < ViewerMinHeight) projects.ViewerHeight = ViewerMinHeight;
         if (projects.PanelTab is not ("ramas" or "cambios" or "procesos" or "avance" or "historial")) projects.PanelTab = "ramas";
         projects.BrowserWidth = Math.Clamp(projects.BrowserWidth, BrowserMin, BrowserMax);
         projects.BrowserHeight = Math.Clamp(projects.BrowserHeight, BrowserMinHeight, BrowserMaxHeight);
@@ -286,7 +295,7 @@ sealed class TerminalProjects
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             var temporary = FilePath + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(this));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(this, CompactJson.Default.TerminalProjects));
             File.Move(temporary, FilePath, overwrite: true);
         }
         catch (Exception) { }

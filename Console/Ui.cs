@@ -13,6 +13,9 @@ using SD = System.Drawing;
 /// <summary>Las piezas chicas de la Console: textos, lo que se toca, el chevrón y el ícono de Claupet.</summary>
 static class Ui
 {
+    /// <summary>Lo que se ve en vez de cada letra en un campo secreto.</summary>
+    public const char SecretChar = '•';
+
     public static readonly Cursor Hand = new(StandardCursorType.Hand);
 
     /// <summary>
@@ -218,6 +221,52 @@ static class Ui
             border.PointerExited += (_, _) => hover(border, false);
         }
         return border;
+    }
+
+    /// <summary>
+    /// Una caja de texto sin los fondos ni el marco de Fluent, que al enfocarla la pintan de negro y azul en cualquier
+    /// tema: el fondo lo pone lo que la rodea, o background. Antes había una copia en cada vista.
+    /// </summary>
+    public static void Bare(Ink ink, TextBox box, IBrush? background = null)
+    {
+        foreach (var state in new[] { "", "PointerOver", "Focused" })
+        {
+            box.Resources["TextControlBackground" + state] = background ?? Brushes.Transparent;
+            box.Resources["TextControlBorderBrush" + state] = Brushes.Transparent;
+            box.Resources["TextControlForeground" + state] = ink.Text;
+        }
+        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
+        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
+    }
+
+    /// <summary>
+    /// Un campo de búsqueda: la caja con la lupa encima, a la izquierda (el Padding de la caja le deja el lugar), y su texto
+    /// de ayuda como nombre para el lector de pantalla. La caja puede venir de otro campo: al redibujar se pasa a este sin
+    /// perder lo escrito. pill: la píldora de atrás, si la caja no pinta su fondo; size, left, thickness e icon: la lupa.
+    /// </summary>
+    public static Panel SearchField(Ink ink, TextBox box, IBrush? pill = null, double size = 13, double left = 10, double thickness = 1.8, string icon = Icons.Search)
+    {
+        if (box.Parent is Panel old) old.Children.Remove(box);
+        if (box.PlaceholderText is { Length: > 0 } name) AutomationName(box, name);
+        var lens = Icon(icon, ink.Tertiary, size, thickness);
+        lens.HorizontalAlignment = HorizontalAlignment.Left;
+        lens.Margin = new Thickness(left, 0, 0, 0);
+        lens.IsHitTestVisible = false;
+        var field = new Panel();
+        if (pill is not null) field.Children.Add(new Border { Background = pill, CornerRadius = new CornerRadius(9) });
+        field.Children.Add(box);
+        field.Children.Add(lens);
+        return field;
+    }
+
+    /// <summary>La cabeza de una paleta de búsqueda (Ctrl+K): la lupa grande y, al lado, la caja.</summary>
+    public static Grid SearchHead(Ink ink, TextBox box)
+    {
+        if (box.Parent is Panel old) old.Children.Remove(box);
+        var lens = Icon(Icons.Search, ink.Tertiary, 17, 1.9);
+        lens.Margin = new Thickness(0, 0, 10, 0);
+        Grid.SetColumn(box, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 13), Children = { lens, box } };
     }
 
     public static void AutomationName(Control control, string name) => Avalonia.Automation.AutomationProperties.SetName(control, name);

@@ -171,7 +171,7 @@ sealed class PlanIndex(string? file = null)
         try
         {
             var modified = File.GetLastWriteTime(path);
-            return new PlanEntry(path, folder, Plan.Parse(File.ReadAllText(path)), null, modified);
+            return new PlanEntry(path, folder, Plan.Parse(SharedFile.ReadAllText(path)), null, modified);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
         {

@@ -388,6 +388,19 @@ public sealed class ExtensionContratoTests
         Assert.Equal("lo escrito", (string?)(await f.Manager.HandleAsync(ext, "island/ask", Params("""{"title":"¿Su nombre?"}"""), default))!["text"]);
         f.Api.Typed = null;
         Assert.Null((await f.Manager.HandleAsync(ext, "island/ask", Params("""{"title":"¿Su nombre?"}"""), default))!["text"]);
+        Assert.Equal(new AskField(), f.Api.AskedField);
+    }
+
+    [Fact]
+    public async Task IslandAskPideAlgoSecretoYConOtrosBotones()
+    {
+        await using var f = new ManagerFixture();
+        var ext = await f.InstallAsync(Manifest("\"island\""), Files);
+        await f.Manager.HandleAsync(ext, "island/ask", Params("""{"title":"PIN","placeholder":"PIN","secret":true,"accept":" Permitir ","cancel":"No permitir"}"""), default);
+        Assert.Equal(new AskField("PIN", Secret: true, Accept: "Permitir", Cancel: "No permitir"), f.Api.AskedField);
+
+        await f.Manager.HandleAsync(ext, "island/ask", Params($$"""{"title":"PIN","secret":"true","accept":"{{new string('a', 40)}}","cancel":" "}"""), default);
+        Assert.Equal(new AskField(Accept: new string('a', 30)), f.Api.AskedField);
     }
 
     [Fact]

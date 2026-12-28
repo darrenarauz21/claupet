@@ -27,7 +27,7 @@ sealed class ConsoleText
     {
         try
         {
-            if (File.Exists(FilePath) && JsonSerializer.Deserialize<ConsoleText>(File.ReadAllText(FilePath)) is { } saved)
+            if (File.Exists(FilePath) && JsonSerializer.Deserialize(File.ReadAllText(FilePath), CompactJson.Default.ConsoleText) is { } saved)
             {
                 saved.Scale = Nearest(saved.Scale);
                 if (saved.Font is { Length: 0 }) saved.Font = null;
@@ -43,7 +43,7 @@ sealed class ConsoleText
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, CompactJson.Default.ConsoleText));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); }
     }

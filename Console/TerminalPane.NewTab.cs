@@ -500,6 +500,7 @@ sealed partial class TerminalPane
         bool IsShell() => shells.Any(s => s.Id == choice);
         // Abre o cierra las partes del menú (Unfold, más abajo: los botones de antes ya lo llaman).
         Action<bool> refold = _ => { };
+        Action focusMenu = () => { };
         // En compacto, las terminales van siempre detrás de «Más», salvo que la elegida sea una terminal.
         bool ShellsShown() => expanded || shellsOpen || IsShell();
 
@@ -516,6 +517,7 @@ sealed partial class TerminalPane
         moreButton = Ui.Press(moreRow, () =>
         {
             shellsOpen = true;
+            focusMenu(); // este botón se recoge: con el foco en él, las teclas se iban fuera del menú
             refold(true);
         }, (b, on) => PaintMore(on), L.T("Más terminales"));
         void PaintMore(bool hover)
@@ -741,6 +743,7 @@ sealed partial class TerminalPane
         var left = anchor.TranslatePoint(default, host)?.X ?? 0;
         var overflow = left + NewTabWidth(columns) - (host.Bounds.Width - FloatingMargin);
         if (overflow > 0) popup.HorizontalOffset = -Math.Min(overflow, Math.Max(0, left - FloatingMargin));
+        focusMenu = () => card.Focus();
         card.KeyDown += (_, e) =>
         {
             if (choosing)
@@ -811,8 +814,9 @@ sealed partial class TerminalPane
             back.Padding = new Thickness(10, 7);
             back.CornerRadius = new CornerRadius(8);
             page.Children.Add(back);
-            var filter = new TextBox { PlaceholderText = L.T("Buscar una rama"), MinHeight = 0, FontSize = 12.5, Margin = new Thickness(6, 2, 6, 4) };
-            page.Children.Add(filter);
+            var (field, filter) = SearchBox(L.T("Buscar una rama"));
+            field.Margin = new Thickness(6, 2, 6, 4);
+            page.Children.Add(field);
             var rows = new StackPanel { Spacing = 1 };
             page.Children.Add(rows);
             var main = SessionWorktrees.Default(where);
@@ -860,7 +864,8 @@ sealed partial class TerminalPane
                     Fill();
                 });
             });
-            filter.Focus();
+            // La página todavía no está en la ventana: el foco se pide cuando ya se acomodó.
+            Dispatcher.UIThread.Post(() => filter.Focus(), DispatcherPriority.Background);
         }
 
         void ShowProjects()

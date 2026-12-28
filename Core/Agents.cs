@@ -222,6 +222,25 @@ static class Agents
         }
     }
 
+    /// <summary>Cuántas líneas daría Lines: las mismas reglas, sin copiar cada una (solo se cuentan).</summary>
+    internal static int CountLines(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        var count = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            if (line.Length == 0 || line[0] != '{') continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth = 64 });
+                count++;
+            }
+            catch (JsonException) { }
+        }
+        return count;
+    }
+
     internal static JsonElement? Child(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var c) ? c : null;
 
@@ -245,41 +264,21 @@ static class Agents
 /// </summary>
 static class CodexReader
 {
+    /// <summary>Lo que sale de un rollout: su sesión y los últimos límites que escribió (con su hora).</summary>
+    sealed record Rollout(AgentSession Session, (DateTimeOffset At, JsonElement Limits)? Latest);
+
+    /// <summary>Los rollouts ya leídos: los que no cambiaron desde el refresco anterior no se vuelven a leer.</summary>
+    static readonly FileResults<Rollout> Rollouts = new();
+
     public static AgentSnapshot Read(AgentAccount agent, DateTimeOffset now)
     {
         var sessions = new List<AgentSession>();
         (DateTimeOffset At, JsonElement Limits)? latest = null;
         foreach (var file in Agents.Newest(Path.Combine(agent.Folder, "sessions"), "rollout-*.jsonl", 4))
         {
-            string? folder = null, model = null, id = null;
-            var last = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
-            DateTimeOffset? first = null;
-            foreach (var line in Agents.Lines(file.FullName))
-            {
-                var at = Agents.Time(line, "timestamp");
-                if (at is { } t)
-                {
-                    first ??= t;
-                    if (t > last) last = t;
-                }
-                var payload = Agents.Child(line, "payload");
-                switch (Agents.Child(line, "type")?.GetString())
-                {
-                    case "session_meta" when payload is { } meta:
-                        id ??= Agents.Child(meta, "id")?.ToString();
-                        folder ??= Agents.Child(meta, "cwd") is { ValueKind: JsonValueKind.String } cwd ? cwd.GetString() : null;
-                        break;
-                    case "turn_context" when payload is { } context:
-                        if (Agents.Child(context, "model") is { ValueKind: JsonValueKind.String } m) model = m.GetString();
-                        break;
-                    case "event_msg" when payload is { } message && Agents.Child(message, "type")?.ToString() == "token_count":
-                        if (at is { } when && Agents.Child(message, "rate_limits") is { ValueKind: JsonValueKind.Object } written
-                            && (latest is null || when > latest.Value.At))
-                            latest = (when, written);
-                        break;
-                }
-            }
-            sessions.Add(new AgentSession(Agents.Codex, id ?? Path.GetFileNameWithoutExtension(file.Name), folder, model, last, 0));
+            var rollout = Rollouts.Get(file, ReadRollout);
+            if (rollout.Latest is { } written && (latest is null || written.At > latest.Value.At)) latest = written;
+            sessions.Add(rollout.Session);
         }
         var compressed = Agents.Newest(Path.Combine(agent.Folder, "sessions"), "rollout-*.jsonl.zst", 4).Count;
         var limits = new List<AgentLimit>();
@@ -290,6 +289,35 @@ static class CodexReader
         var today = sessions.Where(s => Agents.SameDay(s.LastActivity, now)).ToList();
         return new AgentSnapshot(agent, agent.Label, true, limits, sessions.OrderByDescending(s => s.LastActivity).ToList(), today.Count,
             today.Sum(s => s.Messages), compressed);
+    }
+
+    static Rollout ReadRollout(FileInfo file)
+    {
+        string? folder = null, model = null, id = null;
+        var last = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
+        (DateTimeOffset At, JsonElement Limits)? latest = null;
+        foreach (var line in Agents.Lines(file.FullName))
+        {
+            var at = Agents.Time(line, "timestamp");
+            if (at is { } t && t > last) last = t;
+            var payload = Agents.Child(line, "payload");
+            switch (Agents.Child(line, "type")?.GetString())
+            {
+                case "session_meta" when payload is { } meta:
+                    id ??= Agents.Child(meta, "id")?.ToString();
+                    folder ??= Agents.Child(meta, "cwd") is { ValueKind: JsonValueKind.String } cwd ? cwd.GetString() : null;
+                    break;
+                case "turn_context" when payload is { } context:
+                    if (Agents.Child(context, "model") is { ValueKind: JsonValueKind.String } m) model = m.GetString();
+                    break;
+                case "event_msg" when payload is { } message && Agents.Child(message, "type")?.ToString() == "token_count":
+                    if (at is { } when && Agents.Child(message, "rate_limits") is { ValueKind: JsonValueKind.Object } written
+                        && (latest is null || when > latest.Value.At))
+                        latest = (when, written);
+                    break;
+            }
+        }
+        return new Rollout(new AgentSession(Agents.Codex, id ?? Path.GetFileNameWithoutExtension(file.Name), folder, model, last, 0), latest);
     }
 
     /// <summary>Una ventana: si ya se reinició desde que se escribió, vuelve a 0.</summary>
@@ -521,13 +549,16 @@ static class GeminiReader
 /// </summary>
 static class CopilotReader
 {
+    /// <summary>Los eventos ya contados de cada archivo: si no cambió, no se vuelve a leer.</summary>
+    static readonly FileResults<int> Events = new();
+
     public static AgentSnapshot Read(AgentAccount agent, DateTimeOffset now)
     {
         var sessions = new List<AgentSession>();
         foreach (var file in Agents.Newest(Path.Combine(agent.Folder, "session-state"), "events.jsonl", 1))
         {
             if (file.Directory is not { } folder) continue;
-            var events = Agents.Lines(file.FullName).Count();
+            var events = Events.Get(file, f => Agents.CountLines(f.FullName));
             sessions.Add(new AgentSession(Agents.Copilot, folder.Name, null, null, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), events));
         }
         var today = sessions.Where(s => Agents.SameDay(s.LastActivity, now)).ToList();
@@ -584,5 +615,32 @@ static class AccountMemory
             if (process.ExitCode != 0 || !Directory.Exists(link)) throw new IOException(error.Trim().Length > 0 ? error.Trim() : "mklink /J");
         }
         else Directory.CreateSymbolicLink(link, target);
+    }
+}
+
+/// <summary>
+/// Lo que un lector sacó de cada archivo, con el tamaño y la fecha que tenía: si el archivo no cambió, se devuelve lo de
+/// antes sin volver a leerlo. Se puede usar desde varios hilos.
+/// </summary>
+sealed class FileResults<T>
+{
+    /// <summary>Más que esto y se empieza de nuevo (los archivos viejos dejan de pedirse y no se acumulan).</summary>
+    const int Limit = 512;
+    readonly Dictionary<string, (long Length, DateTime Written, T Value)> _results = new(StringComparer.Ordinal);
+
+    public T Get(FileInfo file, Func<FileInfo, T> read)
+    {
+        // El tamaño que trae la lista de una carpeta se queda viejo en Windows mientras quien lo escribe no lo cierre.
+        file.Refresh();
+        lock (_results)
+            if (_results.TryGetValue(file.FullName, out var known) && known.Length == file.Length && known.Written == file.LastWriteTimeUtc)
+                return known.Value;
+        var value = read(file);
+        lock (_results)
+        {
+            if (_results.Count >= Limit) _results.Clear();
+            _results[file.FullName] = (file.Length, file.LastWriteTimeUtc, value);
+        }
+        return value;
     }
 }

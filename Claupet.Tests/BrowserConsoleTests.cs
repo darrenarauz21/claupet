@@ -520,6 +520,8 @@ public sealed class BrowserConsoleTests
         Headless.Frame(window);
         IEnumerable<A.Border> Buttons(string tip) => pane.GetVisualDescendants().OfType<A.Border>().Where(b => A.ToolTip.GetTip(b) as string == tip);
         IEnumerable<string?> Texts() => pane.GetLogicalDescendants().OfType<A.TextBlock>().Select(t => t.Text);
+        A.Border Warnings() => pane.GetVisualDescendants().OfType<A.Border>()
+            .First(b => Avalonia.Automation.AutomationProperties.GetName(b) == L.T("Advertencias"));
         void Click(A.Control button)
         {
             var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
@@ -539,15 +541,16 @@ public sealed class BrowserConsoleTests
         pane.PageConsole.Add(new ConsoleEntry(ConsoleLevel.Error, ConsoleKind.Exception, "Uncaught TypeError: boom", "http://localhost:5173/src/main.ts", 9, Start));
         pane.PageConsole.Add(new ConsoleEntry(ConsoleLevel.Warning, ConsoleKind.Console, "Deprecated", null, null, Start));
         pane.ToggleConsole();
+        // Los mensajes rehacen el cajón un momento después: se espera, o cambia los botones en medio de un clic.
+        var before = Warnings();
+        Headless.Until(() => !ReferenceEquals(Warnings(), before));
         Headless.Frame(window);
         Assert.Contains("Uncaught TypeError: boom", Texts());
         Assert.Contains("Deprecated", Texts());
         Assert.Contains(Texts(), t => t is not null && t.Contains("main.ts:9", StringComparison.Ordinal));
 
         // Solo las advertencias.
-        var warnings = pane.GetVisualDescendants().OfType<A.Border>()
-            .First(b => Avalonia.Automation.AutomationProperties.GetName(b) == L.T("Advertencias"));
-        Click(warnings);
+        Click(Warnings());
         Assert.DoesNotContain("Uncaught TypeError: boom", Texts());
         Assert.Contains("Deprecated", Texts());
 

@@ -191,22 +191,10 @@ sealed class SearchPalette : Border
         _query.CaretBrush = _ink.Accent;
         _query.Background = Brushes.Transparent;
         _query.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            _query.Resources[key] = Brushes.Transparent;
-        _query.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        _query.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            _query.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            _query.Resources[key] = _ink.Tertiary;
+        Ui.Bare(_ink, _query);
         Ui.AutomationName(_query, placeholder);
 
-        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17, 1.9);
-        lens.Margin = new Thickness(0, 0, 10, 0);
-        if (_query.Parent is Panel old) old.Children.Remove(_query);
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 13), Children = { lens } };
-        Grid.SetColumn(_query, 1);
-        head.Children.Add(_query);
+        var head = Ui.SearchHead(_ink, _query);
         if (_scroll.Parent is Panel holder) holder.Children.Remove(_scroll);
         _card.Width = 600;
         _card.MaxWidth = 600;

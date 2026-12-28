@@ -224,7 +224,8 @@ también puede ligarlos.
 
 **Exportar.** PDF, Word, Markdown, una página HTML que se abre sola en cualquier navegador, o JSON. También **Ver en el
 navegador**. El PDF necesita Microsoft Edge, Google Chrome o Chromium; cada sección HTML o SVG va en sus propias hojas,
-entera y con sus colores. En Word, los diagramas y el HTML van como texto.
+entera y con sus colores. La página HTML dibuja sus diagramas sin internet; con ellos pesa unos 6 MB más. En Word,
+los diagramas y el HTML van como texto.
 
 **Desde otras apps.** **⋯ › Usar desde otras apps** copia la configuración MCP para pegarla en Claude Desktop, Cursor,
 VS Code o cualquier app con MCP: sus modelos verán y editarán los mismos canvas. A mano, el comando es

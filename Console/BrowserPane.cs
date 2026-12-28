@@ -286,16 +286,7 @@ sealed partial class BrowserPane : Border
     /// <summary>Sin los fondos ni el marco de Fluent (que al enfocar lo pintan de negro y azul en cualquier tema).</summary>
     void Plain(TextBox box)
     {
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        foreach (var key in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            box.Resources[key] = _ink.Text;
-        foreach (var key in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
-            box.Resources[key] = _ink.Tertiary;
+        Ui.Bare(_ink, box);
         box.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         box.FontFamily = Ink.Sans;
     }

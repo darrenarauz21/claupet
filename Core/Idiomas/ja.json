@@ -1909,6 +1909,7 @@
   "No está la versión {0}.": "バージョン {0} はありません。",
   "volvió a la versión {0}": "バージョン {0} に戻しました",
   "El canvas está ocupado; intente de nuevo.": "canvas は使用中です。もう一度お試しください。",
+  "El plan está ocupado; intente de nuevo.": "プランは使用中です。もう一度お試しください。",
   "Formato «{0}» no válido; puede ser: {1}.": "形式「{0}」は無効です。使用できるもの: {1}。",
   "{0} cambió esta sección mientras usted la editaba. Si guarda, queda lo suyo.": "編集中に {0} がこのセクションを変更しました。保存すると、あなたの内容が残ります。",
   "Escriba en Markdown: # títulos, **negrita**, listas, tablas…": "Markdown で記述: # 見出し、**太字**、リスト、表…",
