@@ -175,6 +175,16 @@ Claupet puts the event together and opens it in your calendar app: it takes one 
 With Wayland, the island only sees the cursor while it's over an X11 app, and may not peek out when you move
 the cursor close.
 
+## Build problems
+
+### The build fails on a fresh clone
+
+Check your .NET SDK version first. The project pins the SDK in `global.json`, and an older SDK is a common cause of a build that fails straight away. Run `dotnet --version` and compare it with the version in `global.json`, then install that SDK if they do not match.
+
+### What should I send when a build fails?
+
+Send the first error in full, not only the summary at the end. The first error is usually the real cause, and the rest often follows from it. It also helps to include your operating system, the output of `dotnet --version`, and the exact command you ran, with any secrets removed.
+
 ## How to get help
 
 1. In **Settings › General**, press **Copy diagnostics**.
