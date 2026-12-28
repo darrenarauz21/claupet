@@ -87,7 +87,7 @@ public sealed class ProjectsPaneTests
         /// <summary>Espera algo que corre aparte y vuelve al hilo de la interfaz (atendiendo lo que ese hilo tenga pendiente).</summary>
         public void Wait(Task task)
         {
-            var until = DateTime.UtcNow.AddSeconds(10);
+            var until = DateTime.UtcNow + Espera.Tope;
             while (!task.IsCompleted && DateTime.UtcNow < until)
             {
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();

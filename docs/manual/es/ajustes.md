@@ -57,6 +57,7 @@ Las versiones nuevas.
 | **Versión instalada** 🪟 | La versión que corre. |
 | **Buscar actualizaciones** 🪟 | Una vez al día, en GitHub. Nada se instala sin preguntarle. |
 | **Claupet X está disponible** | Aparece con una versión nueva: **Descargar e instalar…**, el avance o **Reiniciar ahora**. |
+| **Mantener Claude Code al día** 🪟 | Encendido de entrada. Al abrir Claupet y una vez al día, actualiza Claude Code, para que los modelos nuevos salgan en los menús. Las sesiones abiertas siguen con su versión. Si usted apagó las actualizaciones de Claude Code, solo avisa y muestra **Actualizar ahora**. |
 | **Mantener Codex al día** 🪟 | Apagado de entrada; aparece si hay Codex en el equipo. Una vez al día, si se instaló con npm, lo actualiza cuando no hay sesiones suyas abiertas; si no, solo avisa. |
 
 ## Avisos

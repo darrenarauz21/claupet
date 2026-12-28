@@ -61,7 +61,7 @@ public class RpcTests
 
         using var cts = new CancellationTokenSource(200);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => claupet.CallAsync("espera", cancel: cts.Token));
-        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5)); // el otro lado se enteró
+        await cancelled.Task.WaitAsync(Espera.Tope); // el otro lado se enteró
 
         var timeout = await Assert.ThrowsAsync<JsonRpcException>(() => claupet.CallAsync("espera", timeout: TimeSpan.FromMilliseconds(200)));
         Assert.Equal(JsonRpcException.Timeout, timeout.Code);
@@ -82,7 +82,7 @@ public class RpcTests
         var pending = rpc.CallAsync("algo");
         toClaupet.Write(Encoding.ASCII.GetBytes("esto no es un encabezado\r\n\r\n"));
         toClaupet.Flush();
-        var reason = await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var reason = await closed.Task.WaitAsync(Espera.Tope);
         Assert.Contains("encabezado", reason);
         var error = await Assert.ThrowsAsync<JsonRpcException>(() => pending);
         Assert.Equal(JsonRpcException.ConnectionClosed, error.Code);
@@ -100,7 +100,7 @@ public class RpcTests
         rpc.Start();
         toClaupet.Write(Encoding.ASCII.GetBytes($"Content-Length: {JsonRpcConnection.MaxMessage + 1}\r\n\r\n"));
         toClaupet.Flush();
-        Assert.Contains("grande", await closed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Contains("grande", await closed.Task.WaitAsync(Espera.Tope));
         await rpc.DisposeAsync();
     }
 }
@@ -183,7 +183,7 @@ public class ProcessExtensionTests
             for (var w = 0; w < 50 && f.Manager.IsRunning(ext.Id); w++) await Task.Delay(100);
             await Task.Delay(200);
         }
-        var why = await disabled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var why = await disabled.Task.WaitAsync(Espera.Tope);
         Assert.Contains("3", why);
         Assert.Null(f.Manager.ProviderFor(ExtensionSlots.SpeechToText)); // volvió Whisper
         Assert.False(f.Manager.IsEnabled(ext.Id));

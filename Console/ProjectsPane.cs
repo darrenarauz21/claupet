@@ -724,12 +724,7 @@ sealed class ProjectsPane : Panel
     TextBox Input(string hint, double size)
     {
         var box = new TextBox { PlaceholderText = hint, FontSize = size, FontFamily = Ink.Sans, Foreground = _ink.Text, CaretBrush = _ink.Accent, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Center, SelectionBrush = Ui.Translucent(_ink.Accent, 0.35) };
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            box.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, box);
         return box;
     }
 
@@ -1342,11 +1337,7 @@ sealed class ProjectsPane : Panel
             e.Handled = true;
         };
         Draw();
-        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17, 1.9);
-        lens.Margin = new Thickness(0, 0, 10, 0);
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 13), Children = { lens } };
-        Grid.SetColumn(query, 1);
-        head.Children.Add(query);
+        var head = Ui.SearchHead(_ink, query);
         var card = new Border
         {
             Width = 560,
@@ -1430,12 +1421,6 @@ sealed class ProjectsPane : Panel
     }
 
     /// <summary>Para las pruebas: lo mismo que hace la persona.</summary>
-    internal void SelectTask(string? id)
-    {
-        _taskId = id;
-        RenderDrawer();
-    }
-
     internal bool DrawerOpen => _drawer.Width > 0;
     internal string? SelectedPath => _selected;
     internal IReadOnlyList<PlanEntry> Entries => _entries;

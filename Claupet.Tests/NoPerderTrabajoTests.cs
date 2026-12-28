@@ -260,7 +260,7 @@ public sealed class NoPerderTrabajoTests
         var (pane, window, tab) = AgentTab(folder, ended: true);
         try
         {
-            dir.Dispose();
+            dir.Quitar();
             var box = window.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible);
             box.Text = "lo que escribí";
             box.Focus();

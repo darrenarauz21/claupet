@@ -185,7 +185,6 @@ sealed partial class EditorFiles
     }
     /// <summary>Cómo está el panel (y la Terminal del editor, que se guarda con él).</summary>
     internal EditorExplorerState State => _state;
-    public bool SearchMode => _searchMode;
     /// <summary>La lista que va en la columna (el árbol o los resultados).</summary>
     public Control Body => _body;
 

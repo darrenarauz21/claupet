@@ -124,7 +124,8 @@ sealed class ExtensionManager : IAsyncDisposable
 {
     const int MaxFailures = 3;
     static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
-    static readonly TimeSpan InitializeTimeout = TimeSpan.FromSeconds(20);
+    /// <summary>Cuánto se espera a que una extensión arranque y responda (las pruebas lo alargan: con el equipo ocupado, tarda más).</summary>
+    internal TimeSpan InitializeTimeout { get; init; } = TimeSpan.FromSeconds(20);
 
     readonly ExtensionStore _store;
     readonly Func<AppSettings> _settings;

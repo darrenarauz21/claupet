@@ -8,7 +8,6 @@ namespace Claupet;
 /// </summary>
 static class ContractStore
 {
-    public const string ProjectSubfolder = ".claupet/contratos";
     public const string Generated = ".generado";
     /// <summary>Para las pruebas y para quien quiera otro perfil.</summary>
     public const string ProfileVariable = "CLAUPET_CONTRATOS_PERFIL";

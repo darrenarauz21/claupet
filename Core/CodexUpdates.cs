@@ -56,8 +56,8 @@ sealed record CodexInstall(string Path, SemVersion? Version, string? Package = n
 /// <summary>
 /// «Mantener Codex al día» (Ajustes › Sistema, apagado de entrada): una vez al día compara el Codex instalado con el último
 /// de npm. Si lo puso npm y no hay ninguna sesión suya abierta, lo actualiza en su misma carpeta; si hay una, espera a que
-/// se cierre (en Windows su ejecutable está ocupado y npm lo dejaría a medias). Si viene de otro lado, solo avisa. Claude
-/// Code no va aquí: se actualiza solo.
+/// se cierre (en Windows su ejecutable está ocupado y npm lo dejaría a medias). Si viene de otro lado, solo avisa. El de
+/// Claude Code es ClaudeCodeUpdates.
 /// </summary>
 sealed partial class CodexUpdates : IDisposable
 {
@@ -87,7 +87,7 @@ sealed partial class CodexUpdates : IDisposable
         _post = post;
         _latestUrl = latestUrl ?? LatestUrl;
         _find = find ?? (() => CodexDriver.Find() is { } path ? CodexInstall.Read(path) : null);
-        _inUse = inUse ?? InUse;
+        _inUse = inUse ?? (() => InUse("codex", IsNpmFile));
         _install = install ?? InstallAsync;
     }
 
@@ -233,19 +233,19 @@ sealed partial class CodexUpdates : IDisposable
     private static partial Regex VersionText();
 
     /// <summary>
-    /// Hay un Codex de npm abierto, en Claupet o en otra terminal. El de VS Code es otro archivo y no estorba. Si de
-    /// un proceso no se puede saber su archivo, cuenta como abierto.
+    /// Hay un programa con ese nombre abierto desde el paquete de npm (own), en Claupet o en otra terminal. El Codex de VS
+    /// Code es otro archivo y no estorba. Si de un proceso no se puede saber su archivo, cuenta como abierto.
     /// </summary>
-    static bool InUse()
+    internal static bool InUse(string name, Func<string, bool> own)
     {
         var busy = false;
-        foreach (var process in Process.GetProcessesByName("codex"))
+        foreach (var process in Process.GetProcessesByName(name))
             using (process)
             {
                 try
                 {
                     if (process.HasExited) continue;
-                    busy |= process.MainModule?.FileName is not { } file || IsNpmFile(file);
+                    busy |= process.MainModule?.FileName is not { } file || own(file);
                 }
                 catch (InvalidOperationException) { } // se cerró mientras se miraba
                 catch (Exception ex) when (ex is Win32Exception or NotSupportedException) { busy = true; }

@@ -1,4 +1,4 @@
-# Compila la app en los tres sistemas y corre todas las pruebas en Windows, en cada PR y en cada cambio de
+# Compila la app en Windows y Linux y corre todas las pruebas en Windows, en cada PR y en cada cambio de
 # development y main. Corre también en los PR de un fork: solo lee el código, sin claves ni permisos para escribir.
 name: Pruebas
 
@@ -21,6 +21,8 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 jobs:
+  # Sin macOS: GitHub muchas veces no asigna una máquina a tiempo y el PR queda en rojo sin haber compilado nada.
+  # Los paquetes de macOS se arman con herramientas/empaquetar.py.
   compilar:
     name: Compilar en ${{ matrix.nombre }}
     runs-on: ${{ matrix.sistema }}
@@ -31,7 +33,6 @@ jobs:
         include:
           - { nombre: Windows, sistema: windows-latest }
           - { nombre: Linux, sistema: ubuntu-latest }
-          - { nombre: macOS, sistema: macos-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -32,6 +32,8 @@ sealed partial class EditorPane
     /// <summary>La pestaña que se está arrastrando (para soltarla sobre un grupo).</summary>
     EditorDoc? _dragging;
     (string? Group, DateTime At) _lastClosed;
+    /// <summary>Lo que dura el clic que cerró la lista: al soltarlo sobre su píldora no la vuelve a abrir (las pruebas lo cambian).</summary>
+    internal TimeSpan ReopenAfter { get; set; } = TimeSpan.FromMilliseconds(300);
 
     public IReadOnlyList<EditorGroup> Groups => _groups;
 
@@ -246,7 +248,7 @@ sealed partial class EditorPane
             return;
         }
         // El clic que cerró la lista (por tocar afuera) fue en su misma píldora: queda cerrada.
-        if (_lastClosed.Group == group.Id && DateTime.UtcNow - _lastClosed.At < TimeSpan.FromMilliseconds(300)) return;
+        if (_lastClosed.Group == group.Id && DateTime.UtcNow - _lastClosed.At < ReopenAfter) return;
         ShowGroupList(group, pill, rename: false);
     }
 

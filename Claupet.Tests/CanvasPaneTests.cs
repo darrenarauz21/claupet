@@ -39,7 +39,7 @@ public class CanvasPaneTests
 
         // Un agente edita desde otro proceso: el panel lo ve solo.
         store.Apply(doc.Id, [new("edit", Id: "s1", Find: "Todo **bien**", Replace: "Todo **muy bien**")], "Codex");
-        var until = DateTime.UtcNow.AddSeconds(5);
+        var until = DateTime.UtcNow + Espera.Tope;
         while (DateTime.UtcNow < until && !Marked(window)) { Thread.Sleep(50); Dispatcher.UIThread.RunJobs(); }
         Headless.Frame(window);
         // Canvas en vivo: lo que llega de afuera queda marcado con su color y la píldora dice de dónde llegó.

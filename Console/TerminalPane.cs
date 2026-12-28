@@ -775,13 +775,18 @@ sealed partial class TerminalPane : Grid
         box.CaretBrush = _ink.Accent;
         box.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         box.VerticalContentAlignment = VerticalAlignment.Center;
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
-                     "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            box.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, box);
+    }
+
+    /// <summary>El buscador de los menús y del panel de la derecha: la píldora con la lupa y la letra chica.</summary>
+    (Panel Field, TextBox Box) SearchBox(string hint, string text = "")
+    {
+        var box = new TextBox { Text = text, PlaceholderText = hint, MinHeight = 0 };
+        Plain(box);
+        box.FontFamily = Ink.Sans;
+        box.FontSize = 12.5;
+        box.Padding = new Thickness(30, 6, 8, 6);
+        return (Ui.SearchField(_ink, box, _ink.Pill), box);
     }
 
     // ── Animaciones ─────────────────────────────────────────────────────────────────────────

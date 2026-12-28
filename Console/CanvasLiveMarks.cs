@@ -239,10 +239,6 @@ sealed class MarkLayer : Control
         };
     }
 
-    /// <summary>Lo que ocupan las marcas (para las pruebas): los rectángulos de cada una, en coordenadas del texto.</summary>
-    internal IReadOnlyList<Rect> Rects() =>
-        [.. _ranges.SelectMany(r => _text.TextLayout.HitTestTextRange(r.Start, r.Length))];
-
     public override void Render(DrawingContext context)
     {
         var offset = new Vector(_text.Padding.Left, _text.Padding.Top);

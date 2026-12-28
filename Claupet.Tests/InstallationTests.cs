@@ -159,7 +159,7 @@ public sealed class InstallationTests : IDisposable
         var otra = _dir.Write("Mis apps & más/Claupet-otra/Claupet.exe", "de otra carpeta");
 
         Installation.ScheduleRemoval(folder);
-        for (var i = 0; i < 100 && Directory.Exists(folder); i++) await Task.Delay(100);
+        await Espera.HastaAsync(() => !Directory.Exists(folder));
 
         Assert.False(Directory.Exists(folder));
         Assert.True(File.Exists(otra));
@@ -175,7 +175,7 @@ public sealed class InstallationTests : IDisposable
         Installation.ScheduleRemoval(folder);
         // Borra uno tras otro y el ícono va al final: se espera a ese (con el equipo ocupado, el .exe se va antes).
         var icon = Path.Combine(folder, "claupet.ico");
-        for (var i = 0; i < 100 && (File.Exists(exe) || File.Exists(icon)); i++) await Task.Delay(100);
+        await Espera.HastaAsync(() => !File.Exists(exe) && !File.Exists(icon));
 
         Assert.False(File.Exists(exe));
         Assert.False(File.Exists(icon));

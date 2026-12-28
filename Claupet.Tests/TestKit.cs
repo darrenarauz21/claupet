@@ -23,6 +23,58 @@ static class DatosDePrueba
     }
 }
 
+/// <summary>
+/// Hilos de sobra desde el principio. Las pruebas de la interfaz esperan su turno (Headless.Run) con un hilo del grupo
+/// ocupado; con uno por núcleo se ocupaban todos, .NET agrega apenas uno o dos por segundo, y lo que la app hace aparte
+/// (Task.Run, un aviso, la respuesta de un proceso) llegó a esperar 48 s: fallaba cualquier prueba que lo aguardara.
+/// </summary>
+static class HilosDePrueba
+{
+    const int Bastantes = 200;
+
+#pragma warning disable CA2255 // en las pruebas es justo lo que hace falta
+    [System.Runtime.CompilerServices.ModuleInitializer]
+#pragma warning restore CA2255
+    internal static void Reservar()
+    {
+        ThreadPool.GetMinThreads(out var workers, out var io);
+        ThreadPool.SetMinThreads(Math.Max(workers, Bastantes), io);
+    }
+}
+
+/// <summary>
+/// Hasta cuándo se espera algo que tiene que pasar (que un proceso arranque, que llegue un aviso). Se sigue apenas pasa: el
+/// tope solo decide cuándo darlo por perdido, y va holgado porque con el equipo ocupado un proceso tarda decenas de segundos.
+/// </summary>
+static class Espera
+{
+    public static readonly TimeSpan Tope = TimeSpan.FromMinutes(2);
+
+    public static async Task HastaAsync(Func<bool> listo)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!listo() && clock.Elapsed < Tope) await Task.Delay(50);
+    }
+}
+
+/// <summary>
+/// Lo último elegido en el menú de la pestaña nueva empieza de cero y, al terminar, vuelve a lo que había. El archivo es de
+/// todas las pruebas: si una dejaba elegida una terminal, a la siguiente no le salía «Más» y fallaba según el orden.
+/// </summary>
+sealed class RecientesAparte : IDisposable
+{
+    static string FilePath => DataFolder.In("terminal-recientes.json");
+    readonly string? _before = File.Exists(FilePath) ? File.ReadAllText(FilePath) : null;
+
+    public RecientesAparte() => File.Delete(FilePath);
+
+    public void Dispose()
+    {
+        if (_before is null) File.Delete(FilePath);
+        else File.WriteAllText(FilePath, _before);
+    }
+}
+
 /// <summary>Una carpeta temporal que se borra al terminar la prueba.</summary>
 sealed class TempDir : IDisposable
 {
@@ -43,6 +95,17 @@ sealed class TempDir : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(Path, recursive: true); } catch (Exception) { }
+    }
+
+    /// <summary>La borra y espera a que ya no esté: Windows no la suelta mientras un proceso (git, por ejemplo) la tenga abierta.</summary>
+    public void Quitar()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (Dispose(); Directory.Exists(Path); Dispose())
+        {
+            if (clock.Elapsed > Espera.Tope) throw new TimeoutException($"No se pudo borrar {Path}");
+            Thread.Sleep(50);
+        }
     }
 }
 

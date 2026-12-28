@@ -24,7 +24,7 @@ public sealed class AvanceEnChatTests
 
     static void Until(Window window, Func<bool> done)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var deadline = DateTime.UtcNow + Espera.Tope;
         while (!done() && DateTime.UtcNow < deadline)
         {
             Headless.Frame(window);
