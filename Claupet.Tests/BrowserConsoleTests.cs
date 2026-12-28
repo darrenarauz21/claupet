@@ -473,6 +473,37 @@ public sealed class BrowserConsoleTests
 
     // ── El contador y el cajón (sin vista web) ──────────────────────────────────────────
 
+    /// <summary>El cajón se rehace un momento después de cada mensaje: si caía entre apretar y soltar, el clic se perdía.</summary>
+    [Fact]
+    public void UnMensajeQueLlegaConElBotonApretadoNoPierdeElClic() => Headless.Run(() =>
+    {
+        var pane = new BrowserPane(new TerminalProjects(), () => null);
+        pane.SetInk(Ink.For(false));
+        var window = new A.Window { Width = 1100, Height = 800, Content = pane };
+        window.Show();
+        pane.PageConsole.Add(new ConsoleEntry(ConsoleLevel.Error, ConsoleKind.Exception, "boom", null, null, Start));
+        pane.PageConsole.Add(new ConsoleEntry(ConsoleLevel.Warning, ConsoleKind.Console, "uno", null, null, Start));
+        pane.ToggleConsole();
+        pane.ShowConsole();
+        Headless.Frame(window);
+        List<string?> Texts() => [.. pane.GetLogicalDescendants().OfType<A.TextBlock>().Select(t => t.Text)];
+
+        var warnings = pane.GetVisualDescendants().OfType<A.Border>()
+            .First(b => Avalonia.Automation.AutomationProperties.GetName(b) == L.T("Advertencias"));
+        var center = warnings.TranslatePoint(new Point(warnings.Bounds.Width / 2, warnings.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        pane.PageConsole.Add(new ConsoleEntry(ConsoleLevel.Warning, ConsoleKind.Console, "dos", null, null, Start));
+        pane.ShowConsole(); // lo que hace el reloj, justo con el botón apretado
+        Headless.Frame(window);
+        window.MouseUp(center, MouseButton.Left);
+        Headless.Frame(window);
+        // El clic vale (solo advertencias) y lo que llegó mientras tanto también está.
+        Assert.DoesNotContain("boom", Texts());
+        Assert.Contains("uno", Texts());
+        Assert.Contains("dos", Texts());
+        window.Close();
+    });
+
     [Fact]
     public void ElCajonMuestraLaListaSusFiltrosYPasaLaSesion() => Headless.Run(() =>
     {

@@ -167,11 +167,11 @@ public sealed class CustomThemesTests
             Assert.Equal(saved.Name, CustomThemes.Load(saved.Id)?.Name);
             var path = CustomThemes.PathFor(saved.Id);
             var stamp = File.GetLastWriteTimeUtc(path);
-            File.WriteAllText(path, File.ReadAllText(path).Replace(saved.Name, "Playa cambiada"));
+            SharedFile.Replace(path, File.ReadAllText(path).Replace(saved.Name, "Playa cambiada"));
             File.SetLastWriteTimeUtc(path, stamp);
             Assert.Equal("Playa cambiada", CustomThemes.Load(saved.Id)?.Name); // cambió el tamaño
             // Mismo tamaño y misma hora: guardar otro tema igual lo renueva.
-            File.WriteAllText(path, File.ReadAllText(path).Replace("Playa cambiada", "Playa cambiadA"));
+            SharedFile.Replace(path, File.ReadAllText(path).Replace("Playa cambiada", "Playa cambiadA"));
             File.SetLastWriteTimeUtc(path, stamp);
             CustomThemes.Save(CustomThemes.Parse(Beach)! with { Id = "otro" });
             Assert.Equal("Playa cambiadA", CustomThemes.Selected?.Name);
@@ -192,7 +192,7 @@ public sealed class CustomThemesTests
             Assert.Equal(saved.Name, CustomThemes.Selected?.Name);
             // Cada texto que se dibuja lo pide: enseguida después, sale de la memoria aunque el archivo haya cambiado.
             var path = CustomThemes.PathFor(saved.Id);
-            File.WriteAllText(path, File.ReadAllText(path).Replace(saved.Name, "Playa cambiada"));
+            SharedFile.Replace(path, File.ReadAllText(path).Replace(saved.Name, "Playa cambiada"));
             Assert.Equal(saved.Name, CustomThemes.Selected?.Name);
             // Guardar (o borrar) un tema desde Claupet lo renueva en el acto.
             CustomThemes.Save(CustomThemes.Parse(Beach)! with { Id = "otro" });

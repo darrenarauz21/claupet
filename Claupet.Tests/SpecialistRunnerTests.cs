@@ -15,7 +15,7 @@ public sealed class SpecialistRunnerTests : IDisposable
     public SpecialistRunnerTests()
     {
         SpecialistRunner.Folder = _dir["corridas"];
-        SpecialistRunner.Limit = _ => TimeSpan.FromSeconds(5);
+        SpecialistRunner.Limit = _ => Espera.Tope;
     }
 
     public void Dispose()

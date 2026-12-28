@@ -83,14 +83,17 @@ static class SharedFile
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool SetFileInformationByHandle(SafeFileHandle file, int kind, byte[] info, int size);
 
+    /// <summary>Cuánto se espera el candado (las pruebas que lo disputan a propósito lo alargan: con el equipo ocupado, tarda más).</summary>
+    internal static TimeSpan LockWait { get; set; } = TimeSpan.FromSeconds(5);
+
     /// <summary>
-    /// Un candado entre procesos: un archivo abierto sin compartir. Si otro lo tiene, se espera (hasta 5 s) y después sale
+    /// Un candado entre procesos: un archivo abierto sin compartir. Si otro lo tiene, se espera (LockWait) y después sale
     /// una CanvasException con busy.
     /// </summary>
     public static T WithLock<T>(string path, Func<string> busy, Func<T> action)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var until = DateTime.UtcNow.AddSeconds(5);
+        var until = DateTime.UtcNow + LockWait;
         while (true)
         {
             FileStream? handle = null;

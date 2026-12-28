@@ -334,7 +334,7 @@ public sealed class AvanceTests
             }
             pane.Select(tab);
 
-            var deadline = DateTime.UtcNow.AddSeconds(10);
+            var deadline = DateTime.UtcNow + Espera.Tope;
             while (pane.ProgressShown.Count < 2 && DateTime.UtcNow < deadline)
             {
                 Headless.Frame(window);

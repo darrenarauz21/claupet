@@ -324,7 +324,7 @@ public sealed class ExtensionContratoTests
         var playing = f.Manager.HandleAsync(ext, "audio/play", Params("""{"path":"largo.wav"}"""), default);
         while (f.Api.Played.Count == 0) await Task.Delay(10);
         Assert.True((bool)(await f.Manager.HandleAsync(ext, "audio/stop", Params("{}"), default))!["stopped"]!);
-        var result = (await playing.WaitAsync(TimeSpan.FromSeconds(5)))!;
+        var result = (await playing.WaitAsync(Espera.Tope))!;
         Assert.True((bool)result["stopped"]!);
     }
 
