@@ -174,6 +174,16 @@ Claupet arma el evento y lo abre en su app de calendario: hace falta un clic par
 
 Con Wayland, la isla solo ve el cursor mientras está sobre una app de X11, y puede no asomar al acercarlo.
 
+## Problemas al compilar
+
+### La compilación falla en un clon nuevo
+
+Revise primero su versión del SDK de .NET. El proyecto fija el SDK en `global.json`, y un SDK más antiguo es una causa común de que la compilación falle enseguida. Ejecute `dotnet --version` y compárelo con la versión de `global.json`. Si no coinciden, instale ese SDK.
+
+### ¿Qué envío cuando falla la compilación?
+
+Envíe el primer error completo, no solo el resumen del final. El primer error suele ser la causa real, y el resto a menudo viene de ahí. También ayuda incluir su sistema operativo, la salida de `dotnet --version` y el comando exacto que ejecutó, sin secretos.
+
 ## Cómo pedir ayuda
 
 1. En **Ajustes › General**, pulse **Copiar diagnóstico**.
