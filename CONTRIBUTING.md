@@ -26,3 +26,11 @@ dotnet test Claupet.Tests
 
 # Build self-contained packages (optional)
 python herramientas/empaquetar.py
+
+```
+
+## Which branch should I target?
+
+Please open pull requests against **development**, not **main**. The **main** branch is for releases, and **development** is where new work lands first.
+
+For the SDK, use the version pinned in `global.json` (see the prerequisites above). If the build fails on a fresh clone, check your installed .NET SDK version first, as an older SDK is a common cause.
