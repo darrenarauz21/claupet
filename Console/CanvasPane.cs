@@ -512,14 +512,7 @@ sealed partial class CanvasPane : Grid
     /// <summary>Sin los fondos ni el marco de Fluent, que al enfocar la caja la pintan de negro y azul en cualquier tema.</summary>
     void Plain(TextBox box, IBrush? background = null)
     {
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" })
-            box.Resources[key] = background ?? Brushes.Transparent;
-        foreach (var key in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            box.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, box, background);
         box.SelectionBrush = WithAlpha(_ink.Accent, 0x59);
     }
 
@@ -935,14 +928,8 @@ sealed partial class CanvasPane : Grid
         _search.CornerRadius = new CornerRadius(10);
         _search.Padding = new Thickness(32, 7, 10, 7);
         _search.FontSize = 13.5;
-        var search = new Panel { Margin = new Thickness(2, 0, 2, 10) };
-        if (_search.Parent is Panel previous) previous.Children.Remove(_search);
-        search.Children.Add(_search);
-        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 14);
-        lens.HorizontalAlignment = HorizontalAlignment.Left;
-        lens.Margin = new Thickness(11, 0, 0, 0);
-        lens.IsHitTestVisible = false;
-        search.Children.Add(lens);
+        var search = Ui.SearchField(_ink, _search, size: 14, left: 11, thickness: 1.7);
+        search.Margin = new Thickness(2, 0, 2, 10);
         _listView.Children.Add(search);
         var filter = _search.Text?.Trim() ?? "";
         var i = 0;

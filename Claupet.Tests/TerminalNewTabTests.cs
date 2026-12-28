@@ -15,10 +15,10 @@ namespace Claupet.Tests;
 /// <summary>El menú de la pestaña nueva: elegir el proyecto, con clics de verdad (fuera de la pantalla).</summary>
 public sealed class TerminalNewTabTests
 {
-    static (TerminalPane Pane, Window Window) Open()
+    static (TerminalPane Pane, Window Window) Open(bool dark = true)
     {
         var pane = new TerminalPane();
-        pane.SetInk(Ink.For(true));
+        pane.SetInk(Ink.For(dark));
         var window = new Window { Width = 1200, Height = 900, Content = new Panel { Children = { pane } } };
         window.Show();
         Headless.Frame(window);
@@ -114,6 +114,45 @@ public sealed class TerminalNewTabTests
         finally
         {
             TerminalPane.PickPath = before;
+            pane.CloseAll();
+            window.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ElBuscadorDeRamasSeVeComoLosDemas(bool dark) => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var project = Directory.CreateDirectory(Path.Combine(dir.Path, "mi-proyecto")).FullName;
+        Directory.CreateDirectory(Path.Combine(project, ".git"));
+        // Con un agente elegido (no una terminal); lo del worktree está en «Más opciones».
+        TerminalRecents.Remember(new AgentOptions(project), "agente:" + AgentKinds.Claude);
+        TerminalRecents.RememberMoreOptions(true);
+        var (pane, window) = Open(dark);
+        try
+        {
+            ClickText(window, L.T("Nueva pestaña"));
+            Control? Source() => window.GetVisualDescendants().OfType<Control>().FirstOrDefault(c =>
+                c.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(c) == L.T("Elegir la rama de origen"));
+            if (Source() is null) ClickText(window, L.T("Worktree propio"));
+            Click(window, Source()!);
+
+            var box = window.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Single(t => t.PlaceholderText == L.T("Buscar una rama"));
+            Assert.True(box.IsFocused);
+            Assert.Equal(L.T("Buscar una rama"), Avalonia.Automation.AutomationProperties.GetName(box));
+            // Con el foco, ni el fondo ni el marco de Fluent: la píldora de atrás es la del tema.
+            var frame = box.GetVisualDescendants().OfType<Avalonia.Controls.Border>().Single(b => b.Name == "PART_BorderElement");
+            Assert.Equal(default, frame.BorderThickness);
+            Assert.Equal(Avalonia.Media.Colors.Transparent, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(frame.Background).Color);
+            var field = Assert.IsType<Panel>(box.Parent);
+            Assert.Equal(Ink.For(dark).Pill, Assert.IsType<Avalonia.Controls.Border>(field.Children[0]).Background);
+            Assert.IsType<Avalonia.Controls.Viewbox>(field.Children[^1]);
+        }
+        finally
+        {
+            TerminalRecents.RememberMoreOptions(false);
             pane.CloseAll();
             window.Close();
         }

@@ -598,13 +598,7 @@ sealed class ChatPane : Grid
         _input.PlaceholderText = L.T("Escríbale a Claupet");
         Ui.AutomationName(_input, L.T("Mensaje para Claupet"));
         // Sin el marco ni los fondos de Fluent: el cuadro es la tarjeta de abajo.
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
-                     "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            _input.Resources[key] = Brushes.Transparent;
-        _input.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        _input.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            _input.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, _input);
 
         // Adjuntar (el asistente lee los archivos) y hablar (la voz de la bandeja: lo oído queda en la caja).
         var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
