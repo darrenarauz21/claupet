@@ -55,8 +55,6 @@ sealed partial class ConsoleWindow
     /// <summary>Abierto en grande, al lado o abajo (la sección queda detrás).</summary>
     bool _browserWide;
 
-    /// <summary>Para las pruebas: si el panel se ve y si está a todo el ancho.</summary>
-    internal (bool Open, bool Wide) BrowserState => (_browserOpen, _browserWide);
     internal BrowserPanel Browser => _browser;
 
     BrowserPanel CreateBrowser()

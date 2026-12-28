@@ -236,8 +236,6 @@ sealed class TrustStore
         File.Move(temp, _path, overwrite: true);
     }
 
-    public bool IsOfficial(string keyId) => _official.Contains(keyId);
-
     public IReadOnlyList<string> OfficialKeyIds => _official;
 
     public string? PinnedKey(string extensionId)

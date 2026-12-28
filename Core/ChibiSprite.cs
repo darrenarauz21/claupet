@@ -1260,8 +1260,6 @@ sealed class ChibiDirector
     /// </summary>
     public void SetMood(ChibiMove? move) => _mood = move;
 
-    public ChibiMove? Mood => _mood;
-
     /// <summary>Un gesto por unos segundos, encima de lo que esté haciendo.</summary>
     public void Gesture(ChibiMove move, int ms = 2500) => _gesture = (move, Environment.TickCount64 + ms);
 

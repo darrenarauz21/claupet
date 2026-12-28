@@ -87,6 +87,4 @@ sealed class ContractSet
     public List<ContractIssue> Issues { get; } = [];
 
     public ResolvedContract? Find(string id) => Contracts.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase));
-
-    public bool HasErrors => Issues.Any(i => i.Severity == ContractSeverity.Error);
 }
