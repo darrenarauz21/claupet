@@ -37,6 +37,9 @@ sealed partial class TerminalPane
         }
     }
 
+    /// <summary>Los de Command que abren algo en esta ventana: desde un teléfono no sirven.</summary>
+    static bool OnlyHere(string text) => text.ToLowerInvariant() is "/resume" or "/clear" or "/new";
+
     /// <summary>Los comandos de las extensiones encendidas, que dice la bandeja; vacío sin ella.</summary>
     public IReadOnlyList<AgentCommand> ExtensionCommands { get; set; } = [];
 

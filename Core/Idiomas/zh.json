@@ -927,6 +927,7 @@
   "«{0}» ya no está en el disco.": "“{0}”已不在磁盘上。",
   "Cerrar sin guardar": "关闭且不保存",
   "Conservar": "保留",
+  "Este comando se usa en Claupet Terminal, en el equipo.": "此命令需在电脑上的 Claupet Terminal 中使用。",
   "Esta sesión terminó: lo que escriba no llega hasta retomarla.": "此会话已结束：在恢复会话之前，输入的内容不会被发送。",
   "Retomar la sesión": "恢复会话",
   "Abrir de nuevo": "重新打开",

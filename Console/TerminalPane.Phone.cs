@@ -1,3 +1,6 @@
+using System.Text.Json.Nodes;
+using Avalonia.Threading;
+
 namespace Claupet;
 
 /// <summary>
@@ -10,7 +13,20 @@ sealed partial class TerminalPane
     public event Action? SessionsChanged;
 
     public IReadOnlyList<OpenSession> PhoneSessions() => [.. _tabs.Where(OnPhone).Select(t =>
-        new OpenSession(t.Key, t.Agent.Transcript.SessionId, Title(t), PhoneStatusOf(t)))];
+    {
+        var status = PhoneStatusOf(t);
+        if (t.PhoneSince is not { } since || since.Status != status) t.PhoneSince = since = (status, t.PhoneSince is null ? t.QuietSince : Clock());
+        return new OpenSession(t.Key, t.Agent.Transcript.SessionId, Title(t), status)
+        {
+            Agent = t.Agent.Options.Kind,
+            AgentName = AgentKinds.Label(t.Agent.Options.Kind),
+            Model = KnownModel(t),
+            Effort = t.Agent.Effort is { } effort ? EffortLabel(effort) : null,
+            Project = t.Project,
+            Branch = t.Branch,
+            Since = since.At.ToUnixTimeSeconds(),
+        };
+    })];
 
     static bool OnPhone(Tab tab) => tab.Shell is null && tab.WatchRun is null;
 
@@ -27,5 +43,73 @@ sealed partial class TerminalPane
     public void CloseFromPhone(string key)
     {
         if (_tabs.FirstOrDefault(t => t.Key == key && OnPhone(t)) is { } tab) CloseTab(tab);
+    }
+
+    // ── Lo que se dice en una sesión ────────────────────────────────────────────────────────
+
+    /// <summary>Lo que va llegando se junta: cada cuánto, a lo más, se les cuenta a los teléfonos.</summary>
+    internal static readonly TimeSpan TalkEvery = TimeSpan.FromMilliseconds(400);
+
+    HashSet<string> _watched = [];
+    readonly HashSet<Tab> _talking = [];
+    IDisposable? _talkTimer;
+
+    /// <summary>Cambió lo que se dice en una sesión que mira un teléfono: su clave y lo último (PhoneTalk).</summary>
+    public event Action<string, JsonObject>? TalkChanged;
+
+    /// <summary>Las sesiones que mira algún teléfono: de cada una se cuenta ya lo último, y después lo que cambie.</summary>
+    public void Watch(IReadOnlyList<string> keys)
+    {
+        _watched = [.. keys];
+        _talking.Clear();
+        foreach (var tab in _tabs.Where(t => _watched.Contains(t.Key) && OnPhone(t))) TalkChanged?.Invoke(tab.Key, PhoneTalk.Of(tab.Agent.Transcript.Blocks));
+    }
+
+    void TellTalk(Tab tab)
+    {
+        if (!_watched.Contains(tab.Key) || !OnPhone(tab)) return;
+        _talking.Add(tab);
+        _talkTimer ??= DispatcherTimer.RunOnce(() =>
+        {
+            _talkTimer = null;
+            foreach (var changed in _talking.Where(_tabs.Contains)) TalkChanged?.Invoke(changed.Key, PhoneTalk.Of(changed.Agent.Transcript.Blocks));
+            _talking.Clear();
+        }, TalkEvery);
+    }
+
+    /// <summary>Hace lo que pide un teléfono en una sesión y dice qué pasó (PhoneReply).</summary>
+    public string FromPhone(PhoneOrder order)
+    {
+        if (_tabs.FirstOrDefault(t => t.Key == order.Session && OnPhone(t)) is not { } tab) return PhoneReply.AlreadyClosed;
+        if (order is { Text: { } text, Message: { } message }) return WriteFromPhone(tab, message, text.Trim());
+        // Si el turno terminó mientras tanto, no hay nada que detener.
+        tab.Agent.Interrupt();
+        return PhoneReply.Done;
+    }
+
+    /// <summary>Como si se escribiera en la caja de esa pestaña, que puede no ser la que se ve. En pausa, la retoma.</summary>
+    string WriteFromPhone(Tab tab, string message, string text)
+    {
+        var blocks = tab.Agent.Transcript.Blocks;
+        // El teléfono no supo que llegó y lo mandó otra vez.
+        if (blocks.Any(b => b.Message == message)) return PhoneReply.Done;
+        if (text.Length == 0) return PhoneReply.Failed;
+        if (OnlyHere(text))
+        {
+            var asked = tab.Agent.Transcript.Aside(AgentBlockKind.Ask, text);
+            asked.Message = message;
+            OnChanged(tab, [asked, tab.Agent.Transcript.Aside(AgentBlockKind.Notice, L.T("Este comando se usa en Claupet Terminal, en el equipo."))]);
+            return PhoneReply.Done;
+        }
+        if (ExtensionCommand(tab, text))
+        {
+            blocks.Last(b => b.Kind == AgentBlockKind.Ask).Message = message;
+            return PhoneReply.Done;
+        }
+        if (tab.Agent.Paused && Directory.Exists(tab.Agent.Options.Folder)) ResumePaused(tab);
+        if (!tab.Agent.Running) return PhoneReply.Failed;
+        if (Ask(tab, text, text, []) is not { } ask) return PhoneReply.Failed;
+        ask.Message = message;
+        return PhoneReply.Done;
     }
 }

@@ -167,10 +167,10 @@ sealed partial class TerminalPane
     }
 
     /// <summary>«Opus 5.5»: el modelo que contestó, el elegido o «modelo por defecto».</summary>
-    static string ModelName(Tab tab) =>
-        tab.Agent.Transcript.Model is { } used ? Format.ModelChoice(used)
-        : tab.Agent.Options.Model is { } chosen ? Format.ModelChoice(chosen)
-        : L.T("modelo por defecto");
+    static string ModelName(Tab tab) => KnownModel(tab) ?? L.T("modelo por defecto");
+
+    static string? KnownModel(Tab tab) =>
+        (tab.Agent.Transcript.Model ?? tab.Agent.Options.Model) is { } model ? Format.ModelChoice(model) : null;
 
     /// <summary>
     /// La cuenta de la pestaña: con otra, la misma conversación sigue con esa cuenta (se pasa a su carpeta y se retoma en

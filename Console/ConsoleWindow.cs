@@ -164,6 +164,10 @@ sealed partial class ConsoleWindow : Window
         });
         _terminal.TabsChanged += sessions.Notify;
         _terminal.SessionsChanged += SendSessions;
+        _terminal.TalkChanged += (key, talk) =>
+        {
+            if (_phone && _connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneTalk, Key = key, Talk = talk });
+        };
         _canvas = new CanvasPane((text, folder) => _terminal.MarkdownPage(text, folder), askAgent: (text, folder) =>
         {
             var sent = _terminal.AskAgent(text, folder);
@@ -319,6 +323,7 @@ sealed partial class ConsoleWindow : Window
         {
             _connected = connected;
             _phoneSent = null; // la bandeja que vuelva no sabe qué hay abierto
+            _terminal.Watch([]); // y dirá qué miran los teléfonos
             // La bandeja manda la lista de chats y la conversación al pedirla.
             if (connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.ChatOpen, Key = _chatId });
             else
@@ -497,6 +502,12 @@ sealed partial class ConsoleWindow : Window
                 break;
             case ConsoleLink.PhoneClose when message.Key is { Length: > 0 } key:
                 CloseFromPhone(key);
+                break;
+            case ConsoleLink.PhoneWatched:
+                _terminal.Watch(message.Watched ?? []);
+                break;
+            case ConsoleLink.PhoneOrdered when message.Order is { } order:
+                _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Token = order.Token, Value = _terminal.FromPhone(order) });
                 break;
             case ConsoleLink.State:
                 if (ConsoleLink.Outdated(message.AppVersion, message.AppPath, ConsoleLink.AppVersion, ConsoleApp.ExePath))

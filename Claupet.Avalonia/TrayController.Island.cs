@@ -192,7 +192,7 @@ sealed partial class TrayController
     /// </summary>
     async Task<string?> OnApprovalRequested(ApprovalRequest request, CancellationToken cancel)
     {
-        if (!request.IsQuestion && _alwaysAllow.Contains(AlwaysKey(request))) return Approvals.Allow();
+        if (!request.IsQuestion && _alwaysAllow.Contains(AlwaysKey(request))) return Approvals.Allow(inSession: request.FromTerminal);
         // Sin isla solo quedan los teléfonos, que atienden lo que se pide en Claupet Terminal: lo demás sigue en su terminal.
         if (_pendingApprovals is not { } pending || (_island is null && !(request.FromTerminal && HasPhones))) return null;
         var title = (_lastSessions ?? []).FirstOrDefault(s => s.SessionId == request.SessionId)?.DisplayTitle
@@ -230,7 +230,7 @@ sealed partial class TrayController
             case IslandWindow.ApprovalChoice.Allow: reply = Approvals.Allow(); break;
             case IslandWindow.ApprovalChoice.Always:
                 _alwaysAllow.Add(AlwaysKey(request));
-                reply = Approvals.Allow();
+                reply = Approvals.Allow(inSession: request.FromTerminal);
                 break;
             case IslandWindow.ApprovalChoice.Deny: reply = Approvals.Deny(); break;
             case IslandWindow.ApprovalChoice.Answered when answer.Picks is { } picks: reply = Approvals.Answer(request, picks); break;

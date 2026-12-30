@@ -156,14 +156,32 @@ static class Approvals
         return questions.Count is > 0 and <= 4 ? questions : null;
     }
 
-    public static string Allow() => Decision(new JsonObject { ["behavior"] = "allow" });
+    /// <summary>Lo que Claupet Terminal muestra de la respuesta; va fuera de «decision», que es lo único que recibe el agente. Solo en
+    /// lo que pide Claupet Terminal: la respuesta a un hook le llega entera a Claude Code.</summary>
+    const string ExtraField = "claupet";
+
+    /// <summary>inSession: vale para esto mismo hasta que la sesión se cierre, no solo esta vez.</summary>
+    public static string Allow(bool inSession = false) => Decision(new JsonObject { ["behavior"] = "allow" },
+        inSession ? new JsonObject { ["inSession"] = true } : null);
 
     /// <summary>Con un motivo, el agente lo lee y puede buscar otra forma.</summary>
     public static string Deny(string? reason = null) => Decision(new JsonObject
     {
         ["behavior"] = "deny",
         ["message"] = string.IsNullOrWhiteSpace(reason) ? L.T("Denegado desde Claupet.") : reason.Trim(),
-    });
+    }, string.IsNullOrWhiteSpace(reason) ? null : new JsonObject { ["reason"] = reason.Trim() });
+
+    /// <summary>Lo que agregaron Allow y Deny: si se permitió para toda la sesión y el motivo que escribió la persona.</summary>
+    public static (bool InSession, string? Reason) Extra(string reply)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(reply);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty(ExtraField, out var extra) || extra.ValueKind != JsonValueKind.Object) return default;
+            return (extra.TryGetProperty("inSession", out var all) && all.ValueKind == JsonValueKind.True, Json.Str(extra, "reason"));
+        }
+        catch (JsonException) { return default; }
+    }
 
     /// <summary>Las respuestas a las preguntas: por pregunta, una etiqueta o (si se pueden elegir varias) la lista.</summary>
     public static string Answer(ApprovalRequest request, IReadOnlyDictionary<string, IReadOnlyList<string>> picks) =>
@@ -186,10 +204,12 @@ static class Approvals
         return answered;
     }
 
-    static string Decision(JsonObject decision) => new JsonObject
+    static string Decision(JsonObject decision, JsonObject? extra = null)
     {
-        ["hookSpecificOutput"] = new JsonObject { ["hookEventName"] = "PermissionRequest", ["decision"] = decision },
-    }.ToJsonString();
+        var reply = new JsonObject { ["hookSpecificOutput"] = new JsonObject { ["hookEventName"] = "PermissionRequest", ["decision"] = decision } };
+        if (extra is not null) reply[ExtraField] = extra;
+        return reply.ToJsonString();
+    }
 }
 
 /// <summary>

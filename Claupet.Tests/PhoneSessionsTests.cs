@@ -42,4 +42,88 @@ public sealed class PhoneSessionsTests
         }
         finally { window.Close(); }
     });
+
+    [Fact]
+    public void DiceQuéAgenteDóndeYDesdeCuándo() => Headless.Run(() =>
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_790_000_000);
+        var pane = new TerminalPane { Clock = () => now };
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(Path.GetTempPath(), Model: "opus", Effort: "high"), a => a()), "cuenta");
+        pane.Add(tab);
+        OpenSession Seen() => Assert.Single(pane.PhoneSessions());
+
+        var first = Seen();
+        Assert.Equal((AgentKinds.Claude, "Claude Code", Format.ModelChoice("opus"), L.T("alto")), (first.Agent, first.AgentName, first.Model, first.Effort));
+        Assert.Equal(Path.GetFileName(Path.GetTempPath().TrimEnd('\\', '/')), first.Project);
+
+        // La hora es la del cambio, no la de cada vez que se cuenta.
+        now += TimeSpan.FromMinutes(1);
+        Assert.Equal(first, Seen());
+        tab.Agent.Transcript.Ask("algo largo");
+        Assert.Equal((PhoneStatus.Working, now.ToUnixTimeSeconds()), (Seen().Status, Seen().Since));
+        now += TimeSpan.FromMinutes(1);
+        Assert.Equal(1_790_000_060, Seen().Since);
+    });
+
+    [Fact]
+    public void SoloSeCuentaLoQueSeDiceEnLaSesiónQueMiranLosTeléfonos() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        var window = new Avalonia.Controls.Window { Width = 520, Height = 800, Content = pane };
+        window.Show();
+        try
+        {
+            var (seen, other) = (Tab(), Tab());
+            pane.Add(seen);
+            pane.Add(other);
+            pane.AskExtension = (_, _) => true;
+            pane.ExtensionCommands = [new("boveda", "Cuántas claves hay")];
+            var told = new List<(string Key, int Items)>();
+            pane.TalkChanged += (key, talk) => told.Add((key, talk["items"]!.AsArray().Count));
+
+            pane.Watch([seen.Key, "ya-no-está"]);
+            Assert.Equal([(seen.Key, 0)], told); // lo último, al momento
+
+            Assert.True(pane.Command(seen, "/boveda"));
+            Assert.True(pane.Command(seen, "/boveda"));
+            Assert.True(pane.Command(other, "/boveda"));
+            Headless.Until(() => told.Count > 1);
+            Assert.Equal([(seen.Key, 0), (seen.Key, 2)], told); // los dos cambios, juntos
+
+            pane.Watch([]);
+            Assert.True(pane.Command(seen, "/boveda"));
+            Thread.Sleep(TerminalPane.TalkEvery * 2);
+            Headless.Frame(window);
+            Assert.Equal(2, told.Count);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public void LoQuePideUnTeléfonoSeHaceUnaVez() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        var tab = Tab();
+        pane.Add(tab);
+        pane.AskExtension = (_, _) => true;
+        pane.ExtensionCommands = [new("boveda", "Cuántas claves hay")];
+        string Write(string message, string text) => pane.FromPhone(new PhoneOrder(1, tab.Key, message, text));
+        List<string?> Written() => [.. tab.Agent.Transcript.Blocks.Where(b => b.Kind == AgentBlockKind.Ask).Select(b => b.Message)];
+
+        Assert.Equal(PhoneReply.AlreadyClosed, pane.FromPhone(new PhoneOrder(1, "otra", "m", "Hola")));
+        Assert.Equal(PhoneReply.Failed, Write("m-0", "Hola")); // el agente no está abierto
+        Assert.Empty(Written());
+
+        Assert.Equal(PhoneReply.Done, Write("m-1", "/boveda"));
+        Assert.Equal(PhoneReply.Done, Write("m-1", "/boveda"));
+        Assert.Equal(["m-1"], Written());
+
+        // Abre algo en esta ventana: se dice, y no se abre nada.
+        Assert.Equal(PhoneReply.Done, Write("m-2", "/clear"));
+        Assert.Equal(["m-1", "m-2"], Written());
+        Assert.Equal(AgentBlockKind.Notice, tab.Agent.Transcript.Blocks[^1].Kind);
+        Assert.Single(pane.PhoneSessions());
+
+        Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(1, tab.Key))); // no hay turno que detener
+    });
 }

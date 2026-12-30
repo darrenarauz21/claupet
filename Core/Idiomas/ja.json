@@ -927,6 +927,7 @@
   "«{0}» ya no está en el disco.": "「{0}」はディスク上にもうありません。",
   "Cerrar sin guardar": "保存せずに閉じる",
   "Conservar": "残す",
+  "Este comando se usa en Claupet Terminal, en el equipo.": "このコマンドはコンピューターの Claupet Terminal で使います。",
   "Esta sesión terminó: lo que escriba no llega hasta retomarla.": "このセッションは終了しました。再開するまで、入力した内容は届きません。",
   "Retomar la sesión": "セッションを再開",
   "Abrir de nuevo": "もう一度開く",

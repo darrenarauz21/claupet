@@ -7,7 +7,23 @@ namespace Claupet;
 /// Una sesión abierta en Claupet Terminal, para el teléfono: la clave de su pestaña, la sesión de Claude Code (con ella se
 /// reconocen sus permisos; null antes del primer pedido), su título y cómo va (PhoneStatus).
 /// </summary>
-sealed record OpenSession(string Key, string? Session, string Title, string Status);
+sealed record OpenSession(string Key, string? Session, string Title, string Status)
+{
+    /// <summary>Cuál es (AgentKinds) y cómo se llama.</summary>
+    public string Agent { get; init; } = "";
+    public string AgentName { get; init; } = "";
+    /// <summary>Con las palabras de Claupet Terminal; null si no se sabe o es el de siempre.</summary>
+    public string? Model { get; init; }
+    public string? Effort { get; init; }
+    /// <summary>El nombre de la carpeta, nunca dónde está.</summary>
+    public string Project { get; init; } = "";
+    public string? Branch { get; init; }
+    /// <summary>Desde cuándo está así, en segundos desde 1970.</summary>
+    public long Since { get; init; }
+}
+
+/// <summary>Lo que un teléfono pide en una sesión: escribirle (con el id que le puso al mensaje) o, sin texto, detener su turno.</summary>
+sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null);
 
 /// <summary>Cómo va una sesión, con las palabras del protocolo del teléfono.</summary>
 static class PhoneStatus
@@ -25,15 +41,17 @@ enum PhoneChoice { AllowOnce, AllowInSession, Deny }
 
 /// <summary>
 /// Lo que ve y puede hacer un teléfono vinculado: las sesiones abiertas en Claupet Terminal, y solo esas, y los permisos
-/// que piden. Aquí no se decide nada nuevo: contestar un permiso es lo mismo que contestarlo en la isla, y cerrar una
-/// sesión la cierra Claupet Console, que avisa cuando de verdad la cerró. Corre en el hilo de la interfaz de la bandeja.
+/// que piden. Aquí no se decide nada nuevo: contestar un permiso es lo mismo que contestarlo en la isla; cerrar una sesión,
+/// escribirle o detener su turno lo hace Claupet Console, que avisa qué pasó. Corre en el hilo de la interfaz de la bandeja.
 /// </summary>
-sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> answer, Action<string> close)
+sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> answer, Action<string> close, Action<PhoneOrder> order)
 {
-    /// <summary>Lo que la Console tiene para cerrar una sesión y avisar.</summary>
-    static readonly TimeSpan CloseLimit = TimeSpan.FromSeconds(15);
+    /// <summary>Lo que la Console tiene para hacer lo que se le pide y avisar.</summary>
+    static readonly TimeSpan Limit = TimeSpan.FromSeconds(15);
 
     readonly Dictionary<string, TaskCompletionSource<string>> _closing = [];
+    readonly Dictionary<int, TaskCompletionSource<string>> _ordered = [];
+    int _orders;
     IReadOnlyList<OpenSession> _sessions = [];
     IReadOnlyList<PendingApproval> _pending = [];
 
@@ -51,7 +69,11 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
                 permissions.Add(new JsonObject { ["id"] = item.Id, ["session"] = session.Key, ["text"] = Text(item.Request), ["expires"] = null });
         return new JsonObject
         {
-            ["sessions"] = new JsonArray([.. _sessions.Select(s => new JsonObject { ["id"] = s.Key, ["title"] = s.Title, ["status"] = s.Status })]),
+            ["sessions"] = new JsonArray([.. _sessions.Select(s => new JsonObject
+            {
+                ["id"] = s.Key, ["title"] = s.Title, ["status"] = s.Status, ["agent"] = s.Agent, ["agent_name"] = s.AgentName,
+                ["model"] = s.Model, ["effort"] = s.Effort, ["project"] = s.Project, ["branch"] = s.Branch, ["since"] = s.Since,
+            })]),
             ["permissions"] = permissions,
         };
     }
@@ -85,6 +107,9 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
     public Task<string> Handle(string phone, JsonElement request) => Word(request, "type") switch
     {
         "close_session" when Json.Str(request, "session") is { } key => CloseAsync(key),
+        "send_message" when Json.Str(request, "session") is { } key && Json.Str(request, "message") is { } id && Json.Str(request, "text") is { } text =>
+            OrderAsync(new PhoneOrder(++_orders, key, id, text)),
+        "stop_turn" when Json.Str(request, "session") is { } key => OrderAsync(new PhoneOrder(++_orders, key)),
         "answer_permission" when Json.Str(request, "permission") is { } id && request.TryGetProperty("choice", out var choice) =>
             Task.FromResult(Answer(phone, id, choice)),
         _ => Task.FromResult(PhoneReply.NotSupported),
@@ -105,6 +130,22 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         return PhoneReply.Done;
     }
 
+    async Task<string> OrderAsync(PhoneOrder asked)
+    {
+        if (_sessions.All(s => s.Key != asked.Session)) return PhoneReply.AlreadyClosed;
+        var done = _ordered[asked.Token] = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        order(asked);
+        try { return await done.Task.WaitAsync(Limit); }
+        catch (TimeoutException) { return PhoneReply.Failed; }
+        finally { _ordered.Remove(asked.Token); }
+    }
+
+    /// <summary>La Console dice qué pasó con lo que se le pidió (PhoneReply).</summary>
+    public void Ordered(int token, string reply)
+    {
+        if (_ordered.TryGetValue(token, out var done)) done.TrySetResult(reply);
+    }
+
     async Task<string> CloseAsync(string key)
     {
         if (_sessions.All(s => s.Key != key)) return PhoneReply.AlreadyClosed;
@@ -114,7 +155,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
             closing = _closing[key] = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             close(key);
         }
-        try { return await closing.Task.WaitAsync(CloseLimit); }
+        try { return await closing.Task.WaitAsync(Limit); }
         catch (TimeoutException) { return PhoneReply.Failed; }
         finally { if (_closing.TryGetValue(key, out var current) && current == closing) _closing.Remove(key); }
     }
