@@ -410,7 +410,7 @@ sealed partial class ConsoleWindow : Window
             _client.Dispose();
             _shut = true;
             // Se cerró para actualizarse: la nueva espera a que este proceso termine (--restart) y abre donde estaba.
-            if (_reopen) ConsoleApp.Reopen(_mode == Mode.Settings ? _sectionParent ?? _section : null);
+            if (_reopen) ConsoleApp.Reopen(_mode == Mode.Settings ? _sectionParent ?? _section : null, _background);
         };
     }
 
@@ -423,6 +423,18 @@ sealed partial class ConsoleWindow : Window
     {
         if (_restartAsked || ConsoleApp.Restarted) return;
         _restartAsked = true;
+        RestartWhenFree();
+    }
+
+    /// <summary>En segundo plano no hay a quién preguntarle: se espera a que nada trabaje ni falte guardar.</summary>
+    void RestartWhenFree()
+    {
+        if (_shut) return;
+        if (_background && (_terminal.WorkingCount > 0 || _editor.HasUnsaved))
+        {
+            Avalonia.Threading.DispatcherTimer.RunOnce(RestartWhenFree, TimeSpan.FromSeconds(10));
+            return;
+        }
         _reopen = true;
         Close();
     }
