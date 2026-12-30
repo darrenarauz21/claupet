@@ -47,16 +47,6 @@ sealed class PhoneLink : IAsyncDisposable
         _channel.Stopped += reason => Stopped?.Invoke(reason);
     }
 
-    /// <summary>El programa, junto a Claupet; null si esta instalación no lo trae.</summary>
-    public static string? Program
-    {
-        get
-        {
-            var file = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "claupet-link.exe" : "claupet-link");
-            return File.Exists(file) ? file : null;
-        }
-    }
-
     /// <summary>asked atiende lo que pide un teléfono (su id y el pedido) y dice qué pasó (PhoneReply).</summary>
     public static PhoneLink Start(string program, Func<string, JsonElement, Task<string>> asked)
     {

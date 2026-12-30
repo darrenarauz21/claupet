@@ -34,6 +34,9 @@ incluyen las bibliotecas de esta lista, cada una con su propia licencia.
 
 El texto completo de cada licencia viene en su paquete NuGet.
 
+Las copias que atienden teléfonos llevan además `claupet-link`, un programa en Rust. Sus componentes y el texto de cada
+licencia (MIT, Apache 2.0, BSD y otras permisivas) quedan en `telefonos/programa/LICENCIAS.txt`, en la carpeta de datos.
+
 ## Modelos que se descargan al usarlos
 
 La app no incluye estos modelos ni programas: los baja (de Hugging Face y de GitHub) la primera vez que

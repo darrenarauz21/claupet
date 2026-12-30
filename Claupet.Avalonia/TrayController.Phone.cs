@@ -26,7 +26,7 @@ sealed partial class TrayController
     PhonePairing PhonePairing => _phonePairing ??= new PhonePairing(() => _phoneLink, OnPairingChanged, () => DateTimeOffset.Now);
 
     /// <summary>Esta app atiende teléfonos. Una copia de prueba (--preview), no: los atiende la app de siempre.</summary>
-    static bool PhonesHere => PhoneLink.Program is not null && !Program.Args.Contains("--preview");
+    static bool PhonesHere => PhoneProgram.Included && !Program.Args.Contains("--preview");
 
     /// <summary>claupet-link debe correr: hay teléfonos vinculados o se está vinculando uno.</summary>
     bool PhoneOn => PhonesHere && _consoleOpen && (_settings.Phones || PhonePairing.Active);
@@ -94,7 +94,7 @@ sealed partial class TrayController
         {
             try
             {
-                var link = PhoneLink.Start(PhoneLink.Program!, (phone, request) => Dispatcher.UIThread.InvokeAsync(() => PhoneBridge.Handle(phone, request)));
+                var link = PhoneLink.Start(PhoneProgram.Install(), (phone, request) => Dispatcher.UIThread.InvokeAsync(() => PhoneBridge.Handle(phone, request)));
                 link.Stopped += reason => Dispatcher.UIThread.Post(() => OnPhoneStopped(link, reason));
                 link.PhonesChanged += () => Dispatcher.UIThread.Post(() => _ = PhonesChangedAsync(link));
                 link.Candidate += candidate => Dispatcher.UIThread.Post(() => PhonePairing.Arrived(candidate));
