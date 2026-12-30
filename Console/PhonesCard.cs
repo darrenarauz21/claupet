@@ -42,6 +42,7 @@ sealed class PhonesCard : StackPanel
     string _stepKey = "", _listKey = "";
     Grid? _code;
     Control? _aside;
+    StackPanel? _typed;
     Action? _tick;
 
     public PhonesCard(Action<string, string?> act)
@@ -62,19 +63,26 @@ sealed class PhonesCard : StackPanel
         var repaint = !ReferenceEquals(ink, _ink);
         _ink = ink;
         _view = view;
-        var step = string.Join('\n', view.Step, view.Qr, view.Digits, view.Name, string.Join(' ', view.Words ?? []), view.Phones.Count > 0);
+        var step = string.Join('\n', view.Step, view.Qr, view.Name, string.Join(' ', view.Words ?? []), view.Phones.Count > 0);
         if (repaint || step != _stepKey)
         {
             _stepKey = step;
             var focused = _step.IsKeyboardFocusWithin;
             _step.Children.Clear();
-            (_tick, _code, _aside) = (null, null, null);
+            (_tick, _code, _aside, _typed) = (null, null, null, null);
             var (content, first) = Step(view);
             _step.Children.Add(new Card(ink, 16) { Child = content, Padding = new Thickness(16, 4), Margin = new Thickness(0, 24, 0, 0) });
             _clock.IsEnabled = _tick is not null && TopLevel.GetTopLevel(this) is not null;
             PlaceCode();
             // Con el teclado, el foco sigue en la tarjeta en vez de perderse con el paso anterior.
             if (focused && first is not null) Dispatcher.UIThread.Post(() => first.Focus(), DispatcherPriority.Loaded);
+        }
+        // Llegan un momento después que el código: aparecen sin rehacerlo.
+        if (view.Digits is { } digits && _typed is { IsVisible: false } typed)
+        {
+            typed.Children.Add(Paragraph(L.T("O escriba estas 8 cifras:")));
+            typed.Children.Add(Digits(digits));
+            typed.IsVisible = true;
         }
         var list = string.Join('\n', view.Phones.Select(p => $"{p.Id} {p.Name} {p.Since}").Append(view.New ?? ""));
         if (!repaint && list == _listKey) return;
@@ -90,9 +98,9 @@ sealed class PhonesCard : StackPanel
         {
             case PhoneStep.Preparing:
                 return (Row(PhoneTitle(view), L.T("Preparando el código…"), Spinner()), null);
-            case PhoneStep.Code when view is { Qr: { } qr, Digits: { } digits }:
+            case PhoneStep.Code when view.Qr is { } qr:
                 var hide = Button(L.T("Ocultar"), SettingsPages.PhoneHideKey);
-                return (Code(view, qr, digits, hide), hide);
+                return (Code(view, qr, hide), hide);
             case PhoneStep.Words:
                 var no = Button(L.T("No coinciden"), SettingsPages.PhoneRejectKey);
                 return (Body([Wire(false), Texts(L.T("¿Ve las mismas palabras en {0}?", view.Name),
@@ -131,13 +139,14 @@ sealed class PhonesCard : StackPanel
 
     // ── El código ───────────────────────────────────────────────────────────────────────────
 
-    Grid Code(PhonesView view, string qr, string digits, Control hide)
+    Grid Code(PhonesView view, string qr, Control hide)
     {
         var side = new StackPanel { Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
         side.Children.Add(Title(L.T("Escanee este código con su teléfono")));
         var link = view.Phones.Count > 0 ? L.T("Toque «Vincular otro equipo» y apunte aquí.") : L.T("Toque «Escanear el código» y apunte aquí.");
         side.Children.Add(new StackPanel { Spacing = 3, Children = { Paragraph("1. " + L.T("Abra Claupet en el teléfono.")), Paragraph("2. " + link) } });
-        side.Children.Add(new StackPanel { Spacing = 7, Children = { Paragraph(L.T("O escriba estas 8 cifras:")), Digits(digits) } });
+        _typed = new StackPanel { Spacing = 7, IsVisible = false };
+        side.Children.Add(_typed);
         side.Children.Add(Countdown(DateTimeOffset.FromUnixTimeMilliseconds(view.Until)));
         side.Children.Add(Ui.Text(L.T("No envíe este código a nadie."), 13, _ink.Secondary));
         hide.HorizontalAlignment = HorizontalAlignment.Left;

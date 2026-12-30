@@ -11,7 +11,7 @@ static class PhoneStep
 sealed record PhoneRow(string Id, string Name, string Since);
 
 /// <summary>
-/// Lo que muestra Ajustes › Teléfonos. Qr, Digits y Until (cuándo vence, en milisegundos Unix) van con el código a la vista;
+/// Lo que muestra Ajustes › Teléfonos. Qr y Until (cuándo vence, en milisegundos Unix) van con el código a la vista, y Digits si se puede escribir;
 /// Name y Words, con el teléfono que llegó. New: el que se acaba de vincular, que se destaca en la lista.
 /// </summary>
 sealed record PhonesView(string Step, IReadOnlyList<PhoneRow> Phones, string? Qr = null, string? Digits = null, long Until = 0,
@@ -28,6 +28,7 @@ sealed class PhonePairing(Func<PhoneLink?> link, Action changed, Func<DateTimeOf
     internal static readonly TimeSpan Life = TimeSpan.FromMinutes(2);
 
     PairingCode? _code;
+    string? _digits;
     DateTimeOffset _until;
     PhoneCandidate? _candidate;
     string? _new;
@@ -46,7 +47,7 @@ sealed class PhonePairing(Func<PhoneLink?> link, Action changed, Func<DateTimeOf
     {
         var code = Step == PhoneStep.Code ? _code : null;
         var candidate = Step is PhoneStep.Words or PhoneStep.Waiting or PhoneStep.Paired ? _candidate : null;
-        return new PhonesView(Step, [.. (Phones ?? []).Select(p => new PhoneRow(p.Id, p.Name, SinceText(p.Since)))], code?.Qr, code?.Digits,
+        return new PhonesView(Step, [.. (Phones ?? []).Select(p => new PhoneRow(p.Id, p.Name, SinceText(p.Since)))], code?.Qr, code is null ? null : _digits,
             code is null ? 0 : _until.ToUnixTimeMilliseconds(), candidate?.Name, candidate?.Words, Step == PhoneStep.Paired ? _new : null);
     }
 
@@ -68,7 +69,7 @@ sealed class PhonePairing(Func<PhoneLink?> link, Action changed, Func<DateTimeOf
     public async Task ShowAsync()
     {
         var attempt = ++_attempt;
-        (_code, _candidate, _new) = (null, null, null);
+        (_code, _digits, _candidate, _new) = (null, null, null, null);
         Go(PhoneStep.Preparing);
         try
         {
@@ -148,6 +149,14 @@ sealed class PhonePairing(Func<PhoneLink?> link, Action changed, Func<DateTimeOf
         if (Step != PhoneStep.Code || candidate.Code != _code?.Code) return;
         _candidate = candidate;
         Go(PhoneStep.Words);
+    }
+
+    /// <summary>El código a la vista también se puede escribir.</summary>
+    public void Typed(long code, string digits)
+    {
+        if (Step != PhoneStep.Code || code != _code?.Code) return;
+        _digits = digits;
+        changed();
     }
 
     /// <summary>Ese código venció.</summary>

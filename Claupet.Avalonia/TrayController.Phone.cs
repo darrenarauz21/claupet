@@ -98,6 +98,7 @@ sealed partial class TrayController
                 link.Stopped += reason => Dispatcher.UIThread.Post(() => OnPhoneStopped(link, reason));
                 link.PhonesChanged += () => Dispatcher.UIThread.Post(() => _ = PhonesChangedAsync(link));
                 link.Candidate += candidate => Dispatcher.UIThread.Post(() => PhonePairing.Arrived(candidate));
+                link.CodeDigits += (code, digits) => Dispatcher.UIThread.Post(() => PhonePairing.Typed(code, digits));
                 link.CodeGone += code => Dispatcher.UIThread.Post(() => PhonePairing.Gone(code));
                 _phoneLink = link;
                 PublishPhone();

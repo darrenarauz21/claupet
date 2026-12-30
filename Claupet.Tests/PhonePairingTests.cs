@@ -18,11 +18,12 @@ public sealed class PhonePairingTests
         _pairing = new PhonePairing(() => _runs ? link : null, () => _steps.Add(_pairing!.Step), () => Now);
         link.Candidate += _pairing.Arrived;
         link.CodeGone += _pairing.Gone;
+        link.CodeDigits += _pairing.Typed;
         Code(1);
         _fake.Replies["phones.list"] = "[]";
     }
 
-    void Code(int code) => _fake.Replies["code.show"] = $$"""{"code":{{code}},"qr":"claupet:1:a:b","digits":"48271936"}""";
+    void Code(int code) => _fake.Replies["code.show"] = $$"""{"code":{{code}},"qr":"claupet:1:a:b"}""";
 
     void Tell(string method, string parameters)
     {
@@ -41,6 +42,9 @@ public sealed class PhonePairingTests
     public async Task DelCódigoAlVínculo()
     {
         await _pairing.ShowAsync();
+        Assert.Null(_pairing.View().Digits); // sin servidor no servirían
+        Tell("code.digits", """{"code":7,"digits":"00000000"}"""); // de otro código
+        Tell("code.digits", """{"code":1,"digits":"48271936"}""");
         var shown = _pairing.View();
         Assert.Equal((PhoneStep.Code, "claupet:1:a:b", "48271936", Now.AddMinutes(2).ToUnixTimeMilliseconds()), (shown.Step, shown.Qr, shown.Digits, shown.Until));
 
@@ -61,7 +65,7 @@ public sealed class PhonePairingTests
         Assert.Equal((PhoneStep.Paired, "Pixel", "t1"), (paired.Step, paired.Name, paired.New));
         Assert.Equal("t1", Assert.Single(paired.Phones).Id);
         Assert.False(_pairing.Active);
-        Assert.Equal([PhoneStep.Preparing, PhoneStep.Code, PhoneStep.Words, PhoneStep.Waiting, PhoneStep.Paired], _steps);
+        Assert.Equal([PhoneStep.Preparing, PhoneStep.Code, PhoneStep.Code, PhoneStep.Words, PhoneStep.Waiting, PhoneStep.Paired], _steps);
 
         await _pairing.HideAsync();
         Assert.Equal((PhoneStep.Idle, (string?)null), (_pairing.Step, _pairing.View().New));

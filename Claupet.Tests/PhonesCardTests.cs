@@ -72,15 +72,17 @@ public sealed class PhonesCardTests
     public void ElCódigoVenceALaVistaYUnAvisoIgualNoLoRehace() => Headless.Run(() =>
     {
         var view = View(PhoneStep.Code);
-        var (window, card, _) = Open(view);
+        var (window, card, _) = Open(view with { Digits = null });
         try
         {
             Assert.Contains(Texts(card), t => t.StartsWith("Vence en 1:5", StringComparison.Ordinal));
-            Assert.Equal("48271936", string.Concat(Texts(card).Where(t => t.Length == 1)));
+            Assert.DoesNotContain("O escriba estas 8 cifras:", Texts(card));
             var qr = card.GetVisualDescendants().OfType<QrView>().Single();
+            card.Show(view, Dark);
+            Assert.Equal("48271936", string.Concat(Texts(card).Where(t => t.Length == 1)));
             card.Show(view with { Phones = [] }, Dark);
             Assert.Same(qr, card.GetVisualDescendants().OfType<QrView>().Single());
-            card.Show(view with { Until = DateTimeOffset.Now.AddMinutes(-1).ToUnixTimeMilliseconds(), Digits = "00000000" }, Dark);
+            card.Show(view with { Qr = "claupet:1:a:c", Until = DateTimeOffset.Now.AddMinutes(-1).ToUnixTimeMilliseconds() }, Dark);
             Assert.Contains("Vence en 0:00", Texts(card));
         }
         finally { window.Close(); }

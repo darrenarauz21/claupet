@@ -16,6 +16,10 @@ static class PhoneProgram
     /// <summary>Esta copia lo trae. Las que se compilan sin él (empaquetar.py sin --link) no atienden teléfonos.</summary>
     public static bool Included { get; } = Here.GetManifestResourceInfo(Resource) is not null;
 
+    /// <summary>El servidor de encuentro con el que se compiló (ClaupetServer en el proyecto); null: no hay.</summary>
+    public static string? Server { get; } = Here.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "ClaupetServer")?.Value is { Length: > 0 } server ? server : null;
+
     /// <summary>Lo deja listo para correr y dice dónde.</summary>
     public static string Install()
     {
