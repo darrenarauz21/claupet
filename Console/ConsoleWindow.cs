@@ -307,7 +307,10 @@ sealed partial class ConsoleWindow : Window
         Closing += (_, e) =>
         {
             _specialists.Flush();
+            var leaving = _leaving;
+            _leaving = false;
             if (_closing || e.CloseReason == WindowCloseReason.OSShutdown) return;
+            if (!leaving && !_reopen && ToBackground(e)) return;
             if (_terminal.WorkingCount == 0 && !_editor.HasUnsaved) return;
             e.Cancel = true;
             _ = ConfirmExitAsync();
@@ -477,6 +480,9 @@ sealed partial class ConsoleWindow : Window
     {
         switch (message.Type)
         {
+            case ConsoleLink.Quit:
+                LeaveBackground();
+                break;
             case ConsoleLink.PhoneClose when message.Key is { Length: > 0 } key:
                 CloseFromPhone(key);
                 break;
@@ -599,6 +605,11 @@ sealed partial class ConsoleWindow : Window
     /// <summary>Trae la ventana al frente (si estaba minimizada, la restaura).</summary>
     public void BringToFront()
     {
+        if (_background)
+        {
+            _background = false;
+            Show();
+        }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         Topmost = true; // Windows a veces solo la hace parpadear; esto la sube de verdad

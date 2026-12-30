@@ -127,6 +127,12 @@ static class ConsoleLink
     /// </summary>
     public const string PhoneSessions = "telefono-sesiones", PhoneClose = "telefono-cerrar", PhoneClosed = "telefono-cerrada";
 
+    /// <summary>
+    /// Bandeja → Console: Claupet se cierra. Solo la atiende la que quedó en segundo plano (ConsoleWindow.Background.cs): la
+    /// que está a la vista sigue abierta, como siempre.
+    /// </summary>
+    public const string Quit = "salir";
+
     /// <summary>La conversación de la isla y la nubecita, que la Console muestra arriba de las guardadas.</summary>
     public const string QuickChat = "rapida";
 

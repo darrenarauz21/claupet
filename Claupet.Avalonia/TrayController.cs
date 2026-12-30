@@ -1057,6 +1057,7 @@ sealed partial class TrayController
 
     void Quit()
     {
+        _consoleHost?.Quit();
         _timer.Stop();
         _sessionTimer.Stop();
         _reminderTimer.Stop();

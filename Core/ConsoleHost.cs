@@ -271,6 +271,12 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.SessionTitle, Key = session, Value = title });
     }
 
+    /// <summary>Claupet se cierra: la Console que quedó en segundo plano, también.</summary>
+    public void Quit()
+    {
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.Quit });
+    }
+
     /// <summary>Un teléfono pidió cerrar esa sesión.</summary>
     public void CloseSession(string key)
     {
