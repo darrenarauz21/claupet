@@ -13,7 +13,7 @@ sealed partial class ConsoleWindow
     /// _background: se cerró la ventana y sigue en segundo plano (no basta con mirar si se ve: al abrirse tampoco se ve
     /// todavía). _leaving: se está cerrando de verdad, no va al segundo plano.
     /// </summary>
-    bool _background, _leaving;
+    bool _background = ConsoleApp.InBackground, _leaving;
 
     /// <summary>
     /// Si la persona cerró la ventana y hay teléfonos, se esconde en vez de cerrarse. Sin la bandeja no: nadie la

@@ -9,11 +9,11 @@ sealed partial class ConsoleWindow
     /// <summary>Con cada estado de la bandeja: si hay teléfonos, la lista va entera (la bandeja puede ser otra).</summary>
     void SetPhone(bool on)
     {
+        if (!on) LeaveBackground(); // no hay para quién seguir abierta
         if (on == _phone && (!on || _phoneSent is not null)) return;
         _phone = on;
         _phoneSent = null;
         SendSessions();
-        if (!on) LeaveBackground(); // ya no hay para quién seguir abierta
     }
 
     void SendSessions()
