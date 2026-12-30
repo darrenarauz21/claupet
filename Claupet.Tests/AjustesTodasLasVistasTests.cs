@@ -20,7 +20,7 @@ public sealed class AjustesTodasLasVistasTests
     static readonly SettingsState Full = new()
     {
         Chat = true, Island = true, Mic = true, ReadAloud = true, DesktopMascot = true, AgentPets = true, CustomThemesHere = true,
-        AnswerCustom = true, Language = "Español", Palette = "Terracota", ThemeMode = "Como el sistema", Mascot = "Chibi", MascotSize = "Normal",
+        Phones = PhonesCardTests.View(PhoneStep.Words), AnswerCustom = true, Language = "Español", Palette = "Terracota", ThemeMode = "Como el sistema", Mascot = "Chibi", MascotSize = "Normal",
         TopicEngines = [new("hora", "Hora y fecha", "Sin IA", false)],
         Grants = [new("captura", "Capturas", true)],
         AgentList = [new("codex", "Codex", true, "~/.codex", "Ciel")],

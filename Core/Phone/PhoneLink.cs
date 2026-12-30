@@ -1,0 +1,101 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Claupet;
+
+/// <summary>Un teléfono vinculado.</summary>
+sealed record PairedPhone(string Id, string Name, DateTimeOffset Since);
+
+/// <summary>El código que se muestra para vincular: el texto del QR y las 8 cifras.</summary>
+sealed record PairingCode(long Code, string Qr, string Digits);
+
+/// <summary>Un teléfono que leyó el código: la persona compara las cuatro palabras y decide.</summary>
+sealed record PhoneCandidate(long Code, string Id, string Name, IReadOnlyList<string> Words);
+
+/// <summary>
+/// Claupet del lado de claupet-link, el programa que habla con los teléfonos (en Rust, en su propio repositorio): corre
+/// aparte, así que si falla Claupet sigue. Se le habla por JSON-RPC, como a una extensión. Mientras corre, los teléfonos
+/// ven a Claupet abierto; al detenerlo se les avisa que se cerró. Los avisos llegan en otro hilo.
+/// </summary>
+sealed class PhoneLink : IAsyncDisposable
+{
+    /// <summary>
+    /// Dónde escucha. Solo este equipo hasta que haya servidor de encuentro: abrirlo a la red hace que Windows pregunte
+    /// por el firewall, y sin servidor un teléfono no sabría dónde encontrarlo.
+    /// </summary>
+    const string Listen = "127.0.0.1:0";
+
+    readonly IExtensionChannel _channel;
+
+    /// <summary>Un teléfono leyó el código.</summary>
+    public event Action<PhoneCandidate>? Candidate;
+    /// <summary>Ese código ya no sirve y ningún teléfono llegó con él.</summary>
+    public event Action<long>? CodeGone;
+    public event Action? PhonesChanged;
+    /// <summary>El programa terminó sin que se le pidiera, con el motivo.</summary>
+    public event Action<string>? Stopped;
+
+    /// <summary>open recibe lo que atiende las peticiones y los avisos del programa, y lo arranca.</summary>
+    internal PhoneLink(Func<string, JsonElement, Task<string>> asked, Func<JsonRpcConnection.RequestHandler, Action<string, JsonElement>, IExtensionChannel> open)
+    {
+        _channel = open(async (method, parameters, _) =>
+        {
+            if (method != "phone.request" || Json.Str(parameters, "phone") is not { } phone || !parameters.TryGetProperty("request", out var request))
+                throw new JsonRpcException(JsonRpcException.MethodNotFound, method);
+            return JsonValue.Create(await asked(phone, request));
+        }, Told);
+        _channel.Stopped += reason => Stopped?.Invoke(reason);
+    }
+
+    /// <summary>asked atiende lo que pide un teléfono (su id y el pedido) y dice qué pasó (PhoneReply).</summary>
+    public static PhoneLink Start(string program, Func<string, JsonElement, Task<string>> asked)
+    {
+        var folder = DataFolder.In("telefonos");
+        return new PhoneLink(asked, (handler, told) => ExtensionProcess.Start(program,
+            [Path.Combine(folder, "vinculos"), Environment.MachineName, Listen], folder, new ExtensionLog(folder),
+            new Dictionary<string, string>(), handler, told));
+    }
+
+    void Told(string method, JsonElement p)
+    {
+        switch (method)
+        {
+            case "candidate" when Number(p, "code") is { } code && Json.Str(p, "id") is { } id && p.TryGetProperty("words", out var words) && words.ValueKind == JsonValueKind.Array:
+                Candidate?.Invoke(new PhoneCandidate(code, id, Json.Str(p, "name") ?? "", [.. words.EnumerateArray().Select(w => w.GetString() ?? "")]));
+                break;
+            case "code.gone" when Number(p, "code") is { } gone: CodeGone?.Invoke(gone); break;
+            case "phones.changed": PhonesChanged?.Invoke(); break;
+        }
+    }
+
+    static long? Number(JsonElement p, string name) =>
+        p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
+
+    Task<JsonElement> CallAsync(string method, JsonObject? parameters = null, TimeSpan? timeout = null) =>
+        _channel.CallAsync(method, parameters, CancellationToken.None, timeout: timeout ?? TimeSpan.FromSeconds(10));
+
+    public Task PublishAsync(JsonObject state) => CallAsync("state.publish", state);
+
+    public async Task<PairingCode> ShowCodeAsync(TimeSpan life)
+    {
+        var shown = await CallAsync("code.show", new JsonObject { ["seconds"] = (long)life.TotalSeconds });
+        return new PairingCode(shown.GetProperty("code").GetInt64(), shown.GetProperty("qr").GetString()!, shown.GetProperty("digits").GetString()!);
+    }
+
+    public Task HideCodeAsync() => CallAsync("code.hide");
+
+    /// <summary>Las palabras coinciden. Espera a que la persona acepte también en el teléfono; lanza si no se vinculó.</summary>
+    public Task AcceptAsync() => CallAsync("candidate.accept", timeout: TimeSpan.FromMinutes(3));
+
+    /// <summary>No se vincula. También después de AcceptAsync, mientras el teléfono no acepte.</summary>
+    public Task RefuseAsync() => CallAsync("candidate.refuse");
+
+    public async Task<IReadOnlyList<PairedPhone>> PhonesAsync() =>
+        [.. (await CallAsync("phones.list")).EnumerateArray().Select(p => new PairedPhone(
+            p.GetProperty("id").GetString()!, p.GetProperty("name").GetString()!, DateTimeOffset.FromUnixTimeSeconds(p.GetProperty("since").GetInt64())))];
+
+    /// <summary>Lo saca de la lista y corta su conexión.</summary>
+    public Task RemoveAsync(string phone) => CallAsync("phones.remove", new JsonObject { ["id"] = phone });
+
+    public ValueTask DisposeAsync() => _channel.DisposeAsync();
+}

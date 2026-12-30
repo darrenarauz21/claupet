@@ -32,6 +32,8 @@ sealed partial class TerminalPane : Grid
     internal sealed class Tab(TerminalAgent agent, string account)
     {
         public TerminalAgent Agent { get; } = agent;
+        /// <summary>Con la que la nombran los teléfonos: la misma mientras la pestaña siga abierta, aunque se pause o cambie de sesión.</summary>
+        public string Key { get; } = Guid.NewGuid().ToString("N");
         public string Account { get; } = account;
         public string? Branch { get; set; } = GitBranch.Of(agent.Options.Folder);
         /// <summary>La carpeta del proyecto: la de la pestaña o, si trabaja en su propio worktree de sesión, la del repositorio principal.</summary>
@@ -700,7 +702,11 @@ sealed partial class TerminalPane : Grid
         if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
         NoticeFinished(tab);
         // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
-        if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession) SaveOpen();
+        if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession)
+        {
+            SaveOpen();
+            SessionsChanged?.Invoke(); // con ella se reconocen sus permisos
+        }
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).
         if (changed.Any(b => b.Kind == AgentBlockKind.Done))
         {

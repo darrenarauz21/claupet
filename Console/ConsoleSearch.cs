@@ -54,6 +54,9 @@ static class ConsoleSearch
                         foreach (var card in row.Cards ?? [])
                             if (!card.Creating) Add(new SettingsHit(page.Id, i, card.Name, where.Length > 0 ? where : L.T("Temas")));
                         break;
+                    case RowKind.Phones:
+                        Add(new SettingsHit(page.Id, i, L.T("Vincular un teléfono"), where));
+                        break;
                     case RowKind.Market:
                         // Una extensión lleva a su detalle.
                         foreach (var card in row.Market ?? [])

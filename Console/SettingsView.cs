@@ -34,6 +34,9 @@ sealed class SettingsView : StackPanel
     /// <summary>Ajustes › Extensiones ya se ve: sus instaladas o, si no, lo que hay para explorar.</summary>
     public void OpenMarket(bool installed) => _market?.Open(installed);
     int _marketIndex;
+    /// <summary>Vincular teléfonos y su lista (Teléfonos), si la página los tiene, y su fila.</summary>
+    PhonesCard? _phones;
+    int _phonesIndex;
     readonly TextBlock _title = new() { FontFamily = Ink.Display, FontSize = 26, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _description = new() { FontSize = 13.5, FontFamily = Ink.Sans, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
     string _shape = "";
@@ -49,12 +52,13 @@ sealed class SettingsView : StackPanel
         _description.FontFamily = Ink.Sans;
         var rows = page.Rows.ToList();
         var shape = string.Join("|", rows.Select(r => $"{r.Kind}:{r.Key}:{r.Tone}:{r.Text.Length > 0}"));
-        if (!rebuild && page.Id == _page && shape == _shape && (_rows.Count > 0 || _gallery is not null || _market is not null))
+        if (!rebuild && page.Id == _page && shape == _shape && (_rows.Count > 0 || _gallery is not null || _market is not null || _phones is not null))
         {
             // Mismo armado: solo cambian los textos y los interruptores.
             for (var i = 0; i < _rows.Count; i++) _rows[i].Update(_rows[i].Index < rows.Count ? rows[_rows[i].Index] : _rows[i].Row, ink);
             _gallery?.Show(rows[_galleryIndex].Cards ?? [], ink);
             _market?.Show(rows[_marketIndex], ink);
+            if (rows.ElementAtOrDefault(_phonesIndex)?.Phones is { } phones) _phones?.Show(phones, ink);
             _title.Text = page.Title;
             _description.Text = page.Description;
             _description.IsVisible = page.Description.Length > 0;
@@ -66,6 +70,7 @@ sealed class SettingsView : StackPanel
         _loose.Clear();
         _gallery = null;
         _market = null;
+        _phones = null;
         Children.Clear();
         if (page.Parent is { } parent && back is not null) Children.Add(BackLink(parent, back, ink));
         _title.Text = page.Title;
@@ -109,6 +114,17 @@ sealed class SettingsView : StackPanel
                 if (card is not null) _gallery.Margin += new Thickness(0, 12, 0, 0); // debajo de otra fila, el mismo aire que abajo
                 Children.Add(_gallery);
                 _loose[i] = _gallery;
+                card = null;
+                last = null;
+                continue;
+            }
+            if (row is { Kind: RowKind.Phones, Phones: { } linked })
+            {
+                _phones = new PhonesCard(Act);
+                _phonesIndex = i;
+                _phones.Show(linked, ink);
+                Children.Add(_phones);
+                _loose[i] = _phones;
                 card = null;
                 last = null;
                 continue;

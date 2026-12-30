@@ -55,6 +55,12 @@ static class ConsoleApp
     /// <summary>La abre la Console que se reinicia: espera a que esa termine de cerrarse (como la bandeja).</summary>
     public const string RestartFlag = "--restart";
 
+    /// <summary>La que se reinicia estaba en segundo plano: la nueva también se abre escondida.</summary>
+    public const string BackgroundFlag = "--background";
+
+    /// <summary>Se abre en segundo plano, sin mostrar la ventana.</summary>
+    public static bool InBackground { get; private set; }
+
     /// <summary>
     /// El nombre de antes de --restart. Se sigue aceptando: al actualizarse, la bandeja o la Console de la versión anterior
     /// abren la nueva con él.
@@ -68,6 +74,7 @@ static class ConsoleApp
     {
         ExePath = Environment.ProcessPath;
         Restarted = IsRestart(args);
+        InBackground = args.Contains(BackgroundFlag);
         _preview = args.Contains(PreviewFlag);
         // --section=<id>: con qué sección de Ajustes se abre (la manda la bandeja).
         Section = ConsoleLink.SectionIn(args);
@@ -102,15 +109,17 @@ static class ConsoleApp
 
     /// <summary>
     /// Abre otra Console con el ejecutable de ahora (el nuevo, después de actualizar), que espera a que esta termine
-    /// (--restart). section: la sección de Ajustes en que estaba, si estaba en una.
+    /// (--restart). section: la sección de Ajustes en que estaba, si estaba en una. background: estaba en segundo plano.
     /// </summary>
-    public static void Reopen(string? section)
+    public static void Reopen(string? section, bool background)
     {
         if (ExePath is not { } exe) return;
         var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
         start.ArgumentList.Add(Flag);
         start.ArgumentList.Add(RestartFlag);
+        if (background) start.ArgumentList.Add(BackgroundFlag);
         if (_preview) start.ArgumentList.Add(PreviewFlag);
+        if (ConsoleLink.Trial) start.ArgumentList.Add(ConsoleLink.TrialFlag);
         if (section is not null) start.ArgumentList.Add(ConsoleLink.SectionFlag + section);
         try { Process.Start(start)?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { ErrorLog.Write(ex); }
@@ -210,7 +219,11 @@ sealed class ConsoleApplication : Application
             e.Handled = true;
         };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = Window = new ConsoleWindow(ConsoleApp.Section);
+        {
+            Window = new ConsoleWindow(ConsoleApp.Section);
+            // La ventana principal se muestra sola al arrancar: en segundo plano no se le dice cuál es.
+            if (!ConsoleApp.InBackground) desktop.MainWindow = Window;
+        }
         if (StartupTrace.Enabled && Window is { } window)
         {
             window.Opened += (_, _) => StartupTrace.Mark("console");

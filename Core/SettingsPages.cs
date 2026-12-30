@@ -87,6 +87,8 @@ sealed record SettingsState
     public string LocalModel { get; init; } = "";
     public string LocalStatus { get; init; } = "";
     public string LocalAction { get; init; } = "";
+    /// <summary>Los teléfonos vinculados y el código para vincular otro; null: esta instalación no trae claupet-link y no hay sección.</summary>
+    public PhonesView? Phones { get; init; }
     public bool Island { get; init; }
     public string IslandModel { get; init; } = "";
     public bool IslandHover { get; init; }
@@ -160,9 +162,10 @@ sealed record AgentState(string Kind, string Label, bool Follow, string Detail, 
 
 /// <summary>
 /// El tipo de una fila. Input: un cuadro para escribir (la acción lleva lo escrito en Value). Page: lleva a otra
-/// página (Key es su id) sin pedirle nada a la bandeja, como el detalle de una extensión.
+/// página (Key es su id) sin pedirle nada a la bandeja, como el detalle de una extensión. Phones: vincular teléfonos y su
+/// lista (PhonesCard).
 /// </summary>
-enum RowKind { Caption, Switch, Choice, Info, Note, Link, Links, Input, Page, Themes, Market }
+enum RowKind { Caption, Switch, Choice, Info, Note, Link, Links, Input, Page, Themes, Market, Phones }
 
 /// <summary>El color de una nota o de un enlace: el de siempre, el apagado, el de cuidado, el acento o el de peligro.</summary>
 enum RowTone { Normal, Muted, Warn, Accent, Danger }
@@ -208,7 +211,8 @@ sealed record ExtensionCard(string Id, string Name, string Description, IReadOnl
 sealed record SettingsRow(RowKind Kind, string Text, string Key = "", string Value = "", bool On = false,
     RowTone Tone = RowTone.Normal, bool Swatch = false, RowPlace Place = RowPlace.Both, IReadOnlyList<SettingsLink>? Links = null,
     bool Secret = false, string? Placeholder = null, string? File = null, string? Copy = null, string? Submit = null,
-    IReadOnlyList<ThemeCard>? Cards = null, IReadOnlyList<RowIcon>? Icons = null, IReadOnlyList<ExtensionCard>? Market = null);
+    IReadOnlyList<ThemeCard>? Cards = null, IReadOnlyList<RowIcon>? Icons = null, IReadOnlyList<ExtensionCard>? Market = null,
+    PhonesView? Phones = null);
 
 /// <summary>
 /// Una sección de Ajustes. Tab es la pestaña de los ajustes rápidos donde van sus filas (las que no son solo de
@@ -227,7 +231,7 @@ static class SettingsPages
     public static IReadOnlyList<SettingsPage> Build(SettingsState s) =>
     [
         GeneralPage(s), NoticesPage(s), LooksPage(s), MascotPage(s), AssistantPage(s), ExtensionsPage(s),
-        IslandPage(s), AccountsPage(s), SkillsPage(s),
+        IslandPage(s), .. s.Phones is { } phones ? [PhonesPage(phones)] : Array.Empty<SettingsPage>(), AccountsPage(s), SkillsPage(s),
     ];
 
     /// <summary>
@@ -477,6 +481,13 @@ static class SettingsPages
         }
         return new("isla", L.T("Isla"), L.T("La isla del borde de arriba: el chat, los permisos y el resumen de la semana."), "Isla", rows);
     }
+
+    /// <summary>Las acciones de Ajustes › Teléfonos; quitar uno lleva su id después de los dos puntos.</summary>
+    public const string PhoneShowKey = "phone-show", PhoneHideKey = "phone-hide", PhoneAcceptKey = "phone-accept", PhoneRejectKey = "phone-reject",
+        PhoneRemoveKey = "phone-remove:";
+
+    static SettingsPage PhonesPage(PhonesView phones) =>
+        new("telefonos", L.T("Teléfonos"), L.T("Vea sus sesiones y conteste permisos desde su teléfono."), null, [new(RowKind.Phones, "", Phones: phones)]);
 
     static SettingsPage AccountsPage(SettingsState s)
     {

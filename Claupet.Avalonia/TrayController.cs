@@ -389,6 +389,7 @@ sealed partial class TrayController
         if (action.StartsWith("pack:", StringComparison.Ordinal)) SetSoundPack(action[5..]);
         else if (action.StartsWith("palette:", StringComparison.Ordinal)) SetPalette(action[8..]);
         else if (action.StartsWith("mascot:", StringComparison.Ordinal)) PickMascot(action[7..]);
+        else if (action.StartsWith("phone-", StringComparison.Ordinal)) { OnPhoneSetting(action); return; } // avisa él mismo de cada paso
         else if (action.StartsWith("language:", StringComparison.Ordinal)) { SetLanguage(action[9..]); return; }
         else
         {
@@ -1057,6 +1058,7 @@ sealed partial class TrayController
 
     void Quit()
     {
+        _consoleHost?.Quit();
         _timer.Stop();
         _sessionTimer.Stop();
         _reminderTimer.Stop();
@@ -1068,6 +1070,7 @@ sealed partial class TrayController
         _chatBubble?.Close();
         _quickAsking?.Cancel();
         _analyzing?.Cancel();
+        StopPhone();
         _approvals?.Dispose();
         _pendingApprovals?.Clear();
         _island?.DropApproval();

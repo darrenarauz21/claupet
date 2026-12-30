@@ -48,6 +48,14 @@ interface IConsoleApp
     void Say(string text, Action finished) => finished();
     /// <summary>Corta lo que se esté diciendo.</summary>
     void StopSaying() { }
+    /// <summary>Hay teléfonos que atender: la Console cuenta qué sesiones tiene abiertas.</summary>
+    bool Phone => false;
+    /// <summary>La Console se abrió o se cerró.</summary>
+    void ConsoleChanged(bool open) { }
+    /// <summary>Las sesiones abiertas en la Terminal, para los teléfonos.</summary>
+    void PhoneSessions(IReadOnlyList<OpenSession> sessions) { }
+    /// <summary>La Console cerró la sesión que pidió un teléfono.</summary>
+    void PhoneClosed(string key) { }
     /// <summary>El modelo que dice la cabecera del chat.</summary>
     string ChatModel { get; }
     bool ReadAloud { get; }
@@ -100,8 +108,10 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
         {
             _chatId = null; // la Console dice cuál abre
             _sentTurns = null; // una Console nueva no tiene ninguna conversación
+            app.ConsoleChanged(open: true);
             PushSettings();
         });
+        _server.Disconnected += () => app.Post(() => app.ConsoleChanged(open: false));
         _server.Received += message => app.Post(() => OnMessage(message));
         _server.Start();
     }
@@ -203,6 +213,12 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             case ConsoleLink.Screen when message.Key is { Length: > 0 } screen && message.Value is { Length: > 0 } request && app.ExtensionManager is { } manager:
                 _ = ScreenAsync(manager, screen, request);
                 break;
+            case ConsoleLink.PhoneSessions:
+                app.PhoneSessions(message.Sessions ?? []);
+                break;
+            case ConsoleLink.PhoneClosed when message.Key is { Length: > 0 } closed:
+                app.PhoneClosed(closed);
+                break;
             case ConsoleLink.ScreenReopen when message.Key is { Length: > 0 } reopen && app.ExtensionManager is { } stopping:
                 _ = ReopenAsync(stopping, reopen);
                 break;
@@ -255,6 +271,18 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.SessionTitle, Key = session, Value = title });
     }
 
+    /// <summary>Claupet se cierra: la Console que quedó en segundo plano, también.</summary>
+    public void Quit()
+    {
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.Quit });
+    }
+
+    /// <summary>Un teléfono pidió cerrar esa sesión.</summary>
+    public void CloseSession(string key)
+    {
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneClose, Key = key });
+    }
+
     /// <summary>Cómo va la voz del chat de la Console (ConsoleLink.Voice*), con lo oído o un aviso.</summary>
     public void Voice(string chat, int state, string? text = null)
     {
@@ -301,6 +329,7 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             AppVersion = ConsoleLink.AppVersion,
             AppPath = Environment.ProcessPath,
             Update = app.UpdateBanner,
+            Phone = app.Phone,
             Commands = app.ExtensionCommands,
             Screens = app.ExtensionManager is { } manager ? ExtensionScreens.Of(manager) : null,
             Extensions = app.ExtensionManager?.Installed.Count,

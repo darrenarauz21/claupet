@@ -44,6 +44,10 @@ sealed record ConsoleMessage
     public string? AppPath { get; init; }
     /// <summary>Con «estado»: la cápsula de la versión nueva en la barra de arriba; null, ninguna (o se cerró en esta sesión de Claupet).</summary>
     public UpdateBanner? Update { get; init; }
+    /// <summary>Con «estado»: hay teléfonos que atender, y la Console debe contar qué sesiones tiene abiertas (PhoneSessions).</summary>
+    public bool Phone { get; init; }
+    /// <summary>Con PhoneSessions: las sesiones abiertas en la Terminal.</summary>
+    public IReadOnlyList<OpenSession>? Sessions { get; init; }
 }
 
 /// <summary>
@@ -115,6 +119,19 @@ static class ConsoleLink
     /// ya se puede volver a abrir la página.
     /// </summary>
     public const string Screen = "pantalla", ScreenReopen = "pantalla-reabrir";
+
+    /// <summary>
+    /// Los teléfonos vinculados. PhoneSessions (Console → bandeja, en Sessions): las sesiones abiertas, cada vez que cambia
+    /// algo. PhoneClose (bandeja → Console, Key: la clave de la pestaña): un teléfono pidió cerrarla y ya lo confirmó allá.
+    /// PhoneClosed (Console → bandeja, el mismo Key): quedó cerrada.
+    /// </summary>
+    public const string PhoneSessions = "telefono-sesiones", PhoneClose = "telefono-cerrar", PhoneClosed = "telefono-cerrada";
+
+    /// <summary>
+    /// Bandeja → Console: Claupet se cierra. Solo la atiende la que quedó en segundo plano (ConsoleWindow.Background.cs): la
+    /// que está a la vista sigue abierta, como siempre.
+    /// </summary>
+    public const string Quit = "salir";
 
     /// <summary>La conversación de la isla y la nubecita, que la Console muestra arriba de las guardadas.</summary>
     public const string QuickChat = "rapida";
