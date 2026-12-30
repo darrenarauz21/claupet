@@ -19,6 +19,9 @@ sealed class ConsoleServer : IDisposable
     /// <summary>Se conectó una Console (en otro hilo): hay que mandarle el estado.</summary>
     public event Action? Connected;
 
+    /// <summary>La Console se cerró (en otro hilo).</summary>
+    public event Action? Disconnected;
+
     public bool IsConnected => _outbox is not null;
 
     public void Start() => _ = Task.Run(LoopAsync);
@@ -60,6 +63,7 @@ sealed class ConsoleServer : IDisposable
                     outbox.Writer.TryComplete();
                     try { await sending; }
                     catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
+                    Disconnected?.Invoke();
                 }
             }
             catch (OperationCanceledException) { return; }

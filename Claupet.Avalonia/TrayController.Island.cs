@@ -38,11 +38,9 @@ sealed partial class TrayController
     /// <summary>La isla está si se pidió en Ajustes; se le pasan el acento, la mascota, el modelo, el uso y las sesiones.</summary>
     void UpdateIsland()
     {
+        UpdateApprovals();
         if (!_settings.Island)
         {
-            _approvals?.Dispose();
-            _approvals = null;
-            _pendingApprovals?.Clear(); // sin isla no hay dónde responderlos: decide la terminal
             if (_island is { } old)
             {
                 _island = null;
@@ -51,13 +49,6 @@ sealed partial class TrayController
             }
             return;
         }
-        if (_pendingApprovals is null)
-        {
-            _pendingApprovals = new PendingApprovals();
-            _pendingApprovals.Changed += PushApproval;
-        }
-        // Una copia de prueba (--preview) no responde los permisos: los sigue respondiendo la app de siempre.
-        if (!Program.Args.Contains("--preview")) _approvals ??= new ApprovalServer(OnApprovalRequested);
         if (_island is null)
         {
             var island = _island = new IslandWindow();
@@ -115,6 +106,28 @@ sealed partial class TrayController
     }
 
     /// <summary>
+    /// Los permisos se reciben si hay dónde responderlos además de la terminal: la isla o un teléfono. Sin ninguno, decide
+    /// la terminal.
+    /// </summary>
+    void UpdateApprovals()
+    {
+        if (!_settings.Island && _phoneLink is null)
+        {
+            _approvals?.Dispose();
+            _approvals = null;
+            _pendingApprovals?.Clear();
+            return;
+        }
+        if (_pendingApprovals is null)
+        {
+            _pendingApprovals = new PendingApprovals();
+            _pendingApprovals.Changed += PushApproval;
+        }
+        // Una copia de prueba (--preview) no responde los permisos: los sigue respondiendo la app de siempre.
+        if (!Program.Args.Contains("--preview")) _approvals ??= new ApprovalServer(OnApprovalRequested);
+    }
+
+    /// <summary>
     /// «Abrir en la terminal» de la isla: en la Terminal de Claupet Console (la pestaña donde está la sesión, o la sesión
     /// retomada en una nueva). Solo si sigue corriendo en otra terminal fuera de Claupet se trae esa ventana: retomarla
     /// aquí dejaría dos procesos escribiendo la misma sesión.
@@ -130,6 +143,7 @@ sealed partial class TrayController
     {
         var current = _pendingApprovals?.Current;
         _island?.ShowApproval(current?.Request, current?.Title ?? "", current?.Detached ?? false);
+        PublishPhone();
     }
 
     /// <summary>Le pregunta en el chat de la isla (lo escrito o lo dicho con el micrófono).</summary>
@@ -179,7 +193,8 @@ sealed partial class TrayController
     async Task<string?> OnApprovalRequested(ApprovalRequest request, CancellationToken cancel)
     {
         if (!request.IsQuestion && _alwaysAllow.Contains(AlwaysKey(request))) return Approvals.Allow();
-        if (_island is null || _pendingApprovals is not { } pending) return null;
+        // Sin isla solo quedan los teléfonos, que atienden lo que se pide en Claupet Terminal: lo demás sigue en su terminal.
+        if (_pendingApprovals is not { } pending || (_island is null && !(request.FromTerminal && _phoneLink is not null))) return null;
         var title = (_lastSessions ?? []).FirstOrDefault(s => s.SessionId == request.SessionId)?.DisplayTitle
             ?? Path.GetFileName(request.Cwd.TrimEnd('\\', '/'));
         if (_mascotWindow is not null) _director.Gesture(ChibiMove.Think, 3000);

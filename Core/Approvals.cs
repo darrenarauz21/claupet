@@ -158,7 +158,12 @@ static class Approvals
 
     public static string Allow() => Decision(new JsonObject { ["behavior"] = "allow" });
 
-    public static string Deny() => Decision(new JsonObject { ["behavior"] = "deny", ["message"] = L.T("Denegado desde Claupet.") });
+    /// <summary>Con un motivo, el agente lo lee y puede buscar otra forma.</summary>
+    public static string Deny(string? reason = null) => Decision(new JsonObject
+    {
+        ["behavior"] = "deny",
+        ["message"] = string.IsNullOrWhiteSpace(reason) ? L.T("Denegado desde Claupet.") : reason.Trim(),
+    });
 
     /// <summary>Las respuestas a las preguntas: por pregunta, una etiqueta o (si se pueden elegir varias) la lista.</summary>
     public static string Answer(ApprovalRequest request, IReadOnlyDictionary<string, IReadOnlyList<string>> picks) =>

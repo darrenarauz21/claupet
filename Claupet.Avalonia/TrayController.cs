@@ -1068,6 +1068,7 @@ sealed partial class TrayController
         _chatBubble?.Close();
         _quickAsking?.Cancel();
         _analyzing?.Cancel();
+        StopPhone();
         _approvals?.Dispose();
         _pendingApprovals?.Clear();
         _island?.DropApproval();

@@ -163,6 +163,9 @@ sealed class AppSettings
     /// <summary>Con qué voz (ClaupetVoices): la femenina o la masculina de Claupet, o una de Windows.</summary>
     public string ReadAloudVoice { get; set; } = ClaupetVoices.Female;
 
+    /// <summary>Hay teléfonos vinculados que atender (TrayController.Phone.cs).</summary>
+    public bool Phones { get; set; }
+
     /// <summary>La isla del borde de arriba de la pantalla.</summary>
     public bool Island { get; set; }
     /// <summary>La isla se abre con el cursor encima (si no, con un clic).</summary>

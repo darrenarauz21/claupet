@@ -163,6 +163,7 @@ sealed partial class ConsoleWindow : Window
             SetMode(Mode.Terminal);
         });
         _terminal.TabsChanged += sessions.Notify;
+        _terminal.SessionsChanged += SendSessions;
         _canvas = new CanvasPane((text, folder) => _terminal.MarkdownPage(text, folder), askAgent: (text, folder) =>
         {
             var sent = _terminal.AskAgent(text, folder);
@@ -314,6 +315,7 @@ sealed partial class ConsoleWindow : Window
         _client.ConnectedChanged += connected =>
         {
             _connected = connected;
+            _phoneSent = null; // la bandeja que vuelva no sabe qué hay abierto
             // La bandeja manda la lista de chats y la conversación al pedirla.
             if (connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.ChatOpen, Key = _chatId });
             else
@@ -475,12 +477,16 @@ sealed partial class ConsoleWindow : Window
     {
         switch (message.Type)
         {
+            case ConsoleLink.PhoneClose when message.Key is { Length: > 0 } key:
+                CloseFromPhone(key);
+                break;
             case ConsoleLink.State:
                 if (ConsoleLink.Outdated(message.AppVersion, message.AppPath, ConsoleLink.AppVersion, ConsoleApp.ExePath))
                 {
                     RestartForUpdate();
                     if (_shut) return;
                 }
+                SetPhone(message.Phone);
                 var rebuild = false;
                 if (message.Language is { } language && language != L.Language)
                 {
