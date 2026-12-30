@@ -10,7 +10,7 @@ sealed record PairedPhone(string Id, string Name, DateTimeOffset Since);
 sealed record PairingCode(long Code, string Qr, string Digits);
 
 /// <summary>Un teléfono que leyó el código: la persona compara las cuatro palabras y decide.</summary>
-sealed record PhoneCandidate(long Code, string Name, IReadOnlyList<string> Words);
+sealed record PhoneCandidate(long Code, string Id, string Name, IReadOnlyList<string> Words);
 
 /// <summary>
 /// Claupet del lado de claupet-link, el programa que habla con los teléfonos (en Rust, en su propio repositorio): corre
@@ -70,8 +70,8 @@ sealed class PhoneLink : IAsyncDisposable
     {
         switch (method)
         {
-            case "candidate" when Number(p, "code") is { } code && p.TryGetProperty("words", out var words) && words.ValueKind == JsonValueKind.Array:
-                Candidate?.Invoke(new PhoneCandidate(code, Json.Str(p, "name") ?? "", [.. words.EnumerateArray().Select(w => w.GetString() ?? "")]));
+            case "candidate" when Number(p, "code") is { } code && Json.Str(p, "id") is { } id && p.TryGetProperty("words", out var words) && words.ValueKind == JsonValueKind.Array:
+                Candidate?.Invoke(new PhoneCandidate(code, id, Json.Str(p, "name") ?? "", [.. words.EnumerateArray().Select(w => w.GetString() ?? "")]));
                 break;
             case "code.gone" when Number(p, "code") is { } gone: CodeGone?.Invoke(gone); break;
             case "phones.changed": PhonesChanged?.Invoke(); break;
@@ -97,6 +97,7 @@ sealed class PhoneLink : IAsyncDisposable
     /// <summary>Las palabras coinciden. Espera a que la persona acepte también en el teléfono; lanza si no se vinculó.</summary>
     public Task AcceptAsync() => CallAsync("candidate.accept", timeout: TimeSpan.FromMinutes(3));
 
+    /// <summary>No se vincula. También después de AcceptAsync, mientras el teléfono no acepte.</summary>
     public Task RefuseAsync() => CallAsync("candidate.refuse");
 
     public async Task<IReadOnlyList<PairedPhone>> PhonesAsync() =>

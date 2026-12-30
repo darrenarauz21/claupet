@@ -22,16 +22,53 @@ sealed partial class TrayController
 
     PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key));
 
-    /// <summary>Una copia de prueba (--preview) no atiende teléfonos: los atiende la app de siempre.</summary>
-    bool PhoneOn => _settings.Phones && _consoleOpen && PhoneLink.Program is not null && !Program.Args.Contains("--preview");
+    PhonePairing? _phonePairing;
+    PhonePairing PhonePairing => _phonePairing ??= new PhonePairing(() => _phoneLink, OnPairingChanged, () => DateTimeOffset.Now);
 
-    bool IConsoleApp.Phone => PhoneOn;
+    /// <summary>Esta app atiende teléfonos. Una copia de prueba (--preview), no: los atiende la app de siempre.</summary>
+    static bool PhonesHere => PhoneLink.Program is not null && !Program.Args.Contains("--preview");
+
+    /// <summary>claupet-link debe correr: hay teléfonos vinculados o se está vinculando uno.</summary>
+    bool PhoneOn => PhonesHere && _consoleOpen && (_settings.Phones || PhonePairing.Active);
+
+    /// <summary>Hay teléfonos vinculados y se los está atendiendo.</summary>
+    bool HasPhones => _phoneLink is not null && _settings.Phones;
+
+    bool IConsoleApp.Phone => PhoneOn && _settings.Phones;
+
+    /// <summary>Cambió la vinculación o la lista: claupet-link corre mientras haga falta, y se ve en Ajustes.</summary>
+    void OnPairingChanged()
+    {
+        if (PhonePairing.Phones is { } phones && _settings.Phones != phones.Count > 0)
+        {
+            _settings.Phones = phones.Count > 0;
+            SettingsStore.Save(_settings);
+            UpdateApprovals();
+        }
+        UpdatePhone();
+        PushSettings();
+    }
+
+    /// <summary>Una acción de Ajustes › Teléfonos.</summary>
+    void OnPhoneSetting(string action) => _ = action switch
+    {
+        SettingsPages.PhoneShowKey => PhonePairing.ShowAsync(),
+        SettingsPages.PhoneHideKey => PhonePairing.HideAsync(),
+        SettingsPages.PhoneAcceptKey => PhonePairing.AcceptAsync(),
+        SettingsPages.PhoneRejectKey => PhonePairing.RejectAsync(),
+        _ when action.StartsWith(SettingsPages.PhoneRemoveKey, StringComparison.Ordinal) => PhonePairing.RemoveAsync(action[SettingsPages.PhoneRemoveKey.Length..]),
+        _ => Task.CompletedTask,
+    };
 
     void IConsoleApp.ConsoleChanged(bool open)
     {
         _consoleOpen = open;
         _phoneRetry = PhoneRetry;
-        if (!open) PhoneBridge.SetSessions([]);
+        if (!open)
+        {
+            PhoneBridge.SetSessions([]);
+            PhonePairing.Reset();
+        }
         UpdatePhone();
     }
 
@@ -59,9 +96,12 @@ sealed partial class TrayController
             {
                 var link = PhoneLink.Start(PhoneLink.Program!, (phone, request) => Dispatcher.UIThread.InvokeAsync(() => PhoneBridge.Handle(phone, request)));
                 link.Stopped += reason => Dispatcher.UIThread.Post(() => OnPhoneStopped(link, reason));
-                link.PhonesChanged += () => Dispatcher.UIThread.Post(() => _ = ForgetPhonesAsync(link));
+                link.PhonesChanged += () => Dispatcher.UIThread.Post(() => _ = PhonesChangedAsync(link));
+                link.Candidate += candidate => Dispatcher.UIThread.Post(() => PhonePairing.Arrived(candidate));
+                link.CodeGone += code => Dispatcher.UIThread.Post(() => PhonePairing.Gone(code));
                 _phoneLink = link;
                 PublishPhone();
+                if (_settings.Phones) _ = PhonePairing.RefreshAsync();
             }
             catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
             {
@@ -78,6 +118,7 @@ sealed partial class TrayController
         _phoneLink = null;
         _phoneState = null;
         _ = link.DisposeAsync().AsTask();
+        PhonePairing.Lost();
         UpdateApprovals();
         DispatcherTimer.RunOnce(UpdatePhone, _phoneRetry);
         _phoneRetry = _phoneRetry * 2 < PhoneRetryMax ? _phoneRetry * 2 : PhoneRetryMax;
@@ -86,7 +127,7 @@ sealed partial class TrayController
     /// <summary>Lo que ven los teléfonos, si cambió.</summary>
     void PublishPhone()
     {
-        if (_phoneLink is not { } link) return;
+        if (_phoneLink is not { } link || !_settings.Phones) return;
         PhoneBridge.SetPending(_pendingApprovals?.Items ?? []);
         var state = PhoneBridge.State();
         if (state.ToJsonString() is var text && text == _phoneState) return;
@@ -108,17 +149,13 @@ sealed partial class TrayController
         _toasts.Answered(item.Request);
     }
 
-    /// <summary>Cambió la lista de teléfonos: lo que permitió «en esta sesión» uno que ya no está vuelve a preguntarse.</summary>
-    async Task ForgetPhonesAsync(PhoneLink link)
+    /// <summary>Cambió la lista: lo que permitió «en esta sesión» un teléfono que ya no está vuelve a preguntarse.</summary>
+    async Task PhonesChangedAsync(PhoneLink link)
     {
-        if (_phoneAllowed.Count == 0) return;
-        HashSet<string> left;
-        try { left = [.. (await link.PhonesAsync()).Select(p => p.Id)]; }
-        catch (JsonRpcException ex)
-        {
-            ErrorLog.Write(ex);
-            left = []; // sin saber cuáles quedan, se vuelve a preguntar por todos
-        }
+        var read = await PhonePairing.RefreshAsync();
+        if (_phoneLink == link) PublishPhone(); // el primero que se vincula no ha recibido nada
+        // Sin saber cuáles quedan, se vuelve a preguntar por todos.
+        var left = read ? PhonePairing.Phones!.Select(p => p.Id).ToHashSet() : [];
         foreach (var key in _phoneAllowed.Where(a => !left.Contains(a.Value)).Select(a => a.Key).ToList())
         {
             _phoneAllowed.Remove(key);

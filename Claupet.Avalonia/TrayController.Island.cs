@@ -111,7 +111,7 @@ sealed partial class TrayController
     /// </summary>
     void UpdateApprovals()
     {
-        if (!_settings.Island && _phoneLink is null)
+        if (!_settings.Island && !HasPhones)
         {
             _approvals?.Dispose();
             _approvals = null;
@@ -194,7 +194,7 @@ sealed partial class TrayController
     {
         if (!request.IsQuestion && _alwaysAllow.Contains(AlwaysKey(request))) return Approvals.Allow();
         // Sin isla solo quedan los teléfonos, que atienden lo que se pide en Claupet Terminal: lo demás sigue en su terminal.
-        if (_pendingApprovals is not { } pending || (_island is null && !(request.FromTerminal && _phoneLink is not null))) return null;
+        if (_pendingApprovals is not { } pending || (_island is null && !(request.FromTerminal && HasPhones))) return null;
         var title = (_lastSessions ?? []).FirstOrDefault(s => s.SessionId == request.SessionId)?.DisplayTitle
             ?? Path.GetFileName(request.Cwd.TrimEnd('\\', '/'));
         if (_mascotWindow is not null) _director.Gesture(ChibiMove.Think, 3000);

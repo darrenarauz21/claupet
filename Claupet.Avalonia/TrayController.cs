@@ -389,6 +389,7 @@ sealed partial class TrayController
         if (action.StartsWith("pack:", StringComparison.Ordinal)) SetSoundPack(action[5..]);
         else if (action.StartsWith("palette:", StringComparison.Ordinal)) SetPalette(action[8..]);
         else if (action.StartsWith("mascot:", StringComparison.Ordinal)) PickMascot(action[7..]);
+        else if (action.StartsWith("phone-", StringComparison.Ordinal)) { OnPhoneSetting(action); return; } // avisa él mismo de cada paso
         else if (action.StartsWith("language:", StringComparison.Ordinal)) { SetLanguage(action[9..]); return; }
         else
         {

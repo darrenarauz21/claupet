@@ -67,6 +67,10 @@
     <PackageReference Include="XTerm.NET" Version="3.0.0" />
     <!-- Los .md de la vista de archivos de Claupet Terminal, dibujados como documento (títulos, listas, tablas…). -->
     <PackageReference Include="Markdig" Version="1.4.1" />
+    <!-- El código para vincular un teléfono (Ajustes › Teléfonos). Solo se usa su cálculo: lo que dibuja con
+         System.Drawing no va en la app. -->
+    <PackageReference Include="QRCoder" Version="1.10.0" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.34" ExcludeAssets="all" />
     <!-- En Windows, las secciones HTML y SVG de Claupet Canvas se ven vivas dentro del panel (CanvasLivePage): el motor
          de Edge (WebView2), que trae Windows. En Linux y macOS no se usa: ahí siguen con el botón del navegador. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />

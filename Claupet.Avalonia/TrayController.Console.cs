@@ -50,6 +50,7 @@ sealed partial class TrayController : IConsoleApp
         return new SettingsState
         {
             Features = Features,
+            Phones = PhonesHere ? PhonePairing.View() : null,
             Notifications = s.Notifications,
             Sound = s.Sound,
             SoundPack = SoundPackChoices().FirstOrDefault(p => p.Id == s.SoundPack).Label ?? Sounds.Packs[0].Label,
