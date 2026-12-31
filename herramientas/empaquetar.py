@@ -9,11 +9,13 @@ Claupet-macos-x64.zip.
     python herramientas/empaquetar.py linux mac  solo los indicados
     python herramientas/empaquetar.py --key <ruta/clave.pem>
                                                  además, firma cada paquete (paquete.firma)
-    python herramientas/empaquetar.py --link <carpeta>
+    python herramientas/empaquetar.py --link <carpeta> --server <dirección>
                                                  además, mete claupet-link (los teléfonos) en la app
 
 Con --link, la app lleva dentro el programa que habla con los teléfonos: la carpeta es la que deja su compilación, con
-uno por sistema, sus avisos de licencia y SHA256SUMS. Sin --link, la app no muestra nada de teléfonos.
+uno por sistema, sus avisos de licencia y SHA256SUMS. --server es el servidor donde se encuentran el equipo y los
+teléfonos, como lo escribe claupet-server al instalarse (https://nombre/#clave). Sin --link, la app no muestra nada de
+teléfonos.
 
 Con --key (antes --clave, que sigue valiendo), junto a cada paquete queda su firma (<paquete>.firma), que se sube a la Release con él: la app
 la comprueba antes de instalar una versión nueva. Firma la misma app («Claupet --release-sign», ES256 como
@@ -26,6 +28,7 @@ ejecución, que se pierden al comprimir desde Windows.
 import hashlib
 import io
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -42,6 +45,7 @@ VERSION = "2.8.6"
 
 # La carpeta de claupet-link (--link) y sus archivos; None: la app va sin él.
 LINK = None
+SERVER = None
 LINK_NOTICES = "LICENCIAS-claupet-link.txt"
 
 # ── Íconos: el de Claupet, el mismo de app.ico y de Core/ClaupetLogo.cs, en pixeles ───────────
@@ -95,7 +99,7 @@ def publish(project, rid, output, single_file):
         args += ["-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true"]
     if LINK:
         program = f"claupet-link-{rid}" + (".exe" if rid.startswith("win") else "")
-        args += [f"-p:ClaupetLink={os.path.join(LINK, program)}", f"-p:ClaupetLinkNotices={os.path.join(LINK, LINK_NOTICES)}"]
+        args += [f"-p:ClaupetLink={os.path.join(LINK, program)}", f"-p:ClaupetLinkNotices={os.path.join(LINK, LINK_NOTICES)}", f"-p:ClaupetServer={SERVER}"]
     print(f"  compilando {rid}…")
     subprocess.run(args, check=True)
     for pdb in [f for f in os.listdir(output) if f.endswith(".pdb")]:
@@ -202,7 +206,7 @@ def take(args, *flags):
         return None
     at = args.index(flag)
     if at + 1 >= len(args):
-        sys.exit(f"Falta la ruta: {flags[0]} <ruta>")
+        sys.exit(f"Falta el valor de {flags[0]}")
     value = args[at + 1]
     del args[at:at + 2]
     return value
@@ -223,6 +227,11 @@ if __name__ == "__main__":
     if key and not os.path.isfile(key):
         sys.exit(f"No existe la clave: {key}")
     LINK = take(args, "--link")
+    SERVER = take(args, "--server")
+    if bool(LINK) != bool(SERVER):
+        sys.exit("--link y --server van juntos: sin servidor, un teléfono no encuentra este equipo")
+    if SERVER and not re.fullmatch(r"https://[A-Za-z0-9.-]+/#[a-z0-9]{52}", SERVER):
+        sys.exit("--server es la dirección que escribe claupet-server: https://nombre/#clave")
     if LINK:
         LINK = os.path.abspath(LINK)
         check_link(LINK)
