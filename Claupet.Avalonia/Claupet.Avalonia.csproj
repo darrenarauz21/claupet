@@ -47,6 +47,9 @@
          Se compila en otro repositorio: empaquetar.py (su opción link) dice dónde está. Sin él, la app no atiende teléfonos. -->
     <EmbeddedResource Include="$(ClaupetLink)" LogicalName="telefonos/claupet-link" Condition="'$(ClaupetLink)' != ''" />
     <EmbeddedResource Include="$(ClaupetLinkNotices)" LogicalName="telefonos/LICENCIAS.txt" Condition="'$(ClaupetLinkNotices)' != ''" />
+    <!-- El servidor donde se encuentran el equipo y los teléfonos: la dirección que escribe claupet-server al instalarse
+         (https://nombre/#clave). Vacío: los teléfonos solo llegan desde este mismo equipo. -->
+    <AssemblyMetadata Include="ClaupetServer" Value="$(ClaupetServer)" />
     <!-- Las pruebas (Claupet.Tests) ven lo interno de la app. -->
     <InternalsVisibleTo Include="Claupet.Tests" />
   </ItemGroup>

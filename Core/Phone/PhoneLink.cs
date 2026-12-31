@@ -6,8 +6,8 @@ namespace Claupet;
 /// <summary>Un teléfono vinculado.</summary>
 sealed record PairedPhone(string Id, string Name, DateTimeOffset Since);
 
-/// <summary>El código que se muestra para vincular: el texto del QR y las 8 cifras.</summary>
-sealed record PairingCode(long Code, string Qr, string Digits);
+/// <summary>El código que se muestra para vincular. Sus 8 cifras llegan aparte (CodeDigits), si hay servidor.</summary>
+sealed record PairingCode(long Code, string Qr);
 
 /// <summary>Un teléfono que leyó el código: la persona compara las cuatro palabras y decide.</summary>
 sealed record PhoneCandidate(long Code, string Id, string Name, IReadOnlyList<string> Words);
@@ -20,10 +20,10 @@ sealed record PhoneCandidate(long Code, string Id, string Name, IReadOnlyList<st
 sealed class PhoneLink : IAsyncDisposable
 {
     /// <summary>
-    /// Dónde escucha. Solo este equipo hasta que haya servidor de encuentro: abrirlo a la red hace que Windows pregunte
-    /// por el firewall, y sin servidor un teléfono no sabría dónde encontrarlo.
+    /// Dónde escucha. Sin servidor de encuentro, solo este equipo: un teléfono no sabría dónde encontrarlo, y abrirlo a la
+    /// red hace que Windows pregunte por el firewall.
     /// </summary>
-    const string Listen = "127.0.0.1:0";
+    const string Nearby = "127.0.0.1:0", Everywhere = "0.0.0.0:0";
 
     readonly IExtensionChannel _channel;
 
@@ -31,6 +31,8 @@ sealed class PhoneLink : IAsyncDisposable
     public event Action<PhoneCandidate>? Candidate;
     /// <summary>Ese código ya no sirve y ningún teléfono llegó con él.</summary>
     public event Action<long>? CodeGone;
+    /// <summary>Ese código también se puede escribir: el servidor ya sabe de qué equipo son sus 8 cifras.</summary>
+    public event Action<long, string>? CodeDigits;
     public event Action? PhonesChanged;
     /// <summary>El programa terminó sin que se le pidiera, con el motivo.</summary>
     public event Action<string>? Stopped;
@@ -47,12 +49,18 @@ sealed class PhoneLink : IAsyncDisposable
         _channel.Stopped += reason => Stopped?.Invoke(reason);
     }
 
+    internal static IReadOnlyList<string> Arguments(string folder, string? server)
+    {
+        string[] always = [Path.Combine(folder, "vinculos"), Environment.MachineName];
+        return server is null ? [.. always, Nearby] : [.. always, Everywhere, server];
+    }
+
     /// <summary>asked atiende lo que pide un teléfono (su id y el pedido) y dice qué pasó (PhoneReply).</summary>
     public static PhoneLink Start(string program, Func<string, JsonElement, Task<string>> asked)
     {
         var folder = DataFolder.In("telefonos");
         return new PhoneLink(asked, (handler, told) => ExtensionProcess.Start(program,
-            [Path.Combine(folder, "vinculos"), Environment.MachineName, Listen], folder, new ExtensionLog(folder),
+            Arguments(folder, PhoneProgram.Server), folder, new ExtensionLog(folder),
             new Dictionary<string, string>(), handler, told));
     }
 
@@ -63,6 +71,7 @@ sealed class PhoneLink : IAsyncDisposable
             case "candidate" when Number(p, "code") is { } code && Json.Str(p, "id") is { } id && p.TryGetProperty("words", out var words) && words.ValueKind == JsonValueKind.Array:
                 Candidate?.Invoke(new PhoneCandidate(code, id, Json.Str(p, "name") ?? "", [.. words.EnumerateArray().Select(w => w.GetString() ?? "")]));
                 break;
+            case "code.digits" when Number(p, "code") is { } typed && Json.Str(p, "digits") is { Length: 8 } digits: CodeDigits?.Invoke(typed, digits); break;
             case "code.gone" when Number(p, "code") is { } gone: CodeGone?.Invoke(gone); break;
             case "phones.changed": PhonesChanged?.Invoke(); break;
         }
@@ -79,7 +88,7 @@ sealed class PhoneLink : IAsyncDisposable
     public async Task<PairingCode> ShowCodeAsync(TimeSpan life)
     {
         var shown = await CallAsync("code.show", new JsonObject { ["seconds"] = (long)life.TotalSeconds });
-        return new PairingCode(shown.GetProperty("code").GetInt64(), shown.GetProperty("qr").GetString()!, shown.GetProperty("digits").GetString()!);
+        return new PairingCode(shown.GetProperty("code").GetInt64(), shown.GetProperty("qr").GetString()!);
     }
 
     public Task HideCodeAsync() => CallAsync("code.hide");
