@@ -35,6 +35,8 @@ sealed partial class CanvasPane : Grid
     public event Action? ListToggled;
     /// <summary>Se pidió ver en Proyectos el plan ligado.</summary>
     public event Action<string>? PlanOpened;
+    /// <summary>Cambió un canvas en el disco (su id). Llega en otro hilo, y también antes de que Canvas se vea.</summary>
+    public event Action<string>? DiskChanged;
     /// <summary>Los planes que se pueden ligar. Sin esto (las pruebas), solo se ofrece abrir un archivo.</summary>
     public Func<Task<IReadOnlyList<PlanEntry>>>? FindPlans { get; set; }
 
@@ -61,6 +63,7 @@ sealed partial class CanvasPane : Grid
     }
 
     readonly CanvasStore _store;
+    internal CanvasStore Store => _store;
     readonly CanvasWatcher? _watcher;
     readonly Func<string, string, Control> _markdown;
     /// <summary>Manda un pedido a un agente de la Terminal (texto, carpeta). Null en las pruebas.</summary>
@@ -166,6 +169,7 @@ sealed partial class CanvasPane : Grid
         {
             _watcher = new CanvasWatcher(_store);
             _watcher.Changed += id => Dispatcher.UIThread.Post(() => OnDiskChanged(id));
+            _watcher.Changed += id => DiskChanged?.Invoke(id);
             _watcher.OpenRequested += () => Dispatcher.UIThread.Post(CheckOpenRequest);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { ErrorLog.Write(ex); }

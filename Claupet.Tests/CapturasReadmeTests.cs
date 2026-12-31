@@ -232,7 +232,7 @@ public sealed class CapturasReadmeTests
         using var data = new TempDir();
         var shop = data["shop-web"];
         data.Write("shop-web/shop.plan.json", Plan(lang == "es"));
-        var pane = new ProjectsPane(() => [shop], _ => false, (_, _) => { }, (_, _) => { },
+        var pane = new ProjectsPane(() => [shop], _ => false, (_, _) => { }, (_, _, _) => { },
             new PlanIndex(data["datos/proyectos.json"]), new PlanActivity(data["datos/actividad"]), new CanvasStore(data["datos/canvas"]));
         var ink = Ink.For(true);
         pane.SetInk(ink);

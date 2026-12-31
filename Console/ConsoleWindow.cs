@@ -189,11 +189,12 @@ sealed partial class ConsoleWindow : Window
         };
         _projects = new ProjectsPane(_terminal.ProjectFolders, _terminal.WorkingIn,
             ask: (text, folder) => { if (!_terminal.AskInFolder(text, folder)) SetMode(Mode.Terminal); },
-            work: (text, folder) => { _terminal.WorkOn(text, folder); SetMode(Mode.Terminal); });
+            work: (text, folder, task) => { _terminal.WorkOn(text, folder, task); SetMode(Mode.Terminal); });
         // Un canvas y su plan se llevan el uno al otro.
         _canvas.FindPlans = _projects.FindPlansAsync;
         // Un proyecto desvinculado deja de verse en las dos listas.
         _canvas.Hidden = _projects.Index;
+        _sheets = CreateSheets();
         _canvas.PlanOpened += path =>
         {
             _ = _projects.ShowPlanAsync(path);
@@ -325,6 +326,7 @@ sealed partial class ConsoleWindow : Window
             _connected = connected;
             _phoneSent = null; // la bandeja que vuelva no sabe qué hay abierto
             _terminal.Watch([]); // y dirá qué miran los teléfonos
+            _sheets.Stop();
             // La bandeja manda la lista de chats y la conversación al pedirla.
             if (connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.ChatOpen, Key = _chatId });
             else
@@ -410,6 +412,7 @@ sealed partial class ConsoleWindow : Window
         Closed += (_, _) =>
         {
             _terminal.CloseAll();
+            _sheets.Dispose();
             _browser.Shutdown();
             _canvas.Close();
             CanvasLive.Shutdown();
@@ -509,7 +512,10 @@ sealed partial class ConsoleWindow : Window
                 ReadPhoneStart();
                 break;
             case ConsoleLink.PhoneOrdered when message.Order is { } order:
-                _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Token = order.Token, Value = _terminal.FromPhone(order) });
+                _ = FromPhoneAsync(order);
+                break;
+            case ConsoleLink.PhoneSheetsWatched when message.Key is PhoneSheet.Plan or PhoneSheet.Canvas:
+                _sheets.Watch(message.Key, message.Watched ?? []);
                 break;
             case ConsoleLink.State:
                 if (ConsoleLink.Outdated(message.AppVersion, message.AppPath, ConsoleLink.AppVersion, ConsoleApp.ExePath))

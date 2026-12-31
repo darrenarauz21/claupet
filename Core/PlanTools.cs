@@ -295,6 +295,32 @@ static class PlanTools
         Update(doc.RootElement, Path.GetDirectoryName(path)!, null);
     }
 
+    /// <summary>
+    /// La persona mueve una tarea que vio en from (desde el teléfono): se compara y se escribe con el candado de las IAs, así
+    /// que lo que otro acaba de guardar no se pisa. True si quedó en to o ya estaba ahí; false si está en otro estado, o si la
+    /// tarea o el plan ya no están. La actividad anota quién fue antes de que Proyectos vea el cambio y lo dé por de otro.
+    /// </summary>
+    internal static bool Move(string path, string taskId, PlanState from, PlanState to, PlanActivity activity, string who) => WithLock(() =>
+    {
+        if (!File.Exists(path)) return false;
+        var root = ParseNode(SharedFile.ReadAllText(path)) as JsonObject ?? throw new CanvasException("The plan file is not a JSON object.");
+        var before = Parse(root.ToJsonString());
+        if (before.Tasks.FirstOrDefault(t => t.Id == taskId) is not { } task) return false;
+        if (task.State == to) return true;
+        if (task.State != from) return false;
+        // Como lo lee Plan.Parse: una tarea sin id es «t» y su lugar.
+        var items = (root["tareas"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+        items.Where((item, i) => (item["id"]?.ToString() is { Length: > 0 } id ? id.Trim() : $"t{i + 1}") == taskId).First()["estado"] = StateName(to);
+        var after = Parse(root.ToJsonString());
+        lock (activity.Gate)
+        {
+            activity.Update(path, before, File.GetLastWriteTime(path));
+            Write(path, root);
+            activity.Update(path, after, File.GetLastWriteTime(path), who);
+        }
+        return true;
+    });
+
     /// <summary>Crea un plan vacío con ese título (un plan nuevo de la sección Proyectos).</summary>
     internal static void CreateEmpty(string path, string title) => WithLock(() =>
     {

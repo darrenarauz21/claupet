@@ -25,11 +25,20 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
     public string? OpenedBy { get; init; }
 }
 
-/// <summary>Lo que un teléfono pide en una sesión: escribirle (con el id que le puso al mensaje) o, sin texto, detener su turno. Con Open, abrir una.</summary>
-sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null, PhoneOpening? Open = null);
+/// <summary>
+/// Lo que un teléfono le pide a la Console. En una sesión: escribirle (con el id que le puso al mensaje) o, sin texto, detener
+/// su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
+/// </summary>
+sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null, PhoneOpening? Open = null, PhoneMove? Move = null, PhoneComment? Comment = null);
 
 /// <summary>Con qué se abre una sesión desde el teléfono, con los ids que se le dieron (PhoneStart).</summary>
 sealed record PhoneOpening(string Agent, string Project, string? Branch = null, string? Model = null, string? Effort = null);
+
+/// <summary>Una tarea que se mueve en un plan, con los ids que se le dieron y los estados del protocolo: de donde la persona la vio, a donde la quiere.</summary>
+sealed record PhoneMove(string Plan, string Task, string From, string To);
+
+/// <summary>Dónde se comenta.</summary>
+sealed record PhoneComment(string Canvas, string Section);
 
 /// <summary>Cómo va una sesión, con las palabras del protocolo del teléfono.</summary>
 static class PhoneStatus
@@ -40,15 +49,16 @@ static class PhoneStatus
 /// <summary>Qué pasó con lo que pidió un teléfono, con las palabras del protocolo.</summary>
 static class PhoneReply
 {
-    public const string Done = "done", AlreadyClosed = "already_closed", TooLate = "too_late", NotSupported = "not_supported", Failed = "failed";
+    public const string Done = "done", AlreadyClosed = "already_closed", TooLate = "too_late", TooLong = "too_long", NotSupported = "not_supported", Failed = "failed";
 }
 
 enum PhoneChoice { AllowOnce, AllowInSession, Deny }
 
 /// <summary>
-/// Lo que ve y puede hacer un teléfono vinculado: las sesiones abiertas en Claupet Terminal, y solo esas, y los permisos
-/// que piden. Aquí no se decide nada nuevo: contestar un permiso es lo mismo que contestarlo en la isla; abrir o cerrar una
-/// sesión, escribirle o detener su turno lo hace Claupet Console, que avisa qué pasó. Corre en el hilo de la interfaz de la bandeja.
+/// Lo que ve y puede hacer un teléfono vinculado: las sesiones abiertas en Claupet Terminal, y solo esas, los permisos que
+/// piden, y los planes y los canvas. Aquí no se decide nada nuevo: contestar un permiso es lo mismo que contestarlo en la isla;
+/// lo demás (abrir o cerrar una sesión, escribirle, detener su turno, mover una tarea, comentar un canvas) lo hace Claupet
+/// Console, que avisa qué pasó. Corre en el hilo de la interfaz de la bandeja.
 /// </summary>
 sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> answer, Action<string> close, Action<PhoneOrder> order)
 {
@@ -61,9 +71,13 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
     IReadOnlyList<OpenSession> _sessions = [];
     IReadOnlyList<PendingApproval> _pending = [];
     JsonObject? _start, _usage;
+    JsonArray? _plans, _canvases;
 
     /// <summary>Las sesiones de la Console cambiaron, o con qué se puede abrir otra; vacía cuando la Console se cierra.</summary>
     public void SetSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start = null) => (_sessions, _start) = (sessions, start);
+
+    /// <summary>Los planes y los canvas (PhoneSheet.Brief); null si la Console no los dice.</summary>
+    public void SetSheets(JsonArray? plans, JsonArray? canvases) => (_plans, _canvases) = (plans, canvases);
 
     /// <summary>Lo de Uso (PhoneUsage).</summary>
     public void SetUsage(JsonObject usage) => _usage = usage;
@@ -97,6 +111,8 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         };
         if (_start is not null) state["start"] = _start.DeepClone();
         if (_usage is not null) state["usage"] = _usage.DeepClone();
+        if (_plans is not null) state["plans"] = _plans.DeepClone();
+        if (_canvases is not null) state["canvases"] = _canvases.DeepClone();
         return state;
     }
 
@@ -160,6 +176,12 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "open_session" when Json.Str(request, "agent") is { } agent && Json.Str(request, "project") is { } project
             && Json.Str(request, "message") is { } id && Json.Str(request, "text") is { } text && _start is not null =>
             OrderAsync(new PhoneOrder(++_orders, "", id, text, new PhoneOpening(agent, project, Json.Str(request, "branch"), Json.Str(request, "model"), Json.Str(request, "effort")))),
+        "move_task" when Json.Str(request, "plan") is { } plan && Json.Str(request, "task") is { } task
+            && Json.Str(request, "from") is { } from && Json.Str(request, "to") is { } to && _plans is not null =>
+            OrderAsync(new PhoneOrder(++_orders, "", Move: new PhoneMove(plan, task, from, to))),
+        "comment" when Json.Str(request, "canvas") is { } canvas && Json.Str(request, "section") is { } section
+            && Json.Str(request, "message") is { } id && Json.Str(request, "text") is { } text && _canvases is not null =>
+            OrderAsync(new PhoneOrder(++_orders, "", id, text, Comment: new PhoneComment(canvas, section))),
         "stop_turn" when Json.Str(request, "session") is { } key => OrderAsync(new PhoneOrder(++_orders, key)),
         "answer_permission" when Json.Str(request, "permission") is { } id && request.TryGetProperty("choice", out var choice) =>
             Task.FromResult(Answer(phone, id, choice)),
@@ -183,8 +205,9 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
 
     async Task<string> OrderAsync(PhoneOrder asked)
     {
-        // Para abrir una desde el teléfono debe haber otra abierta.
-        if (asked.Open is null ? _sessions.All(s => s.Key != asked.Session) : _sessions.Count == 0) return PhoneReply.AlreadyClosed;
+        // Lo que no es de una sesión (abrir otra, un plan, un canvas) pide que haya alguna abierta.
+        var inSession = asked is { Open: null, Move: null, Comment: null };
+        if (inSession ? _sessions.All(s => s.Key != asked.Session) : _sessions.Count == 0) return PhoneReply.AlreadyClosed;
         var done = _ordered[asked.Token] = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         order(asked);
         try { return await done.Task.WaitAsync(Limit); }

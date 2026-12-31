@@ -80,12 +80,20 @@ sealed partial class TerminalPane
         .Select(t => t.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text.Trim())
         .OfType<string>().Where(t => t.Length is > 0 and <= PhoneRecentLength && !t.StartsWith('/')).Distinct().Take(PhoneRecents)];
 
-    /// <summary>Como se llama su proyecto en lo que se ofrece: dos carpetas con el mismo nombre no se juntan en el teléfono.</summary>
-    string PhoneProject(Tab tab)
+    /// <summary>
+    /// Cómo se llama en el teléfono el proyecto de una carpeta: como en lo que se ofrece, y si ahí no está, sin repetir uno de
+    /// esos nombres. Dos carpetas con el mismo nombre no se juntan en el teléfono. Vale en cualquier hilo.
+    /// </summary>
+    Func<string, string> PhoneProjectNames()
     {
-        var id = PhoneId.Of(tab.ProjectFolder);
-        return (string?)PhoneStart["projects"]!.AsArray().FirstOrDefault(p => (string?)p!["id"] == id)?["name"] ?? tab.Project;
+        var offered = new Dictionary<string, string>();
+        foreach (var project in PhoneStart["projects"]!.AsArray()) offered.TryAdd((string)project!["id"]!, (string)project["name"]!);
+        return folder => offered.TryGetValue(PhoneId.Of(folder), out var name) ? name
+            : offered.ContainsValue(FolderName(folder)) ? WithParent(folder) : FolderName(folder);
     }
+
+    static string WithParent(string folder) =>
+        Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) is { } parent ? $"{FolderName(folder)} ({FolderName(parent)})" : FolderName(folder);
 
     /// <summary>Los de la pestaña nueva; "" es el que tenga configurado Claude Code.</summary>
     static IReadOnlyList<string> PhoneModels(string? last)
@@ -117,7 +125,7 @@ sealed partial class TerminalPane
             {
                 ["id"] = PhoneId.Of(p.Folder),
                 // Dos con el mismo nombre se distinguen por la carpeta en que están.
-                ["name"] = names.Count(n => n == names[i]) > 1 && Path.GetDirectoryName(p.Folder) is { } parent ? $"{names[i]} ({FolderName(parent)})" : names[i],
+                ["name"] = names.Count(n => n == names[i]) > 1 ? WithParent(p.Folder) : names[i],
                 ["branches"] = new JsonArray([.. p.Branches.Select(b => (JsonNode)b)]),
             })]),
             ["recent"] = new JsonArray([.. asks.Select(a => (JsonNode)a)]),
