@@ -228,6 +228,21 @@ public sealed class PhoneBridgeTests
     }
 
     [Fact]
+    public void SiempreEnLaIslaValeParaElArchivoOParaLoMismoEntero()
+    {
+        static string Key(string input, string tool = "Edit", string session = Session) => Approvals.AlwaysKey(Permission(session, tool: tool, input: input).Request);
+
+        Assert.Equal(Key("""{"file_path":"a.cs","new_string":"b"}"""), Key("""{"file_path":"a.cs","new_string":"otra"}"""));
+        Assert.NotEqual(Key("""{"file_path":"a.cs"}"""), Key("""{"file_path":"b.cs"}"""));
+        Assert.NotEqual(Key("""{"file_path":"a.cs"}"""), Key("""{"file_path":"a.cs"}""", session: "otra"));
+        Assert.NotEqual(Key("""{"file_path":"a.cs"}"""), Key("""{"file_path":"a.cs"}""", "Write"));
+        Assert.NotEqual(Key("""{"command":"ls"}""", "Bash"), Key("""{"command":"ls","dangerouslyDisableSandbox":true}""", "Bash"));
+        // El resumen de estas dos se recorta igual: lo que cambia va después.
+        var start = new string('x', 400);
+        Assert.NotEqual(Key($$"""{"body":"{{start}}1"}""", "mcp__a__b"), Key($$"""{"body":"{{start}}2"}""", "mcp__a__b"));
+    }
+
+    [Fact]
     public void LasSesionesVanDeLaConsoleALaBandeja()
     {
         var sent = new ConsoleMessage { Type = ConsoleLink.PhoneSessions, Sessions = [Open, new("b", null, "Nueva", PhoneStatus.Ready)] };

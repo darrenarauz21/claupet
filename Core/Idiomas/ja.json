@@ -3084,5 +3084,7 @@
   "Con un teléfono vinculado, cerrar esta ventana deja Claupet en segundo plano. Para cerrarlo, use «Salir» en su ícono de la bandeja.": "ペアリング中は、このウィンドウを閉じても Claupet はバックグラウンドで動き続けます。終了するには、トレイアイコンの「終了」を使います。",
   "¿Quitar {0}?": "{0} を削除しますか?",
   "Este teléfono ya no verá sus sesiones. Lo que permitió «en esta sesión» se volverá a preguntar.": "このスマートフォンからセッションは見えなくなります。「このセッション中」に許可した内容は、もう一度確認されます。",
-  "Intentar otra vez": "もう一度試す"
+  "Intentar otra vez": "もう一度試す",
+  "No se pudo quitar del todo {0}": "{0} を完全に削除できませんでした",
+  "Podría volver a entrar al reiniciar Claupet.": "Claupet を再起動すると、再び接続できる可能性があります。"
 }

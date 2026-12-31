@@ -16,7 +16,7 @@ sealed partial class TrayController
     PendingApprovals? _pendingApprovals;
     CancellationTokenSource? _analyzing;
     ChatTarget? _islandChat;
-    /// <summary>Los permisos que se respondieron «Siempre en esta sesión» (sesión, herramienta y destino).</summary>
+    /// <summary>Los permisos que se respondieron «Siempre en esta sesión» (Approvals.AlwaysKey).</summary>
     readonly HashSet<string> _alwaysAllow = new();
     /// <summary>Cuándo pidió permiso cada sesión por el hook PermissionRequest (ya avisado: el hook Notification no lo repite).</summary>
     readonly Dictionary<string, long> _permissionAsked = new(StringComparer.OrdinalIgnoreCase);
@@ -193,7 +193,7 @@ sealed partial class TrayController
     /// </summary>
     async Task<string?> OnApprovalRequested(ApprovalRequest request, CancellationToken cancel)
     {
-        if (!request.IsQuestion && (_alwaysAllow.Contains(AlwaysKey(request)) || _phoneAllowed.ContainsKey(Approvals.SameKey(request)))) return Approvals.Allow(inSession: request.FromTerminal);
+        if (!request.IsQuestion && (_alwaysAllow.Contains(Approvals.AlwaysKey(request)) || _phoneAllowed.ContainsKey(Approvals.SameKey(request)))) return Approvals.Allow(inSession: request.FromTerminal);
         // Sin isla solo quedan los teléfonos, que atienden lo que se pide en Claupet Terminal: lo demás sigue en su terminal.
         if (_pendingApprovals is not { } pending || (_island is null && !(request.FromTerminal && HasPhones))) return null;
         var title = (_lastSessions ?? []).FirstOrDefault(s => s.SessionId == request.SessionId)?.DisplayTitle
@@ -230,7 +230,7 @@ sealed partial class TrayController
         {
             case IslandWindow.ApprovalChoice.Allow: reply = Approvals.Allow(); break;
             case IslandWindow.ApprovalChoice.Always:
-                _alwaysAllow.Add(AlwaysKey(request));
+                _alwaysAllow.Add(Approvals.AlwaysKey(request));
                 reply = Approvals.Allow(inSession: request.FromTerminal);
                 break;
             case IslandWindow.ApprovalChoice.Deny: reply = Approvals.Deny(); break;
@@ -239,8 +239,6 @@ sealed partial class TrayController
         pending.Answer(item, reply);
         _toasts.Answered(request);
     }
-
-    static string AlwaysKey(ApprovalRequest request) => $"{request.SessionId}|{request.Tool}|{request.Target}";
 
     /// <summary>
     /// Analiza un archivo (o una carpeta) con el modelo de la isla: la isla muestra los pasos reales y el resumen

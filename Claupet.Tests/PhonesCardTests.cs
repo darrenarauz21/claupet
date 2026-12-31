@@ -127,6 +127,21 @@ public sealed class PhonesCardTests
     });
 
     [Fact]
+    public void LoQueNoSeGuardóAlQuitarloSeVeAunqueNoQuedeNinguno() => Headless.Run(() =>
+    {
+        var (window, card, asked) = Open(View(PhoneStep.Idle) with { Unsaved = Pixel });
+        try
+        {
+            Assert.Contains("No se pudo quitar del todo Pixel 9", Texts(card));
+            Enter(Named(card, "Intentar otra vez"));
+            Assert.Equal(["phone-remove:t1"], asked);
+            card.Show(View(PhoneStep.Idle), Dark);
+            Assert.DoesNotContain("No se pudo quitar del todo Pixel 9", Texts(card));
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public void AlEntrarNadaParpadea() => Headless.Run(() =>
     {
         var (window, card, _) = Open(View(PhoneStep.Words));

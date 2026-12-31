@@ -3084,5 +3084,7 @@
   "Con un teléfono vinculado, cerrar esta ventana deja Claupet en segundo plano. Para cerrarlo, use «Salir» en su ícono de la bandeja.": "With a paired phone, closing this window leaves Claupet in the background. To close it, use “Quit” in its tray icon.",
   "¿Quitar {0}?": "Remove {0}?",
   "Este teléfono ya no verá sus sesiones. Lo que permitió «en esta sesión» se volverá a preguntar.": "This phone will no longer see your sessions. What it allowed “in this session” will be asked again.",
-  "Intentar otra vez": "Try again"
+  "Intentar otra vez": "Try again",
+  "No se pudo quitar del todo {0}": "{0} could not be fully removed",
+  "Podría volver a entrar al reiniciar Claupet.": "It could get back in when Claupet restarts."
 }

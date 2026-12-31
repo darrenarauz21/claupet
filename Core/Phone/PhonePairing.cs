@@ -12,10 +12,11 @@ sealed record PhoneRow(string Id, string Name, string Since);
 
 /// <summary>
 /// Lo que muestra Ajustes › Teléfonos. Qr y Until (cuándo vence, en milisegundos Unix) van con el código a la vista, y Digits si se puede escribir;
-/// Name y Words, con el teléfono que llegó. New: el que se acaba de vincular, que se destaca en la lista.
+/// Name y Words, con el teléfono que llegó. New: el que se acaba de vincular, que se destaca en la lista. Unsaved: el que se
+/// quitó sin que quedara guardado.
 /// </summary>
 sealed record PhonesView(string Step, IReadOnlyList<PhoneRow> Phones, string? Qr = null, string? Digits = null, long Until = 0,
-    string? Name = null, IReadOnlyList<string>? Words = null, string? New = null);
+    string? Name = null, IReadOnlyList<string>? Words = null, string? New = null, PhoneRow? Unsaved = null);
 
 /// <summary>
 /// Vincular un teléfono y la lista de los que hay. link da claupet-link ya corriendo (null: no se pudo); changed avisa de
@@ -43,12 +44,17 @@ sealed class PhonePairing(Func<PhoneLink?> link, Action changed, Func<DateTimeOf
     /// <summary>Los vinculados; null hasta que claupet-link los diga.</summary>
     public IReadOnlyList<PairedPhone>? Phones { get; private set; }
 
+    /// <summary>
+    /// El que se quitó sin que quedara guardado: podría volver al reiniciar. Se dice en Ajustes hasta que se logre.
+    /// </summary>
+    public PhoneRow? Unsaved { get; private set; }
+
     public PhonesView View()
     {
         var code = Step == PhoneStep.Code ? _code : null;
         var candidate = Step is PhoneStep.Words or PhoneStep.Waiting or PhoneStep.Paired ? _candidate : null;
         return new PhonesView(Step, [.. (Phones ?? []).Select(p => new PhoneRow(p.Id, p.Name, SinceText(p.Since)))], code?.Qr, code is null ? null : _digits,
-            code is null ? 0 : _until.ToUnixTimeMilliseconds(), candidate?.Name, candidate?.Words, Step == PhoneStep.Paired ? _new : null);
+            code is null ? 0 : _until.ToUnixTimeMilliseconds(), candidate?.Name, candidate?.Words, Step == PhoneStep.Paired ? _new : null, Unsaved);
     }
 
     string SinceText(DateTimeOffset since)
@@ -119,7 +125,7 @@ sealed class PhonePairing(Func<PhoneLink?> link, Action changed, Func<DateTimeOf
             if (attempt != _attempt)
             {
                 // Se canceló justo cuando quedaba vinculado: vale lo último que dijo la persona.
-                await running.RemoveAsync(candidate.Id);
+                await RemoveAsync(candidate.Id, candidate.Name);
                 return;
             }
             _new = candidate.Id;
@@ -132,14 +138,21 @@ sealed class PhonePairing(Func<PhoneLink?> link, Action changed, Func<DateTimeOf
         }
     }
 
-    public async Task RemoveAsync(string phone)
+    /// <summary>Quita un teléfono. name: cómo se llama, si aún no está en la lista.</summary>
+    public async Task RemoveAsync(string phone, string? name = null)
     {
+        name ??= Phones?.FirstOrDefault(p => p.Id == phone)?.Name ?? (Unsaved?.Id == phone ? Unsaved.Name : phone);
         try
         {
-            if (link() is not { } running) return;
+            if (link() is not { } running) throw new IOException("claupet-link");
             await running.RemoveAsync(phone);
+            if (Unsaved?.Id == phone) Unsaved = null;
         }
-        catch (Exception ex) when (Broken(ex)) { ErrorLog.Write(ex); }
+        catch (Exception ex) when (Broken(ex))
+        {
+            ErrorLog.Write(ex);
+            Unsaved = new PhoneRow(phone, name, "");
+        }
         await RefreshAsync();
     }
 

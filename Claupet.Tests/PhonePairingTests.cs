@@ -86,7 +86,7 @@ public sealed class PhonePairingTests
         // El teléfono aceptó en ese mismo instante: se quita.
         _fake.Later["candidate.accept"].SetResult("null");
         await accepting.WaitAsync(Espera.Tope);
-        Assert.Equal(("phones.remove", """{"id":"t1"}"""), _fake.Calls[^1]);
+        Assert.Contains(("phones.remove", """{"id":"t1"}"""), _fake.Calls);
         Assert.Equal(PhoneStep.Idle, _pairing.Step);
     }
 
@@ -162,6 +162,28 @@ public sealed class PhonePairingTests
 
         _fake.Replies["phones.list"] = "error";
         Assert.False(await _pairing.RefreshAsync());
+    }
+
+    [Fact]
+    public async Task SiQuitarloNoSeGuardaSeDiceHastaLograrlo()
+    {
+        _fake.Replies["phones.list"] = Phones(("Pixel", Now));
+        await _pairing.RefreshAsync();
+        // claupet-link ya lo dejó fuera, pero no pudo guardarlo: volvería al reiniciar.
+        (_fake.Replies["phones.list"], _fake.Replies["phones.remove"]) = ("[]", "error");
+        await _pairing.RemoveAsync("Pixel");
+        Assert.Empty(_pairing.Phones!);
+        Assert.Equal("Pixel", _pairing.View().Unsaved?.Name);
+        await _pairing.RemoveAsync("Pixel");
+        Assert.Equal("Pixel", _pairing.View().Unsaved?.Name);
+
+        _fake.Replies["phones.remove"] = "null";
+        await _pairing.RemoveAsync("Pixel");
+        Assert.Null(_pairing.View().Unsaved);
+
+        _runs = false; // sin claupet-link tampoco se quitó
+        await _pairing.RemoveAsync("otro");
+        Assert.Equal("otro", _pairing.View().Unsaved?.Id);
     }
 
     [Fact]

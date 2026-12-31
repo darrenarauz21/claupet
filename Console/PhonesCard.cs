@@ -84,10 +84,20 @@ sealed class PhonesCard : StackPanel
             typed.Children.Add(Digits(digits));
             typed.IsVisible = true;
         }
-        var list = string.Join('\n', view.Phones.Select(p => $"{p.Id} {p.Name} {p.Since}").Append(view.New ?? ""));
+        var list = string.Join('\n', view.Phones.Select(p => $"{p.Id} {p.Name} {p.Since}").Append(view.New ?? "").Append(view.Unsaved?.Id ?? ""));
         if (!repaint && list == _listKey) return;
         _listKey = list;
         _list.Children.Clear();
+        if (view.Unsaved is { } unsaved)
+        {
+            var again = Button(L.T("Intentar otra vez"), SettingsPages.PhoneRemoveKey + unsaved.Id);
+            _list.Children.Add(new Card(_ink, 16)
+            {
+                Child = Row(L.T("No se pudo quitar del todo {0}", unsaved.Name), L.T("Podría volver a entrar al reiniciar Claupet."), again),
+                Padding = new Thickness(16, 4),
+                Margin = new Thickness(0, 12, 0, 0),
+            });
+        }
         if (view.Phones.Count > 0) List(view);
     }
 
