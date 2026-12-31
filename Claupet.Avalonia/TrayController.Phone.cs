@@ -150,6 +150,7 @@ sealed partial class TrayController
     {
         if (_phoneLink is not { } link || !_settings.Phones) return;
         PhoneBridge.SetPending(_pendingApprovals?.Items ?? []);
+        PhoneBridge.SetUsage(PhoneUsage.Of(_settings.Accounts, _snapshots, _agents, DateTimeOffset.Now));
         var state = PhoneBridge.State();
         if (state.ToJsonString() is var text && text == _phoneState) return;
         _phoneState = text;

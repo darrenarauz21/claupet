@@ -736,6 +736,7 @@ sealed partial class TrayController
         UpdateTray();
         PushIslandUsage();
         PushSettings(); // la cantidad de cuentas puede haber cambiado
+        PublishPhone();
         // La hora del pie es la de los datos que se ven: mientras el servicio pide esperar, la de la última consulta buena.
         var shown = _settings.Selected is { } dir && _snapshots.TryGetValue(dir, out var snap) && snap.FetchedAt is { } at
             ? at.LocalDateTime : _updated;

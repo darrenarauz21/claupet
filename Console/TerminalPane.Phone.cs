@@ -22,7 +22,7 @@ sealed partial class TerminalPane
             AgentName = AgentKinds.Label(t.Agent.Options.Kind),
             Model = KnownModel(t),
             Effort = t.Agent.Effort is { } effort ? EffortLabel(effort) : null,
-            Project = t.Project,
+            Project = PhoneProject(t),
             Branch = t.Branch,
             Since = since.At.ToUnixTimeSeconds(),
             OpenedBy = t.OpenedBy,
