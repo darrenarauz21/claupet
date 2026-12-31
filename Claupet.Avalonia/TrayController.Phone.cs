@@ -17,16 +17,22 @@ sealed partial class TrayController
     bool _consoleOpen;
     TimeSpan _phoneRetry = PhoneRetry;
     string? _phoneState;
-    /// <summary>Lo que cada teléfono permitió «en esta sesión» (AlwaysKey → su id): al quitar el teléfono, se retira.</summary>
+    /// <summary>Lo que cada teléfono permitió «en esta sesión» (Approvals.SameKey → su id): al quitar el teléfono, se retira.</summary>
     readonly Dictionary<string, string> _phoneAllowed = [];
 
-    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key));
+    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order));
 
     PhonePairing? _phonePairing;
     PhonePairing PhonePairing => _phonePairing ??= new PhonePairing(() => _phoneLink, OnPairingChanged, () => DateTimeOffset.Now);
 
-    /// <summary>Esta app atiende teléfonos. Una copia de prueba (--preview), no: los atiende la app de siempre.</summary>
-    static bool PhonesHere => PhoneProgram.Included && !Program.Args.Contains("--preview");
+    /// <summary>
+    /// Esta app atiende las sesiones de su Terminal. Una copia de prueba (--preview), no: es de la app de siempre. Con --trial
+    /// sí: sus datos, sus sesiones y sus tuberías van aparte.
+    /// </summary>
+    static bool OwnsTerminal => ConsoleLink.Trial || !Program.Args.Contains("--preview");
+
+    /// <summary>Esta app atiende teléfonos.</summary>
+    static bool PhonesHere => PhoneProgram.Included && OwnsTerminal;
 
     /// <summary>claupet-link debe correr: hay teléfonos vinculados o se está vinculando uno.</summary>
     bool PhoneOn => PhonesHere && _consoleOpen && (_settings.Phones || PhonePairing.Active);
@@ -80,14 +86,20 @@ sealed partial class TrayController
 
     void IConsoleApp.PhoneClosed(string key) => PhoneBridge.Closed(key);
 
+    void IConsoleApp.PhoneOrdered(int token, string reply) => PhoneBridge.Ordered(token, reply);
+
+    void IConsoleApp.PhoneTalk(string key, JsonObject talk)
+    {
+        if (_phoneLink is { } link && _settings.Phones) _ = SendAsync(link.PublishTalkAsync(key, talk));
+    }
+
     /// <summary>Arranca o detiene claupet-link según haga falta.</summary>
     void UpdatePhone()
     {
         if (PhoneOn == _phoneLink is not null) return;
         if (_phoneLink is { } old)
         {
-            _phoneLink = null;
-            _phoneState = null;
+            ForgetPhone();
             _ = old.DisposeAsync().AsTask();
         }
         else
@@ -99,6 +111,7 @@ sealed partial class TrayController
                 link.PhonesChanged += () => Dispatcher.UIThread.Post(() => _ = PhonesChangedAsync(link));
                 link.Candidate += candidate => Dispatcher.UIThread.Post(() => PhonePairing.Arrived(candidate));
                 link.CodeDigits += (code, digits) => Dispatcher.UIThread.Post(() => PhonePairing.Typed(code, digits));
+                link.Watched += sessions => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) ConsoleHost.WatchSessions(sessions); });
                 link.CodeGone += code => Dispatcher.UIThread.Post(() => PhonePairing.Gone(code));
                 _phoneLink = link;
                 PublishPhone();
@@ -112,12 +125,19 @@ sealed partial class TrayController
         UpdateApprovals();
     }
 
+    /// <summary>Sin claupet-link nadie mira nada: la Console deja de contar lo que se dice en sus sesiones.</summary>
+    void ForgetPhone()
+    {
+        _phoneLink = null;
+        _phoneState = null;
+        ConsoleHost.WatchSessions([]);
+    }
+
     void OnPhoneStopped(PhoneLink link, string reason)
     {
         if (_phoneLink != link) return;
         ErrorLog.Write(new InvalidOperationException("claupet-link: " + reason));
-        _phoneLink = null;
-        _phoneState = null;
+        ForgetPhone();
         _ = link.DisposeAsync().AsTask();
         PhonePairing.Lost();
         UpdateApprovals();
@@ -133,20 +153,20 @@ sealed partial class TrayController
         var state = PhoneBridge.State();
         if (state.ToJsonString() is var text && text == _phoneState) return;
         _phoneState = text;
-        _ = PublishAsync(link, state);
+        _ = SendAsync(link.PublishAsync(state));
     }
 
-    static async Task PublishAsync(PhoneLink link, JsonObject state)
+    static async Task SendAsync(Task sending)
     {
-        try { await link.PublishAsync(state); }
+        try { await sending; }
         catch (Exception ex) when (ex is JsonRpcException or OperationCanceledException) { ErrorLog.Write(ex); }
     }
 
     /// <summary>Un teléfono contestó un permiso: lo mismo que contestarlo en la isla.</summary>
     void OnPhoneAnswered(PendingApproval item, PhoneChoice choice, string? reason, string phone)
     {
-        if (choice == PhoneChoice.AllowInSession && _alwaysAllow.Add(AlwaysKey(item.Request))) _phoneAllowed[AlwaysKey(item.Request)] = phone;
-        _pendingApprovals?.Answer(item, choice == PhoneChoice.Deny ? Approvals.Deny(reason) : Approvals.Allow());
+        if (choice == PhoneChoice.AllowInSession) _phoneAllowed[Approvals.SameKey(item.Request)] = phone;
+        _pendingApprovals?.Answer(item, choice == PhoneChoice.Deny ? Approvals.Deny(reason) : Approvals.Allow(choice == PhoneChoice.AllowInSession));
         _toasts.Answered(item.Request);
     }
 
@@ -158,10 +178,7 @@ sealed partial class TrayController
         // Sin saber cuáles quedan, se vuelve a preguntar por todos.
         var left = read ? PhonePairing.Phones!.Select(p => p.Id).ToHashSet() : [];
         foreach (var key in _phoneAllowed.Where(a => !left.Contains(a.Value)).Select(a => a.Key).ToList())
-        {
             _phoneAllowed.Remove(key);
-            _alwaysAllow.Remove(key);
-        }
     }
 
     void StopPhone()

@@ -35,6 +35,8 @@ sealed partial class TerminalPane : Grid
         /// <summary>Con la que la nombran los teléfonos: la misma mientras la pestaña siga abierta, aunque se pause o cambie de sesión.</summary>
         public string Key { get; } = Guid.NewGuid().ToString("N");
         public string Account { get; } = account;
+        /// <summary>Cómo va para los teléfonos (PhoneStatus) y desde cuándo.</summary>
+        public (string Status, DateTimeOffset At)? PhoneSince { get; set; }
         public string? Branch { get; set; } = GitBranch.Of(agent.Options.Folder);
         /// <summary>La carpeta del proyecto: la de la pestaña o, si trabaja en su propio worktree de sesión, la del repositorio principal.</summary>
         public string ProjectFolder { get; } = SessionWorktrees.ProjectOf(agent.Options.Folder);
@@ -684,15 +686,25 @@ sealed partial class TerminalPane : Grid
         var typed = text;
         text = LongText.ExpandPastes(text, tab.Pastes);
         tab.Pastes.Clear();
+        Ask(tab, text, typed, images);
+        Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// Un pedido de la persona, escrito aquí o en un teléfono. typed: lo que escribió ella, sin lo que vino pegado. Devuelve su
+    /// bloque; null si la sesión no lo recibió.
+    /// </summary>
+    AgentBlock? Ask(Tab tab, string text, string typed, IReadOnlyList<AgentImage> images)
+    {
         // La persona le escribió: ya no se le pide que siga cuando se reinicie el límite (TerminalPane.Idle.cs).
         CancelContinue(tab);
         // Con el especialista elegido en la caja, la nota de trabajar como él (una vez por cambio); con @especialista, la de
         // pasarle la tarea (a su subagente, si la sesión lo tiene); con #sesión o lo que se le trajo con «Enviar a…», el
         // contexto de esas sesiones. La persona no ve las notas, sí lo que escribió.
-        tab.Agent.Send(text, images, SpecialistNotes(tab, typed) + SessionContext(tab, typed));
+        var ask = tab.Agent.Send(text, images, SpecialistNotes(tab, typed) + SessionContext(tab, typed));
         tab.AutoMessages = 0; // la persona habló: los mensajes de otras sesiones pueden volver a entrar solos
         TitleFirstAsk(tab, text);
-        Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
+        return ask;
     }
 
     /// <summary>Llegaron eventos de una sesión: se cambian solo sus bloques (y la lista, si cambió su estado).</summary>
@@ -701,6 +713,7 @@ sealed partial class TerminalPane : Grid
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
         if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
         NoticeFinished(tab);
+        TellTalk(tab);
         // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
         if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession)
         {

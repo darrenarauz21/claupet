@@ -59,6 +59,7 @@ public sealed class PhoneLinkTests
         _link.CodeGone += code => heard.Add("código " + code);
         _link.CodeDigits += (code, digits) => heard.Add($"cifras {code} {digits}");
         _link.PhonesChanged += () => heard.Add("teléfonos");
+        _link.Watched += sessions => heard.Add("miran " + string.Join(' ', sessions));
         _link.Stopped += heard.Add;
 
         _fake.Tell("ready", Json("""{"id":"x","addresses":[]}"""));
@@ -67,9 +68,18 @@ public sealed class PhoneLinkTests
         _fake.Tell("code.digits", Json("""{"code":3,"digits":"1234"}"""));
         _fake.Tell("code.gone", Json("""{"code":4}"""));
         _fake.Tell("phones.changed", Json("{}"));
+        _fake.Tell("sessions.watched", Json("""{"sessions":["a","b"]}"""));
+        _fake.Tell("sessions.watched", Json("{}"));
         _fake.Fail("se cayó");
 
         Assert.Equal((3L, "t1", "Pixel", "mar luz pan sol"), (candidate!.Code, candidate.Id, candidate.Name, string.Join(' ', candidate.Words)));
-        Assert.Equal(["cifras 3 12345678", "código 4", "teléfonos", "se cayó"], heard);
+        Assert.Equal(["cifras 3 12345678", "código 4", "teléfonos", "miran a b", "se cayó"], heard);
+    }
+
+    [Fact]
+    public async Task LoQueSeDiceEnUnaSesiónVaConSuClave()
+    {
+        await _link.PublishTalkAsync("s1", new JsonObject { ["items"] = new JsonArray(), ["earlier"] = false });
+        Assert.Equal(("talk.publish", """{"items":[],"earlier":false,"session":"s1"}"""), _fake.Calls[^1]);
     }
 }

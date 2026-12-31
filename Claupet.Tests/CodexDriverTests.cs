@@ -252,6 +252,29 @@ public sealed class CodexDriverTests
     }
 
     [Fact]
+    public void ElPermisoDiceTodoLoQueSeVaACambiar()
+    {
+        var (t, d, _) = Opened();
+        Feed(d, [], TurnStarted, Item("started", """{"type":"fileChange","id":"exec-e1188b90","changes":[{"path":"a.txt","kind":{"type":"delete"},"diff":"uno\ndos\n"},{"path":"b.txt","kind":{"type":"update","move_path":"c.txt"},"diff":"@@ -1 +1 @@\n-x\n+y\n"}],"status":"inProgress"}"""),
+            """{"method":"item/fileChange/requestApproval","id":2,"params":{"threadId":"01a19270-5ec5-7682-8d20-b93ef87c7830","turnId":"01a19270-5f04-7321-b6cd-1c5cadfa041a","itemId":"exec-e1188b90","startedAtMs":1,"grantRoot":"C:\\otra"}}""");
+        var input = t.Blocks[^1].Input!;
+        Assert.Equal("delete", (string?)input["kind"]);
+        Assert.Equal("uno\ndos\n", (string?)input["old_string"]);
+        Assert.Equal(@"C:\otra", (string?)input["grant_root"]);
+        Assert.Equal("b.txt (update) > c.txt\n@@ -1 +1 @@\n-x\n+y", (string?)input["other_files"]);
+    }
+
+    [Fact]
+    public void ElPermisoDeUnComandoDiceSuRedYSuCarpeta()
+    {
+        var (t, d, _) = Opened();
+        Feed(d, [], TurnStarted, CommandApproval.Replace("\"cwd\":\"C:\\\\proyecto\"", "\"cwd\":\"C:\\\\otra\",\"networkApprovalContext\":{\"host\":\"example.com\",\"protocol\":\"https\"}"));
+        var input = t.Blocks[^1].Input!;
+        Assert.Equal(@"C:\otra", (string?)input["cwd"]);
+        Assert.Equal("example.com", (string?)input["network_host"]);
+    }
+
+    [Fact]
     public void LaIslaContestaComoElBloque()
     {
         var (t, d, _) = Opened();

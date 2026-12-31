@@ -1185,12 +1185,13 @@ sealed partial class TerminalPane
 
     /// <summary>
     /// El agente de una pestaña, abierta de la forma que sea (nueva, especialista, del historial o al reabrir Claupet): todas
-    /// se coordinan con las otras sesiones de su carpeta. Una copia de prueba (--preview) no le pasa los permisos a la isla.
+    /// se coordinan con las otras sesiones de su carpeta. Una copia de prueba (--preview) no le pasa los permisos a la isla,
+    /// que es de la app de siempre; con --trial tiene la suya.
     /// </summary>
     internal static TerminalAgent NewAgent(AgentOptions options, bool? askIsland = null) =>
         new(options, action => Dispatcher.UIThread.Post(action))
         {
-            AskIsland = askIsland ?? !Program.Args.Contains("--preview"),
+            AskIsland = askIsland ?? (ConsoleLink.Trial || !Program.Args.Contains("--preview")),
             Coordinate = true,
         };
 

@@ -56,6 +56,10 @@ interface IConsoleApp
     void PhoneSessions(IReadOnlyList<OpenSession> sessions) { }
     /// <summary>La Console cerró la sesión que pidió un teléfono.</summary>
     void PhoneClosed(string key) { }
+    /// <summary>Qué pasó con lo que un teléfono pidió en una sesión (PhoneReply).</summary>
+    void PhoneOrdered(int token, string reply) { }
+    /// <summary>Lo último que se dijo en una sesión que mira un teléfono.</summary>
+    void PhoneTalk(string key, System.Text.Json.Nodes.JsonObject talk) { }
     /// <summary>El modelo que dice la cabecera del chat.</summary>
     string ChatModel { get; }
     bool ReadAloud { get; }
@@ -219,6 +223,12 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             case ConsoleLink.PhoneClosed when message.Key is { Length: > 0 } closed:
                 app.PhoneClosed(closed);
                 break;
+            case ConsoleLink.PhoneOrdered when message.Value is { Length: > 0 } reply:
+                app.PhoneOrdered(message.Token, reply);
+                break;
+            case ConsoleLink.PhoneTalk when message.Key is { Length: > 0 } talking && message.Talk is { } talk:
+                app.PhoneTalk(talking, talk);
+                break;
             case ConsoleLink.ScreenReopen when message.Key is { Length: > 0 } reopen && app.ExtensionManager is { } stopping:
                 _ = ReopenAsync(stopping, reopen);
                 break;
@@ -281,6 +291,18 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
     public void CloseSession(string key)
     {
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneClose, Key = key });
+    }
+
+    /// <summary>Un teléfono le escribe a una sesión o detiene su turno.</summary>
+    public void PhoneOrder(PhoneOrder order)
+    {
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order });
+    }
+
+    /// <summary>Las sesiones que mira algún teléfono.</summary>
+    public void WatchSessions(IReadOnlyList<string> keys)
+    {
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneWatched, Watched = keys });
     }
 
     /// <summary>Cómo va la voz del chat de la Console (ConsoleLink.Voice*), con lo oído o un aviso.</summary>

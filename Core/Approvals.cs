@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -37,7 +38,7 @@ static class Approvals
     /// <summary>Lo que el hook espera a la app; Claude Code le da 120 s (el timeout del hook).</summary>
     public const int DecisionSeconds = 110;
 
-    public static string PipeName => "Claupet-permisos-" + new string(Environment.UserName.Where(char.IsLetterOrDigit).ToArray());
+    public static string PipeName => "Claupet-permisos-" + new string(Environment.UserName.Where(char.IsLetterOrDigit).ToArray()) + ConsoleLink.Instance;
 
     /// <summary>
     /// La variable con la que Claupet Terminal abre sus sesiones. El hook la ve y se aparta: el permiso se pregunta
@@ -124,6 +125,18 @@ static class Approvals
         catch (JsonException) { return 0; }
     }
 
+    /// <summary>
+    /// Este mismo pedido en esta sesión, con todo lo que lleva: lo que se permite desde un teléfono para toda la sesión no
+    /// vale para otro contenido en el mismo archivo.
+    /// </summary>
+    public static string SameKey(ApprovalRequest request)
+    {
+        var input = JsonNode.Parse(request.InputJson);
+        if (request.Tool == "Bash" && input is JsonObject command) command.Remove("description"); // el agente lo cuenta distinto cada vez
+        var whole = new JsonArray(request.SessionId, request.Tool, input).ToJsonString();
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(whole)));
+    }
+
     /// <summary>Sobre qué pide permiso: el comando, el archivo, la dirección o lo que traiga.</summary>
     static string TargetOf(string tool, JsonElement input)
     {
@@ -156,14 +169,32 @@ static class Approvals
         return questions.Count is > 0 and <= 4 ? questions : null;
     }
 
-    public static string Allow() => Decision(new JsonObject { ["behavior"] = "allow" });
+    /// <summary>Lo que Claupet Terminal muestra de la respuesta; va fuera de «decision», que es lo único que recibe el agente. Solo en
+    /// lo que pide Claupet Terminal: la respuesta a un hook le llega entera a Claude Code.</summary>
+    const string ExtraField = "claupet";
+
+    /// <summary>inSession: vale para esto mismo hasta que la sesión se cierre, no solo esta vez.</summary>
+    public static string Allow(bool inSession = false) => Decision(new JsonObject { ["behavior"] = "allow" },
+        inSession ? new JsonObject { ["inSession"] = true } : null);
 
     /// <summary>Con un motivo, el agente lo lee y puede buscar otra forma.</summary>
     public static string Deny(string? reason = null) => Decision(new JsonObject
     {
         ["behavior"] = "deny",
         ["message"] = string.IsNullOrWhiteSpace(reason) ? L.T("Denegado desde Claupet.") : reason.Trim(),
-    });
+    }, string.IsNullOrWhiteSpace(reason) ? null : new JsonObject { ["reason"] = reason.Trim() });
+
+    /// <summary>Lo que agregaron Allow y Deny: si se permitió para toda la sesión y el motivo que escribió la persona.</summary>
+    public static (bool InSession, string? Reason) Extra(string reply)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(reply);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty(ExtraField, out var extra) || extra.ValueKind != JsonValueKind.Object) return default;
+            return (extra.TryGetProperty("inSession", out var all) && all.ValueKind == JsonValueKind.True, Json.Str(extra, "reason"));
+        }
+        catch (JsonException) { return default; }
+    }
 
     /// <summary>Las respuestas a las preguntas: por pregunta, una etiqueta o (si se pueden elegir varias) la lista.</summary>
     public static string Answer(ApprovalRequest request, IReadOnlyDictionary<string, IReadOnlyList<string>> picks) =>
@@ -186,10 +217,12 @@ static class Approvals
         return answered;
     }
 
-    static string Decision(JsonObject decision) => new JsonObject
+    static string Decision(JsonObject decision, JsonObject? extra = null)
     {
-        ["hookSpecificOutput"] = new JsonObject { ["hookEventName"] = "PermissionRequest", ["decision"] = decision },
-    }.ToJsonString();
+        var reply = new JsonObject { ["hookSpecificOutput"] = new JsonObject { ["hookEventName"] = "PermissionRequest", ["decision"] = decision } };
+        if (extra is not null) reply[ExtraField] = extra;
+        return reply.ToJsonString();
+    }
 }
 
 /// <summary>

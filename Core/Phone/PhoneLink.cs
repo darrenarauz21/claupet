@@ -34,6 +34,8 @@ sealed class PhoneLink : IAsyncDisposable
     /// <summary>Ese código también se puede escribir: el servidor ya sabe de qué equipo son sus 8 cifras.</summary>
     public event Action<long, string>? CodeDigits;
     public event Action? PhonesChanged;
+    /// <summary>Las sesiones que mira algún teléfono ahora: solo de ellas se publica lo que se dice (PublishTalkAsync).</summary>
+    public event Action<IReadOnlyList<string>>? Watched;
     /// <summary>El programa terminó sin que se le pidiera, con el motivo.</summary>
     public event Action<string>? Stopped;
 
@@ -74,6 +76,9 @@ sealed class PhoneLink : IAsyncDisposable
             case "code.digits" when Number(p, "code") is { } typed && Json.Str(p, "digits") is { Length: 8 } digits: CodeDigits?.Invoke(typed, digits); break;
             case "code.gone" when Number(p, "code") is { } gone: CodeGone?.Invoke(gone); break;
             case "phones.changed": PhonesChanged?.Invoke(); break;
+            case "sessions.watched" when p.ValueKind == JsonValueKind.Object && p.TryGetProperty("sessions", out var sessions) && sessions.ValueKind == JsonValueKind.Array:
+                Watched?.Invoke([.. sessions.EnumerateArray().Select(s => s.GetString() ?? "")]);
+                break;
         }
     }
 
@@ -84,6 +89,13 @@ sealed class PhoneLink : IAsyncDisposable
         _channel.CallAsync(method, parameters, CancellationToken.None, timeout: timeout ?? TimeSpan.FromSeconds(10));
 
     public Task PublishAsync(JsonObject state) => CallAsync("state.publish", state);
+
+    /// <summary>Lo último que se dijo en una sesión, entero (PhoneTalk): claupet-link manda solo lo que cambió.</summary>
+    public Task PublishTalkAsync(string session, JsonObject talk)
+    {
+        talk["session"] = session;
+        return CallAsync("talk.publish", talk);
+    }
 
     public async Task<PairingCode> ShowCodeAsync(TimeSpan life)
     {

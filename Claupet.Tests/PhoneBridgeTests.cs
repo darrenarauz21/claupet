@@ -7,15 +7,19 @@ public sealed class PhoneBridgeTests
 {
     const string Session = "0d5c6f0e-1111-4222-8333-944445555666";
 
-    static readonly OpenSession Open = new("pestaña", Session, "Impuesto", PhoneStatus.Waiting);
+    static readonly OpenSession Open = new("pestaña", Session, "Impuesto", PhoneStatus.Waiting)
+    {
+        Agent = AgentKinds.Claude, AgentName = "Claude Code", Model = "Opus", Effort = "alto", Project = "facturas", Branch = "main", Since = 1_790_000_000,
+    };
 
     readonly List<(PendingApproval Item, PhoneChoice Choice, string? Reason, string Phone)> _answered = [];
     readonly List<string> _closed = [];
+    readonly List<PhoneOrder> _orders = [];
     readonly PhoneBridge _bridge;
 
     public PhoneBridgeTests()
     {
-        _bridge = new PhoneBridge((item, choice, reason, phone) => _answered.Add((item, choice, reason, phone)), _closed.Add);
+        _bridge = new PhoneBridge((item, choice, reason, phone) => _answered.Add((item, choice, reason, phone)), _closed.Add, _orders.Add);
         _bridge.SetSessions([Open]);
     }
 
@@ -41,7 +45,7 @@ public sealed class PhoneBridgeTests
         var item = Permission();
         _bridge.SetPending([item]);
 
-        Assert.Equal($$"""{"sessions":[{"id":"s","title":"Impuesto","status":"waiting"}],"permissions":[{"id":"{{item.Id}}","session":"s","text":"cargo test","expires":null}]}""",
+        Assert.Equal($$"""{"sessions":[{"id":"s","title":"Impuesto","status":"waiting","agent":"claude","agent_name":"Claude Code","model":"Opus","effort":"alto","project":"facturas","branch":"main","since":1790000000}],"permissions":[{"id":"{{item.Id}}","session":"s","text":"cargo test","expires":null}]}""",
             _bridge.State().ToJsonString().Replace("pesta\\u00F1a", "s"));
     }
 
@@ -102,13 +106,70 @@ public sealed class PhoneBridgeTests
         Assert.Equal([Open.Key], _closed);
     }
 
+    [Fact]
+    public async Task EscribirYDetenerLosHaceLaConsoleYSeEsperaLoQueDiga()
+    {
+        var send = _bridge.Handle("t1", Json("""{"type":"send_message","session":"pestaña","message":"m-1","text":"Agregue una prueba"}"""));
+        var stop = _bridge.Handle("t1", Json("""{"type":"stop_turn","session":"pestaña"}"""));
+        Assert.False(send.IsCompleted || stop.IsCompleted);
+        Assert.Equal([new PhoneOrder(1, Open.Key, "m-1", "Agregue una prueba"), new PhoneOrder(2, Open.Key)], _orders);
+
+        _bridge.Ordered(2, PhoneReply.Done);
+        _bridge.Ordered(1, PhoneReply.Failed);
+        _bridge.Ordered(1, PhoneReply.Done); // ya se contestó
+        Assert.Equal(PhoneReply.Done, await stop.WaitAsync(Espera.Tope));
+        Assert.Equal(PhoneReply.Failed, await send.WaitAsync(Espera.Tope));
+
+        Assert.Equal(PhoneReply.AlreadyClosed, await _bridge.Handle("t1", Json("""{"type":"stop_turn","session":"otra"}""")));
+        Assert.Equal(2, _orders.Count);
+    }
+
+    [Fact]
+    public void LaConversaciónYLosPedidosVanPorElCanal()
+    {
+        var order = new PhoneOrder(7, "s", "m-1", "Hola");
+        Assert.Equal(order, ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order }))!.Order);
+
+        var talk = PhoneTalk.Of([new AgentBlock { Kind = AgentBlockKind.Say, Text = "Año\nnuevo" }]);
+        var line = ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneTalk, Key = "s", Talk = talk });
+        Assert.DoesNotContain('\n', line);
+        Assert.Equal(talk.ToJsonString(), ConsoleLink.Decode(line)!.Talk!.ToJsonString());
+    }
+
     [Theory]
     [InlineData("Bash", """{"command":"rm -rf x","description":"Limpia"}""", "rm -rf x")]
-    [InlineData("Edit", """{"file_path":"C:/repo/a.cs","old_string":"a"}""", "Edit\nC:/repo/a.cs")]
+    [InlineData("Bash", """{"command":"curl x","dangerouslyDisableSandbox":true}""", "curl x\n\ndangerouslyDisableSandbox: true")]
+    [InlineData("Edit", """{"file_path":"C:/repo/a.cs","old_string":"a","new_string":"b\nc"}""", "Edit\nC:/repo/a.cs\n\nold_string: a\n\nnew_string:\nb\nc")]
+    [InlineData("mcp__pc__run", """{"command":"ls","host":"prod"}""", "mcp__pc__run\nls\n\nhost: prod")]
     [InlineData("mcp__db__run", """{"sql":"delete from t","limit":5}""", "mcp__db__run\n{\"sql\":\"delete from t\",\"limit\":5}")]
     [InlineData("Grep", "[]", "Grep\n[]")]
     public void ElTextoDiceQuéSeVaAPermitir(string tool, string input, string text) =>
         Assert.Equal(text, PhoneBridge.Text(Permission(tool: tool, input: input).Request));
+
+    [Theory]
+    [InlineData("Edit", "{}")]
+    [InlineData("Bash", """{"command":" ","description":"Limpia"}""")]
+    [InlineData("Write", """{"file_path":"","content":"a"}""")]
+    public void LoQueNoSePuedeMostrarNoSePermiteDesdeElTeléfono(string tool, string input)
+    {
+        _bridge.SetPending([Permission(tool: tool, input: input)]);
+        Assert.True((bool?)Assert.Single(_bridge.State()["permissions"]!.AsArray())!["cut"]);
+    }
+
+    [Fact]
+    public void PermitirEnLaSesiónValeSoloParaLoMismo()
+    {
+        static string Key(string input, string tool = "Edit", string session = Session) => Approvals.SameKey(Permission(session, tool: tool, input: input).Request);
+        const string Edit = """{"file_path":"a.cs","old_string":"a","new_string":"b"}""";
+
+        Assert.Equal(Key(Edit), Key("""{ "file_path": "a.cs", "old_string": "a", "new_string": "b" }"""));
+        Assert.NotEqual(Key(Edit), Key("""{"file_path":"a.cs","old_string":"a","new_string":"otra"}"""));
+        Assert.NotEqual(Key(Edit), Key(Edit, "Write"));
+        Assert.NotEqual(Key(Edit), Key(Edit, session: "otra"));
+        // Lo que Claude Code cuenta de un comando cambia cada vez; el comando es el mismo.
+        Assert.Equal(Key("""{"command":"ls","description":"Lista"}""", "Bash"), Key("""{"command":"ls","description":"Ver la carpeta"}""", "Bash"));
+        Assert.NotEqual(Key("""{"command":"ls"}""", "Bash"), Key("""{"command":"ls","dangerouslyDisableSandbox":true}""", "Bash"));
+    }
 
     [Fact]
     public void LasSesionesVanDeLaConsoleALaBandeja()
