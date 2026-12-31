@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -37,7 +38,7 @@ static class Approvals
     /// <summary>Lo que el hook espera a la app; Claude Code le da 120 s (el timeout del hook).</summary>
     public const int DecisionSeconds = 110;
 
-    public static string PipeName => "Claupet-permisos-" + new string(Environment.UserName.Where(char.IsLetterOrDigit).ToArray());
+    public static string PipeName => "Claupet-permisos-" + new string(Environment.UserName.Where(char.IsLetterOrDigit).ToArray()) + ConsoleLink.Instance;
 
     /// <summary>
     /// La variable con la que Claupet Terminal abre sus sesiones. El hook la ve y se aparta: el permiso se pregunta
@@ -122,6 +123,18 @@ static class Approvals
     {
         try { return JsonNode.Parse(json)?.ToJsonString().GetHashCode() ?? 0; }
         catch (JsonException) { return 0; }
+    }
+
+    /// <summary>
+    /// Este mismo pedido en esta sesión, con todo lo que lleva: lo que se permite desde un teléfono para toda la sesión no
+    /// vale para otro contenido en el mismo archivo.
+    /// </summary>
+    public static string SameKey(ApprovalRequest request)
+    {
+        var input = JsonNode.Parse(request.InputJson);
+        if (request.Tool == "Bash" && input is JsonObject command) command.Remove("description"); // el agente lo cuenta distinto cada vez
+        var whole = new JsonArray(request.SessionId, request.Tool, input).ToJsonString();
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(whole)));
     }
 
     /// <summary>Sobre qué pide permiso: el comando, el archivo, la dirección o lo que traiga.</summary>

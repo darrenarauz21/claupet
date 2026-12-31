@@ -123,8 +123,9 @@ sealed partial class TrayController
             _pendingApprovals = new PendingApprovals();
             _pendingApprovals.Changed += PushApproval;
         }
-        // Una copia de prueba (--preview) no responde los permisos: los sigue respondiendo la app de siempre.
-        if (!Program.Args.Contains("--preview")) _approvals ??= new ApprovalServer(OnApprovalRequested);
+        // Una copia de prueba (--preview) no responde los permisos: los sigue respondiendo la app de siempre. Con --trial
+        // tiene sus propias sesiones y su propia tubería: los responde ella.
+        if (OwnsTerminal) _approvals ??= new ApprovalServer(OnApprovalRequested);
     }
 
     /// <summary>
@@ -192,7 +193,7 @@ sealed partial class TrayController
     /// </summary>
     async Task<string?> OnApprovalRequested(ApprovalRequest request, CancellationToken cancel)
     {
-        if (!request.IsQuestion && _alwaysAllow.Contains(AlwaysKey(request))) return Approvals.Allow(inSession: request.FromTerminal);
+        if (!request.IsQuestion && (_alwaysAllow.Contains(AlwaysKey(request)) || _phoneAllowed.ContainsKey(Approvals.SameKey(request)))) return Approvals.Allow(inSession: request.FromTerminal);
         // Sin isla solo quedan los teléfonos, que atienden lo que se pide en Claupet Terminal: lo demás sigue en su terminal.
         if (_pendingApprovals is not { } pending || (_island is null && !(request.FromTerminal && HasPhones))) return null;
         var title = (_lastSessions ?? []).FirstOrDefault(s => s.SessionId == request.SessionId)?.DisplayTitle

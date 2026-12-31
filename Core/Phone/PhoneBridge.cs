@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -66,7 +67,11 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         var permissions = new JsonArray();
         foreach (var item in _pending)
             if (Permits(item) && SessionOf(item) is { } session)
-                permissions.Add(new JsonObject { ["id"] = item.Id, ["session"] = session.Key, ["text"] = Text(item.Request), ["expires"] = null });
+            {
+                var permission = new JsonObject { ["id"] = item.Id, ["session"] = session.Key, ["text"] = Text(item.Request), ["expires"] = null };
+                if (!Shows(item.Request)) permission["cut"] = true; // claupet-link no deja permitirlo desde el teléfono
+                permissions.Add(permission);
+            }
         return new JsonObject
         {
             ["sessions"] = new JsonArray([.. _sessions.Select(s => new JsonObject
@@ -88,17 +93,43 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         _sessions.FirstOrDefault(s => string.Equals(s.Session, item.Request.SessionId, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Qué se va a permitir, entero: el comando, el archivo o la dirección; de otra herramienta, todo su pedido. Si no cabe
-    /// en un mensaje, claupet-link lo corta, lo marca y no deja permitirlo desde el teléfono.
+    /// Qué se va a permitir, entero: el comando, el archivo o la dirección, y lo demás que lleve el pedido. Si no cabe en un
+    /// mensaje, claupet-link lo corta, lo marca y no deja permitirlo desde el teléfono.
     /// </summary>
     internal static string Text(ApprovalRequest request)
     {
         using var input = JsonDocument.Parse(request.InputJson);
         var root = input.RootElement;
-        var target = root.ValueKind != JsonValueKind.Object ? null
-            : Json.Str(root, "command") ?? Json.Str(root, "file_path") ?? Json.Str(root, "notebook_path") ?? Json.Str(root, "url");
-        if (target is null) return request.Tool + "\n" + root.GetRawText();
-        return Json.Str(root, "command") is not null ? target : request.Tool + "\n" + target;
+        if (Target(root) is not { } target) return request.Tool + "\n" + root.GetRawText();
+        var command = request.Tool == "Bash" && target.Name == "command";
+        var text = new StringBuilder(command ? target.Value : request.Tool + "\n" + target.Value);
+        foreach (var field in root.EnumerateObject())
+        {
+            // De un comando, lo que el agente dice que hace y cuánto lo espera no cambian lo que se permite.
+            if (field.Name == target.Name || command && field.Name is ("description" or "timeout")) continue;
+            var value = field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString()! : field.Value.GetRawText();
+            text.Append("\n\n").Append(field.Name).Append(value.Contains('\n') ? ":\n" : ": ").Append(value);
+        }
+        return text.ToString();
+    }
+
+    static readonly string[] Targets = ["command", "file_path", "notebook_path", "url"];
+
+    static (string Name, string Value)? Target(JsonElement input)
+    {
+        if (input.ValueKind != JsonValueKind.Object) return null;
+        foreach (var name in Targets)
+            if (Json.Str(input, name) is { } value) return (name, value);
+        return null;
+    }
+
+    /// <summary>El pedido dice sobre qué es. Uno vacío (el agente no lo contó) se mira en el equipo.</summary>
+    static bool Shows(ApprovalRequest request)
+    {
+        using var input = JsonDocument.Parse(request.InputJson);
+        var root = input.RootElement;
+        return Target(root) is { } target ? !string.IsNullOrWhiteSpace(target.Value)
+            : root.ValueKind == JsonValueKind.Object && root.EnumerateObject().Any();
     }
 
     static string? Word(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object ? Json.Str(e, name) : null;

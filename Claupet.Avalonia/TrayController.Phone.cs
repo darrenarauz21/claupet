@@ -17,7 +17,7 @@ sealed partial class TrayController
     bool _consoleOpen;
     TimeSpan _phoneRetry = PhoneRetry;
     string? _phoneState;
-    /// <summary>Lo que cada teléfono permitió «en esta sesión» (AlwaysKey → su id): al quitar el teléfono, se retira.</summary>
+    /// <summary>Lo que cada teléfono permitió «en esta sesión» (Approvals.SameKey → su id): al quitar el teléfono, se retira.</summary>
     readonly Dictionary<string, string> _phoneAllowed = [];
 
     PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order));
@@ -25,8 +25,14 @@ sealed partial class TrayController
     PhonePairing? _phonePairing;
     PhonePairing PhonePairing => _phonePairing ??= new PhonePairing(() => _phoneLink, OnPairingChanged, () => DateTimeOffset.Now);
 
-    /// <summary>Esta app atiende teléfonos. Una copia de prueba (--preview), no: los atiende la app de siempre.</summary>
-    static bool PhonesHere => PhoneProgram.Included && !Program.Args.Contains("--preview");
+    /// <summary>
+    /// Esta app atiende las sesiones de su Terminal. Una copia de prueba (--preview), no: es de la app de siempre. Con --trial
+    /// sí: sus datos, sus sesiones y sus tuberías van aparte.
+    /// </summary>
+    static bool OwnsTerminal => ConsoleLink.Trial || !Program.Args.Contains("--preview");
+
+    /// <summary>Esta app atiende teléfonos.</summary>
+    static bool PhonesHere => PhoneProgram.Included && OwnsTerminal;
 
     /// <summary>claupet-link debe correr: hay teléfonos vinculados o se está vinculando uno.</summary>
     bool PhoneOn => PhonesHere && _consoleOpen && (_settings.Phones || PhonePairing.Active);
@@ -159,7 +165,7 @@ sealed partial class TrayController
     /// <summary>Un teléfono contestó un permiso: lo mismo que contestarlo en la isla.</summary>
     void OnPhoneAnswered(PendingApproval item, PhoneChoice choice, string? reason, string phone)
     {
-        if (choice == PhoneChoice.AllowInSession && _alwaysAllow.Add(AlwaysKey(item.Request))) _phoneAllowed[AlwaysKey(item.Request)] = phone;
+        if (choice == PhoneChoice.AllowInSession) _phoneAllowed[Approvals.SameKey(item.Request)] = phone;
         _pendingApprovals?.Answer(item, choice == PhoneChoice.Deny ? Approvals.Deny(reason) : Approvals.Allow(choice == PhoneChoice.AllowInSession));
         _toasts.Answered(item.Request);
     }
@@ -172,10 +178,7 @@ sealed partial class TrayController
         // Sin saber cuáles quedan, se vuelve a preguntar por todos.
         var left = read ? PhonePairing.Phones!.Select(p => p.Id).ToHashSet() : [];
         foreach (var key in _phoneAllowed.Where(a => !left.Contains(a.Value)).Select(a => a.Key).ToList())
-        {
             _phoneAllowed.Remove(key);
-            _alwaysAllow.Remove(key);
-        }
     }
 
     void StopPhone()

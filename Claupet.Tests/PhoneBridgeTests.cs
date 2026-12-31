@@ -138,11 +138,38 @@ public sealed class PhoneBridgeTests
 
     [Theory]
     [InlineData("Bash", """{"command":"rm -rf x","description":"Limpia"}""", "rm -rf x")]
-    [InlineData("Edit", """{"file_path":"C:/repo/a.cs","old_string":"a"}""", "Edit\nC:/repo/a.cs")]
+    [InlineData("Bash", """{"command":"curl x","dangerouslyDisableSandbox":true}""", "curl x\n\ndangerouslyDisableSandbox: true")]
+    [InlineData("Edit", """{"file_path":"C:/repo/a.cs","old_string":"a","new_string":"b\nc"}""", "Edit\nC:/repo/a.cs\n\nold_string: a\n\nnew_string:\nb\nc")]
+    [InlineData("mcp__pc__run", """{"command":"ls","host":"prod"}""", "mcp__pc__run\nls\n\nhost: prod")]
     [InlineData("mcp__db__run", """{"sql":"delete from t","limit":5}""", "mcp__db__run\n{\"sql\":\"delete from t\",\"limit\":5}")]
     [InlineData("Grep", "[]", "Grep\n[]")]
     public void ElTextoDiceQuéSeVaAPermitir(string tool, string input, string text) =>
         Assert.Equal(text, PhoneBridge.Text(Permission(tool: tool, input: input).Request));
+
+    [Theory]
+    [InlineData("Edit", "{}")]
+    [InlineData("Bash", """{"command":" ","description":"Limpia"}""")]
+    [InlineData("Write", """{"file_path":"","content":"a"}""")]
+    public void LoQueNoSePuedeMostrarNoSePermiteDesdeElTeléfono(string tool, string input)
+    {
+        _bridge.SetPending([Permission(tool: tool, input: input)]);
+        Assert.True((bool?)Assert.Single(_bridge.State()["permissions"]!.AsArray())!["cut"]);
+    }
+
+    [Fact]
+    public void PermitirEnLaSesiónValeSoloParaLoMismo()
+    {
+        static string Key(string input, string tool = "Edit", string session = Session) => Approvals.SameKey(Permission(session, tool: tool, input: input).Request);
+        const string Edit = """{"file_path":"a.cs","old_string":"a","new_string":"b"}""";
+
+        Assert.Equal(Key(Edit), Key("""{ "file_path": "a.cs", "old_string": "a", "new_string": "b" }"""));
+        Assert.NotEqual(Key(Edit), Key("""{"file_path":"a.cs","old_string":"a","new_string":"otra"}"""));
+        Assert.NotEqual(Key(Edit), Key(Edit, "Write"));
+        Assert.NotEqual(Key(Edit), Key(Edit, session: "otra"));
+        // Lo que Claude Code cuenta de un comando cambia cada vez; el comando es el mismo.
+        Assert.Equal(Key("""{"command":"ls","description":"Lista"}""", "Bash"), Key("""{"command":"ls","description":"Ver la carpeta"}""", "Bash"));
+        Assert.NotEqual(Key("""{"command":"ls"}""", "Bash"), Key("""{"command":"ls","dangerouslyDisableSandbox":true}""", "Bash"));
+    }
 
     [Fact]
     public void LasSesionesVanDeLaConsoleALaBandeja()
