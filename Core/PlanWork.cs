@@ -2,6 +2,9 @@ using System.Text;
 
 namespace Claupet;
 
+/// <summary>Una tarea de un plan: el archivo del plan y su id.</summary>
+sealed record PlanTaskRef(string Plan, string Task);
+
 /// <summary>
 /// El pedido con que una sesión de Claude Code trabaja en un plan de Claupet: el plan, la etapa, las tareas y lo que ya
 /// está hecho de lo que necesitan, con las reglas para marcar su estado. Es una tarea («Trabajar en esto») o varias (una

@@ -12,7 +12,9 @@ sealed partial class TerminalPane
     /// <summary>Puede haber cambiado la lista de sesiones, el título de una o cómo va: con lo mismo que se repinta la lista.</summary>
     public event Action? SessionsChanged;
 
-    public IReadOnlyList<OpenSession> PhoneSessions() => [.. _tabs.Where(OnPhone).Select(t =>
+    public IReadOnlyList<OpenSession> PhoneSessions() => PhoneSessions(PhoneProjectNames());
+
+    IReadOnlyList<OpenSession> PhoneSessions(Func<string, string> project) => [.. _tabs.Where(OnPhone).Select(t =>
     {
         var status = PhoneStatusOf(t);
         if (t.PhoneSince is not { } since || since.Status != status) t.PhoneSince = since = (status, t.PhoneSince is null ? t.QuietSince : Clock());
@@ -22,12 +24,16 @@ sealed partial class TerminalPane
             AgentName = AgentKinds.Label(t.Agent.Options.Kind),
             Model = KnownModel(t),
             Effort = t.Agent.Effort is { } effort ? EffortLabel(effort) : null,
-            Project = PhoneProject(t),
+            Project = project(t.ProjectFolder),
             Branch = t.Branch,
             Since = since.At.ToUnixTimeSeconds(),
             OpenedBy = t.OpenedBy,
         };
     })];
+
+    /// <summary>Lo que necesitan los planes y los canvas del teléfono (PhoneSheets).</summary>
+    internal PhoneScope PhoneScope() => new(ProjectFolders(), PhoneProjectNames(),
+        [.. _tabs.Where(t => OnPhone(t) && t.PlanTask is not null).Select(t => new PhoneWorker(t.PlanTask!, t.Key, t.Agent.Options.Kind))]);
 
     static bool OnPhone(Tab tab) => tab.Shell is null && tab.WatchRun is null;
 

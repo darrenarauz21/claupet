@@ -36,6 +36,8 @@ sealed class PhoneLink : IAsyncDisposable
     public event Action? PhonesChanged;
     /// <summary>Las sesiones que mira algún teléfono ahora: solo de ellas se publica lo que se dice (PublishTalkAsync).</summary>
     public event Action<IReadOnlyList<string>>? Watched;
+    /// <summary>Lo mismo con los planes o los canvas (PhoneSheet.Plan o Canvas): se publican enteros con PublishSheetAsync.</summary>
+    public event Action<string, IReadOnlyList<string>>? SheetsWatched;
     /// <summary>El programa terminó sin que se le pidiera, con el motivo.</summary>
     public event Action<string>? Stopped;
 
@@ -76,11 +78,15 @@ sealed class PhoneLink : IAsyncDisposable
             case "code.digits" when Number(p, "code") is { } typed && Json.Str(p, "digits") is { Length: 8 } digits: CodeDigits?.Invoke(typed, digits); break;
             case "code.gone" when Number(p, "code") is { } gone: CodeGone?.Invoke(gone); break;
             case "phones.changed": PhonesChanged?.Invoke(); break;
-            case "sessions.watched" when p.ValueKind == JsonValueKind.Object && p.TryGetProperty("sessions", out var sessions) && sessions.ValueKind == JsonValueKind.Array:
-                Watched?.Invoke([.. sessions.EnumerateArray().Select(s => s.GetString() ?? "")]);
-                break;
+            case "sessions.watched" when Ids(p, "sessions") is { } sessions: Watched?.Invoke(sessions); break;
+            case "plans.watched" when Ids(p, "plans") is { } plans: SheetsWatched?.Invoke(PhoneSheet.Plan, plans); break;
+            case "canvases.watched" when Ids(p, "canvases") is { } canvases: SheetsWatched?.Invoke(PhoneSheet.Canvas, canvases); break;
         }
     }
+
+    static IReadOnlyList<string>? Ids(JsonElement p, string name) =>
+        p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var ids) && ids.ValueKind == JsonValueKind.Array
+            ? [.. ids.EnumerateArray().Select(i => i.GetString() ?? "")] : null;
 
     static long? Number(JsonElement p, string name) =>
         p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
@@ -95,6 +101,13 @@ sealed class PhoneLink : IAsyncDisposable
     {
         talk["session"] = session;
         return CallAsync("talk.publish", talk);
+    }
+
+    /// <summary>Un plan o un canvas (PhoneSheet) que mira algún teléfono, entero.</summary>
+    public Task PublishSheetAsync(string kind, string id, JsonObject sheet)
+    {
+        sheet["id"] = id;
+        return CallAsync(kind + ".publish", sheet);
     }
 
     public async Task<PairingCode> ShowCodeAsync(TimeSpan life)

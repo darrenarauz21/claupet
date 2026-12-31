@@ -40,6 +40,8 @@ sealed partial class TerminalPane : Grid
         /// <summary>El id del pedido con que la abrió un teléfono, y su primer mensaje mientras el agente no arranca (TerminalPane.PhoneStart.cs).</summary>
         public string? OpenedBy { get; set; }
         public string? FirstAsk { get; set; }
+        /// <summary>La tarea del plan para la que se abrió («Trabajar en esto»); null, ninguna.</summary>
+        public PlanTaskRef? PlanTask { get; set; }
         public string? Branch { get; set; } = GitBranch.Of(agent.Options.Folder);
         /// <summary>La carpeta del proyecto: la de la pestaña o, si trabaja en su propio worktree de sesión, la del repositorio principal.</summary>
         public string ProjectFolder { get; } = SessionWorktrees.ProjectOf(agent.Options.Folder);

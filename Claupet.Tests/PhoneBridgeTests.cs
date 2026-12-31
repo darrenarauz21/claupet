@@ -150,6 +150,37 @@ public sealed class PhoneBridgeTests
     }
 
     [Fact]
+    public async Task UnPlanYUnCanvasSeCambianConUnaSesiónAbierta()
+    {
+        var move = Json("""{"type":"move_task","plan":"p1","task":"t1","from":"doing","to":"done"}""");
+        var comment = Json("""{"type":"comment","message":"m-1","canvas":"c1","section":"s1","text":"Más corto"}""");
+        // La Console de antes no dice cuáles hay.
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", move));
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", comment));
+        Assert.Null(_bridge.State()["plans"]);
+
+        _bridge.SetSheets([new System.Text.Json.Nodes.JsonObject { ["id"] = "p1" }], []);
+        Assert.Equal("""[{"id":"p1"}]""", _bridge.State()["plans"]!.ToJsonString());
+        Assert.Equal("[]", _bridge.State()["canvases"]!.ToJsonString());
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", Json("""{"type":"move_task","plan":"p1","task":7}""")));
+
+        _bridge.SetSessions([]);
+        Assert.Equal(PhoneReply.AlreadyClosed, await _bridge.Handle("t1", move));
+        Assert.Empty(_orders);
+
+        _bridge.SetSessions([Open]);
+        var (moving, commenting) = (_bridge.Handle("t1", move), _bridge.Handle("t1", comment));
+        Assert.Equal([new PhoneOrder(_orders[0].Token, "", Move: new PhoneMove("p1", "t1", "doing", "done")),
+            new PhoneOrder(_orders[1].Token, "", "m-1", "Más corto", Comment: new PhoneComment("c1", "s1"))], _orders);
+        foreach (var order in _orders)
+            Assert.Equal(order, ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order }))!.Order);
+        _bridge.Ordered(_orders[1].Token, PhoneReply.Done);
+        _bridge.Ordered(_orders[0].Token, PhoneReply.TooLate);
+        Assert.Equal(PhoneReply.TooLate, await moving.WaitAsync(Espera.Tope));
+        Assert.Equal(PhoneReply.Done, await commenting.WaitAsync(Espera.Tope));
+    }
+
+    [Fact]
     public void LaConversaciónYLosPedidosVanPorElCanal()
     {
         var order = new PhoneOrder(7, "s", "m-1", "Hola");

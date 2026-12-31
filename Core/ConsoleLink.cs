@@ -57,6 +57,11 @@ sealed record ConsoleMessage
     public PhoneOrder? Order { get; init; }
     /// <summary>Con PhoneTalk: lo último que se dijo en la sesión, con las palabras del protocolo del teléfono (PhoneTalk).</summary>
     public JsonObject? Talk { get; init; }
+    /// <summary>Con PhoneSheets: los planes y los canvas, en resumen, con las palabras del protocolo del teléfono (PhoneSheet).</summary>
+    public JsonArray? Plans { get; init; }
+    public JsonArray? Canvases { get; init; }
+    /// <summary>Con PhoneSheet: el plan o el canvas, entero.</summary>
+    public JsonObject? Sheet { get; init; }
 }
 
 /// <summary>
@@ -140,6 +145,14 @@ static class ConsoleLink
     /// </summary>
     public const string PhoneSessions = "telefono-sesiones", PhoneClose = "telefono-cerrar", PhoneClosed = "telefono-cerrada",
         PhoneWatched = "telefono-miradas", PhoneTalk = "telefono-conversacion", PhoneOrdered = "telefono-pedido";
+
+    /// <summary>
+    /// Los planes y los canvas para los teléfonos. PhoneSheets (Console → bandeja, en Plans y Canvases): los que hay, cada vez que
+    /// cambia algo. PhoneSheetsWatched (bandeja → Console, en Watched; Key: PhoneSheet.Plan o Canvas): los que mira algún
+    /// teléfono; de esos la Console manda PhoneSheet (Key: su id, Value: el tipo, en Sheet) al oírlo y cada vez que cambian.
+    /// Mover una tarea y comentar van con PhoneOrdered.
+    /// </summary>
+    public const string PhoneSheets = "telefono-hojas", PhoneSheetsWatched = "telefono-hojas-miradas", PhoneSheet = "telefono-hoja";
 
     /// <summary>
     /// Bandeja → Console: Claupet se cierra. Solo la atiende la que quedó en segundo plano (ConsoleWindow.Background.cs): la

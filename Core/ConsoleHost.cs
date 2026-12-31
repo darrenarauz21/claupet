@@ -60,6 +60,10 @@ interface IConsoleApp
     void PhoneOrdered(int token, string reply) { }
     /// <summary>Lo último que se dijo en una sesión que mira un teléfono.</summary>
     void PhoneTalk(string key, System.Text.Json.Nodes.JsonObject talk) { }
+    /// <summary>Los planes y los canvas que hay, en resumen, para los teléfonos.</summary>
+    void PhoneSheets(System.Text.Json.Nodes.JsonArray plans, System.Text.Json.Nodes.JsonArray canvases) { }
+    /// <summary>Un plan o un canvas (PhoneSheet.Plan o Canvas) que mira un teléfono, entero.</summary>
+    void PhoneSheet(string kind, string id, System.Text.Json.Nodes.JsonObject sheet) { }
     /// <summary>El modelo que dice la cabecera del chat.</summary>
     string ChatModel { get; }
     bool ReadAloud { get; }
@@ -229,6 +233,12 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
             case ConsoleLink.PhoneTalk when message.Key is { Length: > 0 } talking && message.Talk is { } talk:
                 app.PhoneTalk(talking, talk);
                 break;
+            case ConsoleLink.PhoneSheets when message is { Plans: { } plans, Canvases: { } canvases }:
+                app.PhoneSheets(plans, canvases);
+                break;
+            case ConsoleLink.PhoneSheet when message is { Key: { Length: > 0 } shown, Value: PhoneSheet.Plan or PhoneSheet.Canvas, Sheet: { } sheet }:
+                app.PhoneSheet(message.Value, shown, sheet);
+                break;
             case ConsoleLink.ScreenReopen when message.Key is { Length: > 0 } reopen && app.ExtensionManager is { } stopping:
                 _ = ReopenAsync(stopping, reopen);
                 break;
@@ -293,7 +303,7 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneClose, Key = key });
     }
 
-    /// <summary>Un teléfono le escribe a una sesión o detiene su turno.</summary>
+    /// <summary>Un teléfono le escribe a una sesión, detiene su turno, mueve una tarea…</summary>
     public void PhoneOrder(PhoneOrder order)
     {
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order });
@@ -303,6 +313,12 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
     public void WatchSessions(IReadOnlyList<string> keys)
     {
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneWatched, Watched = keys });
+    }
+
+    /// <summary>Los planes o los canvas (kind: PhoneSheet.Plan o Canvas) que mira algún teléfono.</summary>
+    public void WatchSheets(string kind, IReadOnlyList<string> ids)
+    {
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneSheetsWatched, Key = kind, Watched = ids });
     }
 
     /// <summary>Cómo va la voz del chat de la Console (ConsoleLink.Voice*), con lo oído o un aviso.</summary>

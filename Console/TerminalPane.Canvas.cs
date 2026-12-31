@@ -45,13 +45,15 @@ sealed partial class TerminalPane
     /// <summary>
     /// «Trabajar en esto»: una sesión nueva de Claude Code en la carpeta del proyecto (con la cuenta, el modelo y el
     /// esfuerzo de la última vez) que arranca con el pedido ya enviado. Si no pudo abrir, el pedido queda escrito en la caja.
+    /// task: la tarea del plan para la que se abre.
     /// </summary>
-    internal void WorkOn(string text, string folder)
+    internal void WorkOn(string text, string folder, PlanTaskRef? task = null)
     {
         var last = TerminalRecents.Load();
         var account = Accounts().FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, last.Account ?? "")) ?? Accounts().FirstOrDefault();
         if (OpenAgent(AgentKinds.Claude, Directory.Exists(folder) ? folder : global::Claupet.Account.Home, account, last.Model, last.Effort) is { Agent.Running: true } tab)
         {
+            tab.PlanTask = task;
             tab.Agent.Send(text);
             return;
         }

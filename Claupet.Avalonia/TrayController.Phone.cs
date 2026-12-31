@@ -73,6 +73,7 @@ sealed partial class TrayController
         if (!open)
         {
             PhoneBridge.SetSessions([]);
+            PhoneBridge.SetSheets(null, null);
             PhonePairing.Reset();
         }
         UpdatePhone();
@@ -91,6 +92,17 @@ sealed partial class TrayController
     void IConsoleApp.PhoneTalk(string key, JsonObject talk)
     {
         if (_phoneLink is { } link && _settings.Phones) _ = SendAsync(link.PublishTalkAsync(key, talk));
+    }
+
+    void IConsoleApp.PhoneSheets(JsonArray plans, JsonArray canvases)
+    {
+        PhoneBridge.SetSheets(plans, canvases);
+        PublishPhone();
+    }
+
+    void IConsoleApp.PhoneSheet(string kind, string id, JsonObject sheet)
+    {
+        if (_phoneLink is { } link && _settings.Phones) _ = SendAsync(link.PublishSheetAsync(kind, id, sheet));
     }
 
     /// <summary>Arranca o detiene claupet-link según haga falta.</summary>
@@ -112,6 +124,7 @@ sealed partial class TrayController
                 link.Candidate += candidate => Dispatcher.UIThread.Post(() => PhonePairing.Arrived(candidate));
                 link.CodeDigits += (code, digits) => Dispatcher.UIThread.Post(() => PhonePairing.Typed(code, digits));
                 link.Watched += sessions => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) ConsoleHost.WatchSessions(sessions); });
+                link.SheetsWatched += (kind, ids) => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) ConsoleHost.WatchSheets(kind, ids); });
                 link.CodeGone += code => Dispatcher.UIThread.Post(() => PhonePairing.Gone(code));
                 _phoneLink = link;
                 PublishPhone();
@@ -125,12 +138,14 @@ sealed partial class TrayController
         UpdateApprovals();
     }
 
-    /// <summary>Sin claupet-link nadie mira nada: la Console deja de contar lo que se dice en sus sesiones.</summary>
+    /// <summary>Sin claupet-link nadie mira nada: la Console deja de contar lo que se dice en sus sesiones, y los planes y canvas enteros.</summary>
     void ForgetPhone()
     {
         _phoneLink = null;
         _phoneState = null;
         ConsoleHost.WatchSessions([]);
+        ConsoleHost.WatchSheets(PhoneSheet.Plan, []);
+        ConsoleHost.WatchSheets(PhoneSheet.Canvas, []);
     }
 
     void OnPhoneStopped(PhoneLink link, string reason)
