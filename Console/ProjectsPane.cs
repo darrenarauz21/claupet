@@ -32,11 +32,11 @@ sealed class ProjectsPane : Panel
 
     readonly Func<IReadOnlyList<string>> _folders;
     readonly Func<string, bool> _working;
-    readonly Action<string, string> _ask, _work;
+    readonly Action<string, string> _ask;
+    readonly Action<string, string, PlanTaskRef> _work;
     readonly PlanIndex _index;
     readonly PlanActivity _activity;
     readonly CanvasStore _canvases;
-    readonly object _activityLock = new();
     readonly Dictionary<string, DateTime> _seen = new(StringComparer.OrdinalIgnoreCase);
 
     readonly StackPanel _list = new() { Spacing = 2, Margin = new Thickness(2, 0, 2, 12) };
@@ -74,8 +74,8 @@ sealed class ProjectsPane : Panel
     /// <summary>Se pidió ver un canvas ligado al plan (o uno recién creado).</summary>
     public event Action<string>? CanvasOpened;
 
-    /// <summary>folders: las carpetas vinculadas; working: si hay una IA trabajando en una; ask y work: mandarle algo a una sesión de esa carpeta.</summary>
-    public ProjectsPane(Func<IReadOnlyList<string>> folders, Func<string, bool> working, Action<string, string> ask, Action<string, string> work, PlanIndex? index = null, PlanActivity? activity = null, CanvasStore? canvases = null)
+    /// <summary>folders: las carpetas vinculadas; working: si hay una IA trabajando en una; ask y work: mandarle algo a una sesión de esa carpeta (work, para una tarea).</summary>
+    public ProjectsPane(Func<IReadOnlyList<string>> folders, Func<string, bool> working, Action<string, string> ask, Action<string, string, PlanTaskRef> work, PlanIndex? index = null, PlanActivity? activity = null, CanvasStore? canvases = null)
     {
         _folders = folders;
         _working = working;
@@ -135,6 +135,7 @@ sealed class ProjectsPane : Panel
 
     /// <summary>Lo que se guarda de la lista; Canvas lo usa para no mostrar los proyectos desvinculados.</summary>
     internal PlanIndex Index => _index;
+    internal PlanActivity Activity => _activity;
 
     PlanEntry? Selected => _entries.FirstOrDefault(e => string.Equals(e.Path, _selected, StringComparison.OrdinalIgnoreCase));
 
@@ -293,14 +294,24 @@ sealed class ProjectsPane : Panel
     IReadOnlyList<PlanEntry> ScanAndRecord(IReadOnlyList<string> folders)
     {
         var found = _index.Scan(folders);
-        lock (_activityLock)
+        lock (_activity.Gate)
             foreach (var entry in found)
             {
                 if (entry.Plan is null || (_seen.TryGetValue(entry.Path, out var at) && at == entry.Modified)) continue;
-                _seen[entry.Path] = entry.Modified;
-                _activity.Update(entry.Path, entry.Plan, entry.Modified);
+                Record(entry.Plan, entry);
             }
         return found;
+    }
+
+    /// <summary>
+    /// Anota lo que cambió (con Gate tomado). Si el archivo ya es otro, lo leído es viejo y anotarlo inventaría una vuelta
+    /// atrás: lo trae la próxima lectura.
+    /// </summary>
+    void Record(Plan plan, PlanEntry entry, string? who = null)
+    {
+        if (File.GetLastWriteTime(entry.Path) != entry.Modified) return;
+        _seen[entry.Path] = entry.Modified;
+        _activity.Update(entry.Path, plan, entry.Modified, who);
     }
 
     void Apply(IReadOnlyList<PlanEntry> found)
@@ -328,7 +339,7 @@ sealed class ProjectsPane : Panel
 
     void LoadEvents()
     {
-        lock (_activityLock) _events = Selected is { } entry ? _activity.Read(entry.Path) : [];
+        lock (_activity.Gate) _events = Selected is { } entry ? _activity.Read(entry.Path) : [];
     }
 
     /// <summary>¿Cambió el archivo del plan que se ve?</summary>
@@ -341,6 +352,14 @@ sealed class ProjectsPane : Panel
         if (modified != entry.Modified && modified != DateTime.MinValue) Reload(null);
     }
 
+    /// <summary>Cambió ese plan desde un teléfono: si se está en Proyectos, se ve ya, sin esperar al próximo vistazo.</summary>
+    internal void PlanChanged(string path)
+    {
+        if (!_timer.IsEnabled) return; // al volver a Proyectos se busca todo
+        if (string.Equals(Selected?.Path, path, StringComparison.OrdinalIgnoreCase)) Reload(null);
+        else Rescan();
+    }
+
     /// <summary>Lee de nuevo el plan que se ve. who: quién lo cambió, si fue desde aquí.</summary>
     void Reload(string? who)
     {
@@ -351,11 +370,7 @@ sealed class ProjectsPane : Panel
         _entries = _entries.Select(e => e == old ? entry : e).ToList();
         Fresh = who is null ? PlanPanel.Changed(old.Plan, entry.Plan) : [];
         if (entry.Plan is not null)
-            lock (_activityLock)
-            {
-                _seen[entry.Path] = entry.Modified;
-                _activity.Update(entry.Path, entry.Plan, entry.Modified, who);
-            }
+            lock (_activity.Gate) Record(entry.Plan, entry, who);
         LoadEvents();
         RenderList();
         RenderBar();
@@ -724,12 +739,7 @@ sealed class ProjectsPane : Panel
     TextBox Input(string hint, double size)
     {
         var box = new TextBox { PlaceholderText = hint, FontSize = size, FontFamily = Ink.Sans, Foreground = _ink.Text, CaretBrush = _ink.Accent, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Center, SelectionBrush = Ui.Translucent(_ink.Accent, 0.35) };
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            box.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, box);
         return box;
     }
 
@@ -1114,7 +1124,7 @@ sealed class ProjectsPane : Panel
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CanvasException) { } // la sesión la marcará
         }
-        _work(text, entry.Folder);
+        _work(text, entry.Folder, new PlanTaskRef(entry.Path, task.Id));
     }
 
     // ── Detalle ─────────────────────────────────────────────────────────────────────────────
@@ -1342,11 +1352,7 @@ sealed class ProjectsPane : Panel
             e.Handled = true;
         };
         Draw();
-        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 17, 1.9);
-        lens.Margin = new Thickness(0, 0, 10, 0);
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(16, 13), Children = { lens } };
-        Grid.SetColumn(query, 1);
-        head.Children.Add(query);
+        var head = Ui.SearchHead(_ink, query);
         var card = new Border
         {
             Width = 560,
@@ -1430,12 +1436,6 @@ sealed class ProjectsPane : Panel
     }
 
     /// <summary>Para las pruebas: lo mismo que hace la persona.</summary>
-    internal void SelectTask(string? id)
-    {
-        _taskId = id;
-        RenderDrawer();
-    }
-
     internal bool DrawerOpen => _drawer.Width > 0;
     internal string? SelectedPath => _selected;
     internal IReadOnlyList<PlanEntry> Entries => _entries;

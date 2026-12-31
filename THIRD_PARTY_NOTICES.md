@@ -16,6 +16,7 @@ incluyen las bibliotecas de esta lista, cada una con su propia licencia.
 | XTerm.NET (la pantalla completa de los shells de Claupet Terminal) | 3.0.0 | MIT | https://github.com/tomlm/XTerm.NET |
 | Porta.Pty (los shells de Claupet Terminal en Linux y macOS, con su ayudante nativo) | 2.2.3 | MIT | https://github.com/tomlm/Porta.Pty |
 | Markdig (los .md de la vista de archivos de Claupet Terminal) | 1.4.1 | BSD-2-Clause, © Alexandre Mutel | https://github.com/xoofx/markdig |
+| QRCoder (el código para vincular un teléfono) | 1.10.0 | MIT, © 2013-2025 Raffael Herrmann, © 2024-2025 Shane Krueger | https://github.com/Shane32/QRCoder |
 | Microsoft.Web.WebView2 (las secciones HTML y SVG vivas de Claupet Canvas y los permisos, las descargas y las herramientas de desarrollo del Navegador, en Windows; solo su núcleo) | 1.0.4314.35 | BSD-3-Clause, © Microsoft Corporation | https://aka.ms/webview |
 | Avalonia.Controls.WebView (el Navegador de Claupet Console y, en macOS y Linux, las páginas vivas de Claupet Canvas, con el motor web de cada sistema) | 12.1.2 | MIT, © AvaloniaUI OÜ | https://github.com/AvaloniaUI/Avalonia.Controls.WebView |
 | Mermaid (los diagramas de Claupet Canvas que no son de flujo; su licencia va en `Console/Mermaid/LICENSE`) | 12.4.0 | MIT, © Knut Sveidqvist | https://github.com/mermaid-js/mermaid |
@@ -32,6 +33,9 @@ incluyen las bibliotecas de esta lista, cada una con su propia licencia.
 | Microsoft.ICU.ICU4C.Runtime (Linux) | 72.1.0.3 | Unicode License | https://www.unicode.org/copyright.html |
 
 El texto completo de cada licencia viene en su paquete NuGet.
+
+Las copias que atienden teléfonos llevan además `claupet-link`, un programa en Rust. Sus componentes y el texto de cada
+licencia (MIT, Apache 2.0, BSD y otras permisivas) quedan en `telefonos/programa/LICENCIAS.txt`, en la carpeta de datos.
 
 ## Modelos que se descargan al usarlos
 

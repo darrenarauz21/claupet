@@ -32,7 +32,16 @@ sealed partial class TerminalPane : Grid
     internal sealed class Tab(TerminalAgent agent, string account)
     {
         public TerminalAgent Agent { get; } = agent;
+        /// <summary>Con la que la nombran los teléfonos: la misma mientras la pestaña siga abierta, aunque se pause o cambie de sesión.</summary>
+        public string Key { get; } = Guid.NewGuid().ToString("N");
         public string Account { get; } = account;
+        /// <summary>Cómo va para los teléfonos (PhoneStatus) y desde cuándo.</summary>
+        public (string Status, DateTimeOffset At)? PhoneSince { get; set; }
+        /// <summary>El id del pedido con que la abrió un teléfono, y su primer mensaje mientras el agente no arranca (TerminalPane.PhoneStart.cs).</summary>
+        public string? OpenedBy { get; set; }
+        public string? FirstAsk { get; set; }
+        /// <summary>La tarea del plan para la que se abrió («Trabajar en esto»); null, ninguna.</summary>
+        public PlanTaskRef? PlanTask { get; set; }
         public string? Branch { get; set; } = GitBranch.Of(agent.Options.Folder);
         /// <summary>La carpeta del proyecto: la de la pestaña o, si trabaja en su propio worktree de sesión, la del repositorio principal.</summary>
         public string ProjectFolder { get; } = SessionWorktrees.ProjectOf(agent.Options.Folder);
@@ -682,15 +691,25 @@ sealed partial class TerminalPane : Grid
         var typed = text;
         text = LongText.ExpandPastes(text, tab.Pastes);
         tab.Pastes.Clear();
+        Ask(tab, text, typed, images);
+        Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// Un pedido de la persona, escrito aquí o en un teléfono. typed: lo que escribió ella, sin lo que vino pegado. Devuelve su
+    /// bloque; null si la sesión no lo recibió.
+    /// </summary>
+    AgentBlock? Ask(Tab tab, string text, string typed, IReadOnlyList<AgentImage> images)
+    {
         // La persona le escribió: ya no se le pide que siga cuando se reinicie el límite (TerminalPane.Idle.cs).
         CancelContinue(tab);
         // Con el especialista elegido en la caja, la nota de trabajar como él (una vez por cambio); con @especialista, la de
         // pasarle la tarea (a su subagente, si la sesión lo tiene); con #sesión o lo que se le trajo con «Enviar a…», el
         // contexto de esas sesiones. La persona no ve las notas, sí lo que escribió.
-        tab.Agent.Send(text, images, SpecialistNotes(tab, typed) + SessionContext(tab, typed));
+        var ask = tab.Agent.Send(text, images, SpecialistNotes(tab, typed) + SessionContext(tab, typed));
         tab.AutoMessages = 0; // la persona habló: los mensajes de otras sesiones pueden volver a entrar solos
         TitleFirstAsk(tab, text);
-        Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
+        return ask;
     }
 
     /// <summary>Llegaron eventos de una sesión: se cambian solo sus bloques (y la lista, si cambió su estado).</summary>
@@ -699,8 +718,13 @@ sealed partial class TerminalPane : Grid
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
         if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
         NoticeFinished(tab);
+        TellTalk(tab);
         // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
-        if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession) SaveOpen();
+        if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession)
+        {
+            SaveOpen();
+            SessionsChanged?.Invoke(); // con ella se reconocen sus permisos
+        }
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).
         if (changed.Any(b => b.Kind == AgentBlockKind.Done))
         {
@@ -775,13 +799,18 @@ sealed partial class TerminalPane : Grid
         box.CaretBrush = _ink.Accent;
         box.SelectionBrush = Ui.Translucent(_ink.Accent, 0.35);
         box.VerticalContentAlignment = VerticalAlignment.Center;
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
-                     "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            box.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, box);
+    }
+
+    /// <summary>El buscador de los menús y del panel de la derecha: la píldora con la lupa y la letra chica.</summary>
+    (Panel Field, TextBox Box) SearchBox(string hint, string text = "")
+    {
+        var box = new TextBox { Text = text, PlaceholderText = hint, MinHeight = 0 };
+        Plain(box);
+        box.FontFamily = Ink.Sans;
+        box.FontSize = 12.5;
+        box.Padding = new Thickness(30, 6, 8, 6);
+        return (Ui.SearchField(_ink, box, _ink.Pill), box);
     }
 
     // ── Animaciones ─────────────────────────────────────────────────────────────────────────

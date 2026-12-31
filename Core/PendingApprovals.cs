@@ -72,6 +72,9 @@ sealed class AnswerWatch(string sessionId, string? tool = null, string? inputJso
 /// <summary>Un permiso o una pregunta de Claude Code que espera en la isla.</summary>
 sealed class PendingApproval(ApprovalRequest request, string title)
 {
+    /// <summary>Con el que lo nombra un teléfono. Nunca se repite, ni al reiniciar: una respuesta tardía permitiría otra cosa.</summary>
+    public string Id { get; } = Guid.NewGuid().ToString("N");
+
     public ApprovalRequest Request => request;
     public string Title => title;
 

@@ -141,11 +141,26 @@ En Windows, los shells en bloques necesitan Windows 10 (1809) o más nuevo. En m
 bash y PowerShell 7, los que encuentre: zsh y bash en `/bin` o en el PATH, y PowerShell 7 (`pwsh`) en el PATH. Si
 falta uno, revise que esté instalado.
 
+### ¿Con qué agentes funciona Claupet?
+
+Claude Code, Codex, Gemini CLI, Copilot CLI y OpenCode. Claupet lee las sesiones y el uso que cada agente ya guarda en su equipo, así que inicie sesión primero con el propio agente si una cuenta no aparece.
+
+### ¿Necesito una clave de API?
+
+No. Claupet usa las CLI de agentes que usted ya usa, así que inicie sesión primero con la CLI de cada proveedor. Si una sesión no arranca, compruebe que la misma CLI funciona en una terminal.
+
+### Una sesión de un proveedor no arranca. ¿Qué reviso?
+
+1. Ejecute la CLI del proveedor por sí sola en una terminal y confirme que tiene la sesión iniciada.
+2. Compruebe que la CLI está en su `PATH`.
+3. Reinicie Claupet y pruebe con una sesión nueva.
+4. Si sigue fallando, abra un issue con su sistema operativo, la versión de Claupet, el nombre del proveedor y el texto del error.
+
 ## Actualizaciones
 
 ### No me avisa de las versiones nuevas
 
-- Revise que **Ajustes › General › Buscar actualizaciones** esté encendido. Mira una vez al día.
+- Revise que **Ajustes › General › Buscar actualizaciones** esté encendido. Mira una vez al día y puede instalar la actualización después de preguntarle.
 - Las versiones anteriores a la 2.3.0 no buscan solas: instale la última a mano desde
   [Releases](https://github.com/darrenarauz21/claupet/releases).
 
@@ -173,6 +188,20 @@ Claupet arma el evento y lo abre en su app de calendario: hace falta un clic par
 ### La isla no asoma en Linux
 
 Con Wayland, la isla solo ve el cursor mientras está sobre una app de X11, y puede no asomar al acercarlo.
+
+### ¿Dónde veo la versión y el diagnóstico?
+
+En **Ajustes › General**. Ahí está también **Copiar diagnóstico**, que viene bien para pegarlo en un informe de error. El diagnóstico no lleva correos ni tokens.
+
+## Problemas al compilar
+
+### La compilación falla en un clon nuevo
+
+Revise primero su versión del SDK de .NET. El proyecto fija el SDK en `global.json`, y un SDK más antiguo es una causa común de que la compilación falle enseguida. Ejecute `dotnet --version` y compárelo con la versión de `global.json`. Si no coinciden, instale ese SDK.
+
+### ¿Qué envío cuando falla la compilación?
+
+Envíe el primer error completo, no solo el resumen del final. El primer error suele ser la causa real, y el resto a menudo viene de ahí. También ayuda incluir su sistema operativo, la salida de `dotnet --version` y el comando exacto que ejecutó, sin secretos.
 
 ## Cómo pedir ayuda
 

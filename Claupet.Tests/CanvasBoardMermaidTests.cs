@@ -13,10 +13,18 @@ public sealed class CanvasBoardMermaidTests : IDisposable
     readonly string _root = Path.Combine(Path.GetTempPath(), "claupet-mermaid-" + Guid.NewGuid().ToString("N"));
     readonly CanvasStore _store;
 
-    public CanvasBoardMermaidTests() => _store = new CanvasStore(_root);
+    readonly TimeSpan _wait = BoardTools.DiagramWait;
+
+    public CanvasBoardMermaidTests()
+    {
+        _store = new CanvasStore(_root);
+        // Con la pizarra abierta se sigue apenas la Console contesta: que no se rinda antes con el equipo ocupado.
+        BoardTools.DiagramWait = Espera.Tope;
+    }
 
     public void Dispose()
     {
+        BoardTools.DiagramWait = _wait;
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
 
@@ -200,7 +208,8 @@ public sealed class CanvasBoardMermaidTests : IDisposable
         OpenConsole($"{doc.Id}/s1");
         _ = Task.Run(() =>
         {
-            for (var i = 0; i < 200; i++)
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.Elapsed < Espera.Tope)
             {
                 if (CanvasBoardScene.Diagrams(Content(doc)).FirstOrDefault(d => d.Error is null) is { } waiting)
                 {

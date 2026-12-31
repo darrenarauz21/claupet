@@ -122,10 +122,12 @@ public sealed class CanvasPageServerTests
         var (secret, folder) = (parts[0], parts[1]);
         var port = scene.Base.Port;
         var url = new Uri(scene.Base, "pizarra.html");
+        // Otra primera letra, distinta siempre: el secreto es al azar y puede empezar con cualquiera.
+        var other = secret[0] == 'x' ? 'y' : 'x';
         foreach (var path in new[]
         {
             $"/{folder}/pizarra.html",
-            $"/x{secret[1..]}/{folder}/pizarra.html",
+            $"/{other}{secret[1..]}/{folder}/pizarra.html",
             $"/{secret.ToUpperInvariant()}/{folder}/pizarra.html",
             $"/{secret}/otra/pizarra.html",
             $"/{secret}/pizarra.html",

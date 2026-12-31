@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 // El proyecto de pruebas también trae WinForms (nombres iguales a los de Avalonia).
 using Brushes = Avalonia.Media.Brushes;
 using Point = Avalonia.Point;
+using Size = Avalonia.Size;
 using TextBlock = Avalonia.Controls.TextBlock;
 using Window = Avalonia.Controls.Window;
 
@@ -67,6 +68,128 @@ public sealed class TerminalViewerTests
         Assert.Null(tab.SideFile);
         Close(pane, window);
     });
+
+    [Fact]
+    public void LaTarjetaCambiaDeTamanoPorSusBordesYSeRecuerda() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("a.cs", "class A { }\n");
+        var (pane, window) = Open(dir.Path);
+        try
+        {
+            pane.OpenFile(file);
+            Headless.Frame(window);
+            var before = Card(pane).Bounds.Size;
+
+            Drag(window, pane, "visor-izquierda", new Vector(-120, 40));
+            Assert.Equal(new Size(before.Width + 120, before.Height), Card(pane).Bounds.Size); // solo el ancho
+            Drag(window, pane, "visor-abajo", new Vector(60, -200));
+            Assert.Equal(new Size(before.Width + 120, before.Height - 200), Card(pane).Bounds.Size); // solo el alto
+            Drag(window, pane, "visor-esquina", new Vector(50, 30));
+            var chosen = new Size(before.Width + 70, before.Height - 170);
+            Assert.Equal(chosen, Card(pane).Bounds.Size);
+
+            // Otro archivo, y otra Terminal (lee lo guardado): el mismo tamaño.
+            pane.OpenFile(dir.Write("b.cs", "class B { }\n"));
+            Headless.Frame(window);
+            Assert.Equal(chosen, Card(pane).Bounds.Size);
+            var saved = TerminalProjects.Load();
+            Assert.Equal((chosen.Width, chosen.Height), (saved.ViewerWidth, saved.ViewerHeight));
+        }
+        finally { Forget(pane, window); }
+    });
+
+    [Fact]
+    public void LaTarjetaNiSeHaceInservibleNiPasaDelLugarQueHay() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var (pane, window) = Open(dir.Path);
+        try
+        {
+            pane.OpenFile(dir.Write("a.cs", "class A { }\n"));
+            Headless.Frame(window);
+            Drag(window, pane, "visor-esquina", new Vector(900, -900));
+            Assert.Equal(new Size(TerminalProjects.ViewerMinWidth, TerminalProjects.ViewerMinHeight), Card(pane).Bounds.Size);
+
+            Drag(window, pane, "visor-esquina", new Vector(-3000, 3000));
+            var most = Card(pane).Bounds.Size;
+            Inside(pane);
+
+            // Con la ventana chica se ajusta; al agrandarla vuelve el tamaño elegido.
+            window.Width = 900;
+            window.Height = 500;
+            Headless.Frame(window);
+            Assert.True(Card(pane).Bounds.Width < most.Width && Card(pane).Bounds.Height < most.Height);
+            Inside(pane);
+            window.Width = 1400;
+            window.Height = 900;
+            Headless.Frame(window);
+            Assert.Equal(most, Card(pane).Bounds.Size);
+        }
+        finally { Forget(pane, window); }
+    });
+
+    [Fact]
+    public void ConLaInterfazAmpliadaElBordeSigueAlMouse() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var (pane, window) = Open(dir.Path);
+        try
+        {
+            window.Content = null;
+            window.Content = new LayoutTransformControl { LayoutTransform = new ScaleTransform(1.25, 1.25), Child = pane };
+            Headless.Frame(window);
+            pane.OpenFile(dir.Write("a.cs", "class A { }\n"));
+            Headless.Frame(window);
+            var before = Card(pane).Bounds.Width;
+            Drag(window, pane, "visor-izquierda", new Vector(-100, 0)); // en píxeles de la ventana
+            Assert.Equal(before + 80, Card(pane).Bounds.Width, 3);
+        }
+        finally { Forget(pane, window); }
+    });
+
+    [Fact]
+    public void ElTamanoGuardadoDeLaTarjetaSeLeeEnSuRango()
+    {
+        var none = TerminalProjects.Read("{}")!;
+        Assert.Null(none.ViewerWidth);
+        Assert.Null(none.ViewerHeight);
+        var small = TerminalProjects.Read("""{"ViewerWidth":5,"ViewerHeight":-3}""")!;
+        Assert.Equal((TerminalProjects.ViewerMinWidth, TerminalProjects.ViewerMinHeight), (small.ViewerWidth, small.ViewerHeight));
+    }
+
+    static Avalonia.Controls.Border Grip(TerminalPane pane, string tag) =>
+        pane.GetVisualDescendants().OfType<Avalonia.Controls.Border>().Single(b => Equals(b.Tag, tag));
+
+    static Card Card(TerminalPane pane) => ((Avalonia.Controls.Panel)Grip(pane, "visor-esquina").Parent!).Children.OfType<Card>().Single();
+
+    /// <summary>La tarjeta entera se ve dentro de la Terminal.</summary>
+    static void Inside(TerminalPane pane)
+    {
+        var card = Card(pane);
+        var at = card.TranslatePoint(default, pane)!.Value;
+        Assert.True(new Rect(pane.Bounds.Size).Contains(new Rect(at, card.Bounds.Size)), $"{at} {card.Bounds.Size} en {pane.Bounds.Size}");
+    }
+
+    static void Drag(Window window, TerminalPane pane, string tag, Vector by)
+    {
+        var grip = Grip(pane, tag);
+        var from = grip.TranslatePoint(new Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(from);
+        window.MouseDown(from, Avalonia.Input.MouseButton.Left);
+        window.MouseMove(from + by / 2);
+        window.MouseMove(from + by);
+        window.MouseUp(from + by, Avalonia.Input.MouseButton.Left);
+        Headless.Frame(window);
+    }
+
+    /// <summary>Cierra y olvida el tamaño: el archivo de ajustes es de todas las pruebas.</summary>
+    static void Forget(TerminalPane pane, Window window)
+    {
+        pane.ProjectSettings.ViewerWidth = pane.ProjectSettings.ViewerHeight = null;
+        pane.ProjectSettings.Save();
+        Close(pane, window);
+    }
 
     [Fact]
     public void UnClicEnUnaUrlLaAbre() => Headless.Run(() =>

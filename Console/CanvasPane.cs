@@ -35,6 +35,8 @@ sealed partial class CanvasPane : Grid
     public event Action? ListToggled;
     /// <summary>Se pidió ver en Proyectos el plan ligado.</summary>
     public event Action<string>? PlanOpened;
+    /// <summary>Cambió un canvas en el disco (su id). Llega en otro hilo, y también antes de que Canvas se vea.</summary>
+    public event Action<string>? DiskChanged;
     /// <summary>Los planes que se pueden ligar. Sin esto (las pruebas), solo se ofrece abrir un archivo.</summary>
     public Func<Task<IReadOnlyList<PlanEntry>>>? FindPlans { get; set; }
 
@@ -61,6 +63,7 @@ sealed partial class CanvasPane : Grid
     }
 
     readonly CanvasStore _store;
+    internal CanvasStore Store => _store;
     readonly CanvasWatcher? _watcher;
     readonly Func<string, string, Control> _markdown;
     /// <summary>Manda un pedido a un agente de la Terminal (texto, carpeta). Null en las pruebas.</summary>
@@ -166,6 +169,7 @@ sealed partial class CanvasPane : Grid
         {
             _watcher = new CanvasWatcher(_store);
             _watcher.Changed += id => Dispatcher.UIThread.Post(() => OnDiskChanged(id));
+            _watcher.Changed += id => DiskChanged?.Invoke(id);
             _watcher.OpenRequested += () => Dispatcher.UIThread.Post(CheckOpenRequest);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { ErrorLog.Write(ex); }
@@ -512,14 +516,7 @@ sealed partial class CanvasPane : Grid
     /// <summary>Sin los fondos ni el marco de Fluent, que al enfocar la caja la pintan de negro y azul en cualquier tema.</summary>
     void Plain(TextBox box, IBrush? background = null)
     {
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" })
-            box.Resources[key] = background ?? Brushes.Transparent;
-        foreach (var key in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
-            box.Resources[key] = Brushes.Transparent;
-        box.Resources["TextControlBorderThemeThickness"] = new Thickness(0);
-        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" })
-            box.Resources[key] = _ink.Text;
+        Ui.Bare(_ink, box, background);
         box.SelectionBrush = WithAlpha(_ink.Accent, 0x59);
     }
 
@@ -935,14 +932,8 @@ sealed partial class CanvasPane : Grid
         _search.CornerRadius = new CornerRadius(10);
         _search.Padding = new Thickness(32, 7, 10, 7);
         _search.FontSize = 13.5;
-        var search = new Panel { Margin = new Thickness(2, 0, 2, 10) };
-        if (_search.Parent is Panel previous) previous.Children.Remove(_search);
-        search.Children.Add(_search);
-        var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 14);
-        lens.HorizontalAlignment = HorizontalAlignment.Left;
-        lens.Margin = new Thickness(11, 0, 0, 0);
-        lens.IsHitTestVisible = false;
-        search.Children.Add(lens);
+        var search = Ui.SearchField(_ink, _search, size: 14, left: 11, thickness: 1.7);
+        search.Margin = new Thickness(2, 0, 2, 10);
         _listView.Children.Add(search);
         var filter = _search.Text?.Trim() ?? "";
         var i = 0;

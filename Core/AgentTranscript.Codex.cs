@@ -207,6 +207,9 @@ sealed partial class AgentTranscript
                     ? Json.Str(network, "host") : null;
                 var input = new JsonObject { ["command"] = command };
                 if (Json.Str(p, "reason") is { Length: > 0 } reason) input["description"] = reason;
+                // Lo que también se concede: en la isla o en el teléfono no se ve el resto del pedido de Codex.
+                if (host is not null) input["network_host"] = host;
+                if (Json.Str(p, "cwd") is { Length: > 0 } where && where != Cwd) input["cwd"] = where;
                 var target = host ?? AgentSteps.Target("Bash", CodexElement(input), Cwd);
                 permission = new AgentBlock
                 {
@@ -225,6 +228,7 @@ sealed partial class AgentTranscript
                 var step = Step(stepId);
                 var input = CodexEditInput(stepId);
                 if (Json.Str(p, "reason") is { Length: > 0 } reason) input["description"] = reason;
+                if (Json.Str(p, "grantRoot") is { Length: > 0 } root) input["grant_root"] = root;
                 permission = new AgentBlock
                 {
                     Kind = AgentBlockKind.Permission,
@@ -500,14 +504,23 @@ sealed partial class AgentTranscript
         var first = list[0]!;
         input["file_path"] = (string?)first["path"] ?? "";
         var diff = ((string?)first["diff"] ?? "").ReplaceLineEndings("\n");
-        if ((string?)first["kind"]?["type"] == "add") input["content"] = diff;
+        var kind = (string?)first["kind"]?["type"];
+        if (kind == "add") input["content"] = diff;
+        else if (kind == "delete") (input["kind"], input["old_string"]) = (kind, diff); // el archivo entero, sin «-»
         else
         {
             var lines = diff.Split('\n');
             input["old_string"] = string.Join("\n", lines.Where(l => l.StartsWith('-') && !l.StartsWith("---", StringComparison.Ordinal)).Select(l => l[1..]));
             input["new_string"] = string.Join("\n", lines.Where(l => l.StartsWith('+') && !l.StartsWith("+++", StringComparison.Ordinal)).Select(l => l[1..]));
         }
-        if (list.Count > 1) input["description"] = L.T("y {0} más", list.Count - 1);
+        if ((string?)first["kind"]?["move_path"] is { Length: > 0 } moved) input["move_path"] = moved;
+        if (list.Count > 1)
+        {
+            input["description"] = L.T("y {0} más", list.Count - 1);
+            input["other_files"] = string.Join("\n\n", list.Skip(1).Select(c =>
+                $"{(string?)c!["path"]} ({(string?)c["kind"]?["type"]})" + ((string?)c["kind"]?["move_path"] is { Length: > 0 } to ? " > " + to : "")
+                + "\n" + ((string?)c["diff"] ?? "").ReplaceLineEndings("\n").TrimEnd('\n')));
+        }
         return input;
     }
 

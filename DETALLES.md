@@ -8,8 +8,8 @@ se compila y cuáles son los límites conocidos.
 ```text
 Core/                    núcleo común, sin interfaz: uso, sesiones, actividad, avisos, sonidos,
                          hook, credenciales, inicio con el sistema, diagnóstico y la voz (Voice/)
-Console/                 Claupet Console (Avalonia 11), la ventana grande: el mismo Claupet.exe con --console
-Claupet.Avalonia/        la app (Avalonia 11), la misma en Windows, Linux y macOS: bandeja, mascota, isla, voz
+Console/                 Claupet Console (Avalonia 12), la ventana grande: el mismo Claupet.exe con --console
+Claupet.Avalonia/        la app (Avalonia 12), la misma en Windows, Linux y macOS: bandeja, mascota, isla, voz
 Claupet.Tests/           pruebas (xUnit)
 herramientas/            empaquetado (empaquetar.py), scripts de instalación y Info.plist de macOS
 app.ico                  ícono de la mascota
@@ -277,7 +277,7 @@ con su memoria y los otros agentes— y Sistema).
 Las barras de desplazamiento y los globos de ayuda son los del diseño (`Console/Themes.cs`); las listas para elegir y
 los menús, una tarjeta flotante dentro de la ventana con la elegida marcada y las acciones («Elegir otra carpeta…»)
 separadas abajo, que se maneja también con las flechas, Intro y Esc (`Console/DropList.cs`). Es el mismo `Claupet.exe`
-en otro proceso (`Claupet.exe --console`, código en `Console/`, Avalonia 11): se abre solo cuando se pide y se
+en otro proceso (`Claupet.exe --console`, código en `Console/`, Avalonia 12): se abre solo cuando se pide y se
 cierra con su ventana. La bandeja no carga Avalonia ni Skia; solo ese proceso. Una sola ventana a la vez:
 abrirla de nuevo la trae al frente. Tiene su propia barra de arriba (el ícono de Claupet, minimizar, maximizar y cerrar) y las esquinas
 redondeadas de Windows 11; sigue el modo claro u oscuro de Windows y el color elegido en Apariencia.
@@ -976,7 +976,20 @@ vez al día se compara el Codex que usa la Terminal con el último de `registry.
 puso npm, corre `npm install -g @openai/codex@<versión>` en la misma carpeta (`npm_config_prefix`) y comprueba la versión
 que quedó; si hay una sesión de ese Codex abierta, en Claupet o en otra terminal, espera a que se cierre. Si viene de VS
 Code o de otro instalador, solo avisa, una vez por versión. Los fallos van a `errores.log`. Una copia de prueba
-(`--preview`) no busca ni instala. Claude Code se actualiza por su cuenta.
+(`--preview`) no busca ni instala.
+
+### Claude Code al día
+
+Con **Ajustes › Sistema › Mantener Claude Code al día** (`KeepClaudeUpdated`, encendido de entrada; solo se ve si hay
+Claude Code), al minuto de abrir la app y una vez al día se compara `claude --version` con la última de su canal
+(`autoUpdatesChannel`; los `dist-tags` de `registry.npmjs.org`). Si hay una más nueva corre `claude update`
+(`Core/ClaudeCodeUpdates.cs`), que sabe cómo se instaló, y comprueba la versión que quedó. Las sesiones abiertas siguen con
+la suya; el de npm en Windows espera a que se cierren, porque su ejecutable está ocupado. Después le pide a la versión nueva
+su lista de modelos (`initialize`, sin mandar ningún mensaje), para que los menús la muestren sin abrir una sesión.
+
+Si la persona apagó las actualizaciones de Claude Code (`DISABLE_AUTOUPDATER`, o `autoUpdates: false` en `.claude.json` sin
+`autoUpdatesProtectedForNative`), no se actualiza sin preguntar: avisa una vez por versión y Ajustes muestra **Actualizar
+ahora**. Con `DISABLE_UPDATES` no busca ni ofrece nada. Los fallos van a `errores.log`.
 
 ## Avisos
 
@@ -1032,9 +1045,10 @@ dotnet build Claupet.Avalonia -c Release                # la app, para Windows, 
 dotnet test Claupet.Tests                               # las pruebas (en Windows)
 python herramientas/empaquetar.py                       # los paquetes de los tres sistemas en paquetes/
 python herramientas/empaquetar.py --key <clave.pem>   # y la firma de cada uno (<paquete>.firma), ver Versiones nuevas
+python herramientas/empaquetar.py --link <carpeta> --server <dirección>   # con claupet-link dentro: la app atiende teléfonos
 ```
 
-**En GitHub** (`.github/workflows/pruebas.yml`), cada PR compila la app y `cpt` en Windows, Linux y macOS, y corre todas las
+**En GitHub** (`.github/workflows/pruebas.yml`), cada PR compila la app y `cpt` en Windows y Linux, y corre todas las
 pruebas en Windows, en cuatro partes a la vez. Qué falló sale en el resumen de la corrida. No usa claves: firmar y publicar
 se hace fuera de GitHub.
 
@@ -1044,6 +1058,15 @@ y el ícono de cada sistema. Todos son autocontenidos: no piden instalar .NET. L
 versión porque el README enlaza a `releases/latest/download/<archivo>`: en cada versión se crea una
 Release en GitHub (etiqueta `vX.Y.Z`) y se adjuntan esos cuatro archivos con el mismo nombre (y, con `--key`, sus
 cuatro `.firma`, que la app necesita para instalarse sola).
+
+Con `--link`, la app lleva dentro `claupet-link`, el programa que habla con los teléfonos. Se compila aparte, para cada
+sistema; la carpeta trae los de los sistemas que se piden, sus avisos de licencia y `SHA256SUMS`, que se comprueba antes
+de empaquetar. Un sistema sin el suyo se empaqueta aparte, sin `--link`, y no muestra la sección Teléfonos. Va
+dentro del ejecutable (`Core/Phone/PhoneProgram.cs`) porque el instalador y las actualizaciones solo cambian ese archivo.
+Al vincular un teléfono se saca a `telefonos/programa`, en la carpeta de datos, con su huella en el nombre, y se comprueba
+cada vez que arranca. `--server` es el servidor donde se encuentran el equipo y los teléfonos (`https://nombre/#clave`);
+no está en el repositorio. Sin `--link`, Ajustes no muestra la sección Teléfonos.
+
 En Linux la app lleva su propia ICU (no todas las distribuciones la traen). En macOS no se puede
 firmar desde Windows: `preparar-mac.sh` la firma solo para ese equipo (`codesign --sign -`) y le
 quita la cuarentena.
@@ -1119,7 +1142,7 @@ registradas y vivas, y el hook. Lo habitual:
 - La app **no renueva** el token, para no pisar la sesión de Claude Code: si una cuenta no se usa
   en horas, su token vence y la ventana pide abrir Claude Code con esa cuenta.
 - El estado de las sesiones sale de archivos internos de Claude Code, que no están documentados.
-- Linux: Avalonia 11 necesita `libICE`, `libSM` y `fontconfig` (vienen en los escritorios
+- Linux: Avalonia 12 necesita `libICE`, `libSM` y `fontconfig` (vienen en los escritorios
   habituales). En GNOME, el ícono de la bandeja necesita la extensión AppIndicator.
 - Windows 11 deja los íconos nuevos en el desbordamiento (^).
 - Las extensiones y el modelo local son solo de Windows por ahora, y los atajos (el del chat y la tecla Copilot) aún no

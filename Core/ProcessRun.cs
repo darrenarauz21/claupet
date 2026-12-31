@@ -29,6 +29,24 @@ static class ProcessRun
         Encoding? encoding = null, IReadOnlyDictionary<string, string>? environment = null)
     {
         using var process = Start(program, args, encoding, environment);
+        return await FinishAsync(process, timeout, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>Lo mismo con un programa ya armado (Piped): se le escribe input, se cierra su entrada y se espera su resultado.</summary>
+    public static async Task<Result?> RunAsync(ProcessStartInfo start, string input, TimeSpan timeout, CancellationToken cancel = default)
+    {
+        using var process = Open(start);
+        try
+        {
+            if (process is not null) await process.StandardInput.WriteAsync(input.AsMemory(), cancel).ConfigureAwait(false);
+            process?.StandardInput.Close();
+        }
+        catch (IOException) { } // se cerró sin leerla: su resultado dice qué pasó
+        return await FinishAsync(process, timeout, cancel).ConfigureAwait(false);
+    }
+
+    static async Task<Result?> FinishAsync(Process? process, TimeSpan timeout, CancellationToken cancel)
+    {
         if (process is null) return null;
         // La salida y el error se leen enteros mientras corre: si se llenan sin leerlos, el programa se queda esperando.
         var output = process.StandardOutput.ReadToEndAsync();
@@ -98,6 +116,11 @@ static class ProcessRun
         foreach (var arg in args) start.ArgumentList.Add(arg);
         if (environment is not null)
             foreach (var (name, value) in environment) start.Environment[name] = value;
+        return Open(start);
+    }
+
+    static Process? Open(ProcessStartInfo start)
+    {
         try { return Process.Start(start); }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or PlatformNotSupportedException) { return null; }
     }

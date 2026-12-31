@@ -42,12 +42,13 @@ public sealed class ProjectsPaneTests
         public ProjectsPane Pane { get; }
         public List<(string Text, string Folder)> Asked { get; } = [];
         public List<(string Text, string Folder)> Worked { get; } = [];
+        public List<PlanTaskRef> Tasks { get; } = [];
 
         public Scene(Action<TempDir> files)
         {
             files(Dir);
             Pane = new ProjectsPane(() => [Dir["uno"], Dir["dos"]], _ => false,
-                (text, folder) => Asked.Add((text, folder)), (text, folder) => Worked.Add((text, folder)),
+                (text, folder) => Asked.Add((text, folder)), (text, folder, task) => { Worked.Add((text, folder)); Tasks.Add(task); },
                 new PlanIndex(Dir["datos/proyectos.json"]), new PlanActivity(Dir["datos/actividad"]), new CanvasStore(Dir["datos/canvas"]));
             Pane.SetInk(Ink.For(true));
             var list = new Border { Width = 264, Child = new StackPanel { Children = { Pane.ListTools(), Pane.List } } };
@@ -87,7 +88,7 @@ public sealed class ProjectsPaneTests
         /// <summary>Espera algo que corre aparte y vuelve al hilo de la interfaz (atendiendo lo que ese hilo tenga pendiente).</summary>
         public void Wait(Task task)
         {
-            var until = DateTime.UtcNow.AddSeconds(10);
+            var until = DateTime.UtcNow + Espera.Tope;
             while (!task.IsCompleted && DateTime.UtcNow < until)
             {
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -348,6 +349,25 @@ public sealed class ProjectsPaneTests
         Assert.Contains("plan_update", text);
         var path = Path.Combine(scene.Dir["uno"], "planes", "tienda.plan.json");
         Assert.Equal(PlanState.Doing, Plan.Parse(File.ReadAllText(path)).Tasks.First(t => t.Id == "t2").State);
+        Assert.Equal([new PlanTaskRef(path, "t2")], scene.Tasks);
+    });
+
+    [Fact]
+    public void LoQueSeMueveDesdeElTeléfonoSeVeAlMomentoYQuedaComoDeLaPersona() => Headless.Run(() =>
+    {
+        using var scene = new Scene(dir => dir.Write("uno/planes/tienda.plan.json", Sample()));
+        scene.Pane.ShowView("tablero");
+        Headless.Frame(scene.Window);
+        Assert.Contains("Bloqueado", scene.Texts());
+
+        var path = Path.Combine(scene.Dir["uno"], "planes", "tienda.plan.json");
+        Assert.True(PlanTools.Move(path, "t4", PlanState.Blocked, PlanState.Done, scene.Pane.Activity, L.T("Usted")));
+        scene.Pane.PlanChanged(path);
+        scene.Pane.ShowView("actividad");
+        Headless.Frame(scene.Window);
+        var moved = Assert.Single(scene.Pane.Activity.Read(path));
+        Assert.Equal((L.T("Usted"), "t4", PlanState.Done), (moved.Who, moved.Task, moved.State));
+        Assert.Contains(scene.Texts(), t => t.Contains("Pasarela de pago", StringComparison.Ordinal));
     });
 
     [Fact]

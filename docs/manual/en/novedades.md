@@ -7,6 +7,7 @@ What each version brought, from newest to first. Full notes and downloads are in
 
 | Version | Date | In one line |
 |---|---|---|
+| [2.8.7](#287) | December 31, 2026 | Claude Code always up to date and more precise permissions. |
 | [2.8.6](#286) | December 24, 2026 | Smoother, and plans and canvases keep every change. |
 | [2.8.5](#285) | December 23, 2026 | Extensions box and light or dark mode in Themes. |
 | [2.8.4](#284) | December 22, 2026 | Canvas and whiteboard on macOS and Linux; Codex settings. |
@@ -39,6 +40,16 @@ What each version brought, from newest to first. Full notes and downloads are in
 | [2.1.0](#210) | October 24, 2026 | The pet talks, searches the web and has its own voice. |
 | [2.0.0](#200) | October 22, 2026 | Chibi, the desktop pet and appearance your way. |
 | [1.0.0](#100) | October 12, 2026 | The first version. |
+
+## 2.8.7
+
+*December 31, 2026.* Claupet keeps Claude Code up to date, and new models show up in the menus on their own.
+
+- **Claude Code:** Claupet updates it when it opens and once a day; open sessions stay on their version. Turn it off in **Settings › System**.
+- **Models:** new ones appear in the menus without opening a session.
+- **Terminal:** a file's view can be resized by its edges, and it remembers the size.
+- **Search:** every Console view uses the same field, ready to type when it opens.
+- **Permissions:** “Always in this session” only covers the same file or the same whole request.
 
 ## 2.8.6
 

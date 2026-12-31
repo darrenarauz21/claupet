@@ -250,7 +250,7 @@ gestos. Los detalles están en [DETALLES.md](DETALLES.md#personajes).
 | | |
 |---|---|
 | Plataforma | .NET 10 (C#) |
-| Interfaz | Avalonia 11, la misma en Windows, Linux y macOS |
+| Interfaz | Avalonia 12, la misma en Windows, Linux y macOS |
 | Voz a texto | Whisper.net (whisper.cpp) |
 | Texto a voz | ONNX Runtime, y System.Speech para las voces de Windows |
 | Agentes | Los CLI de Claude Code, Codex, Gemini, Copilot y OpenCode, cada uno con su propia cuenta |

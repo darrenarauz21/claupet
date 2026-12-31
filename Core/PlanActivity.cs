@@ -31,6 +31,9 @@ sealed class PlanActivity(string? folder = null)
 
     readonly string _folder = folder ?? DataFolder.In("planes-actividad");
 
+    /// <summary>Con esto tomado se lee y se anota: Proyectos y lo que pide un teléfono la usan en hilos distintos.</summary>
+    public object Gate { get; } = new();
+
     string FileOf(string plan)
     {
         var key = Path.GetFullPath(plan);

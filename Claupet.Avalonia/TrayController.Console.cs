@@ -50,6 +50,7 @@ sealed partial class TrayController : IConsoleApp
         return new SettingsState
         {
             Features = Features,
+            Phones = PhonesHere ? PhonePairing.View() : null,
             Notifications = s.Notifications,
             Sound = s.Sound,
             SoundPack = SoundPackChoices().FirstOrDefault(p => p.Id == s.SoundPack).Label ?? Sounds.Packs[0].Label,
@@ -129,6 +130,9 @@ sealed partial class TrayController : IConsoleApp
             UpdateAction = _updates?.Row().Action ?? "",
             KeepCodexUpdated = _codexUpdates is { Present: true } ? s.KeepCodexUpdated : null,
             CodexStatus = _codexUpdates?.Status ?? "",
+            KeepClaudeUpdated = _claudeUpdates is { Present: true } ? s.KeepClaudeUpdated : null,
+            ClaudeStatus = _claudeUpdates?.Status ?? "",
+            ClaudeOffered = _claudeUpdates?.Offered == true,
             Skills = SkillList(),
             SkillStatus = _skillStatus,
             SkillProblem = _skillProblem,

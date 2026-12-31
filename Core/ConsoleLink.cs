@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Claupet;
@@ -44,6 +45,23 @@ sealed record ConsoleMessage
     public string? AppPath { get; init; }
     /// <summary>Con «estado»: la cápsula de la versión nueva en la barra de arriba; null, ninguna (o se cerró en esta sesión de Claupet).</summary>
     public UpdateBanner? Update { get; init; }
+    /// <summary>Con «estado»: hay teléfonos que atender, y la Console debe contar qué sesiones tiene abiertas (PhoneSessions).</summary>
+    public bool Phone { get; init; }
+    /// <summary>Con PhoneSessions: las sesiones abiertas en la Terminal.</summary>
+    public IReadOnlyList<OpenSession>? Sessions { get; init; }
+    /// <summary>Con PhoneSessions: con qué se puede abrir otra, con las palabras del protocolo del teléfono (TerminalPane.PhoneStart).</summary>
+    public JsonObject? Start { get; init; }
+    /// <summary>Con PhoneWatched: las claves de las pestañas que mira algún teléfono.</summary>
+    public IReadOnlyList<string>? Watched { get; init; }
+    /// <summary>Con PhoneOrdered: lo que pide el teléfono.</summary>
+    public PhoneOrder? Order { get; init; }
+    /// <summary>Con PhoneTalk: lo último que se dijo en la sesión, con las palabras del protocolo del teléfono (PhoneTalk).</summary>
+    public JsonObject? Talk { get; init; }
+    /// <summary>Con PhoneSheets: los planes y los canvas, en resumen, con las palabras del protocolo del teléfono (PhoneSheet).</summary>
+    public JsonArray? Plans { get; init; }
+    public JsonArray? Canvases { get; init; }
+    /// <summary>Con PhoneSheet: el plan o el canvas, entero.</summary>
+    public JsonObject? Sheet { get; init; }
 }
 
 /// <summary>
@@ -115,6 +133,32 @@ static class ConsoleLink
     /// ya se puede volver a abrir la página.
     /// </summary>
     public const string Screen = "pantalla", ScreenReopen = "pantalla-reabrir";
+
+    /// <summary>
+    /// Los teléfonos vinculados. PhoneSessions (Console → bandeja, en Sessions y Start): las sesiones abiertas, cada vez que cambia
+    /// algo. PhoneClose (bandeja → Console, Key: la clave de la pestaña): un teléfono pidió cerrarla y ya lo confirmó allá.
+    /// PhoneClosed (Console → bandeja, el mismo Key): quedó cerrada.
+    /// PhoneWatched (bandeja → Console, en Watched): las sesiones que mira algún teléfono; de esas, y solo de esas, la Console
+    /// manda PhoneTalk (Key: la clave) al oírlo y cada vez que cambia lo que se dice en ellas.
+    /// PhoneOrdered (bandeja → Console, en Order): escribirle a una sesión, detener su turno o abrir otra; vuelve con el mismo Token y qué
+    /// pasó en Value (PhoneReply).
+    /// </summary>
+    public const string PhoneSessions = "telefono-sesiones", PhoneClose = "telefono-cerrar", PhoneClosed = "telefono-cerrada",
+        PhoneWatched = "telefono-miradas", PhoneTalk = "telefono-conversacion", PhoneOrdered = "telefono-pedido";
+
+    /// <summary>
+    /// Los planes y los canvas para los teléfonos. PhoneSheets (Console → bandeja, en Plans y Canvases): los que hay, cada vez que
+    /// cambia algo. PhoneSheetsWatched (bandeja → Console, en Watched; Key: PhoneSheet.Plan o Canvas): los que mira algún
+    /// teléfono; de esos la Console manda PhoneSheet (Key: su id, Value: el tipo, en Sheet) al oírlo y cada vez que cambian.
+    /// Mover una tarea y comentar van con PhoneOrdered.
+    /// </summary>
+    public const string PhoneSheets = "telefono-hojas", PhoneSheetsWatched = "telefono-hojas-miradas", PhoneSheet = "telefono-hoja";
+
+    /// <summary>
+    /// Bandeja → Console: Claupet se cierra. Solo la atiende la que quedó en segundo plano (ConsoleWindow.Background.cs): la
+    /// que está a la vista sigue abierta, como siempre.
+    /// </summary>
+    public const string Quit = "salir";
 
     /// <summary>La conversación de la isla y la nubecita, que la Console muestra arriba de las guardadas.</summary>
     public const string QuickChat = "rapida";

@@ -22,7 +22,15 @@ sealed record TodoItem(string Text, string Status);
 /// </summary>
 sealed class AgentBlock
 {
+    static long _count;
+
     public required AgentBlockKind Kind { get; init; }
+    /// <summary>El de este bloque y de ningún otro mientras la Console siga abierta: con él lo reconocen los teléfonos.</summary>
+    public long Number { get; } = Interlocked.Increment(ref _count);
+    /// <summary>En un pedido escrito en un teléfono, el id que le puso; null si se escribió aquí.</summary>
+    public string? Message { get; set; }
+    /// <summary>En un pedido, cuántas imágenes llevaba.</summary>
+    public int Images { get; init; }
     /// <summary>El id del paso (tool_use_id) o de la parte del mensaje («msg_…:2»).</summary>
     public string Id { get; init; } = "";
     /// <summary>El pedido, la respuesta o el aviso; en un paso, sobre qué trabaja (el archivo, el comando); en un permiso, qué pide.</summary>
@@ -88,6 +96,10 @@ sealed class AgentBlock
     public IReadOnlyDictionary<string, IReadOnlyList<string>>? Picks { get; set; }
     /// <summary>Se respondió en la isla, no en el bloque.</summary>
     public bool FromIsland { get; set; }
+    /// <summary>Se permitió para toda la sesión, no solo esta vez.</summary>
+    public bool InSession { get; set; }
+    /// <summary>Por qué se rechazó, si lo escribió la persona.</summary>
+    public string? Reason { get; set; }
     /// <summary>El aviso del freno (Workspace): el comando puede llevarse o pisar trabajo de otra sesión; null, ninguno.</summary>
     public string? Warning { get; set; }
 
@@ -185,9 +197,9 @@ sealed partial class AgentTranscript
         ForgetTasks();
     }
 
-    public AgentBlock Ask(string text)
+    public AgentBlock Ask(string text, int images = 0)
     {
-        var block = Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text });
+        var block = Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text, Images = images });
         Busy = true;
         LastAsk = Clock();
         // Un pedido nuevo: lo del límite era del turno anterior.
@@ -1215,24 +1227,25 @@ sealed class TerminalAgent : IDisposable
     /// Claupet para el agente (con la etiqueta de Workspace.Tag, para que el historial la quite) que va después del pedido
     /// pero no en su bloque: la persona ve lo que escribió.
     /// </summary>
-    public void Send(string text, IReadOnlyList<AgentImage>? images = null, string? hidden = null)
+    public AgentBlock? Send(string text, IReadOnlyList<AgentImage>? images = null, string? hidden = null)
     {
-        if (string.IsNullOrWhiteSpace(text) || !Running) return;
+        if (string.IsNullOrWhiteSpace(text) || !Running) return null;
         // /model cambia el modelo de la sesión: con él se retoma si después se pausa sola (Hibernate).
         if (ModelCommand(text) is { } picked) _modelWhileRunning = picked;
         // El bloque se crea aunque nadie escuche (una prueba): Changed solo avisa.
-        var ask = Transcript.Ask(text);
+        var ask = Transcript.Ask(text, images?.Count ?? 0);
         Changed?.Invoke([ask]);
         Share([ask]);
         var prompt = hidden is { Length: > 0 } ? text + hidden : text;
         if (!Coordinate)
         {
             Write(_driver.Prompt(prompt, images));
-            return;
+            return ask;
         }
         var touched = Touched();
         var sessionId = Transcript.SessionId;
         _sending = _sending.ContinueWith(_ => SendWithNoteAsync(text, prompt, images, touched, sessionId), TaskScheduler.Default).Unwrap();
+        return ask;
     }
 
     // ── La coordinación con las otras sesiones de la carpeta (Workspace) ────────────────────
@@ -1411,6 +1424,7 @@ sealed class TerminalAgent : IDisposable
             if (cancel.IsCancellationRequested || reply is null || permission.Answer is not null || !Running) return;
             if (_driver.FromIsland(permission, reply) is not { } answer) return;
             permission.FromIsland = true;
+            (permission.InSession, permission.Reason) = Approvals.Extra(reply);
             Resolve(permission, answer.Answer, answer.Lines);
         });
     }

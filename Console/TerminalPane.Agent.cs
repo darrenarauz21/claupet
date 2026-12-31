@@ -167,10 +167,10 @@ sealed partial class TerminalPane
     }
 
     /// <summary>«Opus 5.5»: el modelo que contestó, el elegido o «modelo por defecto».</summary>
-    static string ModelName(Tab tab) =>
-        tab.Agent.Transcript.Model is { } used ? Format.ModelChoice(used)
-        : tab.Agent.Options.Model is { } chosen ? Format.ModelChoice(chosen)
-        : L.T("modelo por defecto");
+    static string ModelName(Tab tab) => KnownModel(tab) ?? L.T("modelo por defecto");
+
+    static string? KnownModel(Tab tab) =>
+        (tab.Agent.Transcript.Model ?? tab.Agent.Options.Model) is { } model ? Format.ModelChoice(model) : null;
 
     /// <summary>
     /// La cuenta de la pestaña: con otra, la misma conversación sigue con esa cuenta (se pasa a su carpeta y se retoma en
@@ -275,20 +275,8 @@ sealed partial class TerminalPane
 
             if (choices.Count > ModelSearchFrom)
             {
-                var box = new TextBox { PlaceholderText = L.T("Buscar modelo"), MinHeight = 0 };
-                Plain(box);
-                box.FontFamily = Ink.Sans;
-                box.FontSize = 12.5;
-                box.Padding = new Thickness(30, 6, 8, 6);
-                Ui.AutomationName(box, L.T("Buscar modelo"));
-                var field = new Panel { Margin = new Thickness(6, 0, 6, 6) };
-                field.Children.Add(new Border { Background = _ink.Pill, CornerRadius = new CornerRadius(9) });
-                field.Children.Add(box);
-                var lens = Ui.Icon(Icons.Search, _ink.Tertiary, 13, 1.8);
-                lens.HorizontalAlignment = HorizontalAlignment.Left;
-                lens.Margin = new Thickness(10, 0, 0, 0);
-                lens.IsHitTestVisible = false;
-                field.Children.Add(lens);
+                var (field, box) = SearchBox(L.T("Buscar modelo"));
+                field.Margin = new Thickness(6, 0, 6, 6);
                 head.Children.Add(field);
                 box.TextChanged += (_, _) => models.Filter(box.Text ?? "");
                 // Intro elige el primero que queda.

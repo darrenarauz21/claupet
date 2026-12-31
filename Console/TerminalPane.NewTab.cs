@@ -195,6 +195,10 @@ sealed partial class TerminalPane
 
     void ShowNew() => ShowNew(null);
 
+    /// <summary>De qué rama sale una sesión nueva: la última elegida en ese proyecto, si sigue estando; si no, la principal.</summary>
+    static string SourceBranch(string project, string? last) =>
+        last is not null && SessionWorktrees.HasBranch(project, last) ? last : SessionWorktrees.Default(project) ?? GitBranch.Of(project) ?? "main";
+
     /// <summary>Abre el menú de la pestaña nueva bajo anchor (el +, si no se dice), para abrir en folder (o donde se está).</summary>
     void ShowNew(string? folder, Control? anchor = null)
     {
@@ -215,9 +219,7 @@ sealed partial class TerminalPane
         // Con un agente o un especialista, la sesión empieza en su propio worktree, desde la rama de origen al día.
         var ownWorktree = true;
         // La rama de origen: la última elegida en ese proyecto, si sigue estando; si no, la principal.
-        string SourceOf(string project) =>
-            _projects.WorktreeOf(project)?.SourceBranch is { } last && SessionWorktrees.HasBranch(project, last) ? last
-                : SessionWorktrees.Default(project) ?? GitBranch.Of(project) ?? "main";
+        string SourceOf(string project) => SourceBranch(project, _projects.WorktreeOf(project)?.SourceBranch);
         var source = SourceOf(where);
         var accounts = Accounts();
         var shells = Shells.Available();
@@ -814,8 +816,9 @@ sealed partial class TerminalPane
             back.Padding = new Thickness(10, 7);
             back.CornerRadius = new CornerRadius(8);
             page.Children.Add(back);
-            var filter = new TextBox { PlaceholderText = L.T("Buscar una rama"), MinHeight = 0, FontSize = 12.5, Margin = new Thickness(6, 2, 6, 4) };
-            page.Children.Add(filter);
+            var (field, filter) = SearchBox(L.T("Buscar una rama"));
+            field.Margin = new Thickness(6, 2, 6, 4);
+            page.Children.Add(field);
             var rows = new StackPanel { Spacing = 1 };
             page.Children.Add(rows);
             var main = SessionWorktrees.Default(where);
@@ -863,7 +866,8 @@ sealed partial class TerminalPane
                     Fill();
                 });
             });
-            filter.Focus();
+            // La página todavía no está en la ventana: el foco se pide cuando ya se acomodó.
+            Dispatcher.UIThread.Post(() => filter.Focus(), DispatcherPriority.Background);
         }
 
         void ShowProjects()
@@ -1035,7 +1039,7 @@ sealed partial class TerminalPane
         if (DefaultShell is not { } shell)
         {
             tab.Agent.Announce(L.T("No hay un shell para correr la preparación: el agente abre sin ella."));
-            tab.Agent.Start();
+            StartAgent(tab);
             return;
         }
         using var cancel = new CancellationTokenSource();
@@ -1048,7 +1052,7 @@ sealed partial class TerminalPane
         if (result.Ok)
         {
             tab.Agent.Announce(L.T("Preparación lista."));
-            tab.Agent.Start();
+            StartAgent(tab);
             return;
         }
         var why = result.TimedOut ? L.T("Pasó de {0} minutos y se cortó.", (int)WorktreeSetup.Limit.TotalMinutes)
@@ -1059,7 +1063,7 @@ sealed partial class TerminalPane
         var open = await ConfirmCard.Ask(this, _ink, L.T("La preparación falló"),
             why + "\n\n" + (output.Length > 1500 ? "…" + output[^1500..] : output), L.T("Abrir el agente igual"), L.T("Cerrar la pestaña"));
         if (!_tabs.Contains(tab)) return;
-        if (open) tab.Agent.Start();
+        if (open) StartAgent(tab);
         else CloseTab(tab);
     }
 
@@ -1137,8 +1141,9 @@ sealed partial class TerminalPane
     /// <summary>
     /// Abre un agente en bloques (Claude Code con su cuenta, su modelo y su esfuerzo; los otros, con lo suyo). Null si la
     /// carpeta no existe. start false: la pestaña queda lista y el agente lo abre después quien la pidió (tab.Agent.Start).
+    /// aside: como en Add.
     /// </summary>
-    Tab? OpenAgent(string kind, string folder, Account? account, string? model, string? effort, bool start = true)
+    Tab? OpenAgent(string kind, string folder, Account? account, string? model, string? effort, bool start = true, bool aside = false)
     {
         if (!Directory.Exists(folder)) return null;
         var claude = kind == AgentKinds.Claude;
@@ -1151,9 +1156,9 @@ sealed partial class TerminalPane
         var agent = NewAgent(options);
         var tab = new Tab(agent, claude ? account?.Label ?? L.T("cuenta por defecto") : AgentKinds.Label(kind));
         agent.Changed += changed => OnChanged(tab, changed);
-        Add(tab);
+        Add(tab, aside);
         if (start) agent.Start();
-        _input.Focus();
+        if (!aside) _input.Focus();
         return tab;
     }
 
@@ -1183,19 +1188,21 @@ sealed partial class TerminalPane
 
     /// <summary>
     /// El agente de una pestaña, abierta de la forma que sea (nueva, especialista, del historial o al reabrir Claupet): todas
-    /// se coordinan con las otras sesiones de su carpeta. Una copia de prueba (--preview) no le pasa los permisos a la isla.
+    /// se coordinan con las otras sesiones de su carpeta. Una copia de prueba (--preview) no le pasa los permisos a la isla,
+    /// que es de la app de siempre; con --trial tiene la suya.
     /// </summary>
     internal static TerminalAgent NewAgent(AgentOptions options, bool? askIsland = null) =>
         new(options, action => Dispatcher.UIThread.Post(action))
         {
-            AskIsland = askIsland ?? !Program.Args.Contains("--preview"),
+            AskIsland = askIsland ?? (ConsoleLink.Trial || !Program.Args.Contains("--preview")),
             Coordinate = true,
         };
 
-    /// <summary>La pestaña nueva pasa a ser la elegida.</summary>
-    internal void Add(Tab tab)
+    /// <summary>La pestaña nueva pasa a ser la elegida; aside: queda en la lista y se sigue mirando la de ahora.</summary>
+    internal void Add(Tab tab, bool aside = false)
     {
-        if (_current is { } previous && !_creating)
+        aside &= _current is not null;
+        if (!aside && _current is { } previous && !_creating)
         {
             previous.Draft = _input.Text ?? "";
             previous.QuietSince = Clock(); // desde ahora no se ve (TerminalPane.Idle.cs)
@@ -1204,10 +1211,13 @@ sealed partial class TerminalPane
         // Las noticias de sus tareas en segundo plano van con el mismo reloj que la pausa (TerminalPane.Idle.cs).
         tab.Agent.Transcript.Clock = () => Clock();
         _tabs.Add(tab);
-        _current = tab;
-        _creating = false;
-        _input.Text = "";
-        Build();
+        if (!aside)
+        {
+            _current = tab;
+            _creating = false;
+            _input.Text = "";
+            Build();
+        }
         RenderList();
         TabsChanged?.Invoke();
         SaveOpen();

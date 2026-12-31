@@ -163,6 +163,12 @@ sealed partial class ConsoleWindow : Window
             SetMode(Mode.Terminal);
         });
         _terminal.TabsChanged += sessions.Notify;
+        _terminal.SessionsChanged += SendSessions;
+        _terminal.TabsChanged += ReadPhoneStart;
+        _terminal.TalkChanged += (key, talk) =>
+        {
+            if (_phone && _connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneTalk, Key = key, Talk = talk });
+        };
         _canvas = new CanvasPane((text, folder) => _terminal.MarkdownPage(text, folder), askAgent: (text, folder) =>
         {
             var sent = _terminal.AskAgent(text, folder);
@@ -183,11 +189,12 @@ sealed partial class ConsoleWindow : Window
         };
         _projects = new ProjectsPane(_terminal.ProjectFolders, _terminal.WorkingIn,
             ask: (text, folder) => { if (!_terminal.AskInFolder(text, folder)) SetMode(Mode.Terminal); },
-            work: (text, folder) => { _terminal.WorkOn(text, folder); SetMode(Mode.Terminal); });
+            work: (text, folder, task) => { _terminal.WorkOn(text, folder, task); SetMode(Mode.Terminal); });
         // Un canvas y su plan se llevan el uno al otro.
         _canvas.FindPlans = _projects.FindPlansAsync;
         // Un proyecto desvinculado deja de verse en las dos listas.
         _canvas.Hidden = _projects.Index;
+        _sheets = CreateSheets();
         _canvas.PlanOpened += path =>
         {
             _ = _projects.ShowPlanAsync(path);
@@ -306,7 +313,10 @@ sealed partial class ConsoleWindow : Window
         Closing += (_, e) =>
         {
             _specialists.Flush();
+            var leaving = _leaving;
+            _leaving = false;
             if (_closing || e.CloseReason == WindowCloseReason.OSShutdown) return;
+            if (!leaving && !_reopen && ToBackground(e)) return;
             if (_terminal.WorkingCount == 0 && !_editor.HasUnsaved) return;
             e.Cancel = true;
             _ = ConfirmExitAsync();
@@ -314,6 +324,9 @@ sealed partial class ConsoleWindow : Window
         _client.ConnectedChanged += connected =>
         {
             _connected = connected;
+            _phoneSent = null; // la bandeja que vuelva no sabe qué hay abierto
+            _terminal.Watch([]); // y dirá qué miran los teléfonos
+            _sheets.Stop();
             // La bandeja manda la lista de chats y la conversación al pedirla.
             if (connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.ChatOpen, Key = _chatId });
             else
@@ -399,13 +412,14 @@ sealed partial class ConsoleWindow : Window
         Closed += (_, _) =>
         {
             _terminal.CloseAll();
+            _sheets.Dispose();
             _browser.Shutdown();
             _canvas.Close();
             CanvasLive.Shutdown();
             _client.Dispose();
             _shut = true;
             // Se cerró para actualizarse: la nueva espera a que este proceso termine (--restart) y abre donde estaba.
-            if (_reopen) ConsoleApp.Reopen(_mode == Mode.Settings ? _sectionParent ?? _section : null);
+            if (_reopen) ConsoleApp.Reopen(_mode == Mode.Settings ? _sectionParent ?? _section : null, _background);
         };
     }
 
@@ -418,6 +432,18 @@ sealed partial class ConsoleWindow : Window
     {
         if (_restartAsked || ConsoleApp.Restarted) return;
         _restartAsked = true;
+        RestartWhenFree();
+    }
+
+    /// <summary>En segundo plano no hay a quién preguntarle: se espera a que nada trabaje ni falte guardar.</summary>
+    void RestartWhenFree()
+    {
+        if (_shut) return;
+        if (_background && (_terminal.WorkingCount > 0 || _editor.HasUnsaved))
+        {
+            Avalonia.Threading.DispatcherTimer.RunOnce(RestartWhenFree, TimeSpan.FromSeconds(10));
+            return;
+        }
         _reopen = true;
         Close();
     }
@@ -475,12 +501,29 @@ sealed partial class ConsoleWindow : Window
     {
         switch (message.Type)
         {
+            case ConsoleLink.Quit:
+                LeaveBackground();
+                break;
+            case ConsoleLink.PhoneClose when message.Key is { Length: > 0 } key:
+                CloseFromPhone(key);
+                break;
+            case ConsoleLink.PhoneWatched:
+                _terminal.Watch(message.Watched ?? []);
+                ReadPhoneStart();
+                break;
+            case ConsoleLink.PhoneOrdered when message.Order is { } order:
+                _ = FromPhoneAsync(order);
+                break;
+            case ConsoleLink.PhoneSheetsWatched when message.Key is PhoneSheet.Plan or PhoneSheet.Canvas:
+                _sheets.Watch(message.Key, message.Watched ?? []);
+                break;
             case ConsoleLink.State:
                 if (ConsoleLink.Outdated(message.AppVersion, message.AppPath, ConsoleLink.AppVersion, ConsoleApp.ExePath))
                 {
                     RestartForUpdate();
                     if (_shut) return;
                 }
+                SetPhone(message.Phone);
                 var rebuild = false;
                 if (message.Language is { } language && language != L.Language)
                 {
@@ -593,6 +636,11 @@ sealed partial class ConsoleWindow : Window
     /// <summary>Trae la ventana al frente (si estaba minimizada, la restaura).</summary>
     public void BringToFront()
     {
+        if (_background)
+        {
+            _background = false;
+            Show();
+        }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         Topmost = true; // Windows a veces solo la hace parpadear; esto la sube de verdad

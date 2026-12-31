@@ -8,10 +8,10 @@ namespace Claupet;
 /// Lo que se muestra de un canvas en la lista, sin cargar su contenido. Project: la carpeta del proyecto con que se hizo
 /// (la del repositorio principal si fue en un worktree de sesión), o null. Authors: quiénes trabajaron en él y con qué
 /// modelo, del más reciente al más viejo: una línea cada uno, «autor» o «autor⇥modelo», en un solo texto para que dos
-/// resúmenes iguales sigan siendo iguales.
+/// resúmenes iguales sigan siendo iguales. Comments: los que están sin resolver.
 /// </summary>
 sealed record CanvasSummary(string Id, string Title, DateTimeOffset Updated, int Version, int Sections, string? LastAuthor, string? Plan = null,
-    string? Project = null, string Authors = "", string Type = CanvasTypes.Document)
+    string? Project = null, string Authors = "", string Type = CanvasTypes.Document, int Comments = 0)
 {
     /// <summary>Cada autor con un modelo (o sin él, si no se sabe), del más reciente al más viejo.</summary>
     public IReadOnlyList<(string Author, string? Model)> Entries => Authors.Length == 0 ? []
@@ -31,7 +31,7 @@ sealed record CanvasSummary(string Id, string Title, DateTimeOffset Updated, int
         string.Join('\n', doc.Changes.AsEnumerable().Reverse().Select(c => (c.Author, c.Model))
             .Concat(doc.Sections.OrderByDescending(s => s.Updated).Select(s => (s.Author, s.Model)))
             .Select(e => (e.Author ?? CanvasJson.User) + (e.Model is { Length: > 0 } m ? "\t" + m : ""))
-            .Distinct()), CanvasTypes.Of(doc));
+            .Distinct()), CanvasTypes.Of(doc), doc.Comments.Count(c => !c.Resolved));
 }
 
 /// <summary>

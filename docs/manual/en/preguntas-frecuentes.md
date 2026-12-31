@@ -141,11 +141,25 @@ On Windows, shells in blocks need Windows 10 (1809) or newer. On macOS and Linux
 PowerShell 7, whichever it finds: zsh and bash in `/bin` or on the PATH, and PowerShell 7 (`pwsh`) on the PATH. If one
 is missing, check that it's installed.
 
-## Updates
+### Which agents does Claupet work with?
+
+Claude Code, Codex, Gemini CLI, Copilot CLI and OpenCode. Claupet reads the sessions and usage each agent already keeps on your computer, so sign in with the agent itself first if an account does not show up.
+
+### Do I need an API key?
+
+No. Claupet drives the agent CLIs you already use, so sign in with each provider CLI first. If a session fails to start, check that the same CLI works in a terminal.
+
+### A provider session will not start. What should I check?
+
+1. Run the provider CLI by itself in a terminal and confirm that you are signed in.
+2. Check that the CLI is on your `PATH`.
+3. Restart Claupet and try a new session.
+4. If it still fails, open an issue with your operating system, Claupet version, provider name and the error text.
+  ## Updates
 
 ### It doesn't tell me about new versions
 
-- Check that **Settings › General › Check for updates** is on. It checks once a day.
+- Check that **Settings › General › Check for updates** is on. It checks once a day and can install the update after asking you.
 - Versions before 2.3.0 don't check on their own: install the latest one by hand from
   [Releases](https://github.com/darrenarauz21/claupet/releases).
 
@@ -174,6 +188,20 @@ Claupet puts the event together and opens it in your calendar app: it takes one 
 
 With Wayland, the island only sees the cursor while it's over an X11 app, and may not peek out when you move
 the cursor close.
+
+### Where do I find the version and diagnostics?
+
+In **Settings › General**. That is also where **Copy diagnostics** lives, which is handy to paste into a bug report. The diagnostics do not include emails or tokens.
+
+## Build problems
+
+### The build fails on a fresh clone
+
+Check your .NET SDK version first. The project pins the SDK in `global.json`, and an older SDK is a common cause of a build that fails straight away. Run `dotnet --version` and compare it with the version in `global.json`, then install that SDK if they do not match.
+
+### What should I send when a build fails?
+
+Send the first error in full, not only the summary at the end. The first error is usually the real cause, and the rest often follows from it. It also helps to include your operating system, the output of `dotnet --version`, and the exact command you ran, with any secrets removed.
 
 ## How to get help
 

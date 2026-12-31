@@ -167,6 +167,7 @@ sealed partial class TerminalPane
         _input.Text = tab.Draft;
         // En pausa: el agente abre al retomarla (ResumePaused), no ahora.
         agent.Pause();
+        SessionsChanged?.Invoke();
         return tab;
     }
 

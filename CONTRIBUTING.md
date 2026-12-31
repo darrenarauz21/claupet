@@ -1,3 +1,4 @@
+
 # Contributing to Claupet
 
 Thank you for taking the time to contribute to **Claupet**! 🐾  
@@ -15,7 +16,7 @@ Whether you are fixing a bug, adding support for a new AI CLI tool, creating a n
 ### Setup & Run
 ```powershell
 # Clone the repository
-git clone [https://github.com/darrenarauz21/claupet.git](https://github.com/darrenarauz21/claupet.git)
+git clone https://github.com/darrenarauz21/claupet.git
 cd claupet
 
 # Run the app locally (Windows, Linux, macOS)
@@ -26,3 +27,11 @@ dotnet test Claupet.Tests
 
 # Build self-contained packages (optional)
 python herramientas/empaquetar.py
+
+```
+
+## Which branch should I target?
+
+Please open pull requests against **development**, not **main**. The **main** branch is for releases, and **development** is where new work lands first.
+
+For the SDK, use the version pinned in `global.json` (see the prerequisites above). If the build fails on a fresh clone, check your installed .NET SDK version first, as an older SDK is a common cause.

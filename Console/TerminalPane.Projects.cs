@@ -51,7 +51,11 @@ sealed partial class TerminalPane
     PressGuard? _listGuard;
 
     /// <summary>Rehace la lista; con el botón apretado sobre ella, al soltar (ver PressGuard).</summary>
-    void RenderList() => (_listGuard ??= new PressGuard(_list, RenderListNow)).Run();
+    void RenderList()
+    {
+        (_listGuard ??= new PressGuard(_list, RenderListNow)).Run();
+        SessionsChanged?.Invoke();
+    }
 
     void RenderListNow()
     {

@@ -15,11 +15,18 @@ public sealed class SharedFileTests
         using var dir = new TempDir();
         PlanTools.CreateEmpty(dir["p.plan.json"], "P");
         var errors = new ConcurrentBag<string>();
-        Parallel.For(0, 40, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+        // Se mide que nadie se pise, no lo rápido que es el disco.
+        var wait = SharedFile.LockWait;
+        SharedFile.LockWait = Espera.Tope;
+        try
         {
-            try { Update(dir.Path, new object[] { new { op = "task", id = $"t{i}", titulo = $"Tarea {i}" } }); }
-            catch (Exception ex) { errors.Add(ex.Message); }
-        });
+            Parallel.For(0, 40, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+            {
+                try { Update(dir.Path, new object[] { new { op = "task", id = $"t{i}", titulo = $"Tarea {i}" } }); }
+                catch (Exception ex) { errors.Add(ex.Message); }
+            });
+        }
+        finally { SharedFile.LockWait = wait; }
         Assert.Empty(errors);
         Assert.Equal(40, Plan.Parse(File.ReadAllText(dir["p.plan.json"])).Tasks.Count);
         // Ni el candado ni el temporal quedan en la carpeta de la persona.
