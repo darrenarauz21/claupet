@@ -34,6 +34,7 @@ sealed partial class TrayController
                 return (agents, report);
             });
             View.SetAgents(_agents, today);
+            PublishPhone();
             UpdateAgentPets(); // las mascotas de los agentes que están en el equipo
             PushSettings();
         }

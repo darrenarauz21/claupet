@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 
@@ -60,11 +58,11 @@ sealed partial class TerminalPane
         });
     }
 
-    /// <summary>El de la pestaña que se mira primero; después, los de la lista y los recientes.</summary>
+    /// <summary>El de la pestaña que se mira primero; después, los de las demás abiertas, los de la lista y los recientes.</summary>
     List<string> PhoneProjects()
     {
         IEnumerable<string> here = _current is { } tab ? [tab.ProjectFolder] : [];
-        return [.. here.Concat(_projects.Folders).Concat(TerminalRecents.Load().Folders).Select(SessionWorktrees.ProjectOf)
+        return [.. here.Concat(_tabs.Where(OnPhone).Select(t => t.ProjectFolder)).Concat(_projects.Folders).Concat(TerminalRecents.Load().Folders).Select(SessionWorktrees.ProjectOf)
             .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).Take(10)];
     }
 
@@ -82,9 +80,12 @@ sealed partial class TerminalPane
         .Select(t => t.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text.Trim())
         .OfType<string>().Where(t => t.Length is > 0 and <= PhoneRecentLength && !t.StartsWith('/')).Distinct().Take(PhoneRecents)];
 
-    /// <summary>Con qué se nombra un proyecto en el teléfono: no dice dónde está la carpeta.</summary>
-    internal static string PhoneProjectId(string folder) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(folder).ToLowerInvariant())))[..16];
+    /// <summary>Como se llama su proyecto en lo que se ofrece: dos carpetas con el mismo nombre no se juntan en el teléfono.</summary>
+    string PhoneProject(Tab tab)
+    {
+        var id = PhoneId.Of(tab.ProjectFolder);
+        return (string?)PhoneStart["projects"]!.AsArray().FirstOrDefault(p => (string?)p!["id"] == id)?["name"] ?? tab.Project;
+    }
 
     /// <summary>Los de la pestaña nueva; "" es el que tenga configurado Claude Code.</summary>
     static IReadOnlyList<string> PhoneModels(string? last)
@@ -114,7 +115,7 @@ sealed partial class TerminalPane
             })]),
             ["projects"] = new JsonArray([.. projects.Select((p, i) => new JsonObject
             {
-                ["id"] = PhoneProjectId(p.Folder),
+                ["id"] = PhoneId.Of(p.Folder),
                 // Dos con el mismo nombre se distinguen por la carpeta en que están.
                 ["name"] = names.Count(n => n == names[i]) > 1 && Path.GetDirectoryName(p.Folder) is { } parent ? $"{names[i]} ({FolderName(parent)})" : names[i],
                 ["branches"] = new JsonArray([.. p.Branches.Select(b => (JsonNode)b)]),
@@ -132,7 +133,7 @@ sealed partial class TerminalPane
         if (_openedFromPhone.Contains(message)) return PhoneReply.Done;
         if (!_tabs.Any(OnPhone)) return PhoneReply.AlreadyClosed;
         if (text.Length == 0 || !PhoneAgents().Contains(asked.Agent)) return PhoneReply.Failed;
-        if (PhoneProjects().FirstOrDefault(p => PhoneProjectId(p) == asked.Project) is not { } folder) return PhoneReply.Failed;
+        if (PhoneProjects().FirstOrDefault(p => PhoneId.Of(p) == asked.Project) is not { } folder) return PhoneReply.Failed;
         var recents = TerminalRecents.Load();
         var model = asked.Model is { Length: > 0 } m ? m : null;
         var effort = asked.Effort is { Length: > 0 } e ? e : null;

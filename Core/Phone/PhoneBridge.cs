@@ -60,10 +60,13 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
     int _orders;
     IReadOnlyList<OpenSession> _sessions = [];
     IReadOnlyList<PendingApproval> _pending = [];
-    JsonObject? _start;
+    JsonObject? _start, _usage;
 
     /// <summary>Las sesiones de la Console cambiaron, o con qué se puede abrir otra; vacía cuando la Console se cierra.</summary>
     public void SetSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start = null) => (_sessions, _start) = (sessions, start);
+
+    /// <summary>Lo de Uso (PhoneUsage).</summary>
+    public void SetUsage(JsonObject usage) => _usage = usage;
 
     public void SetPending(IReadOnlyList<PendingApproval> pending) => _pending = pending;
 
@@ -93,6 +96,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
             ["permissions"] = permissions,
         };
         if (_start is not null) state["start"] = _start.DeepClone();
+        if (_usage is not null) state["usage"] = _usage.DeepClone();
         return state;
     }
 

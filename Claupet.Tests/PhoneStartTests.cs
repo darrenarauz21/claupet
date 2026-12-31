@@ -45,7 +45,7 @@ public sealed class PhoneStartTests
         Assert.Contains(claude["efforts"]!.AsArray(), e => Text(e!["id"]) == "high" && Text(e["name"]) == L.T("alto"));
 
         Assert.Equal(["tienda (a)", "tienda (b)"], start["projects"]!.AsArray().Select(p => Text(p!["name"])));
-        Assert.Equal([TerminalPane.PhoneProjectId(one), TerminalPane.PhoneProjectId(two)], start["projects"]!.AsArray().Select(p => Text(p!["id"])));
+        Assert.Equal([PhoneId.Of(one), PhoneId.Of(two)], start["projects"]!.AsArray().Select(p => Text(p!["id"])));
         Assert.Equal("main", Text(start["projects"]![0]!["branches"]![0]));
         Assert.DoesNotContain(System.Text.Json.JsonSerializer.Serialize(one).Trim('"'), start.ToJsonString());
         Assert.Equal("Hola", Text(start["recent"]![0]));
@@ -58,7 +58,7 @@ public sealed class PhoneStartTests
         var repo = Repo(dir);
         var launched = new List<string>();
         var pane = new TerminalPane { PhoneAgents = () => [AgentKinds.Claude], Launch = agent => launched.Add(agent.Options.Folder) };
-        var opening = new PhoneOpening(AgentKinds.Claude, TerminalPane.PhoneProjectId(repo), "otra", null, "high");
+        var opening = new PhoneOpening(AgentKinds.Claude, PhoneId.Of(repo), "otra", null, "high");
         string Ask(string message, PhoneOpening with, string text = "Corrija el redondeo") => pane.FromPhone(new PhoneOrder(1, "", message, text, with));
 
         Assert.Equal(PhoneReply.AlreadyClosed, Ask("m-0", opening)); // no hay ninguna abierta
@@ -86,6 +86,19 @@ public sealed class PhoneStartTests
     });
 
     [Fact]
+    public void DosProyectosConElMismoNombreNoSeJuntanEnElTeléfono() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var pane = new TerminalPane { PhoneAgents = () => [AgentKinds.Codex], Launch = _ => { } };
+        foreach (var where in new[] { "uno", "dos" }) pane.Add(Tab(Path.GetDirectoryName(dir.Write($"{where}/tienda/a.txt", "a"))!));
+        Assert.Equal(["tienda", "tienda"], pane.PhoneSessions().Select(s => s.Project)); // todavía no se leyeron
+
+        pane.ReadPhoneStart();
+        Headless.Until(() => pane.PhoneStart["projects"]!.AsArray().Count > 1);
+        Assert.Equal(["tienda (uno)", "tienda (dos)"], pane.PhoneSessions().Select(s => s.Project));
+    });
+
+    [Fact]
     public void SinGitAbreEnLaCarpetaYLoEscritoNoSePierdeSiElAgenteNoArranca() => Headless.Run(() =>
     {
         using var dir = new TempDir();
@@ -95,7 +108,7 @@ public sealed class PhoneStartTests
         var talks = new List<string>();
         pane.TalkChanged += (_, talk) => talks.Add(talk.ToJsonString());
 
-        Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(1, "", "m-1", "Ordene las notas", new PhoneOpening(AgentKinds.Codex, TerminalPane.PhoneProjectId(folder)))));
+        Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(1, "", "m-1", "Ordene las notas", new PhoneOpening(AgentKinds.Codex, PhoneId.Of(folder)))));
         var opened = Assert.Single(pane.PhoneSessions(), s => s.OpenedBy == "m-1");
         Assert.Equal((AgentKinds.Codex, "apuntes", PhoneStatus.Ready), (opened.Agent, opened.Project, opened.Status));
         pane.Watch([opened.Key]);
