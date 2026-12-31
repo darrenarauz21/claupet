@@ -15,8 +15,8 @@ namespace Claupet;
 /// </summary>
 sealed class Supertonic : IDisposable
 {
-    /// <summary>Pasos de limpieza del ruido: con 8 (el valor del ejemplo) una frase de 5 s tarda unos 2 s en un Ryzen 7 5700U.</summary>
-    const int Steps = 8;
+    /// <summary>Pasos de limpieza del ruido: con 5 una frase de 5 s tarda poco más de 1 s en un Ryzen 7 5700U y se entiende igual que con 8 (el valor del ejemplo); con 3 ya se pierden palabras.</summary>
+    const int Steps = 5;
     const float Speed = 1.05f;
 
     readonly InferenceSession _duration, _encoder, _estimator, _vocoder;

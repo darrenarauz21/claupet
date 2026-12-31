@@ -720,7 +720,7 @@ pasar a fonemas. La inferencia está adaptada de su ejemplo en C# (MIT); el mode
 | Qué | Cómo |
 |---|---|
 | Modelo | los 9 archivos que se usan (unos 400 MB), de una versión fija de Hugging Face y con su SHA-256, en `…\Claupet\voz\supertonic-3`; se bajan al elegir una voz de Claupet, retomando como el de Whisper |
-| Velocidad | 8 pasos, como el ejemplo: una frase de 5 s tarda unos 2 s en un Ryzen 7 5700U. Se habla frase por frase: la primera va sola (sale en menos de 1 s) y las demás se generan mientras suena la anterior |
+| Velocidad | 5 pasos (el ejemplo usa 8): una frase de 5 s tarda poco más de 1 s en un Ryzen 7 5700U. Se habla frase por frase: la primera va sola (sale en menos de 1 s) y las demás se generan mientras suena la anterior |
 | Memoria | unos 550 MB con el modelo cargado; se suelta a los 3 minutos sin hablar |
 | Sonido | `waveOut`, aparte de los sonidos de los avisos (que van por `PlaySound` y se cortarían entre sí) |
 | Expresiones | con la voz de Claupet, se le permite a Claude poner `<laugh>`, `<sigh>` o `<breath>`, como mucho una por respuesta: se oyen y no se muestran (`Expressions`, también cuando llegan partidas) |
