@@ -1060,7 +1060,8 @@ Release en GitHub (etiqueta `vX.Y.Z`) y se adjuntan esos cuatro archivos con el 
 cuatro `.firma`, que la app necesita para instalarse sola).
 
 Con `--link`, la app lleva dentro `claupet-link`, el programa que habla con los teléfonos. Se compila aparte, para cada
-sistema; la carpeta trae los cuatro, sus avisos de licencia y `SHA256SUMS`, que se comprueba antes de empaquetar. Va
+sistema; la carpeta trae los de los sistemas que se piden, sus avisos de licencia y `SHA256SUMS`, que se comprueba antes
+de empaquetar. Un sistema sin el suyo se empaqueta aparte, sin `--link`, y no muestra la sección Teléfonos. Va
 dentro del ejecutable (`Core/Phone/PhoneProgram.cs`) porque el instalador y las actualizaciones solo cambian ese archivo.
 Al vincular un teléfono se saca a `telefonos/programa`, en la carpeta de datos, con su huella en el nombre, y se comprueba
 cada vez que arranca. `--server` es el servidor donde se encuentran el equipo y los teléfonos (`https://nombre/#clave`);
