@@ -125,6 +125,31 @@ public sealed class PhoneBridgeTests
     }
 
     [Fact]
+    public async Task AbrirUnaPideOtraAbiertaYSaberConQué()
+    {
+        var request = Json("""{"type":"open_session","message":"m-1","agent":"claude","project":"p1","branch":"main","model":null,"effort":"high","text":"Corrija el redondeo"}""");
+        // La Console de antes no dice con qué se puede empezar.
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", request));
+        Assert.Null(_bridge.State()["start"]);
+
+        var start = new System.Text.Json.Nodes.JsonObject { ["recent"] = new System.Text.Json.Nodes.JsonArray("Hola") };
+        _bridge.SetSessions([], start);
+        Assert.Equal(PhoneReply.AlreadyClosed, await _bridge.Handle("t1", request));
+        Assert.Empty(_orders);
+
+        _bridge.SetSessions([Open with { OpenedBy = "m-0" }], start);
+        Assert.Equal("Hola", (string?)_bridge.State()["start"]!["recent"]![0]);
+        Assert.Equal("m-0", (string?)_bridge.State()["sessions"]![0]!["opened_by"]);
+        Assert.NotNull(_bridge.State()["start"]); // se puede leer más de una vez
+        var opening = _bridge.Handle("t1", request);
+        var order = Assert.Single(_orders);
+        Assert.Equal(new PhoneOrder(order.Token, "", "m-1", "Corrija el redondeo", new PhoneOpening("claude", "p1", "main", null, "high")), order);
+        Assert.Equal(order, ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order }))!.Order);
+        _bridge.Ordered(order.Token, PhoneReply.Done);
+        Assert.Equal(PhoneReply.Done, await opening.WaitAsync(Espera.Tope));
+    }
+
+    [Fact]
     public void LaConversaciónYLosPedidosVanPorElCanal()
     {
         var order = new PhoneOrder(7, "s", "m-1", "Hola");
