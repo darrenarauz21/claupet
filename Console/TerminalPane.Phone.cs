@@ -25,6 +25,7 @@ sealed partial class TerminalPane
             Project = t.Project,
             Branch = t.Branch,
             Since = since.At.ToUnixTimeSeconds(),
+            OpenedBy = t.OpenedBy,
         };
     })];
 
@@ -33,7 +34,7 @@ sealed partial class TerminalPane
     static string PhoneStatusOf(Tab tab) =>
         tab.Agent.Paused ? PhoneStatus.Paused
         : Waiting(tab.Agent.Transcript) ? PhoneStatus.Waiting
-        : tab.Agent.Transcript.Busy ? PhoneStatus.Working
+        : tab.Agent.Transcript.Busy || tab.FirstAsk is not null ? PhoneStatus.Working
         : PhoneStatus.Ready;
 
     /// <summary>
@@ -77,9 +78,10 @@ sealed partial class TerminalPane
         }, TalkEvery);
     }
 
-    /// <summary>Hace lo que pide un teléfono en una sesión y dice qué pasó (PhoneReply).</summary>
+    /// <summary>Hace lo que pide un teléfono en una sesión, o abre una, y dice qué pasó (PhoneReply).</summary>
     public string FromPhone(PhoneOrder order)
     {
+        if (order is { Open: { } opening, Message: { } id, Text: { } first }) return OpenFromPhone(opening, id, first.Trim());
         if (_tabs.FirstOrDefault(t => t.Key == order.Session && OnPhone(t)) is not { } tab) return PhoneReply.AlreadyClosed;
         if (order is { Text: { } text, Message: { } message }) return WriteFromPhone(tab, message, text.Trim());
         // Si el turno terminó mientras tanto, no hay nada que detener.

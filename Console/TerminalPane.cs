@@ -37,6 +37,9 @@ sealed partial class TerminalPane : Grid
         public string Account { get; } = account;
         /// <summary>Cómo va para los teléfonos (PhoneStatus) y desde cuándo.</summary>
         public (string Status, DateTimeOffset At)? PhoneSince { get; set; }
+        /// <summary>El id del pedido con que la abrió un teléfono, y su primer mensaje mientras el agente no arranca (TerminalPane.PhoneStart.cs).</summary>
+        public string? OpenedBy { get; set; }
+        public string? FirstAsk { get; set; }
         public string? Branch { get; set; } = GitBranch.Of(agent.Options.Folder);
         /// <summary>La carpeta del proyecto: la de la pestaña o, si trabaja en su propio worktree de sesión, la del repositorio principal.</summary>
         public string ProjectFolder { get; } = SessionWorktrees.ProjectOf(agent.Options.Folder);

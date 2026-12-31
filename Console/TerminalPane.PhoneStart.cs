@@ -1,0 +1,173 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using Avalonia.Threading;
+
+namespace Claupet;
+
+/// <summary>
+/// Una sesión que se empieza desde el teléfono: con qué se puede empezar (agentes, proyectos y ramas) y abrirla. Es lo mismo
+/// que la pestaña nueva, en su propio worktree, pero no le quita a la persona la pestaña que está mirando.
+/// </summary>
+sealed partial class TerminalPane
+{
+    /// <summary>Las ramas que se ofrecen por proyecto y los pedidos que se recuerdan. Uno más largo no se repite sin leerlo.</summary>
+    internal const int PhoneBranches = 20, PhoneRecents = 4, PhoneRecentLength = 200;
+
+    /// <summary>Los agentes del equipo y cómo se arranca uno (las pruebas ponen otros).</summary>
+    internal Func<IReadOnlyList<string>> PhoneAgents { get; init; } = AgentKinds.Available;
+    internal Action<TerminalAgent> Launch { get; init; } = agent => agent.Start();
+
+    bool _readingStart, _readStartAgain;
+    readonly HashSet<string> _openedFromPhone = [];
+
+    /// <summary>Con las palabras del protocolo del teléfono; null hasta leerlo la primera vez.</summary>
+    public JsonObject? PhoneStart { get; private set; }
+
+    /// <summary>Vuelve a leer con qué se puede empezar. Las ramas se leen aparte: SessionsChanged avisa si cambió algo.</summary>
+    public void ReadPhoneStart()
+    {
+        if (_readingStart)
+        {
+            _readStartAgain = true;
+            return;
+        }
+        _readingStart = true;
+        var recents = TerminalRecents.Load();
+        var projects = PhoneProjects().Select(p => (Folder: p, Last: _projects.WorktreeOf(p)?.SourceBranch)).ToList();
+        var asks = RecentAsks();
+        _ = Task.Run(async () =>
+        {
+            JsonObject? start = null;
+            try
+            {
+                var branches = await Task.WhenAll(projects.Select(p => PhoneBranchesAsync(p.Folder, p.Last)));
+                start = PhoneStartOf(PhoneAgents(), recents, [.. projects.Select((p, i) => (p.Folder, branches[i]))], asks);
+            }
+            catch (Exception ex) { ErrorLog.Write(ex); }
+            Dispatcher.UIThread.Post(() =>
+            {
+                _readingStart = false;
+                if (start is not null && !JsonNode.DeepEquals(start, PhoneStart))
+                {
+                    PhoneStart = start;
+                    SessionsChanged?.Invoke();
+                }
+                if (!_readStartAgain) return;
+                _readStartAgain = false;
+                ReadPhoneStart();
+            });
+        });
+    }
+
+    /// <summary>El de la pestaña que se mira primero; después, los de la lista y los recientes.</summary>
+    List<string> PhoneProjects()
+    {
+        IEnumerable<string> here = _current is { } tab ? [tab.ProjectFolder] : [];
+        return [.. here.Concat(_projects.Folders).Concat(TerminalRecents.Load().Folders).Select(SessionWorktrees.ProjectOf)
+            .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).Take(10)];
+    }
+
+    /// <summary>La que se ofrece primero y las demás; ninguna si la carpeta no tiene git o todavía no tiene commits.</summary>
+    static async Task<IReadOnlyList<string>> PhoneBranchesAsync(string project, string? last)
+    {
+        if (SessionWorktrees.Locate(project) is null) return [];
+        var all = await SessionWorktrees.SourceBranchesAsync(project);
+        var source = SourceBranch(project, last);
+        return all.Contains(source) ? [source, .. all.Where(b => b != source).Take(PhoneBranches - 1)] : [.. all.Take(PhoneBranches)];
+    }
+
+    /// <summary>Lo primero que se pidió en cada sesión abierta, la más nueva primero.</summary>
+    IReadOnlyList<string> RecentAsks() => [.. _tabs.Where(OnPhone).Reverse()
+        .Select(t => t.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text.Trim())
+        .OfType<string>().Where(t => t.Length is > 0 and <= PhoneRecentLength && !t.StartsWith('/')).Distinct().Take(PhoneRecents)];
+
+    /// <summary>Con qué se nombra un proyecto en el teléfono: no dice dónde está la carpeta.</summary>
+    internal static string PhoneProjectId(string folder) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(folder).ToLowerInvariant())))[..16];
+
+    /// <summary>Los de la pestaña nueva; "" es el que tenga configurado Claude Code.</summary>
+    static IReadOnlyList<string> PhoneModels(string? last)
+    {
+        string[] main = ["", .. ClaudeModels.Featured(ClaudeModels.Known)];
+        return last is { Length: > 0 } && !main.Contains(last) ? [.. main, last] : main;
+    }
+
+    internal static JsonObject PhoneStartOf(IReadOnlyList<string> agents, TerminalRecents recents,
+        IReadOnlyList<(string Folder, IReadOnlyList<string> Branches)> projects, IReadOnlyList<string> asks)
+    {
+        static JsonArray Named(IEnumerable<string> ids, Func<string, string> name) =>
+            new([.. ids.Select(id => new JsonObject { ["id"] = id, ["name"] = id.Length == 0 ? L.T("por defecto") : name(id) })]);
+        var names = projects.Select(p => FolderName(p.Folder)).ToList();
+        return new JsonObject
+        {
+            ["agents"] = new JsonArray([.. agents.OrderByDescending(a => "agente:" + a == recents.Kind).Select(a =>
+            {
+                var agent = new JsonObject { ["id"] = a, ["name"] = AgentKinds.Label(a) };
+                // Los otros agentes abren con lo suyo, como en la pestaña nueva.
+                if (a != AgentKinds.Claude) return agent;
+                agent["models"] = Named(PhoneModels(recents.Model), Format.ModelChoice);
+                agent["efforts"] = Named(["", .. Launcher.Efforts], EffortLabel);
+                agent["model"] = recents.Model ?? "";
+                agent["effort"] = recents.Effort is { } effort && Launcher.Efforts.Contains(effort) ? effort : "";
+                return agent;
+            })]),
+            ["projects"] = new JsonArray([.. projects.Select((p, i) => new JsonObject
+            {
+                ["id"] = PhoneProjectId(p.Folder),
+                // Dos con el mismo nombre se distinguen por la carpeta en que están.
+                ["name"] = names.Count(n => n == names[i]) > 1 && Path.GetDirectoryName(p.Folder) is { } parent ? $"{names[i]} ({FolderName(parent)})" : names[i],
+                ["branches"] = new JsonArray([.. p.Branches.Select(b => (JsonNode)b)]),
+            })]),
+            ["recent"] = new JsonArray([.. asks.Select(a => (JsonNode)a)]),
+        };
+    }
+
+    /// <summary>
+    /// Abre lo que se eligió en el teléfono. Contesta cuando ya se sabe que se puede: preparar el worktree puede tardar más de
+    /// lo que el teléfono espera, y la sesión le llega sola en la lista, con OpenedBy.
+    /// </summary>
+    string OpenFromPhone(PhoneOpening asked, string message, string text)
+    {
+        if (_openedFromPhone.Contains(message)) return PhoneReply.Done;
+        if (!_tabs.Any(OnPhone)) return PhoneReply.AlreadyClosed;
+        if (text.Length == 0 || !PhoneAgents().Contains(asked.Agent)) return PhoneReply.Failed;
+        if (PhoneProjects().FirstOrDefault(p => PhoneProjectId(p) == asked.Project) is not { } folder) return PhoneReply.Failed;
+        var recents = TerminalRecents.Load();
+        var model = asked.Model is { Length: > 0 } m ? m : null;
+        var effort = asked.Effort is { Length: > 0 } e ? e : null;
+        if (model is not null && !PhoneModels(recents.Model).Contains(model) || effort is not null && !Launcher.Efforts.Contains(effort)) return PhoneReply.Failed;
+        var source = asked.Branch ?? SourceBranch(folder, _projects.WorktreeOf(folder)?.SourceBranch);
+        var exists = SessionWorktrees.HasBranch(folder, source);
+        if (asked.Branch is not null && !exists) return PhoneReply.Failed;
+
+        _openedFromPhone.Add(message);
+        var accounts = Accounts();
+        var account = accounts.FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, recents.Account ?? "")) ?? accounts.FirstOrDefault();
+        Tab? Open(string where, bool start)
+        {
+            if (OpenAgent(asked.Agent, where, account, model, effort, start: false, aside: true) is not { } tab) return null;
+            tab.OpenedBy = message;
+            tab.FirstAsk = text;
+            if (start) StartAgent(tab);
+            else SessionsChanged?.Invoke();
+            return tab;
+        }
+        if (exists) _ = OpenIsolatedAsync(folder, source, Open);
+        else Open(folder, true);
+        return PhoneReply.Done;
+    }
+
+    /// <summary>Arranca el agente de la pestaña y, si la abrió un teléfono, le da su primer mensaje.</summary>
+    void StartAgent(Tab tab)
+    {
+        Launch(tab.Agent);
+        if (tab is not { FirstAsk: { } text, OpenedBy: { } message }) return;
+        tab.FirstAsk = null;
+        if (WriteFromPhone(tab, message, text) == PhoneReply.Done) return;
+        // No abrió, y ya se dijo por qué: lo que se escribió queda a la vista, para no perderlo.
+        var asked = tab.Agent.Transcript.Aside(AgentBlockKind.Ask, text);
+        asked.Message = message;
+        OnChanged(tab, [asked]);
+    }
+}

@@ -164,6 +164,7 @@ sealed partial class ConsoleWindow : Window
         });
         _terminal.TabsChanged += sessions.Notify;
         _terminal.SessionsChanged += SendSessions;
+        _terminal.TabsChanged += ReadPhoneStart;
         _terminal.TalkChanged += (key, talk) =>
         {
             if (_phone && _connected) _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneTalk, Key = key, Talk = talk });
@@ -505,6 +506,7 @@ sealed partial class ConsoleWindow : Window
                 break;
             case ConsoleLink.PhoneWatched:
                 _terminal.Watch(message.Watched ?? []);
+                ReadPhoneStart();
                 break;
             case ConsoleLink.PhoneOrdered when message.Order is { } order:
                 _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Token = order.Token, Value = _terminal.FromPhone(order) });

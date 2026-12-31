@@ -49,6 +49,8 @@ sealed record ConsoleMessage
     public bool Phone { get; init; }
     /// <summary>Con PhoneSessions: las sesiones abiertas en la Terminal.</summary>
     public IReadOnlyList<OpenSession>? Sessions { get; init; }
+    /// <summary>Con PhoneSessions: con qué se puede abrir otra, con las palabras del protocolo del teléfono (TerminalPane.PhoneStart).</summary>
+    public JsonObject? Start { get; init; }
     /// <summary>Con PhoneWatched: las claves de las pestañas que mira algún teléfono.</summary>
     public IReadOnlyList<string>? Watched { get; init; }
     /// <summary>Con PhoneOrdered: lo que pide el teléfono.</summary>
@@ -128,12 +130,12 @@ static class ConsoleLink
     public const string Screen = "pantalla", ScreenReopen = "pantalla-reabrir";
 
     /// <summary>
-    /// Los teléfonos vinculados. PhoneSessions (Console → bandeja, en Sessions): las sesiones abiertas, cada vez que cambia
+    /// Los teléfonos vinculados. PhoneSessions (Console → bandeja, en Sessions y Start): las sesiones abiertas, cada vez que cambia
     /// algo. PhoneClose (bandeja → Console, Key: la clave de la pestaña): un teléfono pidió cerrarla y ya lo confirmó allá.
     /// PhoneClosed (Console → bandeja, el mismo Key): quedó cerrada.
     /// PhoneWatched (bandeja → Console, en Watched): las sesiones que mira algún teléfono; de esas, y solo de esas, la Console
     /// manda PhoneTalk (Key: la clave) al oírlo y cada vez que cambia lo que se dice en ellas.
-    /// PhoneOrdered (bandeja → Console, en Order): escribirle a una sesión o detener su turno; vuelve con el mismo Token y qué
+    /// PhoneOrdered (bandeja → Console, en Order): escribirle a una sesión, detener su turno o abrir otra; vuelve con el mismo Token y qué
     /// pasó en Value (PhoneReply).
     /// </summary>
     public const string PhoneSessions = "telefono-sesiones", PhoneClose = "telefono-cerrar", PhoneClosed = "telefono-cerrada",

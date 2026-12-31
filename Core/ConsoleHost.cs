@@ -53,7 +53,7 @@ interface IConsoleApp
     /// <summary>La Console se abrió o se cerró.</summary>
     void ConsoleChanged(bool open) { }
     /// <summary>Las sesiones abiertas en la Terminal, para los teléfonos.</summary>
-    void PhoneSessions(IReadOnlyList<OpenSession> sessions) { }
+    void PhoneSessions(IReadOnlyList<OpenSession> sessions, System.Text.Json.Nodes.JsonObject? start) { }
     /// <summary>La Console cerró la sesión que pidió un teléfono.</summary>
     void PhoneClosed(string key) { }
     /// <summary>Qué pasó con lo que un teléfono pidió en una sesión (PhoneReply).</summary>
@@ -218,7 +218,7 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
                 _ = ScreenAsync(manager, screen, request);
                 break;
             case ConsoleLink.PhoneSessions:
-                app.PhoneSessions(message.Sessions ?? []);
+                app.PhoneSessions(message.Sessions ?? [], message.Start);
                 break;
             case ConsoleLink.PhoneClosed when message.Key is { Length: > 0 } closed:
                 app.PhoneClosed(closed);

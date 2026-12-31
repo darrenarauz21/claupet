@@ -78,9 +78,9 @@ sealed partial class TrayController
         UpdatePhone();
     }
 
-    void IConsoleApp.PhoneSessions(IReadOnlyList<OpenSession> sessions)
+    void IConsoleApp.PhoneSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start)
     {
-        PhoneBridge.SetSessions(sessions);
+        PhoneBridge.SetSessions(sessions, start);
         PublishPhone();
     }
 
