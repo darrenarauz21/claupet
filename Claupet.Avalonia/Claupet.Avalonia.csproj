@@ -17,8 +17,6 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <InvariantGlobalization>false</InvariantGlobalization>
     <PortaPtyStageConPtyHost>false</PortaPtyStageConPtyHost>
-    <!-- El servidor de encuentro de los teléfonos: la dirección que escribe claupet-server al instalarse. -->
-    <ClaupetServer Condition="'$(ClaupetServer)' == ''">https://claupet.duckdns.org/#1h7kzm43geyknnnj78jeqmqazju5m37dbkyx5owc7xr9tyq1dhuo</ClaupetServer>
   </PropertyGroup>
 
   <ItemGroup>
@@ -50,7 +48,8 @@
     <EmbeddedResource Include="$(ClaupetLink)" LogicalName="telefonos/claupet-link" Condition="'$(ClaupetLink)' != ''" />
     <EmbeddedResource Include="$(ClaupetLinkNotices)" LogicalName="telefonos/LICENCIAS.txt" Condition="'$(ClaupetLinkNotices)' != ''" />
     <!-- El servidor donde se encuentran el equipo y los teléfonos: la dirección que escribe claupet-server al instalarse
-         (https://nombre/#clave). Vacío: los teléfonos solo llegan desde este mismo equipo. -->
+         (https://nombre/#clave). La da quien compila, no el repositorio (empaquetar.py, su opción server). Vacío: los
+         teléfonos solo llegan desde este mismo equipo. -->
     <AssemblyMetadata Include="ClaupetServer" Value="$(ClaupetServer)" />
     <!-- Las pruebas (Claupet.Tests) ven lo interno de la app. -->
     <InternalsVisibleTo Include="Claupet.Tests" />

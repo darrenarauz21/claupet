@@ -1045,7 +1045,7 @@ dotnet build Claupet.Avalonia -c Release                # la app, para Windows, 
 dotnet test Claupet.Tests                               # las pruebas (en Windows)
 python herramientas/empaquetar.py                       # los paquetes de los tres sistemas en paquetes/
 python herramientas/empaquetar.py --key <clave.pem>   # y la firma de cada uno (<paquete>.firma), ver Versiones nuevas
-python herramientas/empaquetar.py --link <carpeta>    # con claupet-link dentro: la app atiende teléfonos
+python herramientas/empaquetar.py --link <carpeta> --server <dirección>   # con claupet-link dentro: la app atiende teléfonos
 ```
 
 **En GitHub** (`.github/workflows/pruebas.yml`), cada PR compila la app y `cpt` en Windows y Linux, y corre todas las
@@ -1063,7 +1063,8 @@ Con `--link`, la app lleva dentro `claupet-link`, el programa que habla con los 
 sistema; la carpeta trae los cuatro, sus avisos de licencia y `SHA256SUMS`, que se comprueba antes de empaquetar. Va
 dentro del ejecutable (`Core/Phone/PhoneProgram.cs`) porque el instalador y las actualizaciones solo cambian ese archivo.
 Al vincular un teléfono se saca a `telefonos/programa`, en la carpeta de datos, con su huella en el nombre, y se comprueba
-cada vez que arranca. Sin `--link`, Ajustes no muestra la sección Teléfonos.
+cada vez que arranca. `--server` es el servidor donde se encuentran el equipo y los teléfonos (`https://nombre/#clave`);
+no está en el repositorio. Sin `--link`, Ajustes no muestra la sección Teléfonos.
 
 En Linux la app lleva su propia ICU (no todas las distribuciones la traen). En macOS no se puede
 firmar desde Windows: `preparar-mac.sh` la firma solo para ese equipo (`codesign --sign -`) y le
