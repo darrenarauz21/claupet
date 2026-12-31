@@ -21,8 +21,8 @@ sealed partial class TerminalPane
     bool _readingStart, _readStartAgain;
     readonly HashSet<string> _openedFromPhone = [];
 
-    /// <summary>Con las palabras del protocolo del teléfono; null hasta leerlo la primera vez.</summary>
-    public JsonObject? PhoneStart { get; private set; }
+    /// <summary>Con las palabras del protocolo del teléfono; sin agentes ni proyectos hasta leerlo la primera vez.</summary>
+    public JsonObject PhoneStart { get; private set; } = new() { ["agents"] = new JsonArray(), ["projects"] = new JsonArray() };
 
     /// <summary>Vuelve a leer con qué se puede empezar. Las ramas se leen aparte: SessionsChanged avisa si cambió algo.</summary>
     public void ReadPhoneStart()

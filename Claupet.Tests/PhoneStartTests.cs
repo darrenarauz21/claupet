@@ -66,8 +66,8 @@ public sealed class PhoneStartTests
         pane.Add(mine);
 
         pane.ReadPhoneStart();
-        Headless.Until(() => pane.PhoneStart is not null);
-        Assert.Equal(["main", "otra"], pane.PhoneStart!["projects"]![0]!["branches"]!.AsArray().Select(Text).Order());
+        Headless.Until(() => pane.PhoneStart["projects"]!.AsArray().Count > 0);
+        Assert.Equal(["main", "otra"], pane.PhoneStart["projects"]![0]!["branches"]!.AsArray().Select(Text).Order());
 
         foreach (var wrong in new[] { opening with { Agent = "otro" }, opening with { Project = "no" }, opening with { Branch = "no-está" }, opening with { Branch = "--force" }, opening with { Model = "--x" }, opening with { Effort = "todo" } })
             Assert.Equal(PhoneReply.Failed, Ask("m-1", wrong));
