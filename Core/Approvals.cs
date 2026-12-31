@@ -137,6 +137,15 @@ static class Approvals
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(whole)));
     }
 
+    /// <summary>
+    /// Lo que se permite en la isla «siempre en esta sesión»: con un archivo, esa herramienta en ese archivo, que cambia con
+    /// cada edición. Lo demás, solo lo mismo entero: ni lo que el resumen recorta ni otra opción del mismo comando.
+    /// </summary>
+    public static string AlwaysKey(ApprovalRequest request) =>
+        JsonNode.Parse(request.InputJson) is JsonObject input && (input["file_path"] ?? input["notebook_path"]) is JsonValue file && file.TryGetValue<string>(out var path) && path.Length > 0
+            ? new JsonArray(request.SessionId, request.Tool, path).ToJsonString()
+            : SameKey(request);
+
     /// <summary>Sobre qué pide permiso: el comando, el archivo, la dirección o lo que traiga.</summary>
     static string TargetOf(string tool, JsonElement input)
     {

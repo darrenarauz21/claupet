@@ -13,7 +13,7 @@ Claupet-macos-x64.zip.
                                                  además, mete claupet-link (los teléfonos) en la app
 
 Con --link, la app lleva dentro el programa que habla con los teléfonos: la carpeta es la que deja su compilación, con
-uno por sistema, sus avisos de licencia y SHA256SUMS. --server es el servidor donde se encuentran el equipo y los
+uno por cada sistema que se pide, sus avisos de licencia y SHA256SUMS. --server es el servidor donde se encuentran el equipo y los
 teléfonos, como lo escribe claupet-server al instalarse (https://nombre/#clave). Sin --link, la app no muestra nada de
 teléfonos.
 
@@ -41,7 +41,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "paquetes")
 WORK = os.path.join(OUT, "_trabajo")
 AVALONIA = os.path.join(ROOT, "Claupet.Avalonia", "Claupet.Avalonia.csproj")
-VERSION = "2.8.6"
+VERSION = "2.8.7"
 
 # La carpeta de claupet-link (--link) y sus archivos; None: la app va sin él.
 LINK = None
@@ -185,11 +185,12 @@ def mac(rid):
     print(f"  listo: paquetes/{name}.zip")
 
 
-def check_link(folder):
-    """La carpeta de claupet-link, entera: cada archivo de SHA256SUMS con su huella, y están todos los que hacen falta."""
+def check_link(folder, wanted):
+    """La carpeta de claupet-link: están los de los sistemas que se piden y sus avisos, cada uno con la huella de SHA256SUMS."""
     with open(os.path.join(folder, "SHA256SUMS"), encoding="utf-8") as h:
         sums = {name.lstrip("*"): digest for digest, name in (line.split() for line in h if line.strip())}
-    needed = ["claupet-link-win-x64.exe", "claupet-link-linux-x64", "claupet-link-osx-arm64", "claupet-link-osx-x64", LINK_NOTICES]
+    programs = {"windows": ["claupet-link-win-x64.exe"], "linux": ["claupet-link-linux-x64"], "mac": ["claupet-link-osx-arm64", "claupet-link-osx-x64"]}
+    needed = [name for system in sorted(wanted) for name in programs[system]] + [LINK_NOTICES]
     for name in needed:
         path = os.path.join(folder, name)
         if name not in sums or not os.path.isfile(path):
@@ -228,14 +229,16 @@ if __name__ == "__main__":
         sys.exit(f"No existe la clave: {key}")
     LINK = take(args, "--link")
     SERVER = take(args, "--server")
+    wanted = set(args) or {"windows", "linux", "mac"}
+    if unknown := wanted - {"windows", "linux", "mac"}:
+        sys.exit(f"No se conoce: {', '.join(sorted(unknown))}")
     if bool(LINK) != bool(SERVER):
         sys.exit("--link y --server van juntos: sin servidor, un teléfono no encuentra este equipo")
     if SERVER and not re.fullmatch(r"https://[A-Za-z0-9.-]+/#[a-z0-9]{52}", SERVER):
         sys.exit("--server es la dirección que escribe claupet-server: https://nombre/#clave")
     if LINK:
         LINK = os.path.abspath(LINK)
-        check_link(LINK)
-    wanted = set(args) or {"windows", "linux", "mac"}
+        check_link(LINK, wanted)
     os.makedirs(OUT, exist_ok=True)
     built = []
     if "windows" in wanted:

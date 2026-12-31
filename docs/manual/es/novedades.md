@@ -7,6 +7,7 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 
 | Versión | Fecha | En una línea |
 |---|---|---|
+| [2.8.7](#287) | 31 de diciembre de 2026 | Claude Code siempre al día y permisos más precisos. |
 | [2.8.6](#286) | 24 de diciembre de 2026 | Más fluida, y los planes y canvas no pierden cambios. |
 | [2.8.5](#285) | 23 de diciembre de 2026 | Box de extensiones y modo claro u oscuro en Temas. |
 | [2.8.4](#284) | 22 de diciembre de 2026 | Canvas y pizarra en macOS y Linux; ajustes para Codex. |
@@ -39,6 +40,16 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 | [2.1.0](#210) | 24 de octubre de 2026 | La mascota habla, busca en internet y tiene su voz. |
 | [2.0.0](#200) | 22 de octubre de 2026 | Chibi, la mascota en el escritorio y apariencia a su gusto. |
 | [1.0.0](#100) | 12 de octubre de 2026 | La primera versión. |
+
+## 2.8.7
+
+*31 de diciembre de 2026.* Claupet mantiene Claude Code al día y los modelos nuevos salen solos en los menús.
+
+- **Claude Code:** Claupet lo actualiza al abrir y una vez al día; las sesiones abiertas siguen con su versión. Se apaga en **Ajustes › Sistema**.
+- **Modelos:** los nuevos aparecen en los menús sin abrir una sesión.
+- **Terminal:** la vista de un archivo cambia de tamaño por sus bordes y lo recuerda.
+- **Búsqueda:** todas las vistas de Console usan el mismo campo, listo para escribir al abrirlo.
+- **Permisos:** «Siempre en esta sesión» vale solo para el mismo archivo o para el mismo pedido completo.
 
 ## 2.8.6
 

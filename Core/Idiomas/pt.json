@@ -3084,5 +3084,7 @@
   "Con un teléfono vinculado, cerrar esta ventana deja Claupet en segundo plano. Para cerrarlo, use «Salir» en su ícono de la bandeja.": "Com um telefone vinculado, fechar esta janela deixa o Claupet em segundo plano. Para fechá-lo, use “Sair” no ícone da bandeja.",
   "¿Quitar {0}?": "Remover {0}?",
   "Este teléfono ya no verá sus sesiones. Lo que permitió «en esta sesión» se volverá a preguntar.": "Este telefone não verá mais suas sessões. O que ele permitiu “nesta sessão” será perguntado de novo.",
-  "Intentar otra vez": "Tentar de novo"
+  "Intentar otra vez": "Tentar de novo",
+  "No se pudo quitar del todo {0}": "Não foi possível remover {0} por completo",
+  "Podría volver a entrar al reiniciar Claupet.": "Ele pode voltar a entrar quando o Claupet reiniciar."
 }

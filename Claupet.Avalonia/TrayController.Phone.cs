@@ -34,8 +34,8 @@ sealed partial class TrayController
     /// <summary>Esta app atiende teléfonos.</summary>
     static bool PhonesHere => PhoneProgram.Included && OwnsTerminal;
 
-    /// <summary>claupet-link debe correr: hay teléfonos vinculados o se está vinculando uno.</summary>
-    bool PhoneOn => PhonesHere && _consoleOpen && (_settings.Phones || PhonePairing.Active);
+    /// <summary>claupet-link debe correr: hay teléfonos vinculados, se está vinculando uno o falta terminar de quitarlo.</summary>
+    bool PhoneOn => PhonesHere && _consoleOpen && (_settings.Phones || PhonePairing.Active || PhonePairing.Unsaved is not null);
 
     /// <summary>Hay teléfonos vinculados y se los está atendiendo.</summary>
     bool HasPhones => _phoneLink is not null && _settings.Phones;

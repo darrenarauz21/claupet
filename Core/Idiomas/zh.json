@@ -3084,5 +3084,7 @@
   "Con un teléfono vinculado, cerrar esta ventana deja Claupet en segundo plano. Para cerrarlo, use «Salir» en su ícono de la bandeja.": "有已配对的手机时，关闭此窗口后 Claupet 会在后台运行。要关闭它，请使用托盘图标中的“退出”。",
   "¿Quitar {0}?": "移除 {0}？",
   "Este teléfono ya no verá sus sesiones. Lo que permitió «en esta sesión» se volverá a preguntar.": "此手机将无法再查看您的会话。它“在本次会话中”允许的内容将再次询问。",
-  "Intentar otra vez": "重试"
+  "Intentar otra vez": "重试",
+  "No se pudo quitar del todo {0}": "未能完全移除 {0}",
+  "Podría volver a entrar al reiniciar Claupet.": "重启 Claupet 后，它可能会重新连接。"
 }
