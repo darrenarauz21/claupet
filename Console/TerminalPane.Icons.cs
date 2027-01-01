@@ -96,12 +96,12 @@ sealed partial class TerminalPane
     }
 
     /// <summary>Un proyecto en la lista de íconos: su ficha y, si no está plegado, sus pestañas.</summary>
-    Control IconGroup(string folder, IReadOnlyList<Tab> tabs)
+    Control IconGroup(string folder, IReadOnlyList<Tab> tabs, bool first)
     {
         var color = ProjectColor(folder);
         var folded = _projects.IsFolded(folder);
         // Los proyectos se separan por su ficha y un espacio, sin línea de color al costado.
-        var group = new StackPanel { Spacing = 2, Margin = new Thickness(0, _list.Children.Count > 0 ? 12 : 0, 0, 0) };
+        var group = new StackPanel { Spacing = 2, Margin = new Thickness(0, first ? 0 : 12, 0, 0) };
         group.Children.Add(ProjectChip(folder, tabs, folded, color));
         if (folded) return group;
         foreach (var tab in tabs) group.Children.Add(TabIcon(tab));
@@ -166,7 +166,7 @@ sealed partial class TerminalPane
         }
         else
         {
-            var monogram = tab.Shell is null ? Monogram(FirstAsk(tab)) : null;
+            var monogram = tab.Shell is null ? Monogram(tab.Agent.Name ?? FirstAsk(tab)) : null;
             var closed = mood == TabMood.Closed;
             var ink = current ? _ink.Text : closed ? _ink.Tertiary : _ink.Secondary;
             var face = monogram is { } letters
@@ -190,7 +190,7 @@ sealed partial class TerminalPane
         cell.Children.Add(badge);
         // El agente, en un sello chico abajo a la derecha, solo si no es Claude Code: el de siempre no se marca.
         if (mood != TabMood.Needs && specialist is null && tab.Shell is null && tab.Agent.Options.Kind != AgentKinds.Claude
-            && Monogram(FirstAsk(tab)) is not null)
+            && Monogram(tab.Agent.Name ?? FirstAsk(tab)) is not null)
         {
             var seal = Ui.Text(KindMark(tab), 9, _ink.Secondary, FontWeight.Bold, Mono);
             seal.HorizontalAlignment = HorizontalAlignment.Center;
@@ -222,10 +222,11 @@ sealed partial class TerminalPane
         item.CornerRadius = new CornerRadius(10);
         item.Background = current ? _ink.Pill : Brushes.Transparent;
         ToolTip.SetTip(item, TabCard(tab, mood));
+        Renames(item, tab);
         return item;
     }
 
-    /// <summary>El primer pedido de la pestaña (su título); null si todavía no pidió nada.</summary>
+    /// <summary>El primer pedido de la pestaña (su título automático); null si todavía no pidió nada.</summary>
     static string? FirstAsk(Tab tab) =>
         tab.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text is { Length: > 0 } ask ? (ask.Length > 200 ? ask[..200] : ask) : null;
 

@@ -35,8 +35,14 @@ sealed partial class TerminalPane : Grid
         /// <summary>Con la que la nombran los teléfonos: la misma mientras la pestaña siga abierta, aunque se pause o cambie de sesión.</summary>
         public string Key { get; } = Guid.NewGuid().ToString("N");
         public string Account { get; } = account;
+        /// <summary>El nombre que se anotó para el historial, y de qué sesión (TerminalPane.Names.cs).</summary>
+        public (string Session, string? Name)? NameKept { get; set; }
         /// <summary>Cómo va para los teléfonos (PhoneStatus) y desde cuándo.</summary>
         public (string Status, DateTimeOffset At)? PhoneSince { get; set; }
+        /// <summary>Cuántas tareas aparte se les contó que tiene corriendo.</summary>
+        public int PhoneTasks { get; set; }
+        /// <summary>Los pedidos que se escribieron para enviar sin esperar y el agente todavía no recibió (TerminalPane.Delivery.cs).</summary>
+        public HashSet<AgentBlock> Hurried { get; } = [];
         /// <summary>El id del pedido con que la abrió un teléfono, y su primer mensaje mientras el agente no arranca (TerminalPane.PhoneStart.cs).</summary>
         public string? OpenedBy { get; set; }
         public string? FirstAsk { get; set; }
@@ -234,6 +240,13 @@ sealed partial class TerminalPane : Grid
                 CancelVoice();
                 return;
             }
+            // F2: el nombre de la pestaña que se ve (TerminalPane.Names.cs).
+            if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None && !_creating && _current is { } named)
+            {
+                e.Handled = true;
+                StartNaming(named);
+                return;
+            }
             if (e.Key != Key.T || e.KeyModifiers != KeyModifiers.Control) return;
             e.Handled = true;
             ShowNew();
@@ -380,13 +393,17 @@ sealed partial class TerminalPane : Grid
         item.CornerRadius = new CornerRadius(9);
         if (current) item.Background = _ink.Pill;
         ToolTip.SetTip(item, $"{Title(tab)} · {Describe(tab)}");
+        Renames(item, tab);
         return item;
     }
 
     static bool Waiting(AgentTranscript t) => t.Blocks.Any(b => b.Kind == AgentBlockKind.Permission && b.Answer is null);
 
-    /// <summary>El título de una pestaña: el principio de su primer pedido (solo el principio: el pedido puede ser un texto enorme y esto se pide en cada dibujo de la lista).</summary>
-    static string Title(Tab tab) => tab.Shell is { } shell ? ShellTitle(shell) :
+    /// <summary>El título de una pestaña: el nombre que le puso la persona o, si no, el automático.</summary>
+    static string Title(Tab tab) => tab.Agent.Name ?? AutoTitle(tab);
+
+    /// <summary>El principio de su primer pedido (solo el principio: el pedido puede ser un texto enorme y esto se pide en cada dibujo de la lista).</summary>
+    static string AutoTitle(Tab tab) => tab.Shell is { } shell ? ShellTitle(shell) :
         tab.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text is { Length: > 0 } ask
             && (ask.Length > 200 ? ask[..200] : ask).ReplaceLineEndings(" ") is { Length: > 0 } first
             ? first : "Claude Code";
@@ -649,10 +666,13 @@ sealed partial class TerminalPane : Grid
         }
         if (e.Key != Key.Enter || e.KeyModifiers.HasFlag(KeyModifiers.Shift)) return;
         e.Handled = true;
-        Submit();
+        var now = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (now && string.IsNullOrWhiteSpace(_input.Text)) HurryWaiting();
+        else Submit(now);
     }
 
-    void Submit()
+    /// <summary>now: que el agente lo lea ya, sin esperar a que termine el turno.</summary>
+    void Submit(bool now = false)
     {
         if (_current?.Shell is { } shell)
         {
@@ -691,7 +711,8 @@ sealed partial class TerminalPane : Grid
         var typed = text;
         text = LongText.ExpandPastes(text, tab.Pastes);
         tab.Pastes.Clear();
-        Ask(tab, text, typed, images);
+        var ask = Ask(tab, text, typed, images);
+        if (now) Hurry(tab, ask);
         Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
     }
 
@@ -713,12 +734,15 @@ sealed partial class TerminalPane : Grid
     }
 
     /// <summary>Llegaron eventos de una sesión: se cambian solo sus bloques (y la lista, si cambió su estado).</summary>
-    void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
+    internal void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
     {
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
         if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
         NoticeFinished(tab);
         TellTalk(tab);
+        TellTasks(tab);
+        KeepName(tab);
+        SendHurried(tab, changed);
         // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
         if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession)
         {

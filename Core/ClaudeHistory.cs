@@ -40,7 +40,7 @@ static partial class ClaudeHistory
                 if (!Guid.TryParse(id, out _)) continue;
                 var (named, prompt) = Read(file);
                 if (prompt is null && named is null) continue;
-                var title = named ?? SessionTitles.Cached(id);
+                var title = SessionTitles.GivenTo(id) ?? named ?? SessionTitles.Cached(id);
                 var past = new PastSession(id, title ?? SessionTitles.Short(prompt!), file.LastWriteTime, file.FullName, prompt ?? "", title is not null);
                 if (query is { Length: > 0 } && !Matches(past, query)) continue;
                 list.Add(past);
@@ -58,7 +58,7 @@ static partial class ClaudeHistory
         var file = new FileInfo(System.IO.Path.Combine(ProjectDir(configDir, folder), id + ".jsonl"));
         if (!file.Exists) return null;
         var (named, prompt) = Read(file);
-        var title = named ?? SessionTitles.Cached(id) ?? (prompt is null ? id : SessionTitles.Short(prompt));
+        var title = SessionTitles.GivenTo(id) ?? named ?? SessionTitles.Cached(id) ?? (prompt is null ? id : SessionTitles.Short(prompt));
         return new PastSession(id, title, file.LastWriteTime, file.FullName, prompt ?? "", named is not null);
     }
 
@@ -292,6 +292,9 @@ static partial class ClaudeHistory
             {
                 case "user" when Prompt(r) is { } prompt:
                     transcript.Past(prompt);
+                    break;
+                case "custom-title":
+                    transcript.OnTitled(Json.Str(r, "customTitle"));
                     break;
                 case "user":
                 case "assistant":

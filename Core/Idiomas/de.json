@@ -3086,5 +3086,15 @@
   "Este teléfono ya no verá sus sesiones. Lo que permitió «en esta sesión» se volverá a preguntar.": "Dieses Telefon sieht Ihre Sitzungen nicht mehr. Was es „in dieser Sitzung“ erlaubt hat, wird erneut gefragt.",
   "Intentar otra vez": "Erneut versuchen",
   "No se pudo quitar del todo {0}": "{0} konnte nicht vollständig entfernt werden",
-  "Podría volver a entrar al reiniciar Claupet.": "Es könnte nach einem Neustart von Claupet wieder Zugriff haben."
+  "Podría volver a entrar al reiniciar Claupet.": "Es könnte nach einem Neustart von Claupet wieder Zugriff haben.",
+  "Vacío, la sesión vuelve a su nombre automático.": "Leer erhält die Sitzung wieder ihren automatischen Namen.",
+  "En espera": "Wartet",
+  "Enviando…": "Wird gesendet…",
+  "Sin leer": "Nicht gelesen",
+  "Enviar ahora (Ctrl+Intro)": "Jetzt senden (Strg+Eingabe)",
+  "Quitar el mensaje": "Nachricht entfernen",
+  "¿Enviar ahora?": "Jetzt senden?",
+  "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} kann sie nur lesen, wenn die aktuelle Arbeit unterbrochen wird. Was im Hintergrund läuft, läuft weiter.",
+  "Cortar y enviar": "Unterbrechen und senden",
+  "Esperar": "Warten"
 }

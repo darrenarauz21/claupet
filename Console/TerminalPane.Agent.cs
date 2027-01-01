@@ -450,15 +450,16 @@ sealed partial class TerminalPane
             view.FontWeight = FontWeight.SemiBold;
             return view;
         }, _openAsks.Contains(block), open => { if (open) _openAsks.Add(block); else _openAsks.Remove(block); });
-        Grid.SetColumn(text, 1);
-        row.Children.Add(text);
-        var copy = Tool(Icons.CopyText, L.T("Copiar"), () => CopyToClipboard(block.Text));
-        copy.Opacity = 0;
-        copy.VerticalAlignment = VerticalAlignment.Top;
-        copy.Margin = new Thickness(6, -4, 0, -4);
-        Grid.SetColumn(copy, 2);
-        row.Children.Add(copy);
-        ShowOnHover(row, copy);
+        var column = new StackPanel { Spacing = 2, Children = { text } };
+        if (DeliveryText(block) is { } delivery) column.Children.Add(Ui.Text(delivery, 11.5, _ink.Tertiary));
+        Grid.SetColumn(column, 1);
+        row.Children.Add(column);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Opacity = 0, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6, -4, 0, -4) };
+        tools.Children.AddRange(DeliveryTools(block));
+        tools.Children.Add(Tool(Icons.CopyText, L.T("Copiar"), () => CopyToClipboard(block.Text)));
+        Grid.SetColumn(tools, 2);
+        row.Children.Add(tools);
+        ShowOnHover(row, tools);
         return row;
     }
 
@@ -1187,11 +1188,13 @@ sealed partial class TerminalPane
         _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(text);
     }
 
-    /// <summary>Lo que aparece solo al pasar el mouse (Copiar): ya ocupa su lugar, así nada se mueve.</summary>
+    /// <summary>Lo que aparece solo al pasar el mouse o al llegar con Tab (Copiar): ya ocupa su lugar, así nada se mueve.</summary>
     static void ShowOnHover(Panel area, Control shown)
     {
         area.Background ??= Brushes.Transparent;
         area.PointerEntered += (_, _) => shown.Opacity = 1;
         area.PointerExited += (_, _) => shown.Opacity = 0;
+        shown.GotFocus += (_, e) => { if (e.NavigationMethod == NavigationMethod.Tab) shown.Opacity = 1; };
+        shown.LostFocus += (_, _) => { if (!area.IsPointerOver) shown.Opacity = 0; };
     }
 }

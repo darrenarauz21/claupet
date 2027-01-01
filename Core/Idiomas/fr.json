@@ -3086,5 +3086,15 @@
   "Este teléfono ya no verá sus sesiones. Lo que permitió «en esta sesión» se volverá a preguntar.": "Ce téléphone ne verra plus vos sessions. Ce qu’il a autorisé « dans cette session » sera redemandé.",
   "Intentar otra vez": "Réessayer",
   "No se pudo quitar del todo {0}": "{0} n’a pas pu être entièrement retiré",
-  "Podría volver a entrar al reiniciar Claupet.": "Il pourrait de nouveau se connecter au redémarrage de Claupet."
+  "Podría volver a entrar al reiniciar Claupet.": "Il pourrait de nouveau se connecter au redémarrage de Claupet.",
+  "Vacío, la sesión vuelve a su nombre automático.": "Vide, la session reprend son nom automatique.",
+  "En espera": "En attente",
+  "Enviando…": "Envoi…",
+  "Sin leer": "Non lu",
+  "Enviar ahora (Ctrl+Intro)": "Envoyer maintenant (Ctrl+Entrée)",
+  "Quitar el mensaje": "Retirer le message",
+  "¿Enviar ahora?": "Envoyer maintenant ?",
+  "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} ne peut pas le lire sans interrompre ce qu'il fait. Ce qui tourne en arrière-plan continue.",
+  "Cortar y enviar": "Interrompre et envoyer",
+  "Esperar": "Attendre"
 }

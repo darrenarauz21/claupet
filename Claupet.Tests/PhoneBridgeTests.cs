@@ -50,6 +50,15 @@ public sealed class PhoneBridgeTests
     }
 
     [Fact]
+    public void LoQueCorreAparteVaConLaSesiónSoloSiHayAlgo()
+    {
+        _bridge.SetSessions([Open with { Status = PhoneStatus.Ready, Tasks = 2, TasksSince = 1_790_000_060 }, Open with { Key = "otra" }]);
+        var sessions = _bridge.State()["sessions"]!.AsArray();
+        Assert.Equal((PhoneStatus.Ready, 2, 1_790_000_060L), ((string)sessions[0]!["status"]!, (int)sessions[0]!["tasks"]!, (long)sessions[0]!["tasks_since"]!));
+        Assert.Null(sessions[1]!["tasks"]);
+    }
+
+    [Fact]
     public async Task SoloSeVeYSeContestaLoQueClaupetTerminalEspera()
     {
         var detached = Permission();
@@ -104,6 +113,31 @@ public sealed class PhoneBridgeTests
         Assert.Equal(PhoneReply.Done, await second.WaitAsync(Espera.Tope));
         Assert.Equal(PhoneReply.AlreadyClosed, await _bridge.Handle("t1", Close(Open.Key)));
         Assert.Equal([Open.Key], _closed);
+    }
+
+    [Fact]
+    public async Task ElNombreNuevoLoPoneLaConsole()
+    {
+        var rename = _bridge.Handle("t1", Json("""{"type":"rename_session","session":"pestaña","title":""}"""));
+        var order = Assert.Single(_orders);
+        Assert.Equal(new PhoneOrder(1, Open.Key, Name: ""), order); // vacío: el automático
+        Assert.Equal(order, ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order }))!.Order);
+        _bridge.Ordered(1, PhoneReply.Done);
+        Assert.Equal(PhoneReply.Done, await rename.WaitAsync(Espera.Tope));
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", Json("""{"type":"rename_session","session":"pestaña"}""")));
+    }
+
+    [Fact]
+    public async Task EnviarYaYQuitarUnMensajeQueEsperaLosHaceLaConsole()
+    {
+        _ = _bridge.Handle("t1", Json("""{"type":"send_now","session":"pestaña","item":"7"}"""));
+        _ = _bridge.Handle("t1", Json("""{"type":"send_now","session":"pestaña","item":"7","cut":true}"""));
+        _ = _bridge.Handle("t1", Json("""{"type":"remove_message","session":"pestaña","item":"8"}"""));
+        Assert.Equal([new PhoneOrder(1, Open.Key, Waiting: new PhoneWaiting("7")), new PhoneOrder(2, Open.Key, Waiting: new PhoneWaiting("7", Cut: true)),
+            new PhoneOrder(3, Open.Key, Waiting: new PhoneWaiting("8", Remove: true))], _orders);
+        foreach (var order in _orders)
+            Assert.Equal(order, ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order }))!.Order);
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", Json("""{"type":"send_now","session":"pestaña"}""")));
     }
 
     [Fact]

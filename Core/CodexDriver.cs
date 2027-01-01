@@ -24,16 +24,24 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
     static readonly string[] CodexModes = ["default", "acceptEdits", "plan", "auto"];
 
     readonly Dictionary<string, string> _pending = [];
-    readonly Queue<(string Text, IReadOnlyList<AgentImage>? Images)> _queue = new();
+    readonly AskQueue _queue = new();
     readonly List<(string Id, IReadOnlyList<string> Efforts, bool IsDefault)> _models = [];
     AgentOptions? _options;
     int _requests;
     string? _thread, _turn;
+    /// <summary>El hilo ya tiene un turno: antes, Codex no lo guarda y no hay a qué ponerle nombre.</summary>
+    bool _saved;
     /// <summary>Ya se intentó retomar el hilo (options.Resume): si falla, se abre uno nuevo.</summary>
     bool _resumeTried;
     /// <summary>Se mandó un turn/start y su turno todavía no terminó.</summary>
     bool _active;
     bool _interruptPending;
+    /// <summary>El pedido con que empezó el turno, hasta que empieza; y el que se está sumando al turno que corre, hasta que contesta.</summary>
+    QueuedAsk? _starting, _steering;
+    /// <summary>Los que Codex sumó al turno y todavía no dijo que leyó.</summary>
+    readonly List<QueuedAsk> _steered = [];
+    /// <summary>Codex cuenta qué pedido lee (clientId); si no, no se puede saber si uno sumado al turno quedó sin leer.</summary>
+    bool _echoes;
     string? _model, _effort;
     string _mode = "default";
     bool _modelChanged, _modeChanged;
@@ -164,10 +172,19 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                     break;
                 case "turn/start":
                     _active = false;
+                    if (_starting?.Ask is { Delivery: not null } unread) transcript.Deliver(unread, Delivery.Unread);
+                    _starting = null;
                     transcript.CodexFailure(message, true, changed);
                     Next(replies);
                     break;
-                case "turn/interrupt":
+                case "turn/steer" when _steering is { } refused:
+                    _steering = null;
+                    _queue.PutBack(refused);
+                    // El turno ya terminó: sale en uno nuevo. Si sigue, es uno al que no se le suma nada: espera su final.
+                    if (_active) Wait();
+                    Next(replies);
+                    break;
+                case "turn/interrupt" or "thread/name/set":
                     break;
                 case "thread/resume":
                     // No se pudo retomar: un hilo nuevo en la misma carpeta, y el aviso.
@@ -176,7 +193,7 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                     break;
                 default:
                     // initialize o thread/start: la sesión no se puede usar; lo que estaba en cola no sale.
-                    _queue.Clear();
+                    Drop();
                     transcript.CodexFailure(L.T("No se pudo abrir la sesión de Codex: {0}", message), true, changed);
                     break;
             }
@@ -203,7 +220,8 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                 break;
             case "thread/start" or "thread/resume":
                 _thread = result.TryGetProperty("thread", out var thread) ? Json.Str(thread, "id") : null;
-                if (method == "thread/resume" && thread.ValueKind == JsonValueKind.Object) transcript.CodexReplay(thread, changed);
+                _saved = method == "thread/resume";
+                if (_saved && thread.ValueKind == JsonValueKind.Object) transcript.CodexReplay(thread, changed);
                 transcript.CodexThread(result, _mode);
                 if (_mode != "plan" && result.TryGetProperty("sandbox", out var sandbox) && sandbox.ValueKind == JsonValueKind.Object)
                     _writeSandbox = JsonNode.Parse(sandbox.GetRawText());
@@ -218,8 +236,53 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                     _interruptPending = false;
                     replies.AddRange(Interrupt());
                 }
+                Steer(replies);
+                break;
+            case "turn/steer" when _steering is { } taken:
+                _steering = null;
+                if (!_steered.Contains(taken) && taken.Ask?.Delivery != Delivery.Read) _steered.Add(taken);
+                if (!_active) Settle();
+                Steer(replies);
+                Next(replies);
                 break;
         }
+    }
+
+    /// <summary>Terminó el turno: lo que se le sumó y no leyó vuelve a la cola.</summary>
+    void Settle()
+    {
+        foreach (var ask in _steered)
+            if (_echoes) _queue.PutBack(ask);
+            else transcript.Deliver(ask.Ask, Delivery.Read);
+        _steered.Clear();
+    }
+
+    /// <summary>Codex leyó un pedido: lo dice con el id con que se mandó.</summary>
+    void Echo(JsonElement p)
+    {
+        if (!p.TryGetProperty("item", out var item) || item.ValueKind != JsonValueKind.Object
+            || Json.Str(item, "type") != "userMessage" || Json.Str(item, "clientId") is not { } id) return;
+        _echoes = true;
+        // Puede leerlo antes de contestar que lo sumó.
+        if ((_steered.FirstOrDefault(a => a.Id == id) ?? (_steering?.Id == id ? _steering : null)) is not { } read) return;
+        _steered.Remove(read);
+        transcript.Deliver(read.Ask, Delivery.Read);
+    }
+
+    /// <summary>Los que iban ya vuelven a esperar el final del turno.</summary>
+    void Wait()
+    {
+        foreach (var ask in _queue.All)
+        {
+            ask.Now = false;
+            transcript.Deliver(ask.Ask, Delivery.Waiting);
+        }
+    }
+
+    /// <summary>Lo que esperaba ya no sale.</summary>
+    void Drop()
+    {
+        foreach (var ask in _queue.Clear()) transcript.Deliver(ask.Ask, Delivery.Unread);
     }
 
     void Notification(string method, JsonElement p, List<string> replies, List<AgentBlock> changed)
@@ -231,12 +294,20 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         {
             case "turn/started" when p.TryGetProperty("turn", out var started):
                 _turn = Json.Str(started, "id") ?? _turn;
+                _saved = true;
+                if (_starting?.Ask is { Delivery: not null } read) transcript.Deliver(read, Delivery.Read);
+                _starting = null;
+                Steer(replies);
+                break;
+            case "item/started":
+                Echo(p);
                 break;
             case "turn/completed":
                 transcript.CodexNotification(method, p, changed);
                 _turn = null;
                 _active = false;
                 _interruptPending = false;
+                Settle();
                 Next(replies);
                 return;
         }
@@ -260,28 +331,69 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         });
     }
 
-    public IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null)
+    public IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null, AgentBlock? ask = null)
     {
-        _queue.Enqueue((text, images));
+        _queue.Add(text, images, ask);
         var lines = new List<string>();
         Next(lines);
+        if (ask is { Late: true } && _queue.All.Any(a => a.Ask == ask)) transcript.Deliver(ask, Delivery.Waiting);
         return lines;
+    }
+
+    /// <summary>Codex suma el pedido al turno que corre y lo lee entre un paso y otro: no corta nada.</summary>
+    public bool SendNowCuts => false;
+
+    public IEnumerable<string> SendNow(AgentBlock ask)
+    {
+        _queue.Hurry(ask);
+        foreach (var queued in _queue.All.Where(a => a.Now)) transcript.Deliver(queued.Ask, Delivery.Sending);
+        var lines = new List<string>();
+        Steer(lines);
+        return lines;
+    }
+
+    public IEnumerable<string> Withdraw(AgentBlock ask)
+    {
+        if (_queue.Remove(ask)) transcript.Withdraw(ask);
+        return [];
+    }
+
+    /// <summary>Suma al turno que corre el primero que va ya; de a uno, para que se lean en orden.</summary>
+    void Steer(List<string> lines)
+    {
+        if (_thread is null || _turn is null || !_active || _steering is not null || _queue.First is not { Now: true }) return;
+        _steering = _queue.Take()!;
+        lines.Add(Request("turn/steer", new JsonObject
+        {
+            ["threadId"] = _thread,
+            ["expectedTurnId"] = _turn,
+            ["clientUserMessageId"] = _steering.Id,
+            ["input"] = Input(_steering),
+        }));
+    }
+
+    static JsonArray Input(QueuedAsk ask)
+    {
+        var input = new JsonArray();
+        foreach (var image in ask.Images ?? []) input.Add(new JsonObject { ["type"] = "localImage", ["path"] = image.SaveTemp() });
+        input.Add(new JsonObject { ["type"] = "text", ["text"] = ask.Text, ["text_elements"] = new JsonArray() });
+        return input;
     }
 
     /// <summary>Si la sesión ya existe y no corre un turno, manda el siguiente pedido de la cola.</summary>
     void Next(List<string> lines)
     {
-        if (_thread is null || _active || !_queue.TryDequeue(out var next)) return;
-        var (text, images) = next;
-        var input = new JsonArray();
-        foreach (var image in images ?? []) input.Add(new JsonObject { ["type"] = "localImage", ["path"] = image.SaveTemp() });
-        input.Add(new JsonObject { ["type"] = "text", ["text"] = text, ["text_elements"] = new JsonArray() });
+        // Uno que se está sumando al turno que acaba de terminar puede volver: va antes que los demás.
+        if (_thread is null || _active || _steering is not null || _queue.Take() is not { } next) return;
+        _starting = next;
+        if (next.Ask is { Delivery: not null } waited) transcript.Deliver(waited, Delivery.Sending);
         _active = true;
         transcript.CodexBusy();
         var turn = new JsonObject
         {
             ["threadId"] = _thread,
-            ["input"] = input,
+            ["clientUserMessageId"] = next.Id,
+            ["input"] = Input(next),
         };
         if (_modelChanged)
         {
@@ -376,6 +488,9 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         return [];
     }
 
+    public IEnumerable<string>? Rename(string title) =>
+        _thread is null || !_saved ? null : [Request("thread/name/set", new JsonObject { ["threadId"] = _thread, ["name"] = title })];
+
     public IEnumerable<string> Interrupt()
     {
         if (_thread is not null && _turn is not null)
@@ -385,7 +500,7 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         // Si la sesión todavía no abre, lo que estaba en cola ya no sale.
         else
         {
-            _queue.Clear();
+            Drop();
             transcript.CodexIdle();
         }
         return [];

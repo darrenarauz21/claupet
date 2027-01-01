@@ -152,6 +152,7 @@ sealed partial class AgentTranscript
         var target = AgentSteps.Target(step.Tool, JsonSerializer.SerializeToElement(input), Cwd);
         if (target.Length > 0) step.Text = target;
         else if (Json.Str(u, "title") is { Length: > 0 } title) step.Text = title;
+        if (step.Tool == "Bash" && AcpSummary(u, input) is { } said) step.Summary = said;
 
         var failed = false;
         switch (Json.Str(u, "status"))
@@ -169,6 +170,7 @@ sealed partial class AgentTranscript
                 step.State = rejected || step.State == StepState.Denied ? StepState.Denied : StepState.Failed;
                 break;
         }
+        if (step.State is not (StepState.Running or StepState.Waiting)) StepEnded(step);
 
         if (content.ValueKind == JsonValueKind.Array)
         {
@@ -245,6 +247,19 @@ sealed partial class AgentTranscript
             if (tool == "Bash" && input["command"] is null) input["command"] = title;
         }
         return input;
+    }
+
+    /// <summary>
+    /// Lo que el agente dice que hace un comando: su descripción o el título del paso, si no es el mismo comando ni el nombre
+    /// de la herramienta. null si no dice nada aparte.
+    /// </summary>
+    static string? AcpSummary(JsonElement u, JsonObject input)
+    {
+        if (!u.TryGetProperty("rawInput", out var raw) || raw.ValueKind != JsonValueKind.Object) return null;
+        if (Json.Str(raw, "description") is { Length: > 0 } description) return AgentSteps.FirstLine(description);
+        if ((Json.Str(raw, "command") ?? Json.Str(raw, "cmd")) is not { } command || Json.Str(u, "title") is not { } title || title == Json.Str(u, "name")) return null;
+        var bare = title.Trim('`', '$', ' ', '…', '.');
+        return command.Contains(bare, StringComparison.Ordinal) || title.Contains(command, StringComparison.Ordinal) ? null : AgentSteps.FirstLine(title);
     }
 
     static string? AcpString(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

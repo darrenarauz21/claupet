@@ -81,7 +81,7 @@ sealed partial class TerminalPane
         if (text.Contains('#'))
             foreach (var other in _tabs.Where(t => t.Shell is null && t != tab))
                 if (System.Text.RegularExpressions.Regex.IsMatch(text, $@"(?<![\w#])#{System.Text.RegularExpressions.Regex.Escape(TabSlug(other))}(?![\w-])"))
-                    pieces.Add(SessionShare.Describe(SessionShare.CardOf(other.Agent.Driver.CanvasKey, other.Agent.Driver.Name, other.Agent.Options, other.Agent.Transcript, [])));
+                    pieces.Add(SessionShare.Describe(SessionShare.CardOf(other.Agent.Driver.CanvasKey, other.Agent.Driver.Name, other.Agent.Options, other.Agent.Transcript, [], other.Agent.Name)));
         foreach (var (from, piece) in tab.Context) pieces.Add($"From session «{from}»:\n{piece}");
         tab.Context.Clear();
         if (tab == _current) DrawContext();
