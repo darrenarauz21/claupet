@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Claupet;
 
@@ -15,7 +16,7 @@ sealed record PhoneFile(string Path, string Name, string? Image = null);
 /// </summary>
 sealed record PhoneAttached(IReadOnlyList<AgentImage> Images, string Marks, string? Note, IReadOnlyList<string> Names);
 
-static class PhoneFiles
+static partial class PhoneFiles
 {
     /// <summary>Cuántos caben en un mensaje, y el lado más largo de una imagen: los agentes no ven más que eso.</summary>
     const int Most = 10, Side = 2000;
@@ -46,7 +47,7 @@ static class PhoneFiles
             else
             {
                 if (!File.Exists(file.Path)) throw new FileNotFoundException(null, file.Path);
-                marks.Add(file.Name);
+                marks.Add(Shown(file));
                 // Como JSON: el nombre lo puso otra persona y no puede pasar por parte de la nota.
                 others.Add($"- {JsonSerializer.Serialize(file.Name)}: {JsonSerializer.Serialize(file.Path)}");
             }
@@ -55,4 +56,14 @@ static class PhoneFiles
             : $"\n\n<{Workspace.Tag}>\nFiles the user attached to this message from their phone (name and where each one is, as JSON strings; read them from there and call them by their name):\n{string.Join('\n', others)}\n</{Workspace.Tag}>";
         return new PhoneAttached(images, string.Join(' ', marks), note, [.. files.Select(f => f.Name)]);
     }
+
+    /// <summary>
+    /// El nombre, dentro del pedido. Lo puso cualquiera: sin lo que el agente tomaría por un comando («/», al empezar), por
+    /// otro archivo («@») o por una nota de Claupet.
+    /// </summary>
+    static string Shown(PhoneFile file) =>
+        string.IsNullOrWhiteSpace(file.Name) ? Path.GetFileName(file.Path) : Telling().Replace(file.Name, "_");
+
+    [GeneratedRegex(@"[<>/\\]|(?<!\S)@")]
+    private static partial Regex Telling();
 }
