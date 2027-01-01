@@ -7,6 +7,7 @@ What each version brought, from newest to first. Full notes and downloads are in
 
 | Version | Date | In one line |
 |---|---|---|
+| [2.8.8](#288) | January 1, 2027 | Agent alerts, messages sent right away and named sessions. |
 | [2.8.7](#287) | December 31, 2026 | Claude Code always up to date and more precise permissions. |
 | [2.8.6](#286) | December 24, 2026 | Smoother, and plans and canvases keep every change. |
 | [2.8.5](#285) | December 23, 2026 | Extensions box and light or dark mode in Themes. |
@@ -40,6 +41,18 @@ What each version brought, from newest to first. Full notes and downloads are in
 | [2.1.0](#210) | October 24, 2026 | The pet talks, searches the web and has its own voice. |
 | [2.0.0](#200) | October 22, 2026 | Chibi, the desktop pet and appearance your way. |
 | [1.0.0](#100) | October 12, 2026 | The first version. |
+
+## 2.8.8
+
+*January 1, 2027.* Agents can alert you, messages do not have to wait, and each session carries the name you choose.
+
+- **Alerts:** ask an agent to watch something and let you know; Claupet shows the alert and takes you to its session. Scripts can do it too with `cpt alert`.
+- **Waiting messages:** what you write while the agent works can be sent right away, with **Ctrl+Enter**, or removed.
+- **Sessions:** rename them with **F2** or a right click.
+- **Themes:** any installed agent can create them, not only Claude Code, with the model and quality you choose.
+- **Voice:** it starts speaking sooner.
+- **Model and permissions:** what you choose in the box applies from that moment, also while the session is paused.
+- **Questions and permissions:** ordinary notices no longer cover them, and two questions with the same text each get their own answer.
 
 ## 2.8.7
 

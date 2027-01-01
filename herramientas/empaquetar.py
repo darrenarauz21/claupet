@@ -41,7 +41,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "paquetes")
 WORK = os.path.join(OUT, "_trabajo")
 AVALONIA = os.path.join(ROOT, "Claupet.Avalonia", "Claupet.Avalonia.csproj")
-VERSION = "2.8.7"
+VERSION = "2.8.8"
 
 # La carpeta de claupet-link (--link) y sus archivos; None: la app va sin él.
 LINK = None
