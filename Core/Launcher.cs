@@ -32,7 +32,7 @@ static class Launcher
     public static readonly string[] Advisors = ["opus", "sonnet", "fable"];
 
     // El modelo se puede escribir a mano: solo alias o IDs, nada que rompa el comando.
-    static readonly Regex Safe = new(@"^[A-Za-z0-9][A-Za-z0-9._\-\[\]]*$");
+    static readonly Regex Safe = new(@"^[A-Za-z0-9][A-Za-z0-9._\-\[\]]*\z");
 
     public static bool IsValid(string? value) => value is null || Safe.IsMatch(value);
 

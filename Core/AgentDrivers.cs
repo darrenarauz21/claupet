@@ -8,6 +8,8 @@ static class AgentKinds
 {
     public const string Claude = "claude", Codex = "codex", Gemini = "gemini", Copilot = "copilot", OpenCode = "opencode";
 
+    public static readonly string[] All = [Claude, Codex, Gemini, Copilot, OpenCode];
+
     public static string Label(string kind) => kind switch
     {
         Codex => "Codex",
@@ -46,9 +48,13 @@ static class AgentKinds
 /// <summary>Una imagen pegada en la caja de un agente: su tipo (image/png…) y sus bytes en base64.</summary>
 sealed record AgentImage(string MediaType, string Base64)
 {
+    /// <summary>Dónde está, si ya es un archivo.</summary>
+    public string? Saved { get; init; }
+
     /// <summary>La imagen guardada en un archivo temporal (para los agentes que la reciben por su ruta, como Codex).</summary>
     public string SaveTemp()
     {
+        if (Saved is { } saved) return saved;
         var dir = Path.Combine(Path.GetTempPath(), "Claupet", "imagenes");
         Directory.CreateDirectory(dir);
         var extension = MediaType switch { "image/jpeg" => ".jpg", "image/gif" => ".gif", "image/webp" => ".webp", _ => ".png" };
@@ -73,13 +79,28 @@ interface IAgentDriver
     IReadOnlyList<AgentBlock> Apply(string line, List<string> replies);
 
     /// <summary>Un pedido de la persona (el bloque Ask ya lo puso TerminalAgent). Si la sesión aún no está lista, se guarda.</summary>
-    /// <summary>Un pedido, con las imágenes pegadas (si el agente las recibe; si no, va solo el texto).</summary>
-    IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null);
+    /// <summary>Un pedido, con las imágenes pegadas.</summary>
+    IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null, AgentBlock? ask = null);
+
+    /// <summary>Que lea ya un pedido que espera (y los de antes, en orden), sin aguardar a que termine el turno.</summary>
+    IEnumerable<string> SendNow(AgentBlock ask);
+
+    /// <summary>Ahora mismo, SendNow cortaría lo que el agente hace.</summary>
+    bool SendNowCuts { get; }
+
+    /// <summary>Quita un pedido que espera. Sale de la sesión cuando se sabe que el agente no lo leyó.</summary>
+    IEnumerable<string> Withdraw(AgentBlock ask);
+
+    /// <summary>El agente ve las imágenes. Si no, le llega dónde está cada una, como con cualquier otro archivo.</summary>
+    bool SeesImages => true;
 
     IEnumerable<string> SetModel(string? model);
     IEnumerable<string> SetEffort(string effort);
     IEnumerable<string> SetMode(string mode);
     IEnumerable<string> Interrupt();
+
+    /// <summary>Le dice al agente cómo se llama la sesión; null si el agente no guarda nombres o todavía no puede.</summary>
+    IEnumerable<string>? Rename(string title) => null;
 
     IEnumerable<string> Answer(AgentBlock permission, PermissionAnswer answer);
     IEnumerable<string> Answer(AgentBlock permission, IReadOnlyDictionary<string, IReadOnlyList<string>> picks);
@@ -177,6 +198,9 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
     public IReadOnlyList<AgentBlock> Apply(string line, List<string> replies)
     {
         var changed = transcript.Apply(line);
+        // Pudo empezar otro comando antes de que leyera lo que se le envió ya.
+        _hurried.RemoveAll(a => a.Delivery != Delivery.Sending);
+        if (_hurried.Count > 0) replies.AddRange(FreeIt());
         // Lo que ofrece Claude Code queda para los menús de toda la app (y para la próxima vez que se abra).
         if (transcript.Offered is { } offered && !ReferenceEquals(offered, _learned))
         {
@@ -189,7 +213,46 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
         return changed;
     }
 
-    public IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null) => [AgentProtocol.UserMessage(text, images)];
+    public IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null, AgentBlock? ask = null)
+    {
+        if (ask is null) return [AgentProtocol.UserMessage(text, images)];
+        var uuid = Guid.NewGuid().ToString();
+        transcript.Sent(uuid, ask);
+        return [AgentProtocol.UserMessage(text, images, uuid)];
+    }
+
+    /// <summary>Lo que se envió ya y todavía no leyó.</summary>
+    readonly List<AgentBlock> _hurried = [];
+    /// <summary>Los pasos que ya se le pidió pasar a segundo plano.</summary>
+    readonly HashSet<string> _freed = [];
+
+    public bool SendNowCuts => transcript.Stuck;
+
+    /// <summary>
+    /// Claude Code lee lo que espera entre un paso y otro: solo un comando o un subagente largo lo demora. Ese pasa a segundo
+    /// plano, sin cortarse, y lo lee enseguida. Si espera algo que no puede dejar, se corta el turno.
+    /// </summary>
+    public IEnumerable<string> SendNow(AgentBlock ask)
+    {
+        if (transcript.SentAs(ask) is not { } uuid) return [];
+        var cut = SendNowCuts;
+        foreach (var earlier in transcript.Blocks.TakeWhile(b => b != ask).Append(ask).Where(b => b.Delivery == Delivery.Waiting).ToList())
+        {
+            transcript.Deliver(earlier, Delivery.Sending);
+            _hurried.Add(earlier);
+        }
+        return cut ? [AgentProtocol.InterruptFor(NextId(), uuid)] : FreeIt();
+    }
+
+    IEnumerable<string> FreeIt() => transcript.Waited().Where(_freed.Add).Select(step => AgentProtocol.Background(AgentProtocol.Quiet + NextId(), step)).ToList();
+
+    public IEnumerable<string> Withdraw(AgentBlock ask)
+    {
+        if (transcript.SentAs(ask) is not { } uuid || transcript.IsWithdrawing(ask)) return [];
+        var id = AgentProtocol.Quiet + NextId();
+        transcript.Withdrawing(id, ask);
+        return [AgentProtocol.CancelMessage(id, uuid)];
+    }
 
     public IEnumerable<string> SetModel(string? model) =>
         model is not null && !Launcher.IsValid(model) ? [] : [AgentProtocol.SetModel(NextId(), model)];
@@ -197,6 +260,7 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
     public IEnumerable<string> SetEffort(string effort) => Launcher.Efforts.Contains(effort) ? [AgentProtocol.SetEffort(NextId(), effort)] : [];
     public IEnumerable<string> SetMode(string mode) => TerminalAgent.Modes.Contains(mode) ? [AgentProtocol.SetPermissionMode(NextId(), mode)] : [];
     public IEnumerable<string> Interrupt() => [AgentProtocol.Interrupt(NextId())];
+    public IEnumerable<string>? Rename(string title) => transcript.SessionId is null ? null : [AgentProtocol.RenameSession(AgentProtocol.Quiet + NextId(), title)];
     public IEnumerable<string> Answer(AgentBlock permission, PermissionAnswer answer) => [AgentProtocol.Answer(permission, answer)];
     public IEnumerable<string> Answer(AgentBlock permission, IReadOnlyDictionary<string, IReadOnlyList<string>> picks) => [AgentProtocol.Answer(permission, picks)];
 

@@ -82,8 +82,10 @@ The app's color and font, and your themes.
 | **Text › Font** 🪟 | The font of all of Claupet Console: any installed one, or **The theme's** (by default), which uses the theme's font. |
 | **Text › Size** 🪟 | 90 %, 100 % (default), 110 % or 125 %. It enlarges the whole Console window, icons included, like a browser's zoom. |
 | **Themes** 🪟 | The cards for your own themes. Tapping one selects it; its **⋯** menu exports or deletes it. |
-| **New theme** 🪟 | Describe a theme and press **Create**: Claude designs it. |
-| **Quality** 🪟 | Fast (Sonnet), Medium (Opus) or High (Fable). If the account doesn't have that model, it uses the next one. |
+| **New theme** 🪟 | Describe a theme and press **Create**: your agent designs it. |
+| **Agent** 🪟 | Who designs it: Claude Code, Codex, Copilot CLI, Gemini CLI or OpenCode, among the installed ones. **Automatic** uses yours and, if it isn't signed in, the next one. |
+| **Model** 🪟 | One of those that agent offers, or the one that matches the quality. |
+| **Quality** 🪟 | Fast, Medium or High; with Claude, Sonnet, Opus or Fable. If the account doesn't have that model, it uses the next one. |
 | **Import a theme** 🪟 | Brings in an exported theme (`.json`). |
 
 The Terminal's code font stays in **Settings › Terminal**. More details in

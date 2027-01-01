@@ -42,6 +42,12 @@ sealed record CustomTheme(string Id, string Name, ThemeColors Light, ThemeColors
 /// <summary>Cómo terminó crear o importar un tema: el tema guardado, o el error para mostrar; Note, algo que avisar (el modelo que se usó).</summary>
 sealed record ThemeResult(CustomTheme? Theme, string? Error, string? Note = null);
 
+/// <summary>Con qué se crea un tema: el agente (null: el que usa la persona), su modelo (null: el de la calidad) y la calidad.</summary>
+sealed record ThemeChoice(string? Agent, string? Model, string Quality)
+{
+    public static ThemeChoice Of(AppSettings settings) => new(settings.ThemeAgent, settings.ThemeModel, settings.ThemeQuality);
+}
+
 /// <summary>
 /// Los temas propios: un JSON por tema en temas/, junto a settings.json, que Claude crea a partir de un prompt (o que
 /// se importa de otro equipo). Van aparte de las paletas: el elegido está en AppSettings.CustomTheme, y la bandeja y la
@@ -217,19 +223,45 @@ static class CustomThemes
     {
         Directory.CreateDirectory(Folder);
         var id = SafeId(theme.Id);
-        for (var n = 2; File.Exists(PathFor(id)); n++) id = SafeId($"{SafeId(theme.Id)}-{n}");
-        // Dos tarjetas con el mismo nombre no se distinguen (al importar uno que ya está): la nueva lleva un número.
-        var names = All().Select(t => t.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
-        var name = theme.Name;
-        for (var n = 2; names.Contains(name); n++) name = $"{theme.Name} {n}";
-        var saved = theme with { Id = id, Name = name };
+        // El número cabe siempre: con un id del largo máximo se perdía y nunca encontraba uno libre.
+        for (var (n, start) = (2, id); File.Exists(PathFor(id)); n++)
+            id = $"{start[..Math.Min(start.Length, LongestId - $"-{n}".Length)].TrimEnd('-')}-{n}";
+        var saved = theme with { Id = id, Name = FreeName(theme.Name, All()) };
         File.WriteAllText(PathFor(id), ToJson(saved), new UTF8Encoding(false));
         Forget();
         return saved;
     }
 
+    /// <summary>Dos tarjetas con el mismo nombre no se distinguen (al importar uno que ya está): la nueva lleva un número.</summary>
+    static string FreeName(string wanted, IEnumerable<CustomTheme> others)
+    {
+        var names = others.Select(t => t.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        var name = wanted;
+        for (var n = 2; names.Contains(name); n++) name = $"{SessionTitles.Line(wanted, LongestName - $" {n}".Length)} {n}";
+        return name;
+    }
+
     /// <summary>
-    /// Guardar o borrar un tema desde Claupet lo renueva en el acto: la próxima lectura de cualquier tema va al disco, aunque
+    /// Le cambia el nombre a un tema guardado, que sigue en su archivo; false si no está, si el nombre no dice nada o si no se
+    /// pudo escribir.
+    /// </summary>
+    public static bool Rename(string id, string name)
+    {
+        if (Load(id) is not { } theme || SessionTitles.Line(name, LongestName) is not { Length: > 0 } wanted) return false;
+        try
+        {
+            var path = PathFor(id);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, ToJson(theme with { Name = FreeName(wanted, All().Where(t => t.Id != theme.Id)) }), new UTF8Encoding(false));
+            File.Move(temp, path, overwrite: true);
+            Forget();
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>
+    /// Guardar, renombrar o borrar un tema desde Claupet lo renueva en el acto: la próxima lectura de cualquier tema va al disco, aunque
     /// otro archivo haya cambiado sin que se mueva su hora (ni su tamaño).
     /// </summary>
     static void Forget()
@@ -252,6 +284,8 @@ static class CustomThemes
         catch (Exception) { return false; }
     }
 
+    const int LongestId = 40, LongestName = 40;
+
     /// <summary>
     /// El id seguro para un nombre de archivo: minúsculas sin tildes, letras, cifras y guiones, hasta 40. Nada de
     /// barras, puntos ni nombres reservados de Windows; si no queda nada, «tema».
@@ -262,7 +296,7 @@ static class CustomThemes
         var sb = new StringBuilder();
         foreach (var ch in plain)
         {
-            if (sb.Length >= 40) break;
+            if (sb.Length >= LongestId) break;
             if (ch is >= 'a' and <= 'z' or >= '0' and <= '9') sb.Append(ch);
             else if (sb.Length > 0 && sb[^1] != '-') sb.Append('-');
         }
@@ -350,60 +384,124 @@ static class CustomThemes
         return (brief, $""", "sprites": [{sprite}]{over}""");
     }
 
+    /// <summary>Cuánto se pide con cada calidad (AgentAsk.PicksAsync): su lugar en Qualities.</summary>
+    static int Level(string? quality) => Array.FindIndex(Qualities, q => q.Id == Quality(quality).Id);
+
+    /// <summary>Cómo se nombra en los avisos: los temas siempre dijeron «Claude», no «Claude Code».</summary>
+    static string AgentLabel(string kind) => kind == AgentKinds.Claude ? "Claude" : AgentKinds.Label(kind);
+
     /// <summary>
-    /// Le pide el tema a Claude con la cuenta del asistente y la calidad elegida (Ajustes › Apariencia), lo valida y lo
-    /// guarda. Si la cuenta no tiene permiso para el modelo de esa calidad, prueba con el siguiente y lo avisa en Note; con
-    /// el asistente de una extensión, va una vez con el modelo de ese proveedor. Cancelado: sin tema ni error.
+    /// Con qué modelos se pide a ese agente: el elegido o, si no, los de la calidad, de lo preferido a lo que sigue.
     /// </summary>
-    public static async Task<ThemeResult> CreateAsync(string request, AppSettings settings, CancellationToken cancel = default)
+    static async Task<IReadOnlyList<AgentPick>> PicksAsync(string kind, AppSettings settings, ThemeChoice choice, CancellationToken cancel)
     {
-        var models = Assistant.External?.Invoke() is not null ? new string?[] { null } : Quality(settings.ThemeQuality).Models;
-        var prompt = Prompt(request, settings.ThemeQuality);
-        AssistantResult? answer = null;
-        var used = 0;
-        try
+        var chosen = choice.Agent == kind || (choice.Agent is null && kind == AgentAsk.Order(settings).FirstOrDefault()) ? choice.Model : null;
+        if (kind == AgentKinds.Claude) return chosen is not null ? [new(chosen)] : [.. Quality(choice.Quality).Models.Select(m => new AgentPick(m))];
+        var picks = await AgentAsk.PicksAsync(kind, Level(choice.Quality), cancel);
+        // El esfuerzo sigue a la calidad también con un modelo elegido, si ese modelo lo admite.
+        return chosen is null ? picks : [new(chosen, picks.FirstOrDefault(p => p.Model == chosen)?.Effort)];
+    }
+
+    /// <summary>Le pregunta a ese agente. Claude va por el asistente, con su cuenta; los demás, por AgentAsk.</summary>
+    static async Task<AgentReply> AskAgentAsync(string? kind, string prompt, AgentPick pick, AppSettings settings, CancellationToken cancel)
+    {
+        if (kind is not null and not AgentKinds.Claude) return await AgentAsk.AskAsync(kind, prompt, pick, cancel: cancel);
+        var answer = await Ask(new AssistantRequest
         {
-            for (; used < models.Length; used++)
+            Prompt = prompt, Voice = AssistantVoice.Console, Model = pick.Model, ConfigDir = settings.AssistantAccount ?? settings.Selected, NoTools = true,
+        }, cancel);
+        if (!answer.Failed) return new(answer.Text);
+        return new("", answer.Error, answer.Problem != AskProblem.None ? answer.Problem : ModelRefused(answer.Error) ? AskProblem.Model : AskProblem.Other);
+    }
+
+    /// <summary>
+    /// Pide el tema al agente elegido (Ajustes › Apariencia), lo valida y lo guarda. Sin uno elegido va el que usa la
+    /// persona (AgentAsk.Order) y, si no tiene la sesión iniciada o su cuenta no lo puede usar, el siguiente instalado. Con
+    /// cada agente, el modelo de la calidad elegida; si la cuenta no lo tiene, el que sigue. Todo cambio se avisa en Note.
+    /// Con el asistente de una extensión, va una vez con el modelo de ese proveedor. Una respuesta que no se puede leer, o
+    /// sin los motivos que pide la calidad, se vuelve a pedir una sola vez. Cancelado: sin tema ni error.
+    /// </summary>
+    /// <param name="choice">Con qué se crea; null, lo de Ajustes.</param>
+    /// <param name="asking">Avisa a qué agente se le pregunta, y si es otra vez porque su respuesta no servía.</param>
+    public static async Task<ThemeResult> CreateAsync(string request, AppSettings settings, CancellationToken cancel = default, ThemeChoice? choice = null, Action<string, bool>? asking = null)
+    {
+        try { return await MakeAsync(request, settings, choice ?? ThemeChoice.Of(settings), asking, cancel); }
+        // Al cancelar, la lectura del agente se corta con una excepción: no es un error que mostrar.
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return new(null, null); }
+    }
+
+    static async Task<ThemeResult> MakeAsync(string request, AppSettings settings, ThemeChoice choice, Action<string, bool>? asking, CancellationToken cancel)
+    {
+        var extension = Assistant.External?.Invoke() is not null;
+        IReadOnlyList<string> agents = choice.Agent is { } only ? [only] : AgentAsk.Order(settings);
+        // Sin ninguno instalado, Claude: su error dice qué falta.
+        if (extension || agents.Count == 0) agents = [AgentKinds.Claude];
+        var prompt = Prompt(request, choice.Quality);
+        var notes = new List<string>();
+        AgentReply answer = new("");
+        string agent = agents[0];
+        AgentPick pick = new();
+        // El primero que no pudo es el que la persona esperaba: su motivo es el que se cuenta.
+        (string Agent, AgentReply Reply)? skipped = null;
+        for (var a = 0; a < agents.Count; a++)
+        {
+            agent = agents[a];
+            var picks = extension ? [new()] : await PicksAsync(agent, settings, choice, cancel);
+            asking?.Invoke(agent, false);
+            for (var p = 0; p < picks.Count; p++)
             {
-                answer = await Ask(new AssistantRequest
-                {
-                    Prompt = prompt, Voice = AssistantVoice.Console, Model = models[used],
-                    ConfigDir = settings.AssistantAccount ?? settings.Selected,
-                }, cancel);
-                if (!answer.Failed || cancel.IsCancellationRequested || !ModelRefused(answer.Error) || used == models.Length - 1) break;
+                pick = picks[p];
+                answer = await AskAgentAsync(agent, prompt, pick, settings, cancel);
+                cancel.ThrowIfCancellationRequested();
+                if (answer.Problem != AskProblem.Model || p == picks.Count - 1) break;
+            }
+            if (!answer.Failed && pick.Model != picks[0].Model)
+                notes.Add(L.T("{0} no está disponible en esta cuenta: el tema se hizo con {1}.", ModelLabel(agent, picks[0].Model), ModelLabel(agent, pick.Model)));
+            if (answer.Problem is not (AskProblem.Missing or AskProblem.SignIn or AskProblem.Denied)) break;
+            skipped ??= (agent, answer);
+        }
+        if (answer.Failed)
+        {
+            var unable = answer.Problem is AskProblem.Missing or AskProblem.SignIn or AskProblem.Denied;
+            return new(null, (unable ? skipped?.Reply : answer)?.Error ?? answer.Error);
+        }
+        if (skipped is { } first)
+            notes.Insert(0, first.Reply.Problem == AskProblem.SignIn
+                ? L.T("{0} no tiene la sesión iniciada: el tema se hizo con {1}.", AgentLabel(first.Agent), AgentLabel(agent))
+                : L.T("{0} no está disponible en esta cuenta: el tema se hizo con {1}.", AgentLabel(first.Agent), AgentLabel(agent)));
+
+        var theme = Parse(answer.Text, request);
+        var motifs = Quality(choice.Quality).Id != "rapida";
+        if (theme is null || (motifs && theme.Scene?.Sprites is null))
+        {
+            asking?.Invoke(agent, true);
+            var again = await AskAgentAsync(agent, prompt + (theme is null ? Unreadable(answer.Text) : MissingMotifs(answer.Text)), pick, settings, cancel);
+            cancel.ThrowIfCancellationRequested();
+            var second = again.Failed ? null : Parse(again.Text, request);
+            if (theme is null) theme = second;
+            else if (second?.Scene?.Sprites is not null) theme = second;
+            if (theme is null) return new(null, L.T("La respuesta no traía un tema que se pudiera leer."));
+            if (motifs && theme.Scene?.Sprites is null)
+            {
+                notes.Add(L.T("{0} no dibujó motivos para este tema.", AgentLabel(agent)));
+                KeepAnswers(answer.Text, again.Text);
             }
         }
-        // Al cancelar, la lectura de Claude Code se corta con una excepción: no es un error que mostrar.
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
-        if (cancel.IsCancellationRequested) return new(null, null);
-        if (answer!.Failed) return new(null, answer.Error ?? L.T("Claude no respondió."));
-        if (Parse(answer.Text, request) is not { } theme) return new(null, L.T("La respuesta no traía un tema que se pudiera leer."));
-        var note = used > 0
-            ? L.T("{0} no está disponible en esta cuenta: el tema se hizo con {1}.", AssistantModels.Label(models[0]), AssistantModels.Label(models[used]))
-            : null;
-        if (Quality(settings.ThemeQuality).Id != "rapida" && theme.Scene?.Sprites is null)
-        {
-            AssistantResult? again = null;
-            try
-            {
-                again = await Ask(new AssistantRequest
-                {
-                    Prompt = prompt + MissingMotifs(answer.Text), Voice = AssistantVoice.Console, Model = models[used],
-                    ConfigDir = settings.AssistantAccount ?? settings.Selected,
-                }, cancel);
-            }
-            catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
-            if (cancel.IsCancellationRequested) return new(null, null);
-            if (again is { Failed: false } && Parse(again.Text, request) is { Scene.Sprites: not null } drawn) theme = drawn;
-            else
-            {
-                note = string.Join(" ", new[] { note, L.T("Claude no dibujó motivos para este tema.") }.OfType<string>());
-                KeepAnswers(answer.Text, again?.Text);
-            }
-        }
-        try { return new(Save(theme), null, note); }
+        try { return new(Save(theme), null, notes.Count > 0 ? string.Join(" ", notes) : null); }
         catch (Exception ex) { return new(null, L.T("No se pudo guardar el tema: {0}", ex.Message)); }
     }
+
+    static string ModelLabel(string agent, string? model) => agent == AgentKinds.Claude ? AssistantModels.Label(model) : model ?? AgentLabel(agent);
+
+    /// <summary>Lo que se le agrega al pedido cuando la respuesta no traía un tema: texto suelto, o un JSON cortado.</summary>
+    static string Unreadable(string answer) => $$"""
+
+
+        Tu respuesta anterior no se pudo leer como un tema (no traía el JSON, o venía incompleto):
+        {{(answer.Length > 6000 ? answer[..6000] : answer)}}
+
+        Responde otra vez con el tema completo: un solo objeto JSON válido, de la primera llave a la última, sin nada antes ni después.
+        """;
 
     /// <summary>Lo que se le agrega al pedido cuando respondió sin motivos que se puedan dibujar.</summary>
     static string MissingMotifs(string answer) => $$"""
@@ -481,37 +579,49 @@ static class CustomThemes
     /// </summary>
     public static CustomTheme? Parse(string text, string? fallbackName = null, bool anyFont = false)
     {
-        if (ExtractJson(text) is not { } json) return null;
-        JsonObject? root;
-        try
-        {
-            root = JsonNode.Parse(json, documentOptions: new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) as JsonObject;
-        }
-        catch (JsonException) { return null; }
-        if (root is null) return null;
+        if (ThemeJson(text) is not { } root) return null;
 
         var lightRaw = root["light"] as JsonObject;
         var darkRaw = root["dark"] as JsonObject;
-        if (lightRaw is null && darkRaw is null) return null;
-        var name = (Str(root, "name") ?? fallbackName ?? "").Trim();
-        if (name.Length > 40) name = name[..40].TrimEnd();
+        var name = SessionTitles.Line(Str(root, "name") ?? fallbackName, LongestName);
         if (name.Length == 0) name = L.T("Tema propio");
         // Si falta un modo, sale del de Claupet con el acento del otro.
         var light = Fix(Read(lightRaw ?? darkRaw, Theme.Light, lightRaw is null), dark: false);
         var dark = Fix(Read(darkRaw ?? lightRaw, Theme.DarkTheme, darkRaw is null), dark: true);
-        var description = Str(root, "description")?.ReplaceLineEndings(" ").Trim();
-        if (description?.Length > 120) description = description[..120].TrimEnd() + "…";
+        var about = Str(root, "description");
+        var description = SessionTitles.Line(about, 120) is { Length: > 0 } line ? line + (line.Length < SessionTitles.Line(about, int.MaxValue).Length ? "…" : "") : null;
         // Los motivos al lado de la escena y no dentro: se entiende igual.
         if (root["scene"] is JsonObject scene && scene["sprites"] is null && root["sprites"] is { } loose) scene["sprites"] = loose.DeepClone();
         return new CustomTheme(SafeId(Str(root, "id") ?? name), name, light, dark, Font(Str(root, "font"), anyFont),
             Scene(root["scene"] as JsonObject, [light.Accent]), description);
     }
 
-    /// <summary>El primer objeto JSON del texto, con las llaves emparejadas (fuera de las cadenas); null si no hay.</summary>
-    public static string? ExtractJson(string? text)
+    /// <summary>
+    /// El primer objeto del texto que trae los colores de un modo: lo que el modelo escriba alrededor, aunque lleve llaves,
+    /// no estorba. null si no hay ninguno.
+    /// </summary>
+    static JsonObject? ThemeJson(string? text)
+    {
+        // El tope es por un texto con miles de llaves sueltas: cada una se probaría hasta el final.
+        for (int from = 0, tries = 0; text is not null && tries < 50 && (from = text.IndexOf('{', from)) >= 0; from++, tries++)
+        {
+            if (ExtractJson(text, from) is not { } json) continue;
+            try
+            {
+                if (JsonNode.Parse(json, documentOptions: new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) is JsonObject root
+                    && (root["light"] is JsonObject || root["dark"] is JsonObject)) return root;
+            }
+            // Una clave repetida no se nota al leer, solo al pedirla (ArgumentException).
+            catch (Exception ex) when (ex is JsonException or ArgumentException) { }
+        }
+        return null;
+    }
+
+    /// <summary>El primer objeto JSON del texto desde from, con las llaves emparejadas (fuera de las cadenas); null si no hay.</summary>
+    public static string? ExtractJson(string? text, int from = 0)
     {
         if (string.IsNullOrEmpty(text)) return null;
-        var start = text.IndexOf('{');
+        var start = text.IndexOf('{', from);
         if (start < 0) return null;
         int depth = 0;
         bool inString = false, escaped = false;

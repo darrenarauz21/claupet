@@ -141,7 +141,7 @@ preview, six at a time; with more, the arrows below change the page. To create o
    autumnal with a rounder font".
 2. Choose the **Quality**: Fast (Sonnet) gives colors, a font and an animated background; Medium (Opus) adds motifs drawn
    for that theme; High (Fable), more motifs with more detail, and a second background on top.
-3. Press **Create** (or Enter). While Claude designs it, its card glows and you can cancel.
+3. Press **Create** (or Enter). While your agent designs it, its card glows and you can cancel.
 4. When it's done, the theme is selected.
 
 | To… | Do this |

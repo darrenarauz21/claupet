@@ -43,17 +43,18 @@ sealed partial class AgentTranscript
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = L.T("Sesión retomada: lo de arriba es lo de antes. Siga escribiendo abajo.") }, changed);
     }
 
-    internal void AcpModel(string? model) => Model = model ?? Model;
-    internal void AcpMode(string? mode) => PermissionMode = mode ?? PermissionMode;
+    internal void AcpModel(string? model) => SaysModel(model);
+    internal void AcpMode(string? mode) => SaysMode(mode);
 
     /// <summary>Sale un pedido guardado: empieza otro turno (el bloque Ask ya lo puso la sesión).</summary>
     internal void AcpTurn() => Busy = true;
     internal void AcpIdle() => Busy = false;
 
     /// <summary>Un aviso que cierra lo que estaba en curso (la sesión no abrió).</summary>
-    internal void AcpNotice(string text, List<AgentBlock> changed)
+    internal void AcpNotice(string text, TurnStop why, List<AgentBlock> changed)
     {
         Close(changed);
+        if (Busy) EndedWith(why);
         Busy = false;
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text }, changed);
     }
@@ -73,7 +74,7 @@ sealed partial class AgentTranscript
                 // Gemini CLI avisa así que cambió el modo (al entrar o salir del modo plan): no es respuesta.
                 if (text.StartsWith("[MODE_UPDATE] ", StringComparison.Ordinal))
                 {
-                    PermissionMode = text["[MODE_UPDATE] ".Length..].Trim();
+                    SaysMode(text["[MODE_UPDATE] ".Length..].Trim());
                     break;
                 }
                 var say = _blocks.LastOrDefault() is { Kind: AgentBlockKind.Say, Open: true } open ? open : null;
@@ -152,6 +153,7 @@ sealed partial class AgentTranscript
         var target = AgentSteps.Target(step.Tool, JsonSerializer.SerializeToElement(input), Cwd);
         if (target.Length > 0) step.Text = target;
         else if (Json.Str(u, "title") is { Length: > 0 } title) step.Text = title;
+        if (step.Tool == "Bash" && AcpSummary(u, input) is { } said) step.Summary = said;
 
         var failed = false;
         switch (Json.Str(u, "status"))
@@ -169,6 +171,7 @@ sealed partial class AgentTranscript
                 step.State = rejected || step.State == StepState.Denied ? StepState.Denied : StepState.Failed;
                 break;
         }
+        if (step.State is not (StepState.Running or StepState.Waiting)) StepEnded(step);
 
         if (content.ValueKind == JsonValueKind.Array)
         {
@@ -245,6 +248,19 @@ sealed partial class AgentTranscript
             if (tool == "Bash" && input["command"] is null) input["command"] = title;
         }
         return input;
+    }
+
+    /// <summary>
+    /// Lo que el agente dice que hace un comando: su descripción o el título del paso, si no es el mismo comando ni el nombre
+    /// de la herramienta. null si no dice nada aparte.
+    /// </summary>
+    static string? AcpSummary(JsonElement u, JsonObject input)
+    {
+        if (!u.TryGetProperty("rawInput", out var raw) || raw.ValueKind != JsonValueKind.Object) return null;
+        if (Json.Str(raw, "description") is { Length: > 0 } description) return AgentSteps.FirstLine(description);
+        if ((Json.Str(raw, "command") ?? Json.Str(raw, "cmd")) is not { } command || Json.Str(u, "title") is not { } title || title == Json.Str(u, "name")) return null;
+        var bare = title.Trim('`', '$', ' ', '…', '.');
+        return command.Contains(bare, StringComparison.Ordinal) || title.Contains(command, StringComparison.Ordinal) ? null : AgentSteps.FirstLine(title);
     }
 
     static string? AcpString(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
@@ -331,12 +347,14 @@ sealed partial class AgentTranscript
             "cancelled" => L.T("Se interrumpió."),
             _ => null,
         };
+        EndedWith(problem is null || stopReason == "cancelled" ? null : TurnStop.Failed);
         Add(new AgentBlock { Kind = AgentBlockKind.Done, Duration = duration, Cost = _acpCost, Failed = problem is not null, Text = problem ?? "" }, changed);
     }
 
     /// <summary>El turno terminó con un error del agente (la respuesta a session/prompt fue un error).</summary>
-    internal void AcpFailed(string message, TimeSpan duration, List<AgentBlock> changed)
+    internal void AcpFailed(string message, TurnStop why, TimeSpan duration, List<AgentBlock> changed)
     {
+        EndedWith(why);
         Close(changed);
         EndCompact(changed);
         Busy = false;

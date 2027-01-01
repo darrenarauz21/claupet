@@ -51,7 +51,9 @@ sealed record ConsoleMessage
     public IReadOnlyList<OpenSession>? Sessions { get; init; }
     /// <summary>Con PhoneSessions: con qué se puede abrir otra, con las palabras del protocolo del teléfono (TerminalPane.PhoneStart).</summary>
     public JsonObject? Start { get; init; }
-    /// <summary>Con PhoneWatched: las claves de las pestañas que mira algún teléfono.</summary>
+    /// <summary>Con PhoneSessions: lo que se puede elegir en ellas, también con las palabras del protocolo (TerminalPane.PhoneChoices).</summary>
+    public JsonObject? Choices { get; init; }
+    /// <summary>Con PhoneWatched: las claves de las pestañas que mira algún teléfono. Con PhonesLeft: los teléfonos que siguen vinculados.</summary>
     public IReadOnlyList<string>? Watched { get; init; }
     /// <summary>Con PhoneOrdered: lo que pide el teléfono.</summary>
     public PhoneOrder? Order { get; init; }
@@ -140,11 +142,12 @@ static class ConsoleLink
     /// PhoneClosed (Console → bandeja, el mismo Key): quedó cerrada.
     /// PhoneWatched (bandeja → Console, en Watched): las sesiones que mira algún teléfono; de esas, y solo de esas, la Console
     /// manda PhoneTalk (Key: la clave) al oírlo y cada vez que cambia lo que se dice en ellas.
-    /// PhoneOrdered (bandeja → Console, en Order): escribirle a una sesión, detener su turno o abrir otra; vuelve con el mismo Token y qué
-    /// pasó en Value (PhoneReply).
+    /// PhoneOrdered (bandeja → Console, en Order): escribirle a una sesión, cambiarle el nombre u otra cosa, enviar ya o quitar
+    /// un mensaje, detener su turno, contestar lo que preguntó o abrir otra; vuelve con el mismo Token y qué pasó en Value (PhoneReply).
+    /// PhonesLeft (bandeja → Console, en Watched): los teléfonos vinculados, al empezar y cada vez que cambian.
     /// </summary>
     public const string PhoneSessions = "telefono-sesiones", PhoneClose = "telefono-cerrar", PhoneClosed = "telefono-cerrada",
-        PhoneWatched = "telefono-miradas", PhoneTalk = "telefono-conversacion", PhoneOrdered = "telefono-pedido";
+        PhoneWatched = "telefono-miradas", PhoneTalk = "telefono-conversacion", PhoneOrdered = "telefono-pedido", PhonesLeft = "telefono-quedan";
 
     /// <summary>
     /// Los planes y los canvas para los teléfonos. PhoneSheets (Console → bandeja, en Plans y Canvases): los que hay, cada vez que
@@ -248,12 +251,17 @@ static class ConsoleLink
 }
 
 /// <summary>
-/// La sesión que la isla pide ver en la Terminal de Claupet Console («Abrir en la terminal»): va como la sección que se
+/// La sesión que la isla o una alerta piden ver en la Terminal de Claupet Console («Abrir en la terminal»). Id: la de Claude
+/// Code, la clave de su pestaña o la de su agente (CanvasAgentModel). Va como la sección que se
 /// abre («sesion:» y la sesión en JSON), así llega igual con la Console abierta o al abrirla.
 /// </summary>
 sealed record SessionTarget(string Id, string Folder, string? ConfigDir)
 {
     const string Prefix = "sesion:";
+
+    /// <summary>Si no está en ninguna pestaña, no se abre otra: solo se muestra la Terminal (una alerta, TrayController.Alerts.cs).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OnlyOpen { get; init; }
 
     [JsonIgnore]
     public string Section => Prefix + System.Text.Json.JsonSerializer.Serialize(this);

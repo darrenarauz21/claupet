@@ -514,6 +514,9 @@ sealed partial class ConsoleWindow : Window
             case ConsoleLink.PhoneOrdered when message.Order is { } order:
                 _ = FromPhoneAsync(order);
                 break;
+            case ConsoleLink.PhonesLeft:
+                _terminal.PhonesLeft(message.Watched ?? []);
+                break;
             case ConsoleLink.PhoneSheetsWatched when message.Key is PhoneSheet.Plan or PhoneSheet.Canvas:
                 _sheets.Watch(message.Key, message.Watched ?? []);
                 break;

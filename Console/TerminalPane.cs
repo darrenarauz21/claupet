@@ -35,11 +35,18 @@ sealed partial class TerminalPane : Grid
         /// <summary>Con la que la nombran los teléfonos: la misma mientras la pestaña siga abierta, aunque se pause o cambie de sesión.</summary>
         public string Key { get; } = Guid.NewGuid().ToString("N");
         public string Account { get; } = account;
+        /// <summary>El nombre que se anotó para el historial, y de qué sesión (TerminalPane.Names.cs).</summary>
+        public (string Session, string? Name)? NameKept { get; set; }
         /// <summary>Cómo va para los teléfonos (PhoneStatus) y desde cuándo.</summary>
         public (string Status, DateTimeOffset At)? PhoneSince { get; set; }
+        /// <summary>Cuántas tareas aparte se les contó que tiene corriendo.</summary>
+        public int PhoneTasks { get; set; }
+        /// <summary>Los pedidos que se escribieron para enviar sin esperar y el agente todavía no recibió (TerminalPane.Delivery.cs).</summary>
+        public HashSet<AgentBlock> Hurried { get; } = [];
         /// <summary>El id del pedido con que la abrió un teléfono, y su primer mensaje mientras el agente no arranca (TerminalPane.PhoneStart.cs).</summary>
         public string? OpenedBy { get; set; }
         public string? FirstAsk { get; set; }
+        public PhoneAttached? FirstAttached { get; set; }
         /// <summary>La tarea del plan para la que se abrió («Trabajar en esto»); null, ninguna.</summary>
         public PlanTaskRef? PlanTask { get; set; }
         public string? Branch { get; set; } = GitBranch.Of(agent.Options.Folder);
@@ -55,6 +62,8 @@ sealed partial class TerminalPane : Grid
         public bool Unseen { get; set; }
         /// <summary>La sesión con que quedó anotada entre las pestañas abiertas (al cambiar, se vuelve a anotar).</summary>
         public string? SavedSession { get; set; }
+        /// <summary>El modelo que se anotó por última vez.</summary>
+        public string? SavedModel { get; set; }
         /// <summary>Las imágenes pegadas en la caja («[Imagen #1]»…): van con el pedido si su marca sigue en el texto.</summary>
         public List<AgentImage> Images { get; } = [];
         /// <summary>
@@ -103,6 +112,12 @@ sealed partial class TerminalPane : Grid
         public string? RoleNote { get; set; }
         /// <summary>El modelo y el esfuerzo de antes de elegir un especialista que trae los suyos: vuelven al quitarlo.</summary>
         public (string? Model, string? Effort)? RoleRestore { get; set; }
+        /// <summary>Los permisos que le puso un teléfono y que dejan de preguntar, y los de antes (TerminalPane.PhoneChoices.cs); null, ninguno.</summary>
+        public PhoneModePut? PhoneMode { get; set; }
+        /// <summary>Los que tenía puestos un teléfono antes de cerrar la Console (o de pasar a otra cuenta): vuelven cuando se sabe que sigue vinculado.</summary>
+        public PhoneModePut? PhoneModeWas { get; set; }
+        /// <summary>Un teléfono le está cambiando los permisos y el agente todavía no contesta.</summary>
+        public bool PhoneModeChanging { get; set; }
         /// <summary>Ya se le dijo que los especialistas son también sus subagentes (con el primer pedido).</summary>
         public bool SubagentsTold { get; set; }
         /// <summary>Se pausó sola por estar quieta (TerminalPane.Idle.cs): al volver a ella se retoma sin pedirlo.</summary>
@@ -151,7 +166,7 @@ sealed partial class TerminalPane : Grid
     int _shownFrom;
     Control? _earlier;
     /// <summary>Lo que muestra la lista de cada pestaña, para rehacerla solo cuando cambia (no con cada pedazo de texto).</summary>
-    readonly Dictionary<Tab, (bool Busy, bool Waiting, bool Running, bool Background, string Title)> _tabState = [];
+    readonly Dictionary<Tab, (bool Busy, bool Waiting, bool Running, bool Background, string Title, TurnStop? Stopped)> _tabState = [];
     readonly Dictionary<AgentBlock, Border> _views = [];
     /// <summary>Lo que se va escribiendo de una respuesta: se cambia solo el texto, sin rehacer el bloque.</summary>
     readonly Dictionary<AgentBlock, SelectableTextBlock> _live = [];
@@ -232,6 +247,13 @@ sealed partial class TerminalPane : Grid
             {
                 e.Handled = true;
                 CancelVoice();
+                return;
+            }
+            // F2: el nombre de la pestaña que se ve (TerminalPane.Names.cs).
+            if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None && !_creating && _current is { } named)
+            {
+                e.Handled = true;
+                StartNaming(named);
                 return;
             }
             if (e.Key != Key.T || e.KeyModifiers != KeyModifiers.Control) return;
@@ -380,13 +402,17 @@ sealed partial class TerminalPane : Grid
         item.CornerRadius = new CornerRadius(9);
         if (current) item.Background = _ink.Pill;
         ToolTip.SetTip(item, $"{Title(tab)} · {Describe(tab)}");
+        Renames(item, tab);
         return item;
     }
 
     static bool Waiting(AgentTranscript t) => t.Blocks.Any(b => b.Kind == AgentBlockKind.Permission && b.Answer is null);
 
-    /// <summary>El título de una pestaña: el principio de su primer pedido (solo el principio: el pedido puede ser un texto enorme y esto se pide en cada dibujo de la lista).</summary>
-    static string Title(Tab tab) => tab.Shell is { } shell ? ShellTitle(shell) :
+    /// <summary>El título de una pestaña: el nombre que le puso la persona o, si no, el automático.</summary>
+    static string Title(Tab tab) => tab.Agent.Name ?? AutoTitle(tab);
+
+    /// <summary>El principio de su primer pedido (solo el principio: el pedido puede ser un texto enorme y esto se pide en cada dibujo de la lista).</summary>
+    static string AutoTitle(Tab tab) => tab.Shell is { } shell ? ShellTitle(shell) :
         tab.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text is { Length: > 0 } ask
             && (ask.Length > 200 ? ask[..200] : ask).ReplaceLineEndings(" ") is { Length: > 0 } first
             ? first : "Claude Code";
@@ -600,7 +626,8 @@ sealed partial class TerminalPane : Grid
     bool ListStateChanged(Tab tab)
     {
         var t = tab.Agent.Transcript;
-        var state = (t.Busy, Waiting(t), tab.Agent.Running, t.BackgroundTasks > 0, Title(tab) + " · " + Describe(tab));
+        // Los permisos y por qué se detuvo no van en la lista, pero los teléfonos se enteran con ella (SessionsChanged).
+        var state = (t.Busy, Waiting(t), tab.Agent.Running, t.BackgroundTasks > 0, Title(tab) + " · " + Describe(tab) + " · " + tab.Agent.PermissionMode, t.Stopped);
         if (_tabState.TryGetValue(tab, out var before) && before == state) return false;
         _tabState[tab] = state;
         return true;
@@ -649,10 +676,13 @@ sealed partial class TerminalPane : Grid
         }
         if (e.Key != Key.Enter || e.KeyModifiers.HasFlag(KeyModifiers.Shift)) return;
         e.Handled = true;
-        Submit();
+        var now = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (now && string.IsNullOrWhiteSpace(_input.Text)) HurryWaiting();
+        else Submit(now);
     }
 
-    void Submit()
+    /// <summary>now: que el agente lo lea ya, sin esperar a que termine el turno.</summary>
+    void Submit(bool now = false)
     {
         if (_current?.Shell is { } shell)
         {
@@ -691,7 +721,8 @@ sealed partial class TerminalPane : Grid
         var typed = text;
         text = LongText.ExpandPastes(text, tab.Pastes);
         tab.Pastes.Clear();
-        Ask(tab, text, typed, images);
+        var ask = Ask(tab, text, typed, images);
+        if (now) Hurry(tab, ask);
         Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
     }
 
@@ -699,32 +730,37 @@ sealed partial class TerminalPane : Grid
     /// Un pedido de la persona, escrito aquí o en un teléfono. typed: lo que escribió ella, sin lo que vino pegado. Devuelve su
     /// bloque; null si la sesión no lo recibió.
     /// </summary>
-    AgentBlock? Ask(Tab tab, string text, string typed, IReadOnlyList<AgentImage> images)
+    AgentBlock? Ask(Tab tab, string text, string typed, IReadOnlyList<AgentImage> images, string? note = null)
     {
         // La persona le escribió: ya no se le pide que siga cuando se reinicie el límite (TerminalPane.Idle.cs).
         CancelContinue(tab);
         // Con el especialista elegido en la caja, la nota de trabajar como él (una vez por cambio); con @especialista, la de
         // pasarle la tarea (a su subagente, si la sesión lo tiene); con #sesión o lo que se le trajo con «Enviar a…», el
         // contexto de esas sesiones. La persona no ve las notas, sí lo que escribió.
-        var ask = tab.Agent.Send(text, images, SpecialistNotes(tab, typed) + SessionContext(tab, typed));
+        var ask = tab.Agent.Send(text, images, note + SpecialistNotes(tab, typed) + SessionContext(tab, typed));
         tab.AutoMessages = 0; // la persona habló: los mensajes de otras sesiones pueden volver a entrar solos
         TitleFirstAsk(tab, text);
         return ask;
     }
 
     /// <summary>Llegaron eventos de una sesión: se cambian solo sus bloques (y la lista, si cambió su estado).</summary>
-    void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
+    internal void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
     {
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
         if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
         NoticeFinished(tab);
         TellTalk(tab);
+        TellTasks(tab);
+        KeepName(tab);
+        SendHurried(tab, changed);
         // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
         if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession)
         {
             SaveOpen();
             SessionsChanged?.Invoke(); // con ella se reconocen sus permisos
         }
+        // Cambió de modelo con /model en la caja.
+        else if (tab.SavedModel != tab.Agent.ChosenModel && changed.Any(b => b.Kind == AgentBlockKind.Done)) SaveOpen();
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).
         if (changed.Any(b => b.Kind == AgentBlockKind.Done))
         {
@@ -905,8 +941,8 @@ sealed partial class TerminalPane : Grid
     static string ModeText(Tab tab)
     {
         var agent = tab.Agent;
-        if (!tab.FollowsSession) return ModeLabel(agent.Transcript.PermissionMode ?? agent.Options.PermissionMode ?? "default");
-        return agent.Transcript.PermissionMode is { } mode ? $"{L.T("de la sesión")} · {ModeLabel(mode)}" : L.T("el de la sesión");
+        if (!tab.FollowsSession) return ModeLabel(agent.PermissionMode ?? "default");
+        return agent.PermissionMode is { } mode ? $"{L.T("de la sesión")} · {ModeLabel(mode)}" : L.T("el de la sesión");
     }
 
     static string ModeLabel(string mode) => mode switch

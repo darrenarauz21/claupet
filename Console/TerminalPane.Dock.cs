@@ -63,6 +63,7 @@ sealed partial class TerminalPane
         item.CornerRadius = new CornerRadius(8);
         if (current) item.Background = _ink.Pill;
         ToolTip.SetTip(item, $"{Title(tab)} · {Describe(tab)}");
+        Renames(item, tab);
         return item;
     }
 }

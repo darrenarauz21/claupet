@@ -65,6 +65,44 @@ public sealed class PhoneSessionsTests
         Assert.Equal(1_790_000_060, Seen().Since);
     });
 
+    /// <summary>Terminó su turno con dos subagentes trabajando: el teléfono sabe cuántos quedan y, al terminar cada uno, al momento.</summary>
+    [Fact]
+    public void DiceCuántasTareasSiguenVivasYAvisaAlTerminarCadaUna() => Headless.Run(() =>
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_790_000_000);
+        var pane = new TerminalPane { Clock = () => now };
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(Path.GetTempPath()), a => a()) { Wire = _ => { } }, "cuenta");
+        pane.Add(tab);
+        tab.Agent.Changed += changed => pane.OnChanged(tab, changed);
+        // Como ConsoleWindow: con cada aviso, la lista.
+        var told = new List<(string Status, int Tasks, long? Since)>();
+        pane.SessionsChanged += () =>
+        {
+            var s = Assert.Single(pane.PhoneSessions());
+            if (told.LastOrDefault() != (s.Status, s.Tasks, s.TasksSince)) told.Add((s.Status, s.Tasks, s.TasksSince));
+        };
+        void Task(string id, string subtype, string more = "") =>
+            tab.Agent.Received($$"""{"type":"system","subtype":"{{subtype}}","task_id":"{{id}}","tool_use_id":"toolu_{{id}}"{{more}}}""");
+
+        tab.Agent.Send("Revise los dos módulos");
+        Task("a", "task_started");
+        now += TimeSpan.FromSeconds(30);
+        Task("b", "task_started");
+        tab.Agent.Received("""{"type":"result","subtype":"success","is_error":false,"result":"Quedan trabajando."}""");
+        Assert.Equal((PhoneStatus.Ready, 2, 1_790_000_000L), told[^1]);
+
+        Task("a", "task_notification", ""","status":"completed" """);
+        Assert.Equal((PhoneStatus.Ready, 1, 1_790_000_030L), told[^1]);
+        Task("b", "task_notification", ""","status":"failed" """);
+        Assert.Equal((PhoneStatus.Ready, 0, null), told[^1]);
+
+        // Una cuyo aviso de fin nunca llega deja de contar sola.
+        Task("c", "task_started");
+        now += AgentTranscript.ForgetTasksAfter;
+        pane.CheckIdle();
+        Assert.Equal((PhoneStatus.Ready, 0, null), told[^1]);
+    });
+
     [Fact]
     public void SoloSeCuentaLoQueSeDiceEnLaSesiónQueMiranLosTeléfonos() => Headless.Run(() =>
     {
@@ -114,6 +152,8 @@ public sealed class PhoneSessionsTests
         Assert.Equal(PhoneReply.Failed, Write("m-0", "Hola")); // el agente no está abierto
         Assert.Empty(Written());
 
+        Assert.Equal(PhoneReply.Failed, Write("m-0", ""));
+
         Assert.Equal(PhoneReply.Done, Write("m-1", "/boveda"));
         Assert.Equal(PhoneReply.Done, Write("m-1", "/boveda"));
         Assert.Equal(["m-1"], Written());
@@ -123,6 +163,13 @@ public sealed class PhoneSessionsTests
         Assert.Equal(["m-1", "m-2"], Written());
         Assert.Equal(AgentBlockKind.Notice, tab.Agent.Transcript.Blocks[^1].Kind);
         Assert.Single(pane.PhoneSessions());
+
+        // Con adjuntos, que nadie leería: no se hace, y el teléfono se queda con todo.
+        var blocks = tab.Agent.Transcript.Blocks.Count;
+        pane.AskExtension = (_, _) => throw new InvalidOperationException();
+        foreach (var command in new[] { "/clear", "/new", "/resume", "/RESUME", "/boveda", "/boveda ayer" })
+            Assert.Equal(PhoneReply.NotSupported, pane.FromPhone(new PhoneOrder(1, tab.Key, "m-3", command), new PhoneAttached([], "acta.pdf", null, ["acta.pdf"])));
+        Assert.Equal(blocks, tab.Agent.Transcript.Blocks.Count);
 
         Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(1, tab.Key))); // no hay turno que detener
     });

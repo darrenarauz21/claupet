@@ -2,7 +2,7 @@ namespace Claupet;
 
 /// <summary>
 /// Los temas propios desde Claupet Console (Ajustes › Apariencia › Temas), aparte del color: el prompt del cuadro «Tema
-/// nuevo» va a Claude con la calidad elegida, y mientras tanto la Console muestra su tarjeta animada (se puede cancelar);
+/// nuevo» va al agente elegido, con su modelo y su calidad, y mientras tanto la Console muestra su tarjeta animada (se puede cancelar);
 /// el tema validado se guarda en temas/ y queda elegido. Cada tarjeta se usa, se exporta o se borra; un archivo exportado
 /// se importa. Elegir un color o la tarjeta de Claupet quita el tema.
 /// </summary>
@@ -20,7 +20,7 @@ sealed partial class TrayController
         if (SkillTyped(key, value)) return true;
         switch (key)
         {
-            case SettingsPages.ThemeCreateKey: _ = CreateThemeAsync(value.Trim()); return true;
+            case SettingsPages.ThemeCreateKey: _ = CreateThemeAsync(value.Trim(), ThemeChoice.Of(_settings)); return true;
             case SettingsPages.ThemeImportKey: ImportTheme(value); return true;
         }
         if (!key.StartsWith(SettingsPages.ThemeExportKey, StringComparison.Ordinal)) return false;
@@ -46,28 +46,65 @@ sealed partial class TrayController
                 _settings.ThemeQuality = id;
                 SettingsStore.Save(_settings);
             });
+        else if (key == SettingsPages.ThemeAgentKey)
+            Choose([("", L.T("Automático")), .. AgentAsk.Installed().Select(k => (k, AgentKinds.Label(k)))], _settings.ThemeAgent ?? "", id =>
+            {
+                var agent = id.Length == 0 ? null : id;
+                // El modelo es de un agente: al cambiarlo, vuelve al que corresponde a la calidad.
+                if (agent != _settings.ThemeAgent) _settings.ThemeModel = null;
+                _settings.ThemeAgent = agent;
+                SettingsStore.Save(_settings);
+            });
+        else if (key == SettingsPages.ThemeModelKey) _ = ChooseThemeModelAsync();
         else return false;
         return true;
     }
 
-    /// <summary>«Media · Opus»: la calidad y el primer modelo que prueba.</summary>
-    static string QualityLabel((string Id, string Label, string[] Models) quality) =>
-        $"{L.T(quality.Label)} · {AssistantModels.Label(quality.Models[0])}";
+    /// <summary>Los modelos los dice el agente: la primera vez, la lista tarda un momento en salir.</summary>
+    async Task ChooseThemeModelAsync()
+    {
+        var agent = ThemeAgent;
+        var models = await AgentAsk.ModelsAsync(agent);
+        if (agent != ThemeAgent) return;
+        Choose([("", L.T("Según la calidad")), .. models.Select(m => (m.Id, m.Label))], _settings.ThemeModel ?? "", id =>
+        {
+            _settings.ThemeModel = id.Length == 0 ? null : id;
+            SettingsStore.Save(_settings);
+        });
+    }
+
+    /// <summary>El agente que va a crear el próximo tema: el elegido o el que usa la persona.</summary>
+    string ThemeAgent => _settings.ThemeAgent ?? AgentAsk.Order(_settings).FirstOrDefault() ?? AgentKinds.Claude;
+
+    string ThemeAgentText => AgentAsk.Installed() is { } installed && (installed.Count > 1 || _settings.ThemeAgent is not null || installed.Any(k => k != AgentKinds.Claude))
+        ? _settings.ThemeAgent is { } chosen ? AgentKinds.Label(chosen) : $"{L.T("Automático")} · {AgentKinds.Label(ThemeAgent)}" : "";
+
+    string ThemeModelText => _settings.ThemeModel is { } model ? (ThemeAgent == AgentKinds.Claude ? ClaudeModels.Label(model) : null) ?? model : L.T("Según la calidad");
+
+    /// <summary>«Media · Opus»: la calidad y el primer modelo que prueba (con Claude y sin un modelo elegido; los demás lo eligen al pedir).</summary>
+    string QualityLabel((string Id, string Label, string[] Models) quality) =>
+        ThemeAgent == AgentKinds.Claude && _settings.ThemeModel is null ? $"{L.T(quality.Label)} · {AssistantModels.Label(quality.Models[0])}" : L.T(quality.Label);
 
     string ThemeQualityText => QualityLabel(CustomThemes.Quality(_settings.ThemeQuality));
 
-    async Task CreateThemeAsync(string prompt)
+    /// <summary>phone: el id del pedido, si vino de un teléfono. Ese tema queda en la galería; cuál se usa aquí se elige aquí.</summary>
+    async Task CreateThemeAsync(string prompt, ThemeChoice choice, string? phone = null)
     {
         if (prompt.Length == 0 || _themeCreating is not null) return;
         _themeCreating = prompt;
         using var cancel = _themeCancel = new CancellationTokenSource();
+        PhoneThemes.Begin(phone, choice.Agent ?? ThemeAgent, DateTimeOffset.Now);
         ThemeDone(null);
         ThemeResult result;
         try
         {
             CustomThemes.FontInstalled = Ink.Installed;
             CustomThemes.InstalledFonts = Ink.Families;
-            result = await CustomThemes.CreateAsync(prompt, _settings, cancel.Token);
+            result = await CustomThemes.CreateAsync(prompt, _settings, cancel.Token, choice, (agent, again) =>
+            {
+                PhoneThemes.Ask(agent, again);
+                PublishThemes();
+            });
         }
         catch (Exception ex) { result = new(null, L.T("No se pudo crear el tema: {0}", ex.Message)); }
         finally
@@ -75,7 +112,8 @@ sealed partial class TrayController
             _themeCreating = null;
             _themeCancel = null;
         }
-        if (result.Theme is not null) SetCustomTheme(result.Theme.Id);
+        PhoneThemes.End(result);
+        if (result.Theme is not null && phone is null) SetCustomTheme(result.Theme.Id);
         ThemeDone(result.Error is { } error ? (error, true) : result.Note is { } note ? (note, false) : null);
     }
 
@@ -86,11 +124,21 @@ sealed partial class TrayController
         ThemeDone(result.Error is { } error ? (error, true) : null);
     }
 
-    /// <summary>Borra el tema; si era el elegido, vuelve a la paleta.</summary>
-    void DeleteTheme(string id)
+    /// <summary>Borra el tema; si era el elegido, vuelve a la paleta. false si no se pudo.</summary>
+    bool DeleteTheme(string id)
     {
         if (_settings.CustomTheme == id) SetCustomTheme(null);
-        ThemeDone(CustomThemes.Delete(id) ? null : (L.T("No se pudo borrar el tema."), true));
+        var deleted = CustomThemes.Delete(id);
+        ThemeDone(deleted ? null : (L.T("No se pudo borrar el tema."), true));
+        return deleted;
+    }
+
+    /// <summary>Le cambia el nombre al tema, también si es el elegido. false si no se pudo.</summary>
+    bool RenameTheme(string id, string name)
+    {
+        var renamed = CustomThemes.Rename(id, name);
+        ThemeDone(renamed ? null : (L.T("No se pudo cambiar el nombre del tema."), true));
+        return renamed;
     }
 
     /// <summary>La nota bajo el cuadro (null: ninguna) y Ajustes al día, en la bandeja y en la Console.</summary>

@@ -64,6 +64,19 @@ Los modos de **Permisos** de Claude Code:
 Escriba en la caja de abajo («Escriba a Claude Code…»). **Intro** envía y **Mayús+Intro** hace otra línea.
 Mientras trabaja, **Interrumpir** (las dos barras de arriba, o **Esc**) corta el turno.
 
+Lo que escriba mientras trabaja queda **En espera** y lo lee cuando puede. Para que lo lea ya, envíelo con **Ctrl+Intro**;
+con la caja vacía, **Ctrl+Intro** envía lo que ya esperaba. Al pasar el mouse por ese mensaje también están **Enviar
+ahora** y **Quitar el mensaje**. Claude Code, Codex y OpenCode siguen con lo que hacían. Gemini CLI y Copilot CLI tienen que
+cortarlo, igual que Claude Code si espera un permiso o una herramienta MCP: Claupet pregunta antes.
+
+### Cómo cambiar el nombre de una sesión
+
+Pulse **F2**, o haga clic derecho en la sesión › **Cambiar el nombre**. **Intro** guarda y **Esc** lo deja como estaba.
+Si lo deja vacío, vuelve el automático: el principio de su primer pedido. El nombre se conserva al reabrir Claupet y en
+el historial, y Claude Code y Codex también lo guardan.
+
+### La barra de la sesión
+
 Arriba de la sesión se ven la carpeta, su rama y lo que falta subir, y cuánto del contexto lleva (una barra
 con su porcentaje; al pasar el mouse, también el uso de la sesión de 5 horas de la cuenta).
 
@@ -311,6 +324,22 @@ El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a l
 > [!TIP]
 > Un script puede informar su avance con `cpt progress "<título>" <40 | 3/25 | done | failed> [detalle]`. Si lo corre un
 > agente de la Terminal, sale en la sesión de ese agente.
+
+### Alertas de los agentes
+
+Pídale a un agente que vigile algo y le avise, por ejemplo: «revise la red cada 10 minutos y mándeme una alerta urgente
+si aparece un equipo nuevo». El agente usa `alert_send` y Claupet muestra un aviso con el nombre de la sesión y del
+agente. Hay tres niveles: **info** se cierra sola, **warning** y **urgent** se quedan hasta que las cierre. Toque el
+aviso para ir a esa sesión. Una alerta solo muestra texto: no aprueba permisos ni ejecuta nada.
+
+Cada sesión puede avisar hasta 5 veces en 10 minutos, y otras 5 con las urgentes. Las repetidas se juntan en una.
+
+Un script avisa igual, sin modelo:
+
+```sh
+cpt alert "Disco casi lleno" "Quedan 2 GB" --level warning --key disco
+cpt alert --key disco --resolved "Se liberaron 40 GB"
+```
 
 <p align="center">
   <img src="../../capturas/manual/terminal-panel-ramas.png" alt="La pestaña Ramas del panel" width="48%">

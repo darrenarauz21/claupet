@@ -34,9 +34,9 @@ sealed partial class AgentTranscript
     internal void CodexThread(JsonElement result, string mode)
     {
         if (result.TryGetProperty("thread", out var thread)) SessionId = Json.Str(thread, "id") ?? SessionId;
-        Model = Json.Str(result, "model") ?? Model;
+        SaysModel(Json.Str(result, "model"));
         Cwd = Json.Str(result, "cwd") ?? Cwd;
-        PermissionMode = mode;
+        SaysMode(mode);
     }
 
     /// <summary>
@@ -65,6 +65,7 @@ sealed partial class AgentTranscript
             }
         Close(changed);
         Busy = false;
+        OnTitled(Json.Str(thread, "name"));
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = L.T("Sesión retomada: lo de arriba es lo de antes. Siga escribiendo abajo.") }, changed);
     }
 
@@ -82,8 +83,8 @@ sealed partial class AgentTranscript
         return string.Join("\n", parts).Trim();
     }
 
-    internal void CodexModel(string? model) => Model = model ?? Model;
-    internal void CodexMode(string mode) => PermissionMode = mode;
+    internal void CodexModel(string? model) => SaysModel(model);
+    internal void CodexMode(string mode) => SaysMode(mode);
 
     /// <summary>Empieza un turno que estaba en cola (el anterior ya cerró).</summary>
     internal void CodexBusy() => Busy = true;
@@ -92,10 +93,14 @@ sealed partial class AgentTranscript
     internal void CodexIdle() => Busy = false;
 
     /// <summary>Un error de un pedido de la app (thread/start, turn/start…): queda como aviso.</summary>
-    internal void CodexFailure(string text, bool turn, List<AgentBlock> changed)
+    internal void CodexFailure(string text, bool turn, List<AgentBlock> changed, string? said = null)
     {
         Close(changed);
-        if (turn) Busy = false;
+        if (turn)
+        {
+            if (Busy) EndedWith(StopSaid(said ?? text));
+            Busy = false;
+        }
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text }, changed);
     }
 
@@ -104,6 +109,9 @@ sealed partial class AgentTranscript
     {
         switch (method)
         {
+            case "thread/name/updated":
+                OnTitled(Json.Str(p, "threadName"));
+                break;
             case "turn/started":
                 Busy = true;
                 _codexTurnStart = _codexTotal;
@@ -165,7 +173,7 @@ sealed partial class AgentTranscript
                 CodexLimits(limits);
                 break;
             case "model/rerouted":
-                Model = Json.Str(p, "toModel") ?? Model;
+                SaysModel(Json.Str(p, "toModel"));
                 break;
             case "serverRequest/resolved" when p.TryGetProperty("requestId", out var resolved):
                 // Si el servidor lo retiró sin respuesta (el turno se cortó), el bloque queda cerrado.
@@ -248,7 +256,7 @@ sealed partial class AgentTranscript
                 foreach (var q in list.EnumerateArray())
                 {
                     var options = new JsonArray();
-                    if (q.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array)
+                    if (q.ValueKind == JsonValueKind.Object && q.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array)
                         foreach (var option in o.EnumerateArray())
                             options.Add(new JsonObject { ["label"] = Json.Str(option, "label") ?? "", ["description"] = Json.Str(option, "description") ?? "" });
                     questions.Add(new JsonObject
@@ -345,6 +353,7 @@ sealed partial class AgentTranscript
                     var output = Json.Str(item, "aggregatedOutput") ?? (_codexOutput.TryGetValue(id, out var partial) ? partial.ToString() : "");
                     step.Output = FirstLines(output);
                     _codexOutput.Remove(id);
+                    StepEnded(step);
                 }
                 Touch(step, changed);
                 break;
@@ -365,7 +374,11 @@ sealed partial class AgentTranscript
                     step = Add(new AgentBlock { Kind = AgentBlockKind.Step, Id = id, Tool = kind == "add" ? "Write" : "Edit", Text = target, State = StepState.Running }, changed);
                 }
                 if (changes.ValueKind == JsonValueKind.Array) CodexChanges(step, changes);
-                if (completed) CodexState(step, Json.Str(item, "status"), false);
+                if (completed)
+                {
+                    CodexState(step, Json.Str(item, "status"), false);
+                    StepEnded(step);
+                }
                 Touch(step, changed);
                 break;
             }
@@ -399,7 +412,11 @@ sealed partial class AgentTranscript
                     step = Add(new AgentBlock { Kind = AgentBlockKind.Step, Id = id, Tool = "WebSearch", State = StepState.Running }, changed);
                 }
                 if (Json.Str(item, "query") is { Length: > 0 } query) step.Text = query;
-                if (completed) step.State = StepState.Done;
+                if (completed)
+                {
+                    step.State = StepState.Done;
+                    StepEnded(step);
+                }
                 Touch(step, changed);
                 break;
             }
@@ -411,6 +428,12 @@ sealed partial class AgentTranscript
         if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Think && b.Id == id) is { } think) return think;
         Close(changed);
         return Add(new AgentBlock { Kind = AgentBlockKind.Think, Id = id, Open = true }, changed);
+    }
+
+    /// <summary>Terminó ahora. En lo que se repite de una sesión anterior (sin turno) no se sabe cuánto tardó.</summary>
+    void StepEnded(AgentBlock step)
+    {
+        if (Busy) step.Finished ??= EventTime();
     }
 
     /// <summary>El estado del paso según el de Codex: inProgress, completed, failed o declined.</summary>
@@ -582,6 +605,7 @@ sealed partial class AgentTranscript
             return;
         }
         _codexError = message;
+        _codexStop = CodexStop(error);
         if (CodexLimitError(error)) _limitRejected = true;
         // En un turno, el error va en su cierre; fuera de uno, como aviso.
         if (!Busy) Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text }, changed);
@@ -606,6 +630,7 @@ sealed partial class AgentTranscript
         LimitHit = failed && (_limitRejected || (e.ValueKind == JsonValueKind.Object && CodexLimitError(e)));
         LimitResetsAt = LimitHit && _exhausted.Count > 0 ? _exhausted.Values.Max() : null;
         _limitRejected = false;
+        EndedWith(status != "failed" ? null : LimitHit ? TurnStop.UsageLimit : e.ValueKind == JsonValueKind.Object ? CodexStop(e) : _codexStop ?? TurnStop.Failed);
         Add(new AgentBlock
         {
             Kind = AgentBlockKind.Done,

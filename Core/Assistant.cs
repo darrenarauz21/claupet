@@ -124,6 +124,8 @@ sealed record AssistantRequest
     public string Context { get; init; } = "";
     public IReadOnlyList<ChatTurn> History { get; init; } = [];
     public string? File { get; init; }
+    /// <summary>Sin ninguna herramienta, ni buscar en internet: solo se usa el texto que responde (crear un tema).</summary>
+    public bool NoTools { get; init; }
     /// <summary>La mascota que responde (Mascots.Classic o el id de un personaje), para quién es y su tono.</summary>
     public string Mascot { get; init; } = Mascots.Chibi;
     /// <summary>La respuesta se leerá con la voz de Claupet: puede llevar risas o suspiros (Expressions).</summary>
@@ -148,10 +150,10 @@ sealed record AssistantRequest
 /// La respuesta terminada. Text: lo que se muestra (sin la marca de tarea ni las expresiones). Short: la
 /// primera línea de un análisis, para la nubecita. Model: el modelo que respondió (para el chip de la
 /// isla). Action: lo que pidió hacer en el equipo; lo ejecuta la app (SystemActions). Spoken: lo que se
-/// lee en voz alta, con las expresiones. By: quién respondió (Ajustes › Respuestas).
+/// lee en voz alta, con las expresiones. By: quién respondió (Ajustes › Respuestas). Problem: qué clase de error es, si Claude Code lo dijo.
 /// </summary>
 sealed record AssistantResult(string Text, string? Short, string? Model, TaskProposal? Task, string? Error, AssistantAction? Action = null, string? Spoken = null,
-    AnswerSource? By = null)
+    AnswerSource? By = null, AskProblem Problem = AskProblem.None)
 {
     public bool Failed => Error is not null;
 }
@@ -259,7 +261,7 @@ static class Assistant
                 : new AssistantResult("", null, null, null, L.T("El modelo local no está descargado: descárguelo en Claupet Console › Asistente."));
         string? claude = FindClaude();
         if (claude is null)
-            return new AssistantResult("", null, null, null, L.T("No encontré Claude Code. ¿Está instalado y en el PATH?"));
+            return new AssistantResult("", null, null, null, L.T("No encontré Claude Code. ¿Está instalado y en el PATH?"), Problem: AskProblem.Missing);
         // «Automático» nunca llega como --model: aquí se convierte en el modelo y el esfuerzo que pide la pregunta.
         if (request.Model == AutoModel.Id)
         {
@@ -270,22 +272,9 @@ static class Assistant
         Directory.CreateDirectory(WorkDir);
         // Uno por voz: la isla y la Console pueden estar preguntando a la vez.
         var systemFile = Path.Combine(WorkDir, request.Voice switch { AssistantVoice.Mascot => "mascota.txt", AssistantVoice.Console => "console.txt", _ => "isla.txt" });
-        await File.WriteAllTextAsync(systemFile, SystemPrompt(request, AssistantModels.Label(request.Model)), cancel);
+        await File.WriteAllTextAsync(systemFile, SystemPrompt(request, AssistantModels.Label(request.Model), tools: !request.NoTools), cancel);
 
-        var args = new List<string> { "-p", "--safe-mode", "--no-session-persistence", "--verbose",
-            "--output-format", "stream-json", "--include-partial-messages", "--system-prompt-file", systemFile };
-        if (request.File is { } file)
-        {
-            var folder = Directory.Exists(file) ? file : Path.GetDirectoryName(file) ?? file;
-            args.AddRange(["--tools", "Read,Glob,Grep", "--allowedTools", "Read,Glob,Grep", "--add-dir", folder,
-                "--permission-mode", "dontAsk", "--permission-prompts", "none"]);
-        }
-        else args.AddRange(["--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
-            "--permission-mode", "dontAsk", "--permission-prompts", "none"]);
-        if (!string.IsNullOrEmpty(request.Model)) args.AddRange(["--model", request.Model]);
-        if (request.Effort is { } effort && Launcher.Efforts.Contains(effort)) args.AddRange(["--effort", effort]);
-
-        using var process = new Process { StartInfo = ClaudeStart(claude, request.ConfigDir, args) };
+        using var process = new Process { StartInfo = ClaudeStart(claude, request.ConfigDir, Arguments(request, systemFile)) };
         try { process.Start(); }
         catch (Exception ex) { return new AssistantResult("", null, null, null, L.T("No se pudo abrir Claude Code: {0}", ex.Message)); }
         onStage?.Invoke(AssistantStage.Opening);
@@ -371,7 +360,7 @@ static class Assistant
             error = silence.IsCancellationRequested ? L.T("Claude Code no respondió a tiempo.")
                 : problem.Length > 0 ? problem.Split('\n')[0].Trim() : L.T("Claude Code no respondió.");
         }
-        if (error is not null) return new AssistantResult("", null, model, null, Friendly(error));
+        if (error is not null) return new AssistantResult("", null, model, null, Friendly(error), Problem: AgentAsk.Classify(error));
         return Finish(request, answer, model);
     }
 
@@ -428,6 +417,22 @@ static class Assistant
         }
     }
 
+    /// <summary>Las opciones de claude para ese pedido: las herramientas son solo las que necesita.</summary>
+    internal static List<string> Arguments(AssistantRequest request, string systemFile)
+    {
+        var args = new List<string> { "-p", "--safe-mode", "--no-session-persistence", "--verbose",
+            "--output-format", "stream-json", "--include-partial-messages", "--system-prompt-file", systemFile };
+        if (request.NoTools) args.AddRange(["--tools", ""]);
+        else if (request.File is { } file)
+            args.AddRange(["--tools", "Read,Glob,Grep", "--allowedTools", "Read,Glob,Grep",
+                "--add-dir", Directory.Exists(file) ? file : Path.GetDirectoryName(file) ?? file]);
+        else args.AddRange(["--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch"]);
+        args.AddRange(["--permission-mode", "dontAsk", "--permission-prompts", "none"]);
+        if (!string.IsNullOrEmpty(request.Model)) args.AddRange(["--model", request.Model]);
+        if (request.Effort is { } effort && Launcher.Efforts.Contains(effort)) args.AddRange(["--effort", effort]);
+        return args;
+    }
+
     /// <summary>
     /// Una pregunta suelta a Claude, para una extensión (claude/ask): sin la personalidad de Claupet, sin
     /// herramientas (--tools "") y con --safe-mode, que deja fuera CLAUDE.md, hooks y servidores MCP. model:
@@ -435,7 +440,7 @@ static class Assistant
     /// </summary>
     public static async Task<(string? Text, string? Error)> AskPlainAsync(string prompt, string? model, string? configDir, CancellationToken cancel)
     {
-        if (model is not null && !Regex.IsMatch(model, @"^[A-Za-z0-9][A-Za-z0-9._\-\[\]]{0,63}$")) return (null, L.T("Modelo inválido: «{0}».", model));
+        if (model is not null && !Regex.IsMatch(model, @"^[A-Za-z0-9][A-Za-z0-9._\-\[\]]{0,63}\z")) return (null, L.T("Modelo inválido: «{0}».", model));
         if (FindClaude() is not { } claude) return (null, L.T("No encontré Claude Code. ¿Está instalado y en el PATH?"));
         Directory.CreateDirectory(WorkDir);
         var systemFile = Path.Combine(WorkDir, "extension.txt");

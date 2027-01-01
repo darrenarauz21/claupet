@@ -57,7 +57,7 @@ static partial class SessionShare
     // ── Las tarjetas ────────────────────────────────────────────────────────────────────────
 
     /// <summary>La tarjeta de una sesión, armada con sus bloques: los últimos pedidos (sin las notas de Claupet) con su última respuesta.</summary>
-    public static SessionCard CardOf(string key, string agent, AgentOptions options, AgentTranscript transcript, IReadOnlyList<string> touched)
+    public static SessionCard CardOf(string key, string agent, AgentOptions options, AgentTranscript transcript, IReadOnlyList<string> touched, string? named = null)
     {
         var turns = new List<SessionTurn>();
         string? ask = null, reply = null;
@@ -77,7 +77,7 @@ static partial class SessionShare
         {
             Key = key, Agent = agent, Folder = options.Folder,
             Project = Path.GetFileName(Path.TrimEndingDirectorySeparator(SessionWorktrees.ProjectOf(options.Folder))),
-            Title = options.Specialist?.Name is { } name ? name + (first.Length > 0 ? " · " + Clip(first, 60) : "") : Clip(first, 80),
+            Title = named is not null ? Clip(named, 80) : options.Specialist?.Name is { } name ? name + (first.Length > 0 ? " · " + Clip(first, 60) : "") : Clip(first, 80),
             Specialist = options.Specialist?.Name, Busy = transcript.Busy, Pid = Environment.ProcessId, Updated = DateTimeOffset.Now,
             Turns = [.. turns.TakeLast(MaxTurns)], Touched = [.. touched.Take(30)],
         };

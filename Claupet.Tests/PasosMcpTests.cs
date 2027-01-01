@@ -69,6 +69,7 @@ public sealed class PasosMcpTests
         var edit = McpSteps.Label("claupet-canvas", "canvas_edit");
         Assert.Equal(("Canvas", "canvas", L.T("editando el canvas"), L.T("editó el canvas")), (edit.Server, edit.Icon, edit.Running, edit.Done));
         Assert.Equal((L.T("Avance"), "progress"), (McpSteps.Label("claupet-canvas", "progress_update").Server, McpSteps.Label("claupet-canvas", "progress_update").Tint));
+        Assert.Equal((L.T("Alertas"), "alert"), (McpSteps.Label("claupet-canvas", "alert_send").Server, McpSteps.Label("claupet-canvas", "alert_send").Tint));
         Assert.Equal(L.T("Especialistas"), McpSteps.Label("claupet-canvas", "specialist_ask").Server);
         Assert.Equal(L.T("leyó el contrato"), McpSteps.Label("contratos", "contract_read").Done);
         // Una herramienta nueva de Claupet que todavía no está en la tabla: con su parte y su nombre en palabras.

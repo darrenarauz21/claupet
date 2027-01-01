@@ -19,7 +19,7 @@
 
   <ItemGroup>
     <Compile Include="..\Core\Contratos\**\*.cs" Link="Contratos\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\Core\Progress.cs;..\Core\DataFolder.cs;..\Core\ErrorLog.cs;..\Core\SessionShare.Rules.cs" Link="Core\%(Filename)%(Extension)" />
+    <Compile Include="..\Core\Progress.cs;..\Core\Alerts.cs;..\Core\SharedFile.cs;..\Core\Canvas\CanvasException.cs;..\Core\DataFolder.cs;..\Core\ErrorLog.cs;..\Core\SessionShare.Rules.cs" Link="Core\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Core\Contratos\Paquetes\**\*.md" LogicalName="contratos/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 

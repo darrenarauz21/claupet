@@ -37,8 +37,10 @@ sealed partial class TerminalPane
         _ = Task.Run(async () =>
         {
             JsonObject? start = null;
+            JsonArray? specialists = null;
             try
             {
+                specialists = PhoneSpecialistsOf(Specialists.All());
                 var branches = await Task.WhenAll(projects.Select(p => PhoneBranchesAsync(p.Folder, p.Last)));
                 start = PhoneStartOf(PhoneAgents(), recents, [.. projects.Select((p, i) => (p.Folder, branches[i]))], asks);
             }
@@ -46,11 +48,10 @@ sealed partial class TerminalPane
             Dispatcher.UIThread.Post(() =>
             {
                 _readingStart = false;
-                if (start is not null && !JsonNode.DeepEquals(start, PhoneStart))
-                {
-                    PhoneStart = start;
-                    SessionsChanged?.Invoke();
-                }
+                var changed = false;
+                if (specialists is not null && !JsonNode.DeepEquals(specialists, _phoneSpecialists)) (_phoneSpecialists, changed) = (specialists, true);
+                if (start is not null && !JsonNode.DeepEquals(start, PhoneStart)) (PhoneStart, changed) = (start, true);
+                if (changed) SessionsChanged?.Invoke();
                 if (!_readStartAgain) return;
                 _readStartAgain = false;
                 ReadPhoneStart();
@@ -77,7 +78,7 @@ sealed partial class TerminalPane
 
     /// <summary>Lo primero que se pidió en cada sesión abierta, la más nueva primero.</summary>
     IReadOnlyList<string> RecentAsks() => [.. _tabs.Where(OnPhone).Reverse()
-        .Select(t => t.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text.Trim())
+        .Select(t => t.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask) is { } ask ? (ask.Typed ?? ask.Text).Trim() : null)
         .OfType<string>().Where(t => t.Length is > 0 and <= PhoneRecentLength && !t.StartsWith('/')).Distinct().Take(PhoneRecents)];
 
     /// <summary>
@@ -102,11 +103,12 @@ sealed partial class TerminalPane
         return last is { Length: > 0 } && !main.Contains(last) ? [.. main, last] : main;
     }
 
+    static JsonArray PhoneNamed(IEnumerable<string> ids, Func<string, string> name) =>
+        new([.. ids.Select(id => new JsonObject { ["id"] = id, ["name"] = id.Length == 0 ? L.T("por defecto") : name(id) })]);
+
     internal static JsonObject PhoneStartOf(IReadOnlyList<string> agents, TerminalRecents recents,
         IReadOnlyList<(string Folder, IReadOnlyList<string> Branches)> projects, IReadOnlyList<string> asks)
     {
-        static JsonArray Named(IEnumerable<string> ids, Func<string, string> name) =>
-            new([.. ids.Select(id => new JsonObject { ["id"] = id, ["name"] = id.Length == 0 ? L.T("por defecto") : name(id) })]);
         var names = projects.Select(p => FolderName(p.Folder)).ToList();
         return new JsonObject
         {
@@ -115,8 +117,8 @@ sealed partial class TerminalPane
                 var agent = new JsonObject { ["id"] = a, ["name"] = AgentKinds.Label(a) };
                 // Los otros agentes abren con lo suyo, como en la pestaña nueva.
                 if (a != AgentKinds.Claude) return agent;
-                agent["models"] = Named(PhoneModels(recents.Model), Format.ModelChoice);
-                agent["efforts"] = Named(["", .. Launcher.Efforts], EffortLabel);
+                agent["models"] = PhoneNamed(PhoneModels(recents.Model), Format.ModelChoice);
+                agent["efforts"] = PhoneNamed(["", .. Launcher.Efforts], EffortLabel);
                 agent["model"] = recents.Model ?? "";
                 agent["effort"] = recents.Effort is { } effort && Launcher.Efforts.Contains(effort) ? effort : "";
                 return agent;
@@ -136,11 +138,12 @@ sealed partial class TerminalPane
     /// Abre lo que se eligió en el teléfono. Contesta cuando ya se sabe que se puede: preparar el worktree puede tardar más de
     /// lo que el teléfono espera, y la sesión le llega sola en la lista, con OpenedBy.
     /// </summary>
-    string OpenFromPhone(PhoneOpening asked, string message, string text)
+    string OpenFromPhone(PhoneOpening asked, string message, string text, PhoneAttached? attached)
     {
         if (_openedFromPhone.Contains(message)) return PhoneReply.Done;
         if (!_tabs.Any(OnPhone)) return PhoneReply.AlreadyClosed;
-        if (text.Length == 0 || !PhoneAgents().Contains(asked.Agent)) return PhoneReply.Failed;
+        if (text.Length == 0 && attached is null || !PhoneAgents().Contains(asked.Agent)) return PhoneReply.Failed;
+        if (attached is not null && NotForAgent(text, [])) return PhoneReply.NotSupported;
         if (PhoneProjects().FirstOrDefault(p => PhoneId.Of(p) == asked.Project) is not { } folder) return PhoneReply.Failed;
         var recents = TerminalRecents.Load();
         var model = asked.Model is { Length: > 0 } m ? m : null;
@@ -157,7 +160,7 @@ sealed partial class TerminalPane
         {
             if (OpenAgent(asked.Agent, where, account, model, effort, start: false, aside: true) is not { } tab) return null;
             tab.OpenedBy = message;
-            tab.FirstAsk = text;
+            (tab.FirstAsk, tab.FirstAttached) = (text, attached);
             if (start) StartAgent(tab);
             else SessionsChanged?.Invoke();
             return tab;
@@ -172,11 +175,12 @@ sealed partial class TerminalPane
     {
         Launch(tab.Agent);
         if (tab is not { FirstAsk: { } text, OpenedBy: { } message }) return;
-        tab.FirstAsk = null;
-        if (WriteFromPhone(tab, message, text) == PhoneReply.Done) return;
+        var attached = tab.FirstAttached;
+        (tab.FirstAsk, tab.FirstAttached) = (null, null);
+        if (WriteFromPhone(tab, message, text, attached) == PhoneReply.Done) return;
         // No abrió, y ya se dijo por qué: lo que se escribió queda a la vista, para no perderlo.
-        var asked = tab.Agent.Transcript.Aside(AgentBlockKind.Ask, text);
-        asked.Message = message;
+        var asked = tab.Agent.Transcript.Aside(AgentBlockKind.Ask, WithMarks(text, attached));
+        Sign(asked, message, text, attached);
         OnChanged(tab, [asked]);
     }
 }

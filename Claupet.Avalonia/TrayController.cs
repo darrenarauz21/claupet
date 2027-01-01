@@ -132,6 +132,7 @@ sealed partial class TrayController
 
         // Sesiones: cada 1,5 s con la ventana abierta y cada 3 s cerrada (solo con notificaciones).
         _sessionTimer.Tick += (_, _) => _ = ScanSessionsAsync();
+        StartAlerts();
         _sessionTimer.Start();
         _popup.PropertyChanged += (_, e) =>
         {
@@ -371,6 +372,7 @@ sealed partial class TrayController
     {
         View.SetSettingsState(((IConsoleApp)this).SettingsState()); // el mismo estado que Claupet Console
         _consoleHost?.PushSettings(); // Claupet Console, si está abierta
+        PublishThemes(); // y los teléfonos que miren los temas
     }
 
     /// <summary>
@@ -657,6 +659,7 @@ sealed partial class TrayController
         _refreshIcons.Clear(); // se vuelven a dibujar con el acento nuevo
         ShowRefreshFrame();
         UpdateTray();
+        PublishThemes();
     }
 
     /// <summary>El cuadro actual de la animación en el ícono y en el pie de la ventana.</summary>
@@ -682,6 +685,12 @@ sealed partial class TrayController
 
     void OpenNotice(Notice notice)
     {
+        if (notice.AlertId is not null)
+        {
+            _ = SeeAlertAsync(notice);
+            if (notice.Target is { } target) _ = OpenConsoleAsync(target.Section);
+            return;
+        }
         if (notice == _updateNotice || notice == _codexNotice || notice == _claudeNotice)
         {
             _ = OpenConsoleAsync("general");

@@ -310,7 +310,9 @@ sealed class SessionMonitor
         public DateTime NextLookup;
         long _offset;
 
-        public string? Title, LastPrompt, Action, PendingTool;
+        public string? LastPrompt, Action, PendingTool;
+        string? _aiTitle, _givenTitle;
+        public string? Title => _givenTitle ?? _aiTitle;
         public int Turns, Steps, TodoDone, TodoTotal;
         public DateTimeOffset? TurnStartedAt, TurnEndedAt, LastActivityAt, ErrorAt, RetryAt;
         public TimeSpan? LastTurn;
@@ -345,7 +347,7 @@ sealed class SessionMonitor
         void Reset()
         {
             _offset = 0;
-            Title = LastPrompt = Action = PendingTool = null;
+            _aiTitle = _givenTitle = LastPrompt = Action = PendingTool = null;
             Turns = Steps = TodoDone = TodoTotal = 0;
             TurnStartedAt = TurnEndedAt = LastActivityAt = ErrorAt = RetryAt = null;
             LastTurn = null;
@@ -372,7 +374,10 @@ sealed class SessionMonitor
                 switch (Json.Str(r, "type"))
                 {
                     case "ai-title":
-                        Title = Json.Str(r, "aiTitle") ?? Title;
+                        _aiTitle = Json.Str(r, "aiTitle") ?? _aiTitle;
+                        break;
+                    case "custom-title": // el nombre que le puso la persona, aquí o con /rename
+                        _givenTitle = Json.Str(r, "customTitle") ?? _givenTitle;
                         break;
                     case "last-prompt":
                         LastPrompt = Json.Str(r, "lastPrompt") is { } prompt ? Workspace.Strip(prompt) : LastPrompt;
