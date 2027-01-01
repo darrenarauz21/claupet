@@ -193,7 +193,8 @@ static class AgentAsk
         var start = Prepare(kind, path);
         try
         {
-            await ArgumentsAsync(kind, pick, start, cancel).ConfigureAwait(false);
+            if (!await ArgumentsAsync(kind, pick, start, cancel).ConfigureAwait(false))
+                return new("", L.T("No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.", name), AskProblem.Other);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("", L.T("No se pudo abrir {0}.", name), AskProblem.Other); }
         var result = await Run(start, prompt, Limit, cancel).ConfigureAwait(false);
@@ -212,7 +213,8 @@ static class AgentAsk
         return start;
     }
 
-    static async Task ArgumentsAsync(string kind, AgentPick pick, ProcessStartInfo start, CancellationToken cancel)
+    /// <summary>Las opciones de cada uno. false: no se le pueden quitar las herramientas, y así no se le pregunta.</summary>
+    static async Task<bool> ArgumentsAsync(string kind, AgentPick pick, ProcessStartInfo start, CancellationToken cancel)
     {
         void Add(params string[] args)
         {
@@ -226,6 +228,7 @@ static class AgentAsk
                     "--color", "never", "--json", "-c", "approval_policy=never", "-c", "web_search=disabled", "-c", "project_doc_max_bytes=0");
                 // Una función que esa versión no conoce es un error: se apagan solo las que dice tener.
                 var has = await CodexFeaturesAsync(cancel).ConfigureAwait(false);
+                if (!has.Contains(CodexTools[0])) return false;
                 foreach (var tool in CodexTools.Where(has.Contains)) Add("--disable", tool);
                 if (pick.Model is { } codexModel) Add("-m", codexModel);
                 if (pick.Effort is { } effort && ValidModel(effort)) Add("-c", "model_reasoning_effort=" + effort);
@@ -233,15 +236,17 @@ static class AgentAsk
                 break;
             case AgentKinds.Copilot:
                 Add("--silent", "--available-tools=", "--disable-builtin-mcps", "--no-custom-instructions", "--no-ask-user", "--no-auto-update", "--no-color");
+                start.Environment.Remove("COPILOT_ALLOW_ALL"); // permite todo sin preguntar
                 if (pick.Model is { } copilotModel) Add("--model", copilotModel);
                 if (pick.Tier is { } tier && ValidModel(tier)) Add("--auto-tier", tier);
                 break;
             case AgentKinds.Gemini:
                 Add("--output-format", "json", "--approval-mode", "default", "-e", "none", "--allowed-mcp-server-names", "claupet-ninguno");
                 if (pick.Model is { } geminiModel) Add("--model", geminiModel);
-                // Los ajustes de sistema mandan sobre los demás. Si el equipo tiene los suyos (los de una empresa), no se tocan.
-                if (!File.Exists(GeminiSystemSettings) && !start.Environment.ContainsKey(GeminiSettingsVariable))
-                    start.Environment[GeminiSettingsVariable] = await WriteAsync("gemini.json", GeminiNoTools, cancel).ConfigureAwait(false);
+                // Los ajustes de sistema mandan sobre los demás. Los que ya tenga el equipo (los de una empresa) siguen, sin las herramientas.
+                var system = start.Environment.TryGetValue(GeminiSettingsVariable, out var own) && own is { Length: > 0 } ? own : GeminiSystemSettings;
+                if (GeminiNoTools(File.Exists(system) ? await File.ReadAllTextAsync(system, cancel).ConfigureAwait(false) : "{}") is not { } settings) return false;
+                start.Environment[GeminiSettingsVariable] = await WriteAsync("gemini.json", settings, cancel).ConfigureAwait(false);
                 break;
             case AgentKinds.OpenCode:
                 // Con su propio servidor: el que ya corre en segundo plano no leería este agente. Archivada: no queda entre sus sesiones.
@@ -250,11 +255,12 @@ static class AgentAsk
                 start.Environment["OPENCODE_CONFIG"] = await WriteAsync("opencode.json", OpenCodeNoTools, cancel).ConfigureAwait(false);
                 break;
         }
+        return true;
     }
 
-    /// <summary>Las funciones de Codex que dan herramientas al modelo.</summary>
+    /// <summary>Las funciones de Codex que dan herramientas al modelo. La primera es la que ejecuta: sin poder apagarla, no se le pregunta.</summary>
     static readonly string[] CodexTools = ["shell_tool", "unified_exec", "apps", "plugins", "hooks", "browser_use", "browser_use_external",
-        "computer_use", "in_app_browser", "image_generation", "view_image", "goals", "sleep_tool", "tool_suggest"];
+        "computer_use", "in_app_browser", "image_generation", "view_image", "goals", "multi_agent", "sleep_tool", "tool_suggest"];
 
     static async Task<IReadOnlySet<string>> CodexFeaturesAsync(CancellationToken cancel)
     {
@@ -269,7 +275,25 @@ static class AgentAsk
     static string GeminiSystemSettings => OperatingSystem.IsWindows() ? @"C:\ProgramData\gemini-cli\settings.json"
         : OperatingSystem.IsMacOS() ? "/Library/Application Support/GeminiCli/settings.json" : "/etc/gemini-cli/settings.json";
 
-    const string GeminiNoTools = """{ "tools": { "core": [] }, "hooksConfig": { "enabled": false }, "admin": { "mcp": { "enabled": false }, "extensions": { "enabled": false }, "skills": { "enabled": false } } }""";
+    /// <summary>Esos ajustes, sin herramientas, hooks, servidores MCP, extensiones ni habilidades; null si no se entienden.</summary>
+    static string? GeminiNoTools(string system)
+    {
+        static JsonObject In(JsonObject at, string name)
+        {
+            if (at[name] is not JsonObject inside) at[name] = inside = [];
+            return inside;
+        }
+        try
+        {
+            if (JsonNode.Parse(system, documentOptions: new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) is not JsonObject settings) return null;
+            In(settings, "tools")["core"] = new JsonArray();
+            In(settings, "hooksConfig")["enabled"] = false;
+            foreach (var extra in new[] { "mcp", "extensions", "skills" }) In(In(settings, "admin"), extra)["enabled"] = false;
+            return settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        }
+        // Una clave repetida no se nota al leer, solo al pedirla (ArgumentException).
+        catch (Exception ex) when (ex is JsonException or ArgumentException) { return null; }
+    }
 
     const string OpenCodeAgent = "claupet-respuesta";
 

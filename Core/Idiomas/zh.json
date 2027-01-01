@@ -3117,5 +3117,6 @@
   "¿Enviar ahora?": "立即发送？",
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} 必须中断当前的工作才能读取。后台运行的任务会继续。",
   "Cortar y enviar": "中断并发送",
-  "Esperar": "等待"
+  "Esperar": "等待",
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "无法确认 {0} 会在不使用工具的情况下回答。请更新它或选择其他代理。"
 }

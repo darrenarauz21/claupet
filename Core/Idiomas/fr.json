@@ -3117,5 +3117,6 @@
   "¿Enviar ahora?": "Envoyer maintenant ?",
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} ne peut pas le lire sans interrompre ce qu'il fait. Ce qui tourne en arrière-plan continue.",
   "Cortar y enviar": "Interrompre et envoyer",
-  "Esperar": "Attendre"
+  "Esperar": "Attendre",
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Impossible de vérifier que {0} répond sans outils. Mettez-le à jour ou choisissez un autre agent."
 }

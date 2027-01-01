@@ -3117,5 +3117,6 @@
   "¿Enviar ahora?": "今すぐ送信しますか？",
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} は現在の作業を中断しないと読めません。バックグラウンドの処理は続きます。",
   "Cortar y enviar": "中断して送信",
-  "Esperar": "待つ"
+  "Esperar": "待つ",
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "{0} がツールなしで応答するか確認できませんでした。更新するか、別のエージェントを選んでください。"
 }

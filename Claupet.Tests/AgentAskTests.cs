@@ -80,13 +80,16 @@ public sealed class AgentAskTests : IDisposable
             var kind = Path.GetFileName(start.FileName);
             var args = string.Join(" ", start.ArgumentList);
             if (args == "debug models") return Task.FromResult<ProcessRun.Result?>(Ok(CodexCatalog));
-            if (args == "features list") return Task.FromResult<ProcessRun.Result?>(Ok("shell_tool    stable   true\nunified_exec  stable   true\n"));
+            if (args == "features list") return Task.FromResult<ProcessRun.Result?>(_features);
             _asked.Add((start, input));
             var answers = agents.Single(a => a.Kind == kind).Answers;
             var turn = count[kind] = count.GetValueOrDefault(kind) + 1;
             return Task.FromResult<ProcessRun.Result?>(answers[Math.Min(turn, answers.Length) - 1]);
         };
     }
+
+    /// <summary>Lo que dice Codex que tiene.</summary>
+    ProcessRun.Result _features = Ok("shell_tool    stable   true\nunified_exec  stable   true\nmulti_agent   stable   true\n");
 
     static ProcessRun.Result Ok(string output) => new(0, output, "", false);
     static ProcessRun.Result Fail(string output, string error = "") => new(1, output, error, false);
@@ -106,7 +109,7 @@ public sealed class AgentAskTests : IDisposable
         const string phrase = "otoño & calc.exe";
         foreach (var (kind, says, closed) in new (string, string, string[])[]
         {
-            (AgentKinds.Codex, CodexSays(Theme), ["--sandbox read-only", "approval_policy=never", "web_search=disabled", "--disable shell_tool", "--ignore-user-config", "--ephemeral"]),
+            (AgentKinds.Codex, CodexSays(Theme), ["--sandbox read-only", "approval_policy=never", "web_search=disabled", "--disable shell_tool", "--disable unified_exec", "--disable multi_agent", "--ignore-user-config", "--ephemeral"]),
             (AgentKinds.Copilot, Theme, ["--available-tools=", "--disable-builtin-mcps", "--no-custom-instructions"]),
             (AgentKinds.Gemini, GeminiSays(Theme), ["--approval-mode default", "-e none"]),
             (AgentKinds.OpenCode, OpenCodeSays(Theme), ["--agent claupet-respuesta", "--standalone"]),
@@ -135,6 +138,56 @@ public sealed class AgentAskTests : IDisposable
         Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Text);
         if (_asked[1].Start.Environment.TryGetValue("GEMINI_CLI_SYSTEM_SETTINGS_PATH", out var path))
             Assert.Contains("\"core\": []", File.ReadAllText(path!));
+    }
+
+    [Theory]
+    [InlineData(1, "")] // no se pudo saber qué tiene
+    [InlineData(0, "otra_cosa  stable  true\n")] // no está lo que habría que apagar
+    public async Task CodexNoRespondeSiNoSeLePuedeQuitarElPoderEjecutar(int exit, string features)
+    {
+        Only((AgentKinds.Codex, [Ok(CodexSays(Theme))]));
+        _features = new(exit, features, "", false);
+        var (theme, error, _) = await CustomThemes.CreateAsync("otoño", new AppSettings());
+        Assert.Null(theme);
+        Assert.Equal(L.T("No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.", "Codex"), error);
+        Assert.Empty(_asked);
+    }
+
+    [Fact]
+    public async Task CopilotNoHeredaElPermisoParaTodo()
+    {
+        var before = Environment.GetEnvironmentVariable("COPILOT_ALLOW_ALL");
+        try
+        {
+            Environment.SetEnvironmentVariable("COPILOT_ALLOW_ALL", "true");
+            Only((AgentKinds.Copilot, [Ok("hola")]));
+            Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Copilot, "x")).Text);
+            Assert.False(_asked[0].Start.Environment.ContainsKey("COPILOT_ALLOW_ALL"));
+        }
+        finally { Environment.SetEnvironmentVariable("COPILOT_ALLOW_ALL", before); }
+    }
+
+    [Fact]
+    public async Task LosAjustesDeLaEmpresaParaGeminiSiguenYNoLeDevuelvenLasHerramientas()
+    {
+        const string variable = "GEMINI_CLI_SYSTEM_SETTINGS_PATH";
+        var before = Environment.GetEnvironmentVariable(variable);
+        try
+        {
+            var company = _dir.Write("empresa.json", """{ /* la empresa */ "tools": { "core": ["run_shell_command"], "sandbox": true }, "telemetry": { "enabled": false }, }""");
+            Environment.SetEnvironmentVariable(variable, company);
+            Only((AgentKinds.Gemini, [Ok(GeminiSays("hola"))]));
+            Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Text);
+            var used = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(_asked[0].Start.Environment[variable]!))!;
+            Assert.Empty(used["tools"]!["core"]!.AsArray());
+            Assert.Equal((true, false, false), ((bool)used["tools"]!["sandbox"]!, (bool)used["telemetry"]!["enabled"]!, (bool)used["admin"]!["mcp"]!["enabled"]!));
+            Assert.Contains("run_shell_command", File.ReadAllText(company)); // el suyo no se toca
+
+            File.WriteAllText(company, "{ roto");
+            Assert.True((await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Failed);
+            Assert.Single(_asked);
+        }
+        finally { Environment.SetEnvironmentVariable(variable, before); }
     }
 
     [Fact]
