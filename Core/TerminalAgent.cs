@@ -1610,9 +1610,10 @@ sealed class TerminalAgent : IDisposable
     /// <summary>Lo mismo, y espera a que el agente diga que quedó: si no lo dice a tiempo o dice que no, no cambió.</summary>
     public async Task<bool> SetPermissionModeAsync(string? mode, TimeSpan limit)
     {
-        var (told, refused) = (Transcript.ModeTold, Transcript.Refused);
+        var (told, refused, before) = (Transcript.ModeTold, Transcript.Refused, PermissionMode);
         if (!SetPermissionMode(mode)) return false;
         if (!Running) return true;
+        var asked = _pickedMode;
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void Look(IReadOnlyList<AgentBlock> _)
         {
@@ -1623,10 +1624,14 @@ sealed class TerminalAgent : IDisposable
         try
         {
             Look([]);
-            return await done.Task.WaitAsync(limit);
+            if (await done.Task.WaitAsync(limit)) return true;
         }
-        catch (TimeoutException) { return false; }
+        catch (TimeoutException) { }
         finally { Changed -= Look; }
+        // No contestó, y todavía puede aplicarlo: se le pide el de antes, y el que no confirmó no se da por puesto. Si mientras
+        // tanto se eligió otro, ese vale.
+        if (Transcript.Refused == refused && _pickedMode == asked && !(Running && SetPermissionMode(before ?? Transcript.SessionMode ?? "default"))) _pickedMode = null;
+        return false;
     }
 
     /// <summary>El esfuerzo; sin el agente abierto, queda para cuando abra (--effort). Devuelve si el modelo lo admite.</summary>

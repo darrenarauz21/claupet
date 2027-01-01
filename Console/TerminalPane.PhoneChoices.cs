@@ -114,8 +114,13 @@ sealed partial class TerminalPane
         {
             var offered = PhoneModes(tab).FirstOrDefault(m => m.Id == mode);
             if (offered.Id is null) return PhoneReply.TooLate;
-            var before = tab.PhoneMode?.Before ?? ModeChoice(tab);
+            var (before, left) = (tab.PhoneMode?.Before ?? ModeChoice(tab), _left);
             if (!await agent.SetPermissionModeAsync(ModeFor(agent, mode), PhoneModeLimit)) return PhoneReply.Failed;
+            if (_left != left && _left?.Contains(change.Phone) == false) // lo quitaron mientras se esperaba al agente
+            {
+                ChooseMode(tab, before);
+                return PhoneReply.Failed;
+            }
             tab.FollowsSession = mode == SessionModeChoice;
             tab.PhoneMode = offered.Stops is null ? null : (change.Phone, mode, before);
             agent.Announce(string.Join(" ", new[] { L.T("Desde un teléfono se cambiaron los permisos de esta sesión a «{0}».", offered.Name), offered.Stops }.OfType<string>()));
@@ -138,9 +143,13 @@ sealed partial class TerminalPane
         SessionsChanged?.Invoke();
     }
 
+    /// <summary>Los de la última PhonesLeft.</summary>
+    IReadOnlyList<string>? _left;
+
     /// <summary>Los teléfonos que siguen vinculados: los permisos que dejó puestos uno que ya no está vuelven a los de antes.</summary>
     public void PhonesLeft(IReadOnlyList<string> phones)
     {
+        _left = phones;
         foreach (var tab in _tabs.ToList())
         {
             if (tab.PhoneMode is not { } put || phones.Contains(put.Phone)) continue;

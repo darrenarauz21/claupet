@@ -26,11 +26,8 @@ public sealed class PhoneChoicesTests : IDisposable
     public void Dispose()
     {
         (Specialists.Folder, Specialists.FromExtensions) = _before;
-        foreach (var process in _processes)
-        {
-            try { process.Kill(); } catch (InvalidOperationException) { }
-            process.Dispose();
-        }
+        // Sin Dispose: la pestaña todavía puede repintarse (llega lo de git) y pregunta si su proceso sigue abierto.
+        foreach (var process in _processes) process.Kill();
         _dir.Dispose();
     }
 
@@ -189,6 +186,62 @@ public sealed class PhoneChoicesTests : IDisposable
         Assert.Equal("acceptEdits", Setup(pane, tab).Mode);
         pane.PhonesLeft(["t2"]);
         Assert.Equal(("sesion", "default"), (Setup(pane, tab).Mode, tab.Agent.PermissionMode));
+    });
+
+    [Fact]
+    public void SiElAgenteNoContestaSeLePideVolverAlDeAntes() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane { PhoneModeLimit = TimeSpan.FromMilliseconds(200) };
+        var sent = new List<string>();
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(_dir.Path), a => a()) { Wire = sent.Add }, "cuenta");
+        pane.Add(tab);
+        Says(tab, Init);
+
+        Assert.Equal(PhoneReply.Failed, Ask(pane, tab, Mode("auto")));
+        Assert.Equal("default", tab.Agent.PermissionMode); // no se guarda ni se ve el que no confirmó
+        List<string> Modes() => [.. sent.Select(l => (string?)JsonNode.Parse(l)!["request"]?["mode"]).OfType<string>()];
+        Assert.Equal(["auto", "default"], Modes());
+
+        // Mientras se esperaba, la persona eligió otro en el equipo: ese queda.
+        var asked = pane.FromPhoneAsync(Order(tab, Mode("auto")));
+        tab.Agent.SetPermissionMode("plan");
+        Headless.Until(() => asked.IsCompleted);
+        Assert.Equal(PhoneReply.Failed, asked.Result);
+        Assert.Equal("plan", tab.Agent.PermissionMode);
+        Assert.Equal(["auto", "default", "auto", "plan"], Modes());
+    });
+
+    [Fact]
+    public void SiElAgenteSeCierraSinContestarNoQuedaParaCuandoAbra() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane { PhoneModeLimit = TimeSpan.FromMilliseconds(500) };
+        var tab = Tab();
+        pane.Add(tab);
+        Open(tab);
+        Says(tab, Init);
+        var asked = pane.FromPhoneAsync(Order(tab, Mode("auto")));
+        _processes[^1].Kill();
+        Headless.Until(() => asked.IsCompleted);
+        Assert.Equal(PhoneReply.Failed, asked.Result);
+        Assert.Equal("default", tab.Agent.PermissionMode);
+    });
+
+    [Fact]
+    public void SiQuitanElTeléfonoMientrasSeEsperaAlAgenteNoQuedaLoQuePidió() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        var tab = Tab();
+        pane.Add(tab);
+        Open(tab);
+        Says(tab, Init);
+
+        var asked = pane.FromPhoneAsync(Order(tab, Mode("auto")));
+        pane.PhonesLeft(["t2"]);
+        Says(tab, """{"type":"control_response","response":{"subtype":"success","request_id":"2","response":{"mode":"auto"}}}""");
+        Headless.Until(() => asked.IsCompleted);
+        Assert.Equal(PhoneReply.Failed, asked.Result);
+        Assert.Equal(("sesion", "default"), (Setup(pane, tab).Mode, tab.Agent.PermissionMode));
+        Assert.DoesNotContain(tab.Agent.Transcript.Blocks, b => b.Kind == AgentBlockKind.Notice);
     });
 
     [Fact]
