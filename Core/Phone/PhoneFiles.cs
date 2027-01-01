@@ -25,19 +25,31 @@ static partial class PhoneFiles
     /// <summary>Cuántos caben en un mensaje, y el lado más largo de una imagen: los agentes no ven más que eso.</summary>
     const int Most = 10, Side = 2000;
 
+    /// <summary>Lo más largo que puede ser el nombre de un archivo.</summary>
+    const int LongestName = 255;
+
+    /// <summary>Donde los guarda claupet-link.</summary>
+    static string Folder => DataFolder.In("telefonos", "adjuntos");
+
     /// <summary>Lo que cabe en un mensaje, para los teléfonos: lo mismo que en la caja.</summary>
     public static JsonObject Limits() => new() { ["largest"] = PastedImages.MaxBytes, ["most"] = Most, ["side"] = Side };
 
     /// <summary>Los que trae un pedido de claupet-link; ninguno si es uno de antes.</summary>
     public static IReadOnlyList<PhoneFile>? Read(JsonElement parameters) =>
         parameters.ValueKind == JsonValueKind.Object && parameters.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array && files.GetArrayLength() > 0
-            ? [.. files.EnumerateArray().Select(f => new PhoneFile(f.GetProperty("path").GetString()!, f.GetProperty("name").GetString()!, Json.Str(f, "image")))]
+            ? [.. files.EnumerateArray().Select(f => Json.Str(f, "path") is { } path && Json.Str(f, "name") is { } name ? new PhoneFile(path, name, Json.Str(f, "image"))
+                : throw new JsonRpcException(JsonRpcException.InvalidParams, "files"))]
             : null;
 
-    /// <summary>Lanza IOException o UnauthorizedAccessException si uno ya no se puede leer.</summary>
-    public static async Task<PhoneAttached?> LoadAsync(IReadOnlyList<PhoneFile>? files)
+    /// <summary>
+    /// Lanza IOException o UnauthorizedAccessException si uno ya no se puede leer, si no está suelto en su carpeta (folder; sin
+    /// ella, la de claupet-link) o si no cabe.
+    /// </summary>
+    public static async Task<PhoneAttached?> LoadAsync(IReadOnlyList<PhoneFile>? files, string? folder = null)
     {
         if (files is not { Count: > 0 }) return null;
+        if (files.Count > Most) throw new IOException($"{files.Count} > {Most}");
+        files = [.. files.Select(f => f with { Path = Checked(f.Path, folder ?? Folder), Name = SessionTitles.Line(f.Name, LongestName) })];
         var images = new List<AgentImage>();
         var marks = new List<string>();
         var others = new List<string>();
@@ -50,7 +62,6 @@ static partial class PhoneFiles
             }
             else
             {
-                if (!File.Exists(file.Path)) throw new FileNotFoundException(null, file.Path);
                 marks.Add(Shown(file));
                 // Como JSON: el nombre lo puso otra persona y no puede pasar por parte de la nota.
                 others.Add($"- {JsonSerializer.Serialize(file.Name)}: {JsonSerializer.Serialize(file.Path)}");
@@ -67,24 +78,37 @@ static partial class PhoneFiles
     /// </summary>
     public static void Forget(IReadOnlyList<string> paths)
     {
-        var folder = Path.GetFullPath(DataFolder.In("telefonos", "adjuntos"));
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         foreach (var path in paths)
             try
             {
-                var file = Path.GetFullPath(path);
-                if (string.Equals(Path.GetDirectoryName(file), folder, comparison)) File.Delete(file);
+                if (Inside(path, Folder) is { } file) File.Delete(file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); }
     }
 
+    /// <summary>La ruta entera, si está suelto en esa carpeta; null si no.</summary>
+    static string? Inside(string path, string folder)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.Contains('\0')) return null;
+        var file = Path.GetFullPath(path);
+        return string.Equals(Path.GetDirectoryName(file), Path.GetFullPath(folder), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? file : null;
+    }
+
+    static string Checked(string path, string folder)
+    {
+        if (Inside(path, folder) is not { } file || new DirectoryInfo(folder).LinkTarget is not null) throw new IOException(path);
+        var info = new FileInfo(file);
+        if (!info.Exists) throw new FileNotFoundException(null, file);
+        return info.LinkTarget is null && info.Length <= PastedImages.MaxBytes ? file : throw new IOException(file);
+    }
+
     /// <summary>
-    /// El nombre, dentro del pedido. Lo puso cualquiera: sin lo que el agente tomaría por un comando («/», al empezar), por
+    /// El nombre, dentro del pedido. Lo puso cualquiera: sin lo que el agente tomaría por un comando («/» o «!», al empezar), por
     /// otro archivo («@») o por una nota de Claupet.
     /// </summary>
     static string Shown(PhoneFile file) =>
         string.IsNullOrWhiteSpace(file.Name) ? Path.GetFileName(file.Path) : Telling().Replace(file.Name, "_");
 
-    [GeneratedRegex(@"[<>/\\]|(?<!\S)@")]
+    [GeneratedRegex(@"[<>/\\]|(?<!\S)@|^!")]
     private static partial Regex Telling();
 }

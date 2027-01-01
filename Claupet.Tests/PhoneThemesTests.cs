@@ -166,7 +166,7 @@ public sealed class PhoneThemesTests : IDisposable
         using var all = new TempDir();
         CustomThemes.Folder = Path.Combine(all.Path, "uno", "dos", "temas");
         CustomThemes.Ask = (_, _) => Task.FromResult(new AssistantResult($$"""
-            { "id": {{JsonSerializer.Serialize(id)}}, "name": "Oto\u202Eño\u0007\nlargo", "description": "a\u200Fb", "run": "calc.exe", "font": "file:///x#y", "image": "https://ejemplo.invalid/a.png",
+            { "id": {{JsonSerializer.Serialize(id)}}, "name": "Oto\u202E\uDB40\uDC41ño\u0007\nlargo", "description": "a\u200Fb", "run": "calc.exe", "font": "file:///x#y", "image": "https://ejemplo.invalid/a.png",
               "light": { "accent": "#B4602A", "script": "x" }, "dark": { "accent": "red; x" },
               "scene": { "kind": "../playa", "file": "x" } }
             """, null, null, null, null));

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -55,7 +56,7 @@ static partial class SessionTitles
     /// <summary>Un texto de otros en una línea, sin caracteres que no se ven y con lo que quepa.</summary>
     public static string Line(string? text, int longest)
     {
-        text = Hidden().Replace(Spaces().Replace(text ?? "", " "), "").Trim();
+        text = string.Concat(Spaces().Replace(text ?? "", " ").EnumerateRunes().Where(r => !Hidden(r))).Trim();
         return text.Length <= longest ? text : text[..(char.IsHighSurrogate(text[longest - 1]) ? longest - 1 : longest)].TrimEnd();
     }
 
@@ -160,9 +161,13 @@ static partial class SessionTitles
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
-    /// <summary>De control y de formato (los que dan vuelta al texto), menos los que unen letras y emojis.</summary>
-    [GeneratedRegex(@"[\p{Cc}\p{Cf}-[\u200C\u200D]]")]
-    private static partial Regex Hidden();
+    /// <summary>
+    /// No se ve o da vuelta al texto: de control, de formato (menos los que unen letras y emojis), sin asignar, y los de
+    /// U+E0000 a U+E0FFF, con los que se puede esconder un texto entero.
+    /// </summary>
+    static bool Hidden(Rune rune) => rune == Rune.ReplacementChar || rune.Value >> 12 == 0xE0
+        || rune.Value is not (0x200C or 0x200D) && Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format
+            or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned;
     [GeneratedRegex(@"[.?!](?:\s|$)")]
     private static partial Regex SentenceEnd();
     [GeneratedRegex(@"^(?:t[ií]tulo|title)\s*:\s*", RegexOptions.IgnoreCase)]
