@@ -46,6 +46,7 @@ sealed partial class TerminalPane : Grid
         /// <summary>El id del pedido con que la abrió un teléfono, y su primer mensaje mientras el agente no arranca (TerminalPane.PhoneStart.cs).</summary>
         public string? OpenedBy { get; set; }
         public string? FirstAsk { get; set; }
+        public PhoneAttached? FirstAttached { get; set; }
         /// <summary>La tarea del plan para la que se abrió («Trabajar en esto»); null, ninguna.</summary>
         public PlanTaskRef? PlanTask { get; set; }
         public string? Branch { get; set; } = GitBranch.Of(agent.Options.Folder);
@@ -720,14 +721,14 @@ sealed partial class TerminalPane : Grid
     /// Un pedido de la persona, escrito aquí o en un teléfono. typed: lo que escribió ella, sin lo que vino pegado. Devuelve su
     /// bloque; null si la sesión no lo recibió.
     /// </summary>
-    AgentBlock? Ask(Tab tab, string text, string typed, IReadOnlyList<AgentImage> images)
+    AgentBlock? Ask(Tab tab, string text, string typed, IReadOnlyList<AgentImage> images, string? note = null)
     {
         // La persona le escribió: ya no se le pide que siga cuando se reinicie el límite (TerminalPane.Idle.cs).
         CancelContinue(tab);
         // Con el especialista elegido en la caja, la nota de trabajar como él (una vez por cambio); con @especialista, la de
         // pasarle la tarea (a su subagente, si la sesión lo tiene); con #sesión o lo que se le trajo con «Enviar a…», el
         // contexto de esas sesiones. La persona no ve las notas, sí lo que escribió.
-        var ask = tab.Agent.Send(text, images, SpecialistNotes(tab, typed) + SessionContext(tab, typed));
+        var ask = tab.Agent.Send(text, images, note + SpecialistNotes(tab, typed) + SessionContext(tab, typed));
         tab.AutoMessages = 0; // la persona habló: los mensajes de otras sesiones pueden volver a entrar solos
         TitleFirstAsk(tab, text);
         return ask;

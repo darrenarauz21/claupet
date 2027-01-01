@@ -46,6 +46,8 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     bool _resumeTried;
     /// <summary>El agente acepta servidores MCP por HTTP (agentCapabilities.mcpCapabilities.http).</summary>
     bool _mcpHttp;
+    /// <summary>El agente ve imágenes (agentCapabilities.promptCapabilities.image); hasta que lo diga, se da por hecho.</summary>
+    public bool SeesImages { get; private set; } = true;
     /// <summary>El agente ya recibió las instrucciones del especialista (ACP no tiene instrucciones de sistema: van con el primer pedido).</summary>
     bool _briefed;
     string? _session;
@@ -280,9 +282,8 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         {
             case "initialize":
                 _initialized = true;
-                _mcpHttp = result.ValueKind == JsonValueKind.Object && result.TryGetProperty("agentCapabilities", out var caps)
-                    && caps.ValueKind == JsonValueKind.Object && caps.TryGetProperty("mcpCapabilities", out var mcp)
-                    && mcp.ValueKind == JsonValueKind.Object && mcp.TryGetProperty("http", out var http) && http.ValueKind == JsonValueKind.True;
+                _mcpHttp = Announced(result, "mcpCapabilities", "http");
+                SeesImages = Announced(result, "promptCapabilities", "image");
                 (_canLoad, _canResume) = ResumeCapabilities(result);
                 _canSteer = result.ValueKind == JsonValueKind.Object && result.TryGetProperty("_meta", out var meta)
                     && meta.ValueKind == JsonValueKind.Object && meta.TryGetProperty("steering", out var steering)
@@ -513,12 +514,18 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         return [Request(Steering, new JsonObject { ["sessionId"] = _session, ["prompt"] = Content(_steering.Text, _steering.Images) })];
     }
 
-    /// <summary>El contenido del pedido en ACP: las imágenes (bloques image con sus bytes) y el texto.</summary>
-    static JsonArray Content(string text, IReadOnlyList<AgentImage>? images)
+    /// <summary>
+    /// El contenido del pedido en ACP: las imágenes (bloques image con sus bytes) y el texto. A un agente que no ve imágenes se
+    /// le dice dónde está cada una.
+    /// </summary>
+    JsonArray Content(string text, IReadOnlyList<AgentImage>? images)
     {
         var parts = new JsonArray();
-        foreach (var image in images ?? [])
-            parts.Add(new JsonObject { ["type"] = "image", ["mimeType"] = image.MediaType, ["data"] = image.Base64 });
+        if (images is { Count: > 0 } && !SeesImages)
+            text += $"\n\n<{Workspace.Tag}>\nThe images of this message, as files:\n{string.Join('\n', images.Select((image, i) => $"- [Imagen #{i + 1}]: {image.SaveTemp()}"))}\n</{Workspace.Tag}>";
+        else
+            foreach (var image in images ?? [])
+                parts.Add(new JsonObject { ["type"] = "image", ["mimeType"] = image.MediaType, ["data"] = image.Base64 });
         parts.Add(new JsonObject { ["type"] = "text", ["text"] = text });
         return parts;
     }
@@ -558,6 +565,12 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         transcript.Deliver(ask, Delivery.Sending);
         _asking.Add(ask);
     }
+
+    /// <summary>Si dijo que puede, en initialize.</summary>
+    static bool Announced(JsonElement init, string group, string name) =>
+        init.ValueKind == JsonValueKind.Object && init.TryGetProperty("agentCapabilities", out var caps)
+        && caps.ValueKind == JsonValueKind.Object && caps.TryGetProperty(group, out var of)
+        && of.ValueKind == JsonValueKind.Object && of.TryGetProperty(name, out var can) && can.ValueKind == JsonValueKind.True;
 
     /// <summary>Lo que anunció en initialize para retomar: loadSession y sessionCapabilities.resume.</summary>
     internal static (bool Load, bool Resume) ResumeCapabilities(JsonElement init)

@@ -31,14 +31,17 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
     public string? OpenedBy { get; init; }
     /// <summary>La clave con que se abrió su agente (CanvasAgentModel): con ella se reconocen sus alertas.</summary>
     public string? Canvas { get; init; }
+    /// <summary>Su agente no ve imágenes: le llegan como cualquier otro archivo.</summary>
+    public bool NoImages { get; init; }
 }
 
 /// <summary>
 /// Lo que un teléfono le pide a la Console. En una sesión: escribirle (con el id que le puso al mensaje), cambiarle el nombre
 /// (Name; vacío, el automático), enviar ya o quitar un mensaje que espera (Waiting) o, sin nada, detener su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
+/// Files: lo que va con el mensaje.
 /// </summary>
 sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null, PhoneOpening? Open = null, PhoneMove? Move = null, PhoneComment? Comment = null,
-    string? Name = null, PhoneWaiting? Waiting = null);
+    string? Name = null, PhoneWaiting? Waiting = null, IReadOnlyList<PhoneFile>? Files = null);
 
 /// <summary>Un mensaje que espera, por el id de su elemento: que se envíe ya (Cut: aunque se corte lo que el agente hace) o que se quite.</summary>
 sealed record PhoneWaiting(string Item, bool Remove = false, bool Cut = false);
@@ -127,9 +130,11 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
                 };
                 if (s.OpenedBy is { } opened) session["opened_by"] = opened;
                 if (s.Tasks > 0) (session["tasks"], session["tasks_since"]) = (s.Tasks, s.TasksSince);
+                if (s.NoImages) session["no_images"] = true;
                 return session;
             })]),
             ["permissions"] = permissions,
+            ["attachments"] = PhoneFiles.Limits(),
         };
         if (_start is not null) state["start"] = _start.DeepClone();
         if (_usage is not null) state["usage"] = _usage.DeepClone();
@@ -190,15 +195,15 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
 
     static string? Word(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object ? Json.Str(e, name) : null;
 
-    /// <summary>Lo que pide un teléfono. Contesta cuando se sabe qué pasó, no antes.</summary>
-    public Task<string> Handle(string phone, JsonElement request) => Word(request, "type") switch
+    /// <summary>Lo que pide un teléfono, con lo que adjuntó. Contesta cuando se sabe qué pasó, no antes.</summary>
+    public Task<string> Handle(string phone, JsonElement request, IReadOnlyList<PhoneFile>? files = null) => Word(request, "type") switch
     {
         "close_session" when Json.Str(request, "session") is { } key => CloseAsync(key),
         "send_message" when Json.Str(request, "session") is { } key && Json.Str(request, "message") is { } id && Json.Str(request, "text") is { } text =>
-            OrderAsync(new PhoneOrder(++_orders, key, id, text)),
+            OrderAsync(new PhoneOrder(++_orders, key, id, text, Files: files)),
         "open_session" when Json.Str(request, "agent") is { } agent && Json.Str(request, "project") is { } project
             && Json.Str(request, "message") is { } id && Json.Str(request, "text") is { } text && _start is not null =>
-            OrderAsync(new PhoneOrder(++_orders, "", id, text, new PhoneOpening(agent, project, Json.Str(request, "branch"), Json.Str(request, "model"), Json.Str(request, "effort")))),
+            OrderAsync(new PhoneOrder(++_orders, "", id, text, new PhoneOpening(agent, project, Json.Str(request, "branch"), Json.Str(request, "model"), Json.Str(request, "effort")), Files: files)),
         "move_task" when Json.Str(request, "plan") is { } plan && Json.Str(request, "task") is { } task
             && Json.Str(request, "from") is { } from && Json.Str(request, "to") is { } to && _plans is not null =>
             OrderAsync(new PhoneOrder(++_orders, "", Move: new PhoneMove(plan, task, from, to))),

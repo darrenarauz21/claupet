@@ -32,6 +32,7 @@ sealed partial class TerminalPane
             Since = since.At.ToUnixTimeSeconds(),
             OpenedBy = t.OpenedBy,
             Canvas = t.Agent.Driver.CanvasKey,
+            NoImages = !t.Agent.Driver.SeesImages,
         };
     })];
 
@@ -102,12 +103,12 @@ sealed partial class TerminalPane
         }, TalkEvery);
     }
 
-    /// <summary>Hace lo que pide un teléfono en una sesión, o abre una, y dice qué pasó (PhoneReply).</summary>
-    public string FromPhone(PhoneOrder order)
+    /// <summary>Hace lo que pide un teléfono en una sesión, o abre una, y dice qué pasó (PhoneReply). attached: los archivos del pedido, ya leídos.</summary>
+    public string FromPhone(PhoneOrder order, PhoneAttached? attached = null)
     {
-        if (order is { Open: { } opening, Message: { } id, Text: { } first }) return OpenFromPhone(opening, id, first.Trim());
+        if (order is { Open: { } opening, Message: { } id, Text: { } first }) return OpenFromPhone(opening, id, first.Trim(), attached);
         if (_tabs.FirstOrDefault(t => t.Key == order.Session && OnPhone(t)) is not { } tab) return PhoneReply.AlreadyClosed;
-        if (order is { Text: { } text, Message: { } message }) return WriteFromPhone(tab, message, text.Trim());
+        if (order is { Text: { } text, Message: { } message }) return WriteFromPhone(tab, message, text.Trim(), attached);
         if (order.Name is { } name)
         {
             Rename(tab, name);
@@ -134,12 +135,12 @@ sealed partial class TerminalPane
     }
 
     /// <summary>Como si se escribiera en la caja de esa pestaña, que puede no ser la que se ve. En pausa, la retoma.</summary>
-    string WriteFromPhone(Tab tab, string message, string text)
+    string WriteFromPhone(Tab tab, string message, string text, PhoneAttached? attached = null)
     {
         var blocks = tab.Agent.Transcript.Blocks;
         // El teléfono no supo que llegó y lo mandó otra vez.
         if (blocks.Any(b => b.Message == message)) return PhoneReply.Done;
-        if (text.Length == 0) return PhoneReply.Failed;
+        if (text.Length == 0 && attached is null) return PhoneReply.Failed;
         if (OnlyHere(text))
         {
             var asked = tab.Agent.Transcript.Aside(AgentBlockKind.Ask, text);
@@ -154,8 +155,18 @@ sealed partial class TerminalPane
         }
         if (tab.Agent.Paused && Directory.Exists(tab.Agent.Options.Folder)) ResumePaused(tab);
         if (!tab.Agent.Running) return PhoneReply.Failed;
-        if (Ask(tab, text, text, []) is not { } ask) return PhoneReply.Failed;
-        ask.Message = message;
+        if (Ask(tab, WithMarks(text, attached), text, attached?.Images ?? [], attached?.Note) is not { } ask) return PhoneReply.Failed;
+        Sign(ask, message, text, attached);
         return PhoneReply.Done;
+    }
+
+    /// <summary>Lo escrito primero: con ello empieza el título de la sesión.</summary>
+    static string WithMarks(string text, PhoneAttached? attached) =>
+        attached is null ? text : text.Length == 0 ? attached.Marks : text + "\n" + attached.Marks;
+
+    static void Sign(AgentBlock ask, string message, string text, PhoneAttached? attached)
+    {
+        ask.Message = message;
+        if (attached is not null) (ask.Typed, ask.Attached) = (text, attached.Names);
     }
 }

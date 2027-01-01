@@ -403,6 +403,25 @@ public sealed class AcpDriverTests
     }
 
     [Fact]
+    public void AlQueNoVeImágenesSeLeDiceDóndeEstán()
+    {
+        JsonArray Sent(string init)
+        {
+            var s = new Session(AgentKinds.Gemini);
+            s.Feed(init);
+            s.Feed(GeminiSession);
+            Assert.Equal(init == GeminiInit, s.Driver.SeesImages);
+            s.Write(s.Driver.Prompt("[Imagen #1]", [new AgentImage("image/jpeg", "AAAA") { Saved = "a/1.jpg" }]));
+            return s.LastOf("session/prompt")!["params"]!["prompt"]!.AsArray();
+        }
+
+        Assert.Equal("AAAA", (string?)Sent(GeminiInit)[0]!["data"]);
+        var text = (string)Assert.Single(Sent(GeminiInit.Replace("\"image\":true,", "")))!["text"]!;
+        Assert.Contains("[Imagen #1]: a/1.jpg", text);
+        Assert.Equal("[Imagen #1]", Workspace.Strip(text));
+    }
+
+    [Fact]
     public void UnPedidoDuranteElTurnoSaleAlTerminar()
     {
         var s = Gemini();

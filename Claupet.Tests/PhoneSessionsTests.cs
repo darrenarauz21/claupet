@@ -152,6 +152,8 @@ public sealed class PhoneSessionsTests
         Assert.Equal(PhoneReply.Failed, Write("m-0", "Hola")); // el agente no está abierto
         Assert.Empty(Written());
 
+        Assert.Equal(PhoneReply.Failed, Write("m-0", ""));
+
         Assert.Equal(PhoneReply.Done, Write("m-1", "/boveda"));
         Assert.Equal(PhoneReply.Done, Write("m-1", "/boveda"));
         Assert.Equal(["m-1"], Written());

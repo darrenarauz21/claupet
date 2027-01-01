@@ -42,13 +42,13 @@ sealed class PhoneLink : IAsyncDisposable
     public event Action<string>? Stopped;
 
     /// <summary>open recibe lo que atiende las peticiones y los avisos del programa, y lo arranca.</summary>
-    internal PhoneLink(Func<string, JsonElement, Task<string>> asked, Func<JsonRpcConnection.RequestHandler, Action<string, JsonElement>, IExtensionChannel> open)
+    internal PhoneLink(Func<string, JsonElement, IReadOnlyList<PhoneFile>?, Task<string>> asked, Func<JsonRpcConnection.RequestHandler, Action<string, JsonElement>, IExtensionChannel> open)
     {
         _channel = open(async (method, parameters, _) =>
         {
             if (method != "phone.request" || Json.Str(parameters, "phone") is not { } phone || !parameters.TryGetProperty("request", out var request))
                 throw new JsonRpcException(JsonRpcException.MethodNotFound, method);
-            return JsonValue.Create(await asked(phone, request));
+            return JsonValue.Create(await asked(phone, request, PhoneFiles.Read(parameters)));
         }, Told);
         _channel.Stopped += reason => Stopped?.Invoke(reason);
     }
@@ -59,8 +59,8 @@ sealed class PhoneLink : IAsyncDisposable
         return server is null ? [.. always, Nearby] : [.. always, Everywhere, server];
     }
 
-    /// <summary>asked atiende lo que pide un teléfono (su id y el pedido) y dice qué pasó (PhoneReply).</summary>
-    public static PhoneLink Start(string program, Func<string, JsonElement, Task<string>> asked)
+    /// <summary>asked atiende lo que pide un teléfono (su id, el pedido y lo que adjuntó) y dice qué pasó (PhoneReply).</summary>
+    public static PhoneLink Start(string program, Func<string, JsonElement, IReadOnlyList<PhoneFile>?, Task<string>> asked)
     {
         var folder = DataFolder.In("telefonos");
         return new PhoneLink(asked, (handler, told) => ExtensionProcess.Start(program,

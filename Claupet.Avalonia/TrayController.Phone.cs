@@ -118,7 +118,7 @@ sealed partial class TrayController
         {
             try
             {
-                var link = PhoneLink.Start(PhoneProgram.Install(), (phone, request) => Dispatcher.UIThread.InvokeAsync(() => PhoneBridge.Handle(phone, request)));
+                var link = PhoneLink.Start(PhoneProgram.Install(), (phone, request, files) => Dispatcher.UIThread.InvokeAsync(() => PhoneBridge.Handle(phone, request, files)));
                 link.Stopped += reason => Dispatcher.UIThread.Post(() => OnPhoneStopped(link, reason));
                 link.PhonesChanged += () => Dispatcher.UIThread.Post(() => _ = PhonesChangedAsync(link));
                 link.Candidate += candidate => Dispatcher.UIThread.Post(() => PhonePairing.Arrived(candidate));

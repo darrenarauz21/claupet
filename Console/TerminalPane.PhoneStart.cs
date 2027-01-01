@@ -77,7 +77,7 @@ sealed partial class TerminalPane
 
     /// <summary>Lo primero que se pidió en cada sesión abierta, la más nueva primero.</summary>
     IReadOnlyList<string> RecentAsks() => [.. _tabs.Where(OnPhone).Reverse()
-        .Select(t => t.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text.Trim())
+        .Select(t => t.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask) is { } ask ? (ask.Typed ?? ask.Text).Trim() : null)
         .OfType<string>().Where(t => t.Length is > 0 and <= PhoneRecentLength && !t.StartsWith('/')).Distinct().Take(PhoneRecents)];
 
     /// <summary>
@@ -136,11 +136,11 @@ sealed partial class TerminalPane
     /// Abre lo que se eligió en el teléfono. Contesta cuando ya se sabe que se puede: preparar el worktree puede tardar más de
     /// lo que el teléfono espera, y la sesión le llega sola en la lista, con OpenedBy.
     /// </summary>
-    string OpenFromPhone(PhoneOpening asked, string message, string text)
+    string OpenFromPhone(PhoneOpening asked, string message, string text, PhoneAttached? attached)
     {
         if (_openedFromPhone.Contains(message)) return PhoneReply.Done;
         if (!_tabs.Any(OnPhone)) return PhoneReply.AlreadyClosed;
-        if (text.Length == 0 || !PhoneAgents().Contains(asked.Agent)) return PhoneReply.Failed;
+        if (text.Length == 0 && attached is null || !PhoneAgents().Contains(asked.Agent)) return PhoneReply.Failed;
         if (PhoneProjects().FirstOrDefault(p => PhoneId.Of(p) == asked.Project) is not { } folder) return PhoneReply.Failed;
         var recents = TerminalRecents.Load();
         var model = asked.Model is { Length: > 0 } m ? m : null;
@@ -157,7 +157,7 @@ sealed partial class TerminalPane
         {
             if (OpenAgent(asked.Agent, where, account, model, effort, start: false, aside: true) is not { } tab) return null;
             tab.OpenedBy = message;
-            tab.FirstAsk = text;
+            (tab.FirstAsk, tab.FirstAttached) = (text, attached);
             if (start) StartAgent(tab);
             else SessionsChanged?.Invoke();
             return tab;
@@ -172,11 +172,12 @@ sealed partial class TerminalPane
     {
         Launch(tab.Agent);
         if (tab is not { FirstAsk: { } text, OpenedBy: { } message }) return;
-        tab.FirstAsk = null;
-        if (WriteFromPhone(tab, message, text) == PhoneReply.Done) return;
+        var attached = tab.FirstAttached;
+        (tab.FirstAsk, tab.FirstAttached) = (null, null);
+        if (WriteFromPhone(tab, message, text, attached) == PhoneReply.Done) return;
         // No abrió, y ya se dijo por qué: lo que se escribió queda a la vista, para no perderlo.
-        var asked = tab.Agent.Transcript.Aside(AgentBlockKind.Ask, text);
-        asked.Message = message;
+        var asked = tab.Agent.Transcript.Aside(AgentBlockKind.Ask, WithMarks(text, attached));
+        Sign(asked, message, text, attached);
         OnChanged(tab, [asked]);
     }
 }

@@ -14,10 +14,11 @@ public sealed class PhoneLinkTests
 
     readonly FakePhoneChannel _fake = new();
     readonly List<(string Phone, string Request)> _asked = [];
+    IReadOnlyList<PhoneFile>? _files;
     readonly PhoneLink _link;
 
     public PhoneLinkTests() => _link = new PhoneLink(
-        (phone, request) => { _asked.Add((phone, request.GetRawText())); return Task.FromResult(PhoneReply.Done); },
+        (phone, request, files) => { _asked.Add((phone, request.GetRawText())); _files = files; return Task.FromResult(PhoneReply.Done); },
         (ask, tell) => { (_fake.Ask, _fake.Tell) = (ask, tell); return _fake; });
 
     [Fact]
@@ -29,6 +30,16 @@ public sealed class PhoneLinkTests
         Assert.Equal(("t1", """{"type":"close_session","session":"s"}"""), Assert.Single(_asked));
         var error = await Assert.ThrowsAsync<JsonRpcException>(() => _fake.Ask("settings.read", Json("{}"), default));
         Assert.Equal(JsonRpcException.MethodNotFound, error.Code);
+    }
+
+    [Fact]
+    public async Task LoQueAdjuntaUnTeléfonoLlegaConSuPedido()
+    {
+        await _fake.Ask("phone.request", Json("""{"phone":"t1","request":{"type":"send_message"}}"""), default);
+        Assert.Null(_files); // el claupet-link de antes
+
+        await _fake.Ask("phone.request", Json("""{"phone":"t1","request":{"type":"send_message"},"files":[{"path":"a/1.jpg","name":"Foto 1.jpg","image":"image/jpeg"},{"path":"a/2.pdf","name":"2.pdf","image":null}]}"""), default);
+        Assert.Equal([new PhoneFile("a/1.jpg", "Foto 1.jpg", "image/jpeg"), new PhoneFile("a/2.pdf", "2.pdf")], _files);
     }
 
     [Fact]

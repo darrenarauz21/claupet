@@ -105,6 +105,14 @@ static class PhoneTalk
     static JsonObject? What(AgentBlock block, AgentTranscript? transcript) => block switch
     {
         { Parent: not null } => null,
+        { Kind: AgentBlockKind.Ask, Attached: { } names } => new()
+        {
+            ["type"] = "asked",
+            ["text"] = Start(block.Typed ?? block.Text),
+            ["attachments"] = names.Count,
+            ["names"] = new JsonArray([.. names.Select(n => (JsonNode)n)]),
+            ["message"] = block.Message,
+        },
         { Kind: AgentBlockKind.Ask } => new() { ["type"] = "asked", ["text"] = Start(block.Text), ["attachments"] = block.Images, ["message"] = block.Message },
         { Kind: AgentBlockKind.Say, Text.Length: > 0 } => new() { ["type"] = "said", ["text"] = Start(block.Text) },
         { Kind: AgentBlockKind.Notice, Text.Length: > 0 } => new() { ["type"] = "note", ["text"] = Start(block.Text) },

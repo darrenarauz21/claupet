@@ -211,6 +211,13 @@ public sealed class PhoneTalkTests
         Assert.Equal((summary, 2000), ((string?)Last(t)["summary"], (long?)Last(t)["millis"]));
     }
 
+    [Fact]
+    public void LoAdjuntoVaPorSuNombreYSinSusMarcas()
+    {
+        var asked = new AgentBlock { Kind = AgentBlockKind.Ask, Text = "Revise\n[Imagen #1] a.pdf", Images = 1, Typed = "Revise", Attached = ["Foto 1.jpg", "a.pdf"], Message = "m-1" };
+        Assert.Equal("""{"type":"asked","text":"Revise","attachments":2,"names":["Foto 1.jpg","a.pdf"],"message":"m-1"}""", What(asked));
+    }
+
     [Theory]
     [InlineData("Read", "read")]
     [InlineData("Glob", "search")]

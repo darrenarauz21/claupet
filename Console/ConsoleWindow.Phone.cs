@@ -51,11 +51,23 @@ sealed partial class ConsoleWindow
         _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneSessions, Sessions = sessions, Start = _phoneStart });
     }
 
-    /// <summary>Lo de un plan o un canvas espera al disco; lo de una sesión se hace al momento.</summary>
+    /// <summary>Lo de un plan o un canvas, y lo que trae archivos, espera al disco; lo demás de una sesión se hace al momento.</summary>
     async Task FromPhoneAsync(PhoneOrder order)
     {
-        var reply = order is { Move: null, Comment: null } ? _terminal.FromPhone(order) : await _sheets.DoAsync(order);
+        var reply = order is not { Move: null, Comment: null } ? await _sheets.DoAsync(order)
+            : order.Files is null ? _terminal.FromPhone(order)
+            : await WithFilesAsync(order);
         _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Token = order.Token, Value = reply });
+    }
+
+    async Task<string> WithFilesAsync(PhoneOrder order)
+    {
+        try { return _terminal.FromPhone(order, await PhoneFiles.LoadAsync(order.Files)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(ex);
+            return PhoneReply.Failed;
+        }
     }
 
     /// <summary>La lista sin ella va primero: cuando el teléfono oye que se cerró, ya no la ve.</summary>

@@ -14,7 +14,7 @@ public sealed class PhonePairingTests
 
     public PhonePairingTests()
     {
-        var link = new PhoneLink((_, _) => Task.FromResult(PhoneReply.Done), (ask, tell) => { (_fake.Ask, _fake.Tell) = (ask, tell); return _fake; });
+        var link = new PhoneLink((_, _, _) => Task.FromResult(PhoneReply.Done), (ask, tell) => { (_fake.Ask, _fake.Tell) = (ask, tell); return _fake; });
         _pairing = new PhonePairing(() => _runs ? link : null, () => _steps.Add(_pairing!.Step), () => Now);
         link.Candidate += _pairing.Arrived;
         link.CodeGone += _pairing.Gone;
