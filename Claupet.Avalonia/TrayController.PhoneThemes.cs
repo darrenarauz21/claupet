@@ -5,7 +5,7 @@ sealed partial class TrayController
 {
     PhoneThemes? _phoneThemes;
     PhoneThemes PhoneThemes => _phoneThemes ??= new PhoneThemes(_settings,
-        wish => _ = CreateThemeAsync(wish.Text, wish.Choice, wish.Message), () => _themeCancel?.Cancel(), DeleteTheme);
+        wish => _ = CreateThemeAsync(wish.Text, wish.Choice, wish.Message), () => _themeCancel?.Cancel(), DeleteTheme, RenameTheme);
 
     bool _galleryWatched, _makerWatched;
     string? _phoneGallery, _phoneMaker;

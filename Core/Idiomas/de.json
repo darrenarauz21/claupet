@@ -1458,6 +1458,7 @@
   "No se pudo importar el tema: {0}": "Das Design konnte nicht importiert werden: {0}",
   "Tema exportado: {0}": "Design exportiert: {0}",
   "No se pudo borrar el tema.": "Das Design konnte nicht gelöscht werden.",
+  "No se pudo cambiar el nombre del tema.": "Das Design konnte nicht umbenannt werden.",
   "Sin tema, con el color {0}": "Kein Design, Farbe {0}",
   "Más opciones de «{0}»": "Weitere Optionen für „{0}“",
   "Usar este tema": "Dieses Design verwenden",

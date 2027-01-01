@@ -320,7 +320,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "see_alert" when Json.Str(request, "alert") is { } id && request.TryGetProperty("news", out var news) && news.ValueKind == JsonValueKind.Number && news.TryGetInt32(out var which) && See is { } see =>
             SeeAsync(see, id, which),
         "answer_question" when Json.Str(request, "question") is { } id && request.TryGetProperty("picked", out var picked) => ReplyAsync(id, picked),
-        "create_theme" or "cancel_theme" or "delete_theme" when Themes is { } themes => Task.FromResult(themes(request)),
+        "create_theme" or "cancel_theme" or "delete_theme" or "rename_theme" when Themes is { } themes => Task.FromResult(themes(request)),
         _ => Task.FromResult(PhoneReply.NotSupported),
     };
 

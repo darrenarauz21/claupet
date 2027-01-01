@@ -1458,6 +1458,7 @@
   "No se pudo importar el tema: {0}": "Couldn't import the theme: {0}",
   "Tema exportado: {0}": "Theme exported: {0}",
   "No se pudo borrar el tema.": "Couldn't delete the theme.",
+  "No se pudo cambiar el nombre del tema.": "Couldn't rename the theme.",
   "Sin tema, con el color {0}": "No theme, with the {0} color",
   "Más opciones de «{0}»": "More options for “{0}”",
   "Usar este tema": "Use this theme",

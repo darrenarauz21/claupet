@@ -354,5 +354,6 @@ public sealed class PhoneBridgeTests
         _bridge.Themes = asked => asked.GetProperty("theme").GetString()!;
         _bridge.SetSessions([]);
         Assert.Equal("mar", await _bridge.Handle("t1", request));
+        Assert.Equal("mar", await _bridge.Handle("t1", Json("""{"type":"rename_theme","theme":"mar","name":"Océano"}""")));
     }
 }

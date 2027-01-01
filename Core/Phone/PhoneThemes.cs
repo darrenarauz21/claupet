@@ -9,12 +9,13 @@ sealed record PhoneWish(string Message, string Text, ThemeChoice Choice);
 /// <summary>
 /// Los temas para el teléfono: la galería entera (cada tema como se exporta), con qué se puede crear uno y cómo va el que se
 /// está creando, lo haya pedido quien lo haya pedido. Se publican aparte del estado y solo mientras algún teléfono los mira.
-/// Corre en el hilo de la interfaz de la bandeja, que es quien los crea y los borra.
+/// Corre en el hilo de la interfaz de la bandeja, que es quien los crea, los renombra y los borra.
 /// </summary>
 /// <param name="create">Empieza a crear uno.</param>
 /// <param name="cancel">Detiene el que se está creando.</param>
 /// <param name="delete">Borra uno; false si no se pudo.</param>
-sealed class PhoneThemes(AppSettings settings, Action<PhoneWish> create, Action cancel, Func<string, bool> delete)
+/// <param name="rename">Le cambia el nombre a uno; false si no se pudo.</param>
+sealed class PhoneThemes(AppSettings settings, Action<PhoneWish> create, Action cancel, Func<string, bool> delete, Func<string, string, bool> rename)
 {
     /// <summary>En qué va, con las palabras del protocolo.</summary>
     public const string Asking = "asking", AskingAgain = "asking_again", Done = "done", Failed = "failed", Cancelled = "cancelled";
@@ -60,6 +61,7 @@ sealed class PhoneThemes(AppSettings settings, Action<PhoneWish> create, Action 
         ["themes"] = new JsonArray([.. CustomThemes.All().Select(t => new JsonObject { ["id"] = t.Id, ["file"] = CustomThemes.ToJson(t) })]),
         ["worn"] = settings.CustomTheme,
         ["palette"] = settings.Palette,
+        ["can_rename"] = true,
     };
 
     /// <summary>Lo que se publica con maker.publish. Con el asistente de una extensión (provider) no hay agente que elegir.</summary>
@@ -123,6 +125,9 @@ sealed class PhoneThemes(AppSettings settings, Action<PhoneWish> create, Action 
                 // El que lleva puesto este equipo se cambia aquí: desde el teléfono no se le quita.
                 if (CustomThemes.Load(theme) is not { } found || found.Id == settings.CustomTheme) return PhoneReply.TooLate;
                 return delete(found.Id) ? PhoneReply.Done : PhoneReply.Failed;
+            case "rename_theme" when Json.Str(request, "theme") is { } theme && Json.Str(request, "name") is { } name:
+                if (CustomThemes.Load(theme) is not { } named) return PhoneReply.TooLate;
+                return rename(named.Id, name) ? PhoneReply.Done : PhoneReply.Failed;
             default: return PhoneReply.NotSupported;
         }
     }

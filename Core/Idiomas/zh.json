@@ -1458,6 +1458,7 @@
   "No se pudo importar el tema: {0}": "无法导入主题：{0}",
   "Tema exportado: {0}": "主题已导出：{0}",
   "No se pudo borrar el tema.": "无法删除主题。",
+  "No se pudo cambiar el nombre del tema.": "无法重命名主题。",
   "Sin tema, con el color {0}": "无主题，使用颜色 {0}",
   "Más opciones de «{0}»": "“{0}”的更多选项",
   "Usar este tema": "使用此主题",

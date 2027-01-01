@@ -22,7 +22,7 @@ public sealed class PhoneThemesTests : IDisposable
     {
         CustomThemes.Folder = _dir.Path;
         AgentAsk.Installed = () => [AgentKinds.Claude, AgentKinds.Gemini];
-        _themes = new PhoneThemes(_settings, wish => { _wishes.Add(wish); _themes!.Begin(wish.Message, AgentKinds.Claude, Now); }, () => _cancelled++, CustomThemes.Delete);
+        _themes = new PhoneThemes(_settings, wish => { _wishes.Add(wish); _themes!.Begin(wish.Message, AgentKinds.Claude, Now); }, () => _cancelled++, CustomThemes.Delete, CustomThemes.Rename);
     }
 
     public void Dispose()
@@ -156,6 +156,33 @@ public sealed class PhoneThemesTests : IDisposable
         Assert.Equal(PhoneReply.TooLate, Ask($$"""{"type":"delete_theme","theme":"{{other.Id}}"}"""));
         Assert.Equal(PhoneReply.TooLate, Ask("""{"type":"delete_theme","theme":"../../settings"}"""));
         Assert.Equal(used.Id, Assert.Single(CustomThemes.All()).Id);
+    }
+
+    [Fact]
+    public void SeLeCambiaElNombreTambiénAlQueUsaElEquipo()
+    {
+        var (used, other) = (CustomThemes.Save(CustomThemes.Parse(Theme)!), CustomThemes.Save(CustomThemes.Parse(Theme)!));
+        _settings.CustomTheme = used.Id;
+        string Rename(string id, string name) => Ask(JsonSerializer.Serialize(new { type = "rename_theme", theme = id, name }));
+        string Name(string id) => CustomThemes.Load(id)!.Name;
+
+        Assert.True((bool)_themes.Gallery()["can_rename"]!);
+        Assert.Equal(PhoneReply.Done, Rename(used.Id, " Hojas\u202E\nsecas\u0007 "));
+        Assert.Equal("Hojas secas", Name(used.Id));
+        Assert.Equal(CustomThemes.ToJson(used with { Name = "Hojas secas" }), File.ReadAllText(CustomThemes.PathFor(used.Id)));
+        // El suyo no cuenta como repetido; el de otro sí, y el número siempre cabe.
+        Assert.Equal(PhoneReply.Done, Rename(used.Id, "hojas secas"));
+        Assert.Equal("hojas secas", Name(used.Id));
+        Assert.Equal(PhoneReply.Done, Rename(other.Id, "Hojas secas"));
+        Assert.Equal("Hojas secas 2", Name(other.Id));
+        foreach (var id in new[] { used.Id, other.Id }) Assert.Equal(PhoneReply.Done, Rename(id, new string('a', 60)));
+        Assert.Equal((new string('a', 40), new string('a', 38) + " 2"), (Name(used.Id), Name(other.Id)));
+
+        Assert.Equal(PhoneReply.Failed, Rename(other.Id, " \u200B\n "));
+        Assert.Equal(PhoneReply.TooLate, Rename("no-esta", "Mar"));
+        Assert.Equal(PhoneReply.TooLate, Rename("../../settings", "Mar"));
+        Assert.Equal(PhoneReply.NotSupported, Ask($$"""{"type":"rename_theme","theme":"{{used.Id}}"}"""));
+        Assert.Equal(2, Directory.GetFiles(_dir.Path).Length);
     }
 
     [Theory]

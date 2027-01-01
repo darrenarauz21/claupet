@@ -226,18 +226,42 @@ static class CustomThemes
         // El número cabe siempre: con un id del largo máximo se perdía y nunca encontraba uno libre.
         for (var (n, start) = (2, id); File.Exists(PathFor(id)); n++)
             id = $"{start[..Math.Min(start.Length, LongestId - $"-{n}".Length)].TrimEnd('-')}-{n}";
-        // Dos tarjetas con el mismo nombre no se distinguen (al importar uno que ya está): la nueva lleva un número.
-        var names = All().Select(t => t.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
-        var name = theme.Name;
-        for (var n = 2; names.Contains(name); n++) name = $"{theme.Name} {n}";
-        var saved = theme with { Id = id, Name = name };
+        var saved = theme with { Id = id, Name = FreeName(theme.Name, All()) };
         File.WriteAllText(PathFor(id), ToJson(saved), new UTF8Encoding(false));
         Forget();
         return saved;
     }
 
+    /// <summary>Dos tarjetas con el mismo nombre no se distinguen (al importar uno que ya está): la nueva lleva un número.</summary>
+    static string FreeName(string wanted, IEnumerable<CustomTheme> others)
+    {
+        var names = others.Select(t => t.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        var name = wanted;
+        for (var n = 2; names.Contains(name); n++) name = $"{SessionTitles.Line(wanted, LongestName - $" {n}".Length)} {n}";
+        return name;
+    }
+
     /// <summary>
-    /// Guardar o borrar un tema desde Claupet lo renueva en el acto: la próxima lectura de cualquier tema va al disco, aunque
+    /// Le cambia el nombre a un tema guardado, que sigue en su archivo; false si no está, si el nombre no dice nada o si no se
+    /// pudo escribir.
+    /// </summary>
+    public static bool Rename(string id, string name)
+    {
+        if (Load(id) is not { } theme || SessionTitles.Line(name, LongestName) is not { Length: > 0 } wanted) return false;
+        try
+        {
+            var path = PathFor(id);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, ToJson(theme with { Name = FreeName(wanted, All().Where(t => t.Id != theme.Id)) }), new UTF8Encoding(false));
+            File.Move(temp, path, overwrite: true);
+            Forget();
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>
+    /// Guardar, renombrar o borrar un tema desde Claupet lo renueva en el acto: la próxima lectura de cualquier tema va al disco, aunque
     /// otro archivo haya cambiado sin que se mueva su hora (ni su tamaño).
     /// </summary>
     static void Forget()
@@ -260,7 +284,7 @@ static class CustomThemes
         catch (Exception) { return false; }
     }
 
-    const int LongestId = 40;
+    const int LongestId = 40, LongestName = 40;
 
     /// <summary>
     /// El id seguro para un nombre de archivo: minúsculas sin tildes, letras, cifras y guiones, hasta 40. Nada de
@@ -559,7 +583,7 @@ static class CustomThemes
 
         var lightRaw = root["light"] as JsonObject;
         var darkRaw = root["dark"] as JsonObject;
-        var name = SessionTitles.Line(Str(root, "name") ?? fallbackName, 40);
+        var name = SessionTitles.Line(Str(root, "name") ?? fallbackName, LongestName);
         if (name.Length == 0) name = L.T("Tema propio");
         // Si falta un modo, sale del de Claupet con el acento del otro.
         var light = Fix(Read(lightRaw ?? darkRaw, Theme.Light, lightRaw is null), dark: false);

@@ -133,6 +133,14 @@ sealed partial class TrayController
         return deleted;
     }
 
+    /// <summary>Le cambia el nombre al tema, también si es el elegido. false si no se pudo.</summary>
+    bool RenameTheme(string id, string name)
+    {
+        var renamed = CustomThemes.Rename(id, name);
+        ThemeDone(renamed ? null : (L.T("No se pudo cambiar el nombre del tema."), true));
+        return renamed;
+    }
+
     /// <summary>La nota bajo el cuadro (null: ninguna) y Ajustes al día, en la bandeja y en la Console.</summary>
     void ThemeDone((string Text, bool Problem)? status)
     {
