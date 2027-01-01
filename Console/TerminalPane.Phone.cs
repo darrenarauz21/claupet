@@ -165,6 +165,8 @@ sealed partial class TerminalPane
         // El teléfono no supo que llegó y lo mandó otra vez.
         if (blocks.Any(b => b.Message == message)) return PhoneReply.Done;
         if (text.Length == 0 && attached is null) return PhoneReply.Failed;
+        // Nadie leería lo adjunto: no se hace, y el teléfono se queda con lo escrito y con sus archivos.
+        if (attached is not null && NotForAgent(text, tab.Agent.Driver.Commands)) return PhoneReply.NotSupported;
         if (OnlyHere(text))
         {
             var asked = tab.Agent.Transcript.Aside(AgentBlockKind.Ask, text);

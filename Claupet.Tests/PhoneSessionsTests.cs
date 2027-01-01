@@ -164,6 +164,13 @@ public sealed class PhoneSessionsTests
         Assert.Equal(AgentBlockKind.Notice, tab.Agent.Transcript.Blocks[^1].Kind);
         Assert.Single(pane.PhoneSessions());
 
+        // Con adjuntos, que nadie leería: no se hace, y el teléfono se queda con todo.
+        var blocks = tab.Agent.Transcript.Blocks.Count;
+        pane.AskExtension = (_, _) => throw new InvalidOperationException();
+        foreach (var command in new[] { "/clear", "/new", "/resume", "/RESUME", "/boveda", "/boveda ayer" })
+            Assert.Equal(PhoneReply.NotSupported, pane.FromPhone(new PhoneOrder(1, tab.Key, "m-3", command), new PhoneAttached([], "acta.pdf", null, ["acta.pdf"])));
+        Assert.Equal(blocks, tab.Agent.Transcript.Blocks.Count);
+
         Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(1, tab.Key))); // no hay turno que detener
     });
 }

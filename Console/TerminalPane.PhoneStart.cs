@@ -143,6 +143,7 @@ sealed partial class TerminalPane
         if (_openedFromPhone.Contains(message)) return PhoneReply.Done;
         if (!_tabs.Any(OnPhone)) return PhoneReply.AlreadyClosed;
         if (text.Length == 0 && attached is null || !PhoneAgents().Contains(asked.Agent)) return PhoneReply.Failed;
+        if (attached is not null && NotForAgent(text, [])) return PhoneReply.NotSupported;
         if (PhoneProjects().FirstOrDefault(p => PhoneId.Of(p) == asked.Project) is not { } folder) return PhoneReply.Failed;
         var recents = TerminalRecents.Load();
         var model = asked.Model is { Length: > 0 } m ? m : null;

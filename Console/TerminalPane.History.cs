@@ -40,6 +40,9 @@ sealed partial class TerminalPane
     /// <summary>Los de Command que abren algo en esta ventana: desde un teléfono no sirven.</summary>
     static bool OnlyHere(string text) => text.ToLowerInvariant() is "/resume" or "/clear" or "/new";
 
+    /// <summary>Es un comando de Command: el agente no se entera. agents: los del agente.</summary>
+    bool NotForAgent(string text, IReadOnlyList<AgentCommand> agents) => OnlyHere(text) || OfExtension(text, agents);
+
     /// <summary>Los comandos de las extensiones encendidas, que dice la bandeja; vacío sin ella.</summary>
     public IReadOnlyList<AgentCommand> ExtensionCommands { get; set; } = [];
 
@@ -48,13 +51,19 @@ sealed partial class TerminalPane
 
     readonly Dictionary<string, Tab> _extensionAsks = [];
 
-    /// <summary>«/comando …» de una extensión: lo contesta ella en la pestaña, y el agente no se entera. Si el agente tiene uno igual, es de él.</summary>
-    bool ExtensionCommand(Tab tab, string text)
+    /// <summary>Es «/comando …» de una extensión. Si el agente tiene uno igual, es de él.</summary>
+    bool OfExtension(string text, IReadOnlyList<AgentCommand> agents)
     {
         if (text.Length < 2 || text[0] != '/') return false;
         var name = text[1..].Split(' ', '\n')[0];
         bool Has(IEnumerable<AgentCommand> commands) => commands.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (!Has(ExtensionCommands) || Has(tab.Agent.Driver.Commands)) return false;
+        return Has(ExtensionCommands) && !Has(agents);
+    }
+
+    /// <summary>El comando de una extensión: lo contesta ella en la pestaña, y el agente no se entera.</summary>
+    bool ExtensionCommand(Tab tab, string text)
+    {
+        if (!OfExtension(text, tab.Agent.Driver.Commands)) return false;
         var id = Guid.NewGuid().ToString("N");
         if (AskExtension?.Invoke(id, text) != true) return false;
         _extensionAsks[id] = tab;
