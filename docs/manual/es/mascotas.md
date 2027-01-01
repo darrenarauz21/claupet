@@ -141,7 +141,7 @@ vista previa, de seis en seis; con más, las flechas de abajo pasan de página. 
    letra más redonda».
 2. Elija la **Calidad**: Rápida (Sonnet) da colores, letra y fondo animado; Media (Opus) suma motivos dibujados para ese
    tema; Alta (Fable), más motivos y con más detalle, y un segundo fondo encima.
-3. Pulse **Crear** (o Intro). Mientras Claude lo diseña, su tarjeta brilla y se puede cancelar.
+3. Pulse **Crear** (o Intro). Mientras su agente lo diseña, su tarjeta brilla y se puede cancelar.
 4. Al terminar, el tema queda elegido.
 
 | Para… | Haga esto |

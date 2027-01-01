@@ -2,7 +2,7 @@ namespace Claupet;
 
 /// <summary>
 /// Los temas propios desde Claupet Console (Ajustes › Apariencia › Temas), aparte del color: el prompt del cuadro «Tema
-/// nuevo» va a Claude con la calidad elegida, y mientras tanto la Console muestra su tarjeta animada (se puede cancelar);
+/// nuevo» va al agente elegido, con su modelo y su calidad, y mientras tanto la Console muestra su tarjeta animada (se puede cancelar);
 /// el tema validado se guarda en temas/ y queda elegido. Cada tarjeta se usa, se exporta o se borra; un archivo exportado
 /// se importa. Elegir un color o la tarjeta de Claupet quita el tema.
 /// </summary>
@@ -46,13 +46,44 @@ sealed partial class TrayController
                 _settings.ThemeQuality = id;
                 SettingsStore.Save(_settings);
             });
+        else if (key == SettingsPages.ThemeAgentKey)
+            Choose([("", L.T("Automático")), .. AgentAsk.Installed().Select(k => (k, AgentKinds.Label(k)))], _settings.ThemeAgent ?? "", id =>
+            {
+                var agent = id.Length == 0 ? null : id;
+                // El modelo es de un agente: al cambiarlo, vuelve al que corresponde a la calidad.
+                if (agent != _settings.ThemeAgent) _settings.ThemeModel = null;
+                _settings.ThemeAgent = agent;
+                SettingsStore.Save(_settings);
+            });
+        else if (key == SettingsPages.ThemeModelKey) _ = ChooseThemeModelAsync();
         else return false;
         return true;
     }
 
-    /// <summary>«Media · Opus»: la calidad y el primer modelo que prueba.</summary>
-    static string QualityLabel((string Id, string Label, string[] Models) quality) =>
-        $"{L.T(quality.Label)} · {AssistantModels.Label(quality.Models[0])}";
+    /// <summary>Los modelos los dice el agente: la primera vez, la lista tarda un momento en salir.</summary>
+    async Task ChooseThemeModelAsync()
+    {
+        var agent = ThemeAgent;
+        var models = await AgentAsk.ModelsAsync(agent);
+        if (agent != ThemeAgent) return;
+        Choose([("", L.T("Según la calidad")), .. models.Select(m => (m.Id, m.Label))], _settings.ThemeModel ?? "", id =>
+        {
+            _settings.ThemeModel = id.Length == 0 ? null : id;
+            SettingsStore.Save(_settings);
+        });
+    }
+
+    /// <summary>El agente que va a crear el próximo tema: el elegido o el que usa la persona.</summary>
+    string ThemeAgent => _settings.ThemeAgent ?? AgentAsk.Order(_settings).FirstOrDefault() ?? AgentKinds.Claude;
+
+    string ThemeAgentText => AgentAsk.Installed() is { } installed && (installed.Count > 1 || _settings.ThemeAgent is not null || installed.Any(k => k != AgentKinds.Claude))
+        ? _settings.ThemeAgent is { } chosen ? AgentKinds.Label(chosen) : $"{L.T("Automático")} · {AgentKinds.Label(ThemeAgent)}" : "";
+
+    string ThemeModelText => _settings.ThemeModel is { } model ? (ThemeAgent == AgentKinds.Claude ? ClaudeModels.Label(model) : null) ?? model : L.T("Según la calidad");
+
+    /// <summary>«Media · Opus»: la calidad y el primer modelo que prueba (con Claude y sin un modelo elegido; los demás lo eligen al pedir).</summary>
+    string QualityLabel((string Id, string Label, string[] Models) quality) =>
+        ThemeAgent == AgentKinds.Claude && _settings.ThemeModel is null ? $"{L.T(quality.Label)} · {AssistantModels.Label(quality.Models[0])}" : L.T(quality.Label);
 
     string ThemeQualityText => QualityLabel(CustomThemes.Quality(_settings.ThemeQuality));
 

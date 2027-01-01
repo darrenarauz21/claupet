@@ -82,8 +82,10 @@ El color y la letra de la app, y sus temas.
 | **Texto › Letra** 🪟 | La fuente de toda Claupet Console: cualquiera instalada, o **La del tema** (de entrada), que usa la del tema. |
 | **Texto › Tamaño** 🪟 | 90 %, 100 % (de entrada), 110 % o 125 %. Agranda toda la ventana de la Console, con los íconos, como el zoom de un navegador. |
 | **Temas** 🪟 | Las tarjetas de sus temas propios. Tocar una la elige; su menú **⋯** la exporta o la elimina. |
-| **Tema nuevo** 🪟 | Describa un tema y pulse **Crear**: Claude lo diseña. |
-| **Calidad** 🪟 | Rápida (Sonnet), Media (Opus) o Alta (Fable). Si la cuenta no tiene ese modelo, usa el siguiente. |
+| **Tema nuevo** 🪟 | Describa un tema y pulse **Crear**: lo diseña su agente. |
+| **Agente** 🪟 | Quién lo diseña: Claude Code, Codex, Copilot CLI, Gemini CLI u OpenCode, entre los instalados. **Automático** usa el suyo y, si no tiene la sesión iniciada, el siguiente. |
+| **Modelo** 🪟 | Uno de los que ofrece ese agente, o el que corresponde a la calidad. |
+| **Calidad** 🪟 | Rápida, Media o Alta; con Claude, Sonnet, Opus o Fable. Si la cuenta no tiene ese modelo, usa el siguiente. |
 | **Importar un tema** 🪟 | Trae un tema exportado (`.json`). |
 
 La letra de la Terminal, la del código, sigue en **Ajustes › Terminal**. Más detalles en

@@ -148,10 +148,10 @@ sealed record AssistantRequest
 /// La respuesta terminada. Text: lo que se muestra (sin la marca de tarea ni las expresiones). Short: la
 /// primera línea de un análisis, para la nubecita. Model: el modelo que respondió (para el chip de la
 /// isla). Action: lo que pidió hacer en el equipo; lo ejecuta la app (SystemActions). Spoken: lo que se
-/// lee en voz alta, con las expresiones. By: quién respondió (Ajustes › Respuestas).
+/// lee en voz alta, con las expresiones. By: quién respondió (Ajustes › Respuestas). Problem: qué clase de error es, si Claude Code lo dijo.
 /// </summary>
 sealed record AssistantResult(string Text, string? Short, string? Model, TaskProposal? Task, string? Error, AssistantAction? Action = null, string? Spoken = null,
-    AnswerSource? By = null)
+    AnswerSource? By = null, AskProblem Problem = AskProblem.None)
 {
     public bool Failed => Error is not null;
 }
@@ -259,7 +259,7 @@ static class Assistant
                 : new AssistantResult("", null, null, null, L.T("El modelo local no está descargado: descárguelo en Claupet Console › Asistente."));
         string? claude = FindClaude();
         if (claude is null)
-            return new AssistantResult("", null, null, null, L.T("No encontré Claude Code. ¿Está instalado y en el PATH?"));
+            return new AssistantResult("", null, null, null, L.T("No encontré Claude Code. ¿Está instalado y en el PATH?"), Problem: AskProblem.Missing);
         // «Automático» nunca llega como --model: aquí se convierte en el modelo y el esfuerzo que pide la pregunta.
         if (request.Model == AutoModel.Id)
         {
@@ -371,7 +371,7 @@ static class Assistant
             error = silence.IsCancellationRequested ? L.T("Claude Code no respondió a tiempo.")
                 : problem.Length > 0 ? problem.Split('\n')[0].Trim() : L.T("Claude Code no respondió.");
         }
-        if (error is not null) return new AssistantResult("", null, model, null, Friendly(error));
+        if (error is not null) return new AssistantResult("", null, model, null, Friendly(error), Problem: AgentAsk.Classify(error));
         return Finish(request, answer, model);
     }
 

@@ -1,0 +1,275 @@
+using System.Diagnostics;
+
+namespace Claupet.Tests;
+
+/// <summary>Preguntar a cualquier agente y crear con él un tema. Los agentes son falsos: contestan lo que de verdad escribió cada uno.</summary>
+[Collection("Assistant.External")]
+public sealed class AgentAskTests : IDisposable
+{
+    const string Theme = """{ "name": "Otoño", "light": { "accent": "#B4602A" }, "dark": { "accent": "#E59A5C" } }""";
+    static string Quoted(string text) => System.Text.Json.JsonSerializer.Serialize(text);
+
+    // Respuestas de codex exec --json (0.179), copilot (1.0.105) y opencode run --format json (2.2.7).
+    static string CodexSays(string text) => $$$"""
+        {"type":"thread.started","thread_id":"01a2cf07-c969-79b3-9b91-9a183d2e48c4"}
+        {"type":"turn.started"}
+        {"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"pensando"}}
+        {"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":{{{Quoted(text)}}}}}
+        {"type":"turn.completed","usage":{"input_tokens":2476,"cached_input_tokens":0,"output_tokens":622,"reasoning_output_tokens":0}}
+        """;
+    const string CodexSignedOut = """
+        {"type":"thread.started","thread_id":"01a2cf07-c969-79b3-9b91-9a183d2e48c4"}
+        {"type":"turn.started"}
+        {"type":"error","message":"Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again."}
+        {"type":"turn.failed","error":{"message":"Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again."}}
+        """;
+    const string CopilotDenied = "Error: Access denied by policy settings (Request ID: 0)\n\nYour Copilot CLI policy setting may be preventing access. This can happen when:\n  • Your organization has restricted Copilot access\n";
+    static string OpenCodeSays(params string[] parts) => """{"type":"step_start","timestamp":1,"sessionID":"ses_1","part":{"id":"prt_1","type":"step-start"}}""" + "\n"
+        + string.Join("\n", parts.Select(p => $$$"""{"type":"text","timestamp":2,"sessionID":"ses_1","part":{"id":"prt_2","type":"text","text":{{{Quoted(p)}}}}}"""));
+    const string OpenCodeLimit = """
+        {"type":"step_start","timestamp":1,"sessionID":"ses_1","part":{"id":"prt_1","type":"step-start"}}
+        {"type":"error","timestamp":2,"sessionID":"ses_1","error":{"type":"provider.free-limit","message":"Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.","status":429}}
+        """;
+    static string GeminiSays(string text) => $$"""
+        Loaded cached credentials.
+        {
+          "session_id": "1",
+          "response": {{Quoted(text)}},
+          "stats": { "models": {} }
+        }
+        """;
+
+    const string CodexCatalog = """
+        {"models":[
+          {"slug":"lite","display_name":"Lite","visibility":"list","priority":8,"supported_reasoning_levels":[{"effort":"low"},{"effort":"medium"}]},
+          {"slug":"best","display_name":"Best","visibility":"list","priority":1,"supported_reasoning_levels":[{"effort":"low"},{"effort":"medium"},{"effort":"high"}]},
+          {"slug":"review","display_name":"Review","visibility":"hide","priority":0},
+          {"slug":"--mal","display_name":"Mal","visibility":"list","priority":0}]}
+        """;
+
+    readonly TempDir _dir = new();
+    readonly string _folder = CustomThemes.Folder;
+    readonly (Func<string, string?>, Func<ProcessStartInfo, string, TimeSpan, CancellationToken, Task<ProcessRun.Result?>>, Func<IReadOnlyList<string>>) _before =
+        (AgentAsk.Find, AgentAsk.Run, AgentAsk.Installed);
+    /// <summary>Lo que se le pidió a cada agente: con qué argumentos y qué texto.</summary>
+    readonly List<(ProcessStartInfo Start, string Input)> _asked = [];
+
+    public AgentAskTests()
+    {
+        CustomThemes.Folder = _dir.Path;
+        AgentAsk.Forget();
+    }
+
+    public void Dispose()
+    {
+        (AgentAsk.Find, AgentAsk.Run, AgentAsk.Installed) = _before;
+        CustomThemes.Folder = _folder;
+        AgentAsk.Forget();
+        _dir.Dispose();
+    }
+
+    /// <summary>Solo estos agentes instalados, y lo que escribe cada uno en cada pregunta (la última se repite).</summary>
+    void Only(params (string Kind, ProcessRun.Result[] Answers)[] agents)
+    {
+        var count = new Dictionary<string, int>();
+        AgentAsk.Installed = () => [.. agents.Select(a => a.Kind)];
+        AgentAsk.Find = kind => agents.Any(a => a.Kind == kind) ? "/programas/" + kind : null;
+        AgentAsk.Run = (start, input, _, cancel) =>
+        {
+            cancel.ThrowIfCancellationRequested();
+            var kind = Path.GetFileName(start.FileName);
+            var args = string.Join(" ", start.ArgumentList);
+            if (args == "debug models") return Task.FromResult<ProcessRun.Result?>(Ok(CodexCatalog));
+            if (args == "features list") return Task.FromResult<ProcessRun.Result?>(Ok("shell_tool    stable   true\nunified_exec  stable   true\n"));
+            _asked.Add((start, input));
+            var answers = agents.Single(a => a.Kind == kind).Answers;
+            var turn = count[kind] = count.GetValueOrDefault(kind) + 1;
+            return Task.FromResult<ProcessRun.Result?>(answers[Math.Min(turn, answers.Length) - 1]);
+        };
+    }
+
+    static ProcessRun.Result Ok(string output) => new(0, output, "", false);
+    static ProcessRun.Result Fail(string output, string error = "") => new(1, output, error, false);
+
+    [Fact]
+    public async Task SinClaudeCodeElTemaLoHaceElAgenteInstalado()
+    {
+        Only((AgentKinds.Codex, [Ok(CodexSays(Theme))]));
+        var (theme, error, _) = await CustomThemes.CreateAsync("otoño", new AppSettings());
+        Assert.Null(error);
+        Assert.Equal("Otoño", theme?.Name);
+    }
+
+    [Fact]
+    public async Task ElPedidoVaPorLaEntradaSinHerramientasYEnUnaCarpetaVacia()
+    {
+        const string phrase = "otoño & calc.exe";
+        foreach (var (kind, says, closed) in new (string, string, string[])[]
+        {
+            (AgentKinds.Codex, CodexSays(Theme), ["--sandbox read-only", "approval_policy=never", "web_search=disabled", "--disable shell_tool", "--ignore-user-config", "--ephemeral"]),
+            (AgentKinds.Copilot, Theme, ["--available-tools=", "--disable-builtin-mcps", "--no-custom-instructions"]),
+            (AgentKinds.Gemini, GeminiSays(Theme), ["--approval-mode default", "-e none"]),
+            (AgentKinds.OpenCode, OpenCodeSays(Theme), ["--agent claupet-respuesta", "--standalone"]),
+        })
+        {
+            _asked.Clear();
+            Only((kind, [Ok(says)]));
+            var (theme, error, _) = await CustomThemes.CreateAsync(phrase, new AppSettings());
+            Assert.Null(error);
+            Assert.Equal("#B4602A", CustomThemes.Hex(theme!.Light.Accent));
+            var (start, input) = Assert.Single(_asked);
+            var args = string.Join(" ", start.ArgumentList);
+            Assert.All(closed, c => Assert.Contains(c, args));
+            Assert.Contains(phrase, input);
+            Assert.DoesNotContain("calc", args);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(start.WorkingDirectory));
+        }
+    }
+
+    [Fact]
+    public async Task GeminiYOpenCodeQuitanLasHerramientasConSusAjustesDeUnSoloUso()
+    {
+        Only((AgentKinds.OpenCode, [Ok(OpenCodeSays("hola"))]), (AgentKinds.Gemini, [Ok(GeminiSays("hola"))]));
+        Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.OpenCode, "x")).Text);
+        Assert.Contains("\"effect\": \"deny\"", File.ReadAllText(_asked[0].Start.Environment["OPENCODE_CONFIG"]!));
+        Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Text);
+        if (_asked[1].Start.Environment.TryGetValue("GEMINI_CLI_SYSTEM_SETTINGS_PATH", out var path))
+            Assert.Contains("\"core\": []", File.ReadAllText(path!));
+    }
+
+    [Fact]
+    public async Task SinSesionIniciadaSigueElSiguienteYSeDice()
+    {
+        Only((AgentKinds.Codex, [Fail(CodexSignedOut)]), (AgentKinds.Copilot, [Fail("", CopilotDenied)]), (AgentKinds.OpenCode, [Ok(OpenCodeSays(Theme[..20], Theme[20..]))]));
+        var (theme, error, note) = await CustomThemes.CreateAsync("otoño", new AppSettings());
+        Assert.Null(error);
+        Assert.NotNull(theme);
+        Assert.Equal("Codex no tiene la sesión iniciada: el tema se hizo con OpenCode.", note);
+    }
+
+    [Fact]
+    public async Task ElAgenteElegidoNoSeCambiaPorOtroYSuErrorDiceQueHacer()
+    {
+        Only((AgentKinds.Codex, [Fail(CodexSignedOut)]), (AgentKinds.OpenCode, [Ok(OpenCodeSays(Theme))]));
+        var (theme, error, _) = await CustomThemes.CreateAsync("otoño", new AppSettings { ThemeAgent = AgentKinds.Codex });
+        Assert.Null(theme);
+        Assert.Contains("codex login", error);
+        Assert.Single(_asked);
+
+        (_, error, _) = await CustomThemes.CreateAsync("otoño", new AppSettings { ThemeAgent = AgentKinds.Gemini });
+        Assert.Contains("Gemini CLI", error);
+    }
+
+    [Fact]
+    public async Task UnLimiteDeUsoNoGastaOtroAgente()
+    {
+        Only((AgentKinds.OpenCode, [Fail(OpenCodeLimit)]), (AgentKinds.Codex, [Ok(CodexSays(Theme))]));
+        var (theme, error, _) = await CustomThemes.CreateAsync("otoño", new AppSettings());
+        Assert.Null(theme);
+        Assert.StartsWith("OpenCode: Free usage limit reached", error);
+        Assert.Single(_asked);
+    }
+
+    [Theory]
+    [InlineData("Claro: uso {acento} cálido.\n```json\n@\n```\nEspero que le guste {mucho}.")]
+    [InlineData("{\"pensando\": true}\n@")]
+    public async Task ElTextoAlrededorDelJsonNoEstorba(string shape)
+    {
+        Only((AgentKinds.OpenCode, [Ok(OpenCodeSays(shape.Replace("@", Theme)))]));
+        var (theme, error, _) = await CustomThemes.CreateAsync("otoño", new AppSettings());
+        Assert.Null(error);
+        Assert.Equal("Otoño", theme?.Name);
+        Assert.Single(_asked);
+    }
+
+    [Fact]
+    public async Task UnJsonCortadoSePideOtraVezUnaSola()
+    {
+        Only((AgentKinds.Codex, [Ok(CodexSays(Theme[..60])), Ok(CodexSays(Theme))]));
+        var (theme, error, note) = await CustomThemes.CreateAsync("otoño", new AppSettings());
+        Assert.Null(error);
+        Assert.NotNull(theme);
+        Assert.Null(note);
+        Assert.Equal(2, _asked.Count);
+        Assert.Contains("venía incompleto", _asked[1].Input);
+
+        _asked.Clear();
+        Only((AgentKinds.Codex, [Ok(CodexSays("No puedo."))]));
+        (theme, error, _) = await CustomThemes.CreateAsync("otoño", new AppSettings());
+        Assert.Null(theme);
+        Assert.NotNull(error);
+        Assert.Equal(2, _asked.Count);
+    }
+
+    [Fact]
+    public async Task LaCalidadSeTraduceSinNombresDeModelos()
+    {
+        Only((AgentKinds.Codex, [Ok("")]));
+        Assert.Equal(["best", "lite"], (await AgentAsk.ModelsAsync(AgentKinds.Codex)).Select(m => m.Id));
+        Assert.Equal([new("best", "low"), new("lite", "low")], await AgentAsk.PicksAsync(AgentKinds.Codex, 0));
+        Assert.Equal([new("best", "high"), new("lite")], await AgentAsk.PicksAsync(AgentKinds.Codex, 2));
+        Assert.Equal([new("auto", Tier: "intelligence")], await AgentAsk.PicksAsync(AgentKinds.Copilot, 2));
+        Assert.Equal([new()], await AgentAsk.PicksAsync(AgentKinds.OpenCode, 2));
+    }
+
+    [Fact]
+    public async Task UnModeloElegidoVaTalCualYUnoRaroNoLlega()
+    {
+        Only((AgentKinds.Codex, [Ok(CodexSays(Theme))]));
+        await CustomThemes.CreateAsync("otoño", new AppSettings { ThemeModel = "lite" });
+        Assert.Contains("-m lite", string.Join(" ", _asked.Single().Start.ArgumentList));
+        _asked.Clear();
+        var (theme, error, _) = await CustomThemes.CreateAsync("otoño", new AppSettings { ThemeModel = "--yolo" });
+        Assert.Null(theme);
+        Assert.NotNull(error);
+        Assert.Empty(_asked);
+    }
+
+    [Fact]
+    public void LeeLosModelosDeLaAyudaDeCadaUno()
+    {
+        Assert.Equal(["claude-sonnet-5.5", "gpt-6.1-sol"], AgentAsk.CopilotModels("""
+              `logLevel`: log level
+                - "no"
+
+              `model`: AI model to use for Copilot CLI; can be changed with /model command or --model flag option.
+                - "claude-sonnet-5.5"
+                - "gpt-6.1-sol"
+
+              `contextTier`: context window tier (e.g., "default" or "long_context").
+                - Can also be set with --context flag
+            """).Select(m => m.Id));
+        Assert.Equal(["opencode/big-pickle", "anthropic/claude"], AgentAsk.OpenCodeModels("opencode/big-pickle\r\nanthropic/claude\r\n\r\n").Select(m => m.Id));
+        Assert.Empty(AgentAsk.CodexModels("no es json"));
+    }
+
+    [Theory]
+    [InlineData("Claude AI usage limit reached for this model.", AskProblem.Other)]
+    [InlineData("There's an issue with the selected model (fable). It may not exist or you may not have access to it.", AskProblem.Model)]
+    [InlineData("Invalid API key · Please run /login", AskProblem.SignIn)]
+    [InlineData("Please set an Auth method in your settings.json", AskProblem.SignIn)]
+    [InlineData("Error: Access denied by policy settings", AskProblem.Denied)]
+    [InlineData("socket hang up", AskProblem.Other)]
+    internal void CadaFalloTieneSuClase(string error, AskProblem problem) => Assert.Equal(problem, AgentAsk.Classify(error));
+
+    [Fact]
+    public void PrimeroClaudeYLosDemasPorSuUltimoUso()
+    {
+        AgentAsk.Installed = () => [AgentKinds.Codex, AgentKinds.Copilot, AgentKinds.Claude];
+        var settings = new AppSettings { Agents = [new() { Kind = AgentKinds.Codex }, new() { Kind = AgentKinds.Copilot }] };
+        Assert.Equal([AgentKinds.Claude, AgentKinds.Copilot, AgentKinds.Codex],
+            AgentAsk.Order(settings, a => DateTimeOffset.UnixEpoch.AddDays(a.Kind == AgentKinds.Copilot ? 2 : 1)));
+    }
+
+    [Fact]
+    public void LaTarjetaDeCrearDejaElegirAgenteYModelo()
+    {
+        var rows = SettingsPages.Build(new SettingsState { CustomThemesHere = true, ThemeAgent = "Automático · Codex", ThemeModel = "Según la calidad", ThemeByClaude = false })
+            .Single(p => p.Id == "apariencia").Rows;
+        Assert.Equal([SettingsPages.ThemeAgentKey, SettingsPages.ThemeModelKey, SettingsPages.ThemeQualityKey],
+            rows.Where(r => r.Kind == RowKind.Choice).Select(r => r.Key).Where(k => k.StartsWith("tema-", StringComparison.Ordinal) && k != SettingsPages.ThemeModeKey));
+        Assert.DoesNotContain(rows, r => r.Key == SettingsPages.ThemeAgentKey && r.Kind != RowKind.Choice);
+        // Con Claude Code solo, no hay agente que elegir.
+        Assert.DoesNotContain(SettingsPages.Build(new SettingsState { CustomThemesHere = true }).Single(p => p.Id == "apariencia").Rows, r => r.Key == SettingsPages.ThemeAgentKey);
+    }
+}

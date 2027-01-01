@@ -45,6 +45,12 @@ sealed record SettingsState
     public string? ThemeCreating { get; init; }
     /// <summary>La calidad de los temas nuevos («Rápida · Sonnet», o el proveedor de la extensión).</summary>
     public string ThemeQuality { get; init; } = "";
+    /// <summary>El agente que los crea; vacío si no hay otro que elegir (solo está Claude Code).</summary>
+    public string ThemeAgent { get; init; } = "";
+    /// <summary>El modelo que los crea: «según la calidad» o el elegido.</summary>
+    public string ThemeModel { get; init; } = "";
+    /// <summary>Los crea Claude: la nota de la calidad nombra sus modelos.</summary>
+    public bool ThemeByClaude { get; init; } = true;
     /// <summary>Esta bandeja crea y borra temas propios (por ahora, la de Avalonia).</summary>
     public bool CustomThemesHere { get; init; }
     public string SoundPack { get; init; } = "";
@@ -300,7 +306,7 @@ static class SettingsPages
     /// <summary>
     /// Los temas propios (CustomThemes), aparte del color y solo en la Console, donde la bandeja los sabe hacer
     /// (CustomThemesHere): las tarjetas (Claupet sin tema, los guardados y el que se está creando), el cuadro para pedir uno
-    /// nuevo a Claude, la calidad y la importación. Arriba, el modo claro u oscuro, que vale con cualquier tema. Usar, exportar y borrar van en cada tarjeta.
+    /// nuevo, con qué agente, modelo y calidad se crea, y la importación. Arriba, el modo claro u oscuro, que vale con cualquier tema. Usar, exportar y borrar van en cada tarjeta.
     /// </summary>
     static IEnumerable<SettingsRow> ThemeRows(SettingsState s, CustomTheme? selected)
     {
@@ -316,18 +322,23 @@ static class SettingsPages
         if (s.ThemeProvider is { } provider) yield return Info(L.T("Calidad"), L.T("La del modelo de {0}", provider));
         else
         {
+            if (s.ThemeAgent.Length > 0) yield return Choice(L.T("Agente"), ThemeAgentKey, s.ThemeAgent);
+            yield return Choice(L.T("Modelo"), ThemeModelKey, s.ThemeModel);
             yield return Choice(L.T("Calidad"), ThemeQualityKey, s.ThemeQuality);
-            yield return Note(L.T("Rápida usa Sonnet; media, Opus, y alta, Fable. Si la cuenta no tiene ese modelo, se usa el siguiente."));
+            yield return Note(s.ThemeByClaude
+                ? L.T("Rápida usa Sonnet; media, Opus, y alta, Fable. Si la cuenta no tiene ese modelo, se usa el siguiente.")
+                : L.T("Rápida responde antes; media y alta piensan más y dibujan más detalle."));
         }
         yield return new SettingsRow(RowKind.Link, L.T("Importar un tema"), ThemeImportKey, L.T("Elegir archivo…"), Tone: RowTone.Accent, File: "*.json");
     }
 
     /// <summary>
     /// Las claves de Temas: el modo claro u oscuro y, de los temas propios, las tarjetas (ThemeKey), el cuadro del prompt, cancelar el que se está creando, la
-    /// calidad e importar (con la ruta en Value). Usar, borrar y exportar llevan el id del tema detrás («tema-usar:playa»;
+    /// agente, el modelo, la calidad e importar (con la ruta en Value). Usar, borrar y exportar llevan el id del tema detrás («tema-usar:playa»;
     /// el id vacío es Claupet) y exportar, la ruta elegida en Value.
     /// </summary>
     public const string ThemeModeKey = "tema-modo", ThemeKey = "tema", ThemeCreateKey = "tema-crear", ThemeCancelKey = "tema-cancelar", ThemeQualityKey = "tema-calidad",
+        ThemeAgentKey = "tema-agente", ThemeModelKey = "tema-modelo",
         ThemeImportKey = "tema-importar", ThemeUseKey = "tema-usar:", ThemeDeleteKey = "tema-borrar:", ThemeExportKey = "tema-exportar:";
 
     static SettingsPage MascotPage(SettingsState s)
