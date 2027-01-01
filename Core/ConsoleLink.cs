@@ -51,7 +51,9 @@ sealed record ConsoleMessage
     public IReadOnlyList<OpenSession>? Sessions { get; init; }
     /// <summary>Con PhoneSessions: con qué se puede abrir otra, con las palabras del protocolo del teléfono (TerminalPane.PhoneStart).</summary>
     public JsonObject? Start { get; init; }
-    /// <summary>Con PhoneWatched: las claves de las pestañas que mira algún teléfono.</summary>
+    /// <summary>Con PhoneSessions: lo que se puede elegir en ellas, también con las palabras del protocolo (TerminalPane.PhoneChoices).</summary>
+    public JsonObject? Choices { get; init; }
+    /// <summary>Con PhoneWatched: las claves de las pestañas que mira algún teléfono. Con PhonesLeft: los teléfonos que siguen vinculados.</summary>
     public IReadOnlyList<string>? Watched { get; init; }
     /// <summary>Con PhoneOrdered: lo que pide el teléfono.</summary>
     public PhoneOrder? Order { get; init; }
@@ -140,11 +142,12 @@ static class ConsoleLink
     /// PhoneClosed (Console → bandeja, el mismo Key): quedó cerrada.
     /// PhoneWatched (bandeja → Console, en Watched): las sesiones que mira algún teléfono; de esas, y solo de esas, la Console
     /// manda PhoneTalk (Key: la clave) al oírlo y cada vez que cambia lo que se dice en ellas.
-    /// PhoneOrdered (bandeja → Console, en Order): escribirle a una sesión, detener su turno o abrir otra; vuelve con el mismo Token y qué
-    /// pasó en Value (PhoneReply).
+    /// PhoneOrdered (bandeja → Console, en Order): escribirle a una sesión, detener su turno, cambiarle algo o abrir otra; vuelve con el
+    /// mismo Token y qué pasó en Value (PhoneReply).
+    /// PhonesLeft (bandeja → Console, en Watched): cambió la lista de teléfonos vinculados y quedan estos.
     /// </summary>
     public const string PhoneSessions = "telefono-sesiones", PhoneClose = "telefono-cerrar", PhoneClosed = "telefono-cerrada",
-        PhoneWatched = "telefono-miradas", PhoneTalk = "telefono-conversacion", PhoneOrdered = "telefono-pedido";
+        PhoneWatched = "telefono-miradas", PhoneTalk = "telefono-conversacion", PhoneOrdered = "telefono-pedido", PhonesLeft = "telefono-quedan";
 
     /// <summary>
     /// Los planes y los canvas para los teléfonos. PhoneSheets (Console → bandeja, en Plans y Canvases): los que hay, cada vez que

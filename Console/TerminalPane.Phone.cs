@@ -14,7 +14,15 @@ sealed partial class TerminalPane
 
     public IReadOnlyList<OpenSession> PhoneSessions() => PhoneSessions(PhoneProjectNames());
 
-    IReadOnlyList<OpenSession> PhoneSessions(Func<string, string> project) => [.. _tabs.Where(OnPhone).Select(t =>
+    IReadOnlyList<OpenSession> PhoneSessions(Func<string, string> project)
+    {
+        var menus = new Dictionary<string, JsonObject>();
+        IReadOnlyList<OpenSession> sessions = [.. _tabs.Where(OnPhone).Select(t => PhoneSession(t, project, menus))];
+        KeepPhoneChoices(menus.Values);
+        return sessions;
+    }
+
+    OpenSession PhoneSession(Tab t, Func<string, string> project, Dictionary<string, JsonObject> menus)
     {
         var status = PhoneStatusOf(t);
         if (t.PhoneSince is not { } since || since.Status != status) t.PhoneSince = since = (status, t.PhoneSince is null ? t.QuietSince : Clock());
@@ -23,13 +31,14 @@ sealed partial class TerminalPane
             Agent = t.Agent.Options.Kind,
             AgentName = AgentKinds.Label(t.Agent.Options.Kind),
             Model = KnownModel(t),
-            Effort = t.Agent.Effort is { } effort ? EffortLabel(effort) : null,
+            Effort = PhoneEffort(t.Agent) is { } effort ? EffortLabel(effort) : null,
             Project = project(t.ProjectFolder),
             Branch = t.Branch,
             Since = since.At.ToUnixTimeSeconds(),
             OpenedBy = t.OpenedBy,
+            Setup = PhoneSetupOf(t, menus),
         };
-    })];
+    }
 
     /// <summary>Lo que necesitan los planes y los canvas del teléfono (PhoneSheets).</summary>
     internal PhoneScope PhoneScope() => new(ProjectFolders(), PhoneProjectNames(),
@@ -83,6 +92,11 @@ sealed partial class TerminalPane
             _talking.Clear();
         }, TalkEvery);
     }
+
+    /// <summary>Lo mismo que FromPhone. Cambiar los permisos espera a que el agente diga que los cambió.</summary>
+    public Task<string> FromPhoneAsync(PhoneOrder order) => order.Change is not { } change ? Task.FromResult(FromPhone(order))
+        : _tabs.FirstOrDefault(t => t.Key == order.Session && OnPhone(t)) is { } tab ? ChangeFromPhoneAsync(tab, change)
+        : Task.FromResult(PhoneReply.AlreadyClosed);
 
     /// <summary>Hace lo que pide un teléfono en una sesión, o abre una, y dice qué pasó (PhoneReply).</summary>
     public string FromPhone(PhoneOrder order)

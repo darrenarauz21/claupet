@@ -79,9 +79,9 @@ sealed partial class TrayController
         UpdatePhone();
     }
 
-    void IConsoleApp.PhoneSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start)
+    void IConsoleApp.PhoneSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start, JsonObject? choices)
     {
-        PhoneBridge.SetSessions(sessions, start);
+        PhoneBridge.SetSessions(sessions, start, choices);
         PublishPhone();
     }
 
@@ -186,7 +186,10 @@ sealed partial class TrayController
         _toasts.Answered(item.Request);
     }
 
-    /// <summary>Cambió la lista: lo que permitió «en esta sesión» un teléfono que ya no está vuelve a preguntarse.</summary>
+    /// <summary>
+    /// Cambió la lista: lo que permitió «en esta sesión» un teléfono que ya no está vuelve a preguntarse, y los permisos que
+    /// le puso a una sesión vuelven a los de antes.
+    /// </summary>
     async Task PhonesChangedAsync(PhoneLink link)
     {
         var read = await PhonePairing.RefreshAsync();
@@ -195,6 +198,7 @@ sealed partial class TrayController
         var left = read ? PhonePairing.Phones!.Select(p => p.Id).ToHashSet() : [];
         foreach (var key in _phoneAllowed.Where(a => !left.Contains(a.Value)).Select(a => a.Key).ToList())
             _phoneAllowed.Remove(key);
+        ConsoleHost.PhonesLeft([.. left]);
     }
 
     void StopPhone()
