@@ -53,6 +53,8 @@ public sealed class AgentAskTests : IDisposable
         (AgentAsk.Find, AgentAsk.Run, AgentAsk.Installed);
     /// <summary>Lo que se le pidió a cada agente: con qué argumentos y qué texto.</summary>
     readonly List<(ProcessStartInfo Start, string Input)> _asked = [];
+    /// <summary>Sus ajustes de un solo uso, como estaban mientras respondía: después se borran.</summary>
+    readonly List<(string Path, string Text)> _written = [];
 
     public AgentAskTests()
     {
@@ -82,6 +84,8 @@ public sealed class AgentAskTests : IDisposable
             if (args == "debug models") return Task.FromResult<ProcessRun.Result?>(Ok(CodexCatalog));
             if (args == "features list") return Task.FromResult<ProcessRun.Result?>(_features);
             _asked.Add((start, input));
+            foreach (var name in new[] { "OPENCODE_CONFIG", "GEMINI_CLI_SYSTEM_SETTINGS_PATH" })
+                if (start.Environment.TryGetValue(name, out var path) && File.Exists(path)) _written.Add((path, File.ReadAllText(path)));
             var answers = agents.Single(a => a.Kind == kind).Answers;
             var turn = count[kind] = count.GetValueOrDefault(kind) + 1;
             return Task.FromResult<ProcessRun.Result?>(answers[Math.Min(turn, answers.Length) - 1]);
@@ -110,7 +114,7 @@ public sealed class AgentAskTests : IDisposable
         foreach (var (kind, says, closed) in new (string, string, string[])[]
         {
             (AgentKinds.Codex, CodexSays(Theme), ["--sandbox read-only", "approval_policy=never", "web_search=disabled", "--disable shell_tool", "--disable unified_exec", "--disable multi_agent", "--ignore-user-config", "--ephemeral"]),
-            (AgentKinds.Copilot, Theme, ["--available-tools=", "--disable-builtin-mcps", "--no-custom-instructions"]),
+            (AgentKinds.Copilot, Theme, ["--available-tools=claupet-ninguna", "--disable-builtin-mcps", "--no-custom-instructions"]),
             (AgentKinds.Gemini, GeminiSays(Theme), ["--approval-mode default", "-e none"]),
             (AgentKinds.OpenCode, OpenCodeSays(Theme), ["--agent claupet-respuesta", "--standalone"]),
         })
@@ -134,10 +138,30 @@ public sealed class AgentAskTests : IDisposable
     {
         Only((AgentKinds.OpenCode, [Ok(OpenCodeSays("hola"))]), (AgentKinds.Gemini, [Ok(GeminiSays("hola"))]));
         Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.OpenCode, "x")).Text);
-        Assert.Contains("\"effect\": \"deny\"", File.ReadAllText(_asked[0].Start.Environment["OPENCODE_CONFIG"]!));
+        Assert.Contains("\"effect\": \"deny\"", _written[0].Text);
         Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Text);
-        if (_asked[1].Start.Environment.TryGetValue("GEMINI_CLI_SYSTEM_SETTINGS_PATH", out var path))
-            Assert.Contains("\"core\": []", File.ReadAllText(path!));
+        Assert.Contains("\"core\": []", _written[1].Text);
+    }
+
+    [Fact]
+    public async Task LosAjustesDeUnSoloUsoSeBorranAlTerminarTambienSiFalla()
+    {
+        Only((AgentKinds.Gemini, [Ok(GeminiSays("hola"))]), (AgentKinds.OpenCode, [Fail(OpenCodeLimit)]));
+        var left = Path.Combine(Assistant.WorkDir, "gemini.json"); // de un cierre a medias
+        Directory.CreateDirectory(Assistant.WorkDir);
+        File.WriteAllText(left, "{}");
+        File.SetLastWriteTimeUtc(left, DateTime.UtcNow.AddDays(-1));
+        await AgentAsk.AskAsync(AgentKinds.Gemini, "x");
+        Assert.True((await AgentAsk.AskAsync(AgentKinds.OpenCode, "x")).Failed);
+        var run = AgentAsk.Run;
+        using var cancel = new CancellationTokenSource();
+        AgentAsk.Run = async (start, input, limit, token) => { await run(start, input, limit, token); cancel.Cancel(); token.ThrowIfCancellationRequested(); return null; };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AgentAsk.AskAsync(AgentKinds.Gemini, "x", cancel: cancel.Token));
+
+        // Uno por pregunta: dos a la vez no se pisan.
+        Assert.Equal(3, _written.Select(w => w.Path).Distinct().Count());
+        Assert.All(_written, w => Assert.False(File.Exists(w.Path), w.Path));
+        Assert.False(File.Exists(left));
     }
 
     [Theory]
@@ -178,7 +202,7 @@ public sealed class AgentAskTests : IDisposable
             Environment.SetEnvironmentVariable(variable, company);
             Only((AgentKinds.Gemini, [Ok(GeminiSays("hola"))]));
             Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Text);
-            var used = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(_asked[0].Start.Environment[variable]!))!;
+            var used = System.Text.Json.Nodes.JsonNode.Parse(_written[0].Text)!;
             Assert.Empty(used["tools"]!["core"]!.AsArray());
             Assert.Equal((true, false, false), ((bool)used["tools"]!["sandbox"]!, (bool)used["telemetry"]!["enabled"]!, (bool)used["admin"]!["mcp"]!["enabled"]!));
             Assert.Contains("run_shell_command", File.ReadAllText(company)); // el suyo no se toca
@@ -276,6 +300,37 @@ public sealed class AgentAskTests : IDisposable
         Assert.Null(theme);
         Assert.NotNull(error);
         Assert.Empty(_asked);
+    }
+
+    [Theory]
+    [InlineData("lite", true)]
+    [InlineData("lite\n", false)] // «$» aceptaba el salto de línea del final
+    [InlineData("lite\r\n", false)]
+    [InlineData("--yolo", false)]
+    public async Task UnNombreDeModeloEsUnaSolaPalabra(string model, bool valid)
+    {
+        Assert.Equal((valid, valid), (AgentAsk.ValidModel(model), Launcher.IsValid(model)));
+        if (!valid) Assert.Equal(L.T("Modelo inválido: «{0}».", model), (await Assistant.AskPlainAsync("x", model, null, default)).Error);
+    }
+
+    [Fact]
+    public async Task CrearUnTemaConClaudeCodeVaSinHerramientasYLosDemasPedidosSiguenIgual()
+    {
+        static string Args(AssistantRequest request) => string.Join("|", Assistant.Arguments(request, "s.txt"));
+        var ask = CustomThemes.Ask;
+        try
+        {
+            AssistantRequest? sent = null;
+            CustomThemes.Ask = (request, _) => { sent = request; return Task.FromResult(new AssistantResult(Theme, null, null, null, null)); };
+            Only((AgentKinds.Claude, []));
+            Assert.NotNull((await CustomThemes.CreateAsync("otoño", new AppSettings())).Theme);
+            Assert.Contains("|--tools||--permission-mode|dontAsk|--permission-prompts|none", Args(sent!));
+            Assert.DoesNotContain("Web", Args(sent!));
+            Assert.DoesNotContain("--allowedTools", Args(sent!));
+        }
+        finally { CustomThemes.Ask = ask; }
+        Assert.Contains("|--tools|WebSearch,WebFetch|--allowedTools|WebSearch,WebFetch|--permission-mode|dontAsk", Args(new() { Prompt = "x" }));
+        Assert.Contains("|--tools|Read,Glob,Grep|--allowedTools|Read,Glob,Grep|--add-dir|", Args(new() { Prompt = "", File = _dir.Path }));
     }
 
     [Fact]

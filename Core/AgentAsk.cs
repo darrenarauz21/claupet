@@ -42,9 +42,10 @@ sealed record AgentReply(string Text, string? Error = null, AskProblem Problem =
 /// entrada estándar (nada de la persona pasa por la línea de comandos), corre en una carpeta vacía y sin herramientas: solo
 /// se usa el texto que responde, que nunca se ejecuta. Cada agente las quita a su manera:
 /// Claude Code, --tools "" con --safe-mode; Codex, sin las funciones que las traen, con el sandbox de solo lectura y sin
-/// aprobaciones; Copilot CLI, --available-tools vacío; Gemini CLI, tools.core vacío en los ajustes de sistema de ese
-/// proceso; OpenCode, un agente propio con todo denegado. Las opciones salen de la ayuda de cada uno (Codex 0.179,
-/// Copilot 1.0.105, OpenCode 2.2.7) y, las de Gemini CLI, de su documentación y su código.
+/// aprobaciones; Copilot CLI, --available-tools con una que no existe (vacío no quita ninguna); Gemini CLI, tools.core vacío
+/// en los ajustes de sistema de ese proceso; OpenCode, un agente propio con todo denegado. Comprobado con un modelo falso que
+/// pide leer y escribir un archivo, en Codex 0.179, Copilot 1.0.105 y OpenCode 2.2.7; lo de Gemini CLI sale de su
+/// documentación y su código, sin comprobar.
 /// </summary>
 static class AgentAsk
 {
@@ -148,7 +149,7 @@ static class AgentAsk
         [.. output.Split('\n').Select(l => l.Trim()).Where(l => l.Contains('/') && ValidModel(l)).Distinct().Select(m => new AgentModel(m, m))];
 
     /// <summary>Un nombre de modelo va como argumento: solo letras, cifras y los signos que usan, y nunca empieza con un guion.</summary>
-    public static bool ValidModel(string? model) => model is not null && Regex.IsMatch(model, @"^[A-Za-z0-9][A-Za-z0-9._:/@#\-\[\]]{0,127}$");
+    public static bool ValidModel(string? model) => model is not null && Regex.IsMatch(model, @"^[A-Za-z0-9][A-Za-z0-9._:/@#\-\[\]]{0,127}\z");
 
     /// <summary>
     /// Con qué pregunta cada agente según cuánto se le pide (0: que responda pronto; 1: un término medio; 2: lo mejor que
@@ -191,9 +192,17 @@ static class AgentAsk
         }
         if (Find(kind) is not { } path) return new("", L.T("No encontré {0}. ¿Está instalado y en el PATH?", name), AskProblem.Missing);
         var start = Prepare(kind, path);
+        var once = new List<string>();
+        try { return await AskAsync(kind, name, prompt, pick, start, once, cancel).ConfigureAwait(false); }
+        finally { foreach (var file in once) Delete(file); }
+    }
+
+    /// <param name="once">Aquí quedan los archivos de un solo uso que se escribieron para él, para borrarlos al terminar.</param>
+    static async Task<AgentReply> AskAsync(string kind, string name, string prompt, AgentPick pick, ProcessStartInfo start, List<string> once, CancellationToken cancel)
+    {
         try
         {
-            if (!await ArgumentsAsync(kind, pick, start, cancel).ConfigureAwait(false))
+            if (!await ArgumentsAsync(kind, pick, start, once, cancel).ConfigureAwait(false))
                 return new("", L.T("No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.", name), AskProblem.Other);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("", L.T("No se pudo abrir {0}.", name), AskProblem.Other); }
@@ -214,7 +223,7 @@ static class AgentAsk
     }
 
     /// <summary>Las opciones de cada uno. false: no se le pueden quitar las herramientas, y así no se le pregunta.</summary>
-    static async Task<bool> ArgumentsAsync(string kind, AgentPick pick, ProcessStartInfo start, CancellationToken cancel)
+    static async Task<bool> ArgumentsAsync(string kind, AgentPick pick, ProcessStartInfo start, List<string> once, CancellationToken cancel)
     {
         void Add(params string[] args)
         {
@@ -235,7 +244,7 @@ static class AgentAsk
                 Add("-");
                 break;
             case AgentKinds.Copilot:
-                Add("--silent", "--available-tools=", "--disable-builtin-mcps", "--no-custom-instructions", "--no-ask-user", "--no-auto-update", "--no-color");
+                Add("--silent", "--available-tools=" + CopilotNoTool, "--disable-builtin-mcps", "--no-custom-instructions", "--no-ask-user", "--no-auto-update", "--no-color");
                 start.Environment.Remove("COPILOT_ALLOW_ALL"); // permite todo sin preguntar
                 if (pick.Model is { } copilotModel) Add("--model", copilotModel);
                 if (pick.Tier is { } tier && ValidModel(tier)) Add("--auto-tier", tier);
@@ -246,17 +255,20 @@ static class AgentAsk
                 // Los ajustes de sistema mandan sobre los demás. Los que ya tenga el equipo (los de una empresa) siguen, sin las herramientas.
                 var system = start.Environment.TryGetValue(GeminiSettingsVariable, out var own) && own is { Length: > 0 } ? own : GeminiSystemSettings;
                 if (GeminiNoTools(File.Exists(system) ? await File.ReadAllTextAsync(system, cancel).ConfigureAwait(false) : "{}") is not { } settings) return false;
-                start.Environment[GeminiSettingsVariable] = await WriteAsync("gemini.json", settings, cancel).ConfigureAwait(false);
+                start.Environment[GeminiSettingsVariable] = await WriteAsync("gemini", settings, once, cancel).ConfigureAwait(false);
                 break;
             case AgentKinds.OpenCode:
                 // Con su propio servidor: el que ya corre en segundo plano no leería este agente. Archivada: no queda entre sus sesiones.
                 Add("run", "--standalone", "--archived", "--format", "json", "--agent", OpenCodeAgent);
                 if (pick.Model is { } openCodeModel) Add("--model", openCodeModel);
-                start.Environment["OPENCODE_CONFIG"] = await WriteAsync("opencode.json", OpenCodeNoTools, cancel).ConfigureAwait(false);
+                start.Environment["OPENCODE_CONFIG"] = await WriteAsync("opencode", OpenCodeNoTools, once, cancel).ConfigureAwait(false);
                 break;
         }
         return true;
     }
+
+    /// <summary>La única herramienta que se le deja a Copilot, que no existe. Con --available-tools vacío las ofrece todas.</summary>
+    const string CopilotNoTool = "claupet-ninguna";
 
     /// <summary>Las funciones de Codex que dan herramientas al modelo. La primera es la que ejecuta: sin poder apagarla, no se le pregunta.</summary>
     static readonly string[] CodexTools = ["shell_tool", "unified_exec", "apps", "plugins", "hooks", "browser_use", "browser_use_external",
@@ -299,13 +311,24 @@ static class AgentAsk
 
     const string OpenCodeNoTools = $$$"""{ "agents": { "{{{OpenCodeAgent}}}": { "mode": "primary", "system": "Responda solo con lo que se le pide, en texto.", "permissions": [{ "action": "*", "resource": "*", "effect": "deny" }] } } }""";
 
-    /// <summary>Los ajustes de un solo uso de un agente, fuera de la carpeta donde corre (que queda vacía).</summary>
-    static async Task<string> WriteAsync(string name, string content, CancellationToken cancel)
+    /// <summary>
+    /// Los ajustes de un solo uso de un agente, fuera de la carpeta donde corre (que queda vacía) y uno por pregunta: los de
+    /// Gemini CLI son una copia de los de la empresa, así que no se quedan. Borra los que dejó un cierre a medias.
+    /// </summary>
+    static async Task<string> WriteAsync(string name, string content, List<string> once, CancellationToken cancel)
     {
-        Directory.CreateDirectory(Assistant.WorkDir);
-        var path = Path.Combine(Assistant.WorkDir, name);
+        var folder = Directory.CreateDirectory(Assistant.WorkDir);
+        foreach (var old in folder.EnumerateFiles(name + "*.json").Where(f => DateTime.UtcNow - f.LastWriteTimeUtc > 2 * Limit)) Delete(old.FullName);
+        var path = Path.Combine(folder.FullName, $"{name}-{Guid.NewGuid():N}.json");
+        once.Add(path);
         await File.WriteAllTextAsync(path, content, new UTF8Encoding(false), cancel).ConfigureAwait(false);
         return path;
+    }
+
+    static void Delete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     // ── Leer ─────────────────────────────────────────────────────────────────────────────────

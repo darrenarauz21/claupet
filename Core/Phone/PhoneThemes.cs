@@ -89,6 +89,17 @@ sealed class PhoneThemes(AppSettings settings, Action<PhoneWish> create, Action 
 
     static JsonArray Named(IEnumerable<(string Id, string Name)> all) => new([.. all.Select(n => new JsonObject { ["id"] = n.Id, ["name"] = n.Name })]);
 
+    /// <summary>
+    /// Ese modelo es uno de los que se le ofrecieron al teléfono para ese agente (Maker): los que dice el agente o el que ya
+    /// está elegido en Ajustes. Uno que no salió de aquí no se acepta, aunque parezca un nombre de modelo.
+    /// </summary>
+    bool Offered(string? agent, string model)
+    {
+        var used = settings.ThemeAgent ?? AgentAsk.Order(settings).FirstOrDefault();
+        return AgentAsk.ValidModel(model) && (agent ?? used) is { } kind
+            && (_models.GetValueOrDefault(kind, []).Any(m => m.Id == model) || kind == used && model == settings.ThemeModel);
+    }
+
     /// <summary>Lo que pide un teléfono (PhoneReply). Crear contesta al empezar: cómo va se sabe por lo que se publica.</summary>
     public string Handle(JsonElement request)
     {
@@ -98,9 +109,9 @@ sealed class PhoneThemes(AppSettings settings, Action<PhoneWish> create, Action 
                 // Uno a la vez en este equipo, se pida donde se pida.
                 if (_making is { Going: true }) return PhoneReply.TooLate;
                 var (agent, model, quality) = (Json.Str(request, "agent"), Json.Str(request, "model"), Json.Str(request, "quality"));
-                if (agent is not null && !AgentAsk.Installed().Contains(agent) || model is not null && !AgentAsk.ValidModel(model)
-                    || quality is not null && CustomThemes.Qualities.All(q => q.Id != quality)) return PhoneReply.Failed;
                 var usual = ThemeChoice.Of(settings);
+                if (agent is not null && !AgentAsk.Installed().Contains(agent) || model is not null && !Offered(agent, model)
+                    || quality is not null && CustomThemes.Qualities.All(q => q.Id != quality)) return PhoneReply.Failed;
                 // El modelo es de un agente: con otro, vuelve al que corresponde a la calidad.
                 create(new(message, text, new(agent ?? usual.Agent, model ?? (agent is null || agent == usual.Agent ? usual.Model : null), quality ?? usual.Quality)));
                 return PhoneReply.Done;

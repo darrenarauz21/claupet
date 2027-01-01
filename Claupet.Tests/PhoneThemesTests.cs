@@ -121,22 +121,25 @@ public sealed class PhoneThemesTests : IDisposable
     }
 
     [Fact]
-    public void LoQueNoEligeElTeléfonoVaComoEnAjustesYLoDesconocidoNo()
+    public async Task LoQueNoEligeElTeléfonoVaComoEnAjustesYLoDesconocidoNo()
     {
-        (_settings.ThemeAgent, _settings.ThemeModel, _settings.ThemeQuality) = (AgentKinds.Gemini, "flash", "media");
+        (_settings.ThemeAgent, _settings.ThemeModel, _settings.ThemeQuality) = (AgentKinds.Gemini, "escrito-a-mano", "media");
+        await _themes.LoadModelsAsync();
         ThemeChoice Chosen(string more)
         {
             Assert.Equal(PhoneReply.Done, Ask($$"""{"type":"create_theme","message":"m","text":"mar"{{more}}}"""));
             _themes.End(new ThemeResult(null, null));
             return _wishes[^1].Choice;
         }
-        Assert.Equal(new(AgentKinds.Gemini, "flash", "media"), Chosen(""));
+        Assert.Equal(new(AgentKinds.Gemini, "escrito-a-mano", "media"), Chosen(""));
+        Assert.Equal(new(AgentKinds.Gemini, "escrito-a-mano", "media"), Chosen(""","model":"escrito-a-mano" """));
         Assert.Equal(new(AgentKinds.Gemini, "pro", "alta"), Chosen(""","model":"pro","quality":"alta" """));
         Assert.Equal(new(AgentKinds.Claude, null, "media"), Chosen(""","agent":"claude" """));
         Assert.Equal(AgentKinds.Gemini, _settings.ThemeAgent);
 
         var before = _wishes.Count;
-        foreach (var bad in new[] { ""","agent":"codex" """, ""","model":"--yolo" """, ""","quality":"carísima" """ })
+        foreach (var bad in new[] { ""","agent":"codex" """, ""","model":"--yolo" """, ""","model":"otro-modelo" """, ""","model":"pro\n" """,
+            ""","agent":"claude","model":"pro" """, ""","agent":"claude","model":"escrito-a-mano" """, ""","agent":"claude","model":"local" """, ""","quality":"carísima" """ })
             Assert.Equal(PhoneReply.Failed, Ask($$"""{"type":"create_theme","message":"m","text":"mar"{{bad}}}"""));
         Assert.Equal(PhoneReply.NotSupported, Ask("""{"type":"create_theme","message":"m","text":"  "}"""));
         Assert.Equal(before, _wishes.Count);

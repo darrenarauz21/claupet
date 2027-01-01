@@ -384,7 +384,7 @@ static class CustomThemes
         if (kind is not null and not AgentKinds.Claude) return await AgentAsk.AskAsync(kind, prompt, pick, cancel: cancel);
         var answer = await Ask(new AssistantRequest
         {
-            Prompt = prompt, Voice = AssistantVoice.Console, Model = pick.Model, ConfigDir = settings.AssistantAccount ?? settings.Selected,
+            Prompt = prompt, Voice = AssistantVoice.Console, Model = pick.Model, ConfigDir = settings.AssistantAccount ?? settings.Selected, NoTools = true,
         }, cancel);
         if (!answer.Failed) return new(answer.Text);
         return new("", answer.Error, answer.Problem != AskProblem.None ? answer.Problem : ModelRefused(answer.Error) ? AskProblem.Model : AskProblem.Other);
