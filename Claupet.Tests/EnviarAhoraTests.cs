@@ -566,4 +566,65 @@ public sealed class EnviarAhoraTests
         Assert.Equal(PhoneReply.TooLate, Order(one));
         Assert.Equal(["uno", "dos:Sending"], Asks(tab.Agent));
     });
+
+    // ── Con lo que adjuntó un teléfono ──────────────────────────────────────────────────────
+
+    const string Folder = "adjuntos-de-prueba";
+    static readonly PhoneAttached Files = new([new AgentImage("image/png", "Zm90bw==") { Saved = Path.Combine(Folder, "0a.png") }], "[Imagen #1] acta.pdf", "<nota de acta.pdf>", ["Foto.png", "acta.pdf"]);
+
+    static string Write(TerminalPane pane, TerminalPane.Tab tab, string text) =>
+        pane.FromPhone(new PhoneOrder(1, tab.Key, "m-" + text, text), Files);
+
+    static string Order(TerminalPane pane, TerminalPane.Tab tab, AgentBlock ask, bool remove = false) =>
+        pane.FromPhone(new PhoneOrder(1, tab.Key, Waiting: new PhoneWaiting(PhoneTalk.IdOf(ask), remove, Cut: true)));
+
+    [Fact]
+    public void EnCodexLoAdjuntoVaConSuPedidoAlEnviarloYaYNoSaleSiSeQuita() => InPane(AgentKinds.Codex, (pane, _, tab) =>
+    {
+        Assert.Equal(PhoneReply.Done, Write(pane, tab, "tres"));
+        Assert.Equal(PhoneReply.Done, Write(pane, tab, "cuatro"));
+        var (three, four) = (tab.Agent.Transcript.Blocks.Single(b => b.Message == "m-tres"), tab.Agent.Transcript.Blocks.Single(b => b.Message == "m-cuatro"));
+        Assert.Equal("waiting", (string?)DeliveryOf(three, tab.Agent)!["state"]);
+        Assert.Equal(PhoneReply.Done, Order(pane, tab, four, remove: true));
+        Assert.Equal(PhoneReply.Done, Order(pane, tab, three));
+        Reply(tab.Agent, "turn/steer", new JsonObject { ["turnId"] = "u-1" }); // «dos», que esperaba antes
+
+        var input = Calls("turn/steer")[^1]["params"]!["input"]!.AsArray();
+        Assert.Equal(("localImage", Path.Combine(Folder, "0a.png")), ((string?)input[0]!["type"], (string?)input[0]!["path"]));
+        Assert.Equal("tres\n[Imagen #1] acta.pdf<nota de acta.pdf>", (string?)input[1]!["text"]);
+        Turn(tab.Agent, "completed", "u-1");
+        Assert.DoesNotContain(_sent, l => l.ToJsonString().Contains("cuatro"));
+    });
+
+    [Theory]
+    [InlineData(AgentKinds.OpenCode)] // se suma al turno
+    [InlineData(AgentKinds.Gemini)] // se corta el turno
+    public void PorAcpTambién(string kind) => InPane(kind, (pane, _, tab) =>
+    {
+        Assert.Equal(PhoneReply.Done, Write(pane, tab, "tres"));
+        Assert.Equal(PhoneReply.Done, Write(pane, tab, "cuatro"));
+        Assert.Equal(PhoneReply.Done, Order(pane, tab, tab.Agent.Transcript.Blocks.Single(b => b.Message == "m-cuatro"), remove: true));
+        Assert.Equal(PhoneReply.Done, Order(pane, tab, tab.Agent.Transcript.Blocks.Single(b => b.Message == "m-tres")));
+        if (kind == AgentKinds.OpenCode) Reply(tab.Agent, "_session/steering", new JsonObject { ["outcome"] = "injected" });
+        else Ends(tab.Agent, "cancelled");
+
+        var sent = Calls(kind == AgentKinds.OpenCode ? "_session/steering" : "session/prompt")[^1];
+        // No dijo que ve imágenes: le llega dónde está.
+        Assert.Contains("[Imagen #1]: " + Path.Combine(Folder, "0a.png"), Said(sent));
+        Assert.StartsWith("tres\n[Imagen #1] acta.pdf<nota de acta.pdf>", Said(sent));
+        Ends(tab.Agent);
+        Assert.DoesNotContain(_sent, l => l.ToJsonString().Contains("cuatro"));
+    });
+
+    [Fact]
+    public void UnClaudeCodeLoRecibeEnteroDesdeElPrincipio()
+    {
+        var agent = Claude();
+        var ask = agent.Send("dos", Files.Images, Files.Note)!;
+        var uuid = (string?)_sent[^1]["uuid"];
+        Assert.Contains("Zm90bw==", _sent[^1].ToJsonString());
+        Tell(agent, new JsonObject { ["type"] = "command_lifecycle", ["command_uuid"] = uuid, ["state"] = "queued" }.ToJsonString());
+        Assert.True(agent.Withdraw(ask));
+        Assert.Contains(uuid!, _sent[^1].ToJsonString()); // se quita el mismo mensaje, con todo lo suyo
+    }
 }
