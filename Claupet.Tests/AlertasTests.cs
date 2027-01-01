@@ -258,6 +258,25 @@ public sealed class AlertasTests : IDisposable
         Assert.Equal(0, ToastStack.Leaves([NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent]));
     }
 
+    /// <summary>Un aviso común no saca a lo que espera una respuesta, aunque lo demás sean urgentes: no entra.</summary>
+    [Theory]
+    [InlineData(NoticeKind.Permission)]
+    [InlineData(NoticeKind.Question)]
+    public void UnAvisoComúnNoSacaALoQueEsperaUnaRespuesta(object kind) => Headless.Run(() =>
+    {
+        var stack = new ToastStack();
+        IReadOnlyList<string> Open() => [.. stack.Windows.Cast<ToastWindow>().Where(t => !t.Closing).Select(t => t.Notice.Title)];
+        try
+        {
+            stack.Show(new Notice((NoticeKind)kind, "espera", "", ""), Theme.Light);
+            for (var i = 1; i <= 3; i++) stack.Show(new Notice(NoticeKind.AlertUrgent, "u" + i, "", "") { AlertId = "u" + i, AlertNews = 1 }, Theme.Light);
+            stack.Show(new Notice(NoticeKind.Done, "común", "", ""), Theme.Light);
+            Assert.Equal(["u3", "u2", "u1", "espera"], Open());
+            Assert.Equal(0, ToastStack.Leaves([NoticeKind.Done, .. Enumerable.Repeat((NoticeKind)kind, 4)]));
+        }
+        finally { stack.CloseAll(); }
+    });
+
     /// <summary>Con cuatro urgentes a la vista, lo que espera una respuesta entra igual: una urgente le da su lugar y vuelve después.</summary>
     [Theory]
     [InlineData(NoticeKind.Permission)]
