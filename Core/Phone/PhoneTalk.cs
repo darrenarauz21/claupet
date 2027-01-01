@@ -5,8 +5,9 @@ namespace Claupet;
 
 /// <summary>
 /// Lo último que se dijo y se hizo en una sesión, con las palabras del protocolo del teléfono: lo mismo que muestra
-/// Claupet Terminal, sin lo que piensa el agente, su lista de tareas ni lo de sus subagentes. Un permiso o una pregunta
-/// entra cuando ya tiene respuesta: mientras espera, el teléfono lo sabe por el estado (PhoneBridge.State).
+/// Claupet Terminal, sin lo que piensa el agente. Un permiso o una pregunta entra cuando ya tiene respuesta: mientras
+/// espera, el teléfono lo sabe por el estado (PhoneBridge.State). Lo que corre aparte (subagentes, comandos) y la lista de
+/// tareas del agente van al lado: cambian sin que cambie lo dicho.
 /// </summary>
 static class PhoneTalk
 {
@@ -16,7 +17,71 @@ static class PhoneTalk
     /// <summary>De un texto más largo solo va el principio: claupet-link lo corta a menos que esto y lo marca con puntos suspensivos.</summary>
     internal const int Longest = 20_000;
 
-    public static JsonObject Of(AgentTranscript transcript) => Of(transcript.Blocks, transcript);
+    /// <summary>Lo que corre aparte y la lista de tareas que van, a lo más; claupet-link puede mandar menos si no caben.</summary>
+    internal const int Aside = 30, Todos = 60;
+
+    /// <summary>open: el agente está abierto. Cerrado (o en pausa), no corre nada aparte.</summary>
+    public static JsonObject Of(AgentTranscript transcript, bool open, DateTimeOffset now)
+    {
+        var talk = Of(transcript.Blocks, transcript);
+        talk["tasks"] = new JsonArray([.. Tasks(transcript, open, now)]);
+        talk["todos"] = new JsonArray([.. transcript.TodoList.Take(Todos).Select(t => new JsonObject
+        {
+            ["text"] = t.Text,
+            ["state"] = t.Status switch { "in_progress" => "doing", "completed" => "done", _ => "pending" },
+        })]);
+        return talk;
+    }
+
+    /// <summary>
+    /// Los subagentes del turno y lo que va en segundo plano: primero lo que corre, lo más viejo arriba; después lo que
+    /// terminó desde el último pedido, lo último arriba.
+    /// </summary>
+    static IEnumerable<JsonObject> Tasks(AgentTranscript t, bool open, DateTimeOffset now)
+    {
+        var all = new List<(StepState State, DateTimeOffset Started, DateTimeOffset? Ended, JsonObject Task)>();
+        var steps = new HashSet<string>();
+        foreach (var task in t.Tasks.Where(x => x.Background || t.Alive(x, now)))
+        {
+            if (task.StepId is { } id) steps.Add(id);
+            Put(t.StepById(task.StepId), task, task.State, task.Started, task.Ended, true);
+        }
+        foreach (var step in t.QuietlyTracked(now).ToList().Where(s => steps.Add(s.Id))) Put(step, null, StepState.Running, step.Started ?? now, null, true);
+        foreach (var step in t.Blocks.Where(b => b is { Kind: AgentBlockKind.Step, Parent: null, Tool: "Task" or "Agent" } && !steps.Contains(b.Id)))
+            if (step.State is not (StepState.Running or StepState.Waiting) || t.Busy) Put(step, null, step.State, step.Started ?? now, step.Finished, false);
+
+        return all.OrderBy(a => a.Ended is not null).ThenBy(a => a.Ended is { } ended ? -ended.ToUnixTimeMilliseconds() : a.Started.ToUnixTimeMilliseconds())
+            .Take(Aside).Select(a => a.Task);
+
+        void Put(AgentBlock? step, AgentTask? task, StepState state, DateTimeOffset started, DateTimeOffset? ended, bool background)
+        {
+            var running = state is StepState.Running or StepState.Waiting;
+            if (running ? !open || (task is not null && !t.Alive(task, now)) : t.LastAsk is not { } asked || ended is null || ended < asked) return;
+            var lane = step is null ? [] : t.Lane(step.Id).ToList();
+            var agent = task?.Type == "local_agent" || step?.Tool is "Task" or "Agent";
+            all.Add((state, started, running ? null : ended, new JsonObject
+            {
+                ["id"] = task?.Id ?? step!.Id,
+                ["name"] = task is { Description.Length: > 0 } ? task.Description : step?.Summary ?? step?.Text ?? "",
+                ["kind"] = agent ? "agent" : step?.Tool is "Bash" or "PowerShell" || task?.Type == "local_bash" ? "command" : "other",
+                ["progress"] = Progress(state),
+                ["now"] = running ? Doing(lane, task) : "",
+                ["steps"] = Math.Max(lane.Count(b => b.Kind == AgentBlockKind.Step), task?.ToolUses ?? 0),
+                ["since"] = started.ToUnixTimeSeconds(),
+                ["background"] = background,
+                ["item"] = step is { Parent: null } ? step.Number.ToString(CultureInfo.InvariantCulture) : null,
+            }));
+        }
+    }
+
+    /// <summary>Qué hace ahora un subagente, como en su carril de Claupet Terminal; si no se ve, lo último que dijo de él Claude Code.</summary>
+    static string Doing(List<AgentBlock> lane, AgentTask? task) => lane.LastOrDefault() switch
+    {
+        { Kind: AgentBlockKind.Think, Open: true } => L.T("pensando…"),
+        { Kind: AgentBlockKind.Say, Open: true } => L.T("escribiendo…"),
+        _ when lane.LastOrDefault(b => b.Kind == AgentBlockKind.Step) is { } step => step.Summary ?? $"{AgentSteps.Verb(step)} {step.Text}".Trim(),
+        _ => task?.Doing ?? "",
+    };
 
     internal static JsonObject Of(IReadOnlyList<AgentBlock> blocks, AgentTranscript? transcript = null)
     {
@@ -46,14 +111,7 @@ static class PhoneTalk
             ["target"] = Start(block.Text),
             ["summary"] = block.Summary ?? "",
             ["millis"] = Took(block, transcript),
-            ["progress"] = block.State switch
-            {
-                StepState.Running => "running",
-                StepState.Waiting => "waiting",
-                StepState.Failed => "failed",
-                StepState.Denied => "denied",
-                _ => "done",
-            },
+            ["progress"] = Progress(block.State),
             ["added"] = block.Added,
             ["removed"] = block.Removed,
             ["diff"] = block.Diff.Count > 0 ? Start(string.Join('\n', block.Diff)) : null,
@@ -89,6 +147,15 @@ static class PhoneTalk
         step is not { Started: { } started, Finished: { } finished, State: StepState.Done or StepState.Failed } || finished < started
         || transcript?.TaskOf(step.Id) is { Background: true, State: StepState.Running } ? null
         : (long)(finished - started).TotalMilliseconds;
+
+    static string Progress(StepState state) => state switch
+    {
+        StepState.Running => "running",
+        StepState.Waiting => "waiting",
+        StepState.Failed => "failed",
+        StepState.Denied => "denied",
+        _ => "done",
+    };
 
     static string Kind(string? tool) => tool switch
     {

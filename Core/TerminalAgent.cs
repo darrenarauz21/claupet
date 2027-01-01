@@ -522,6 +522,7 @@ sealed partial class AgentTranscript
                     part.TryGetProperty("input", out var input);
                     if (input.ValueKind == JsonValueKind.Object) CanvasComplete(id, input.GetRawText());
                     if (RunsInBackground(name, input)) BackgroundStep(id);
+                    TodoStep(id, name, input);
                     if (name == "TodoWrite") Todos(input, changed);
                     else
                     {
@@ -549,7 +550,11 @@ sealed partial class AgentTranscript
             if (step.State != StepState.Denied) step.State = failed ? StepState.Failed : StepState.Done;
             step.Finished ??= EventTime();
             step.Output = FirstLines(ResultText(part));
-            if (Detail(r) is { ValueKind: JsonValueKind.Object } detail) Changes(step, detail);
+            if (Detail(r) is { ValueKind: JsonValueKind.Object } detail)
+            {
+                Changes(step, detail);
+                TodoResult(step, failed, detail);
+            }
             Touch(step, changed);
         }
     }

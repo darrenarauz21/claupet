@@ -14,7 +14,7 @@ public sealed class SegundoPlanoTests
     const string Launch = """{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"task-1","name":"Agent","input":{"description":"Revisar los tests","run_in_background":true}}]}}""";
     const string Launched = """{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"task-1","content":"Async agent launched successfully."}]}}""";
     const string Started = """{"type":"system","subtype":"task_started","task_id":"t-1","tool_use_id":"task-1","description":"Revisar los tests","task_type":"local_agent","is_backgrounded":true}""";
-    const string Progress = """{"type":"system","subtype":"task_progress","task_id":"t-1","tool_use_id":"task-1","description":"Revisar los tests","usage":{"total_tokens":1200,"tool_uses":3,"duration_ms":4000},"last_tool_name":"Grep"}""";
+    const string Progress = """{"type":"system","subtype":"task_progress","task_id":"t-1","tool_use_id":"task-1","description":"Searching for Assert","usage":{"total_tokens":1200,"tool_uses":3,"duration_ms":4000},"last_tool_name":"Grep"}""";
     const string Finished = """{"type":"system","subtype":"task_notification","task_id":"t-1","tool_use_id":"task-1","status":"completed","summary":"Faltan dos pruebas del login.","output_file":""}""";
 
     [Fact]

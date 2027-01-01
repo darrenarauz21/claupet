@@ -60,6 +60,14 @@ sealed partial class AgentTranscript
         return _live.Where(t => t.Background && !(forget && now - t.News >= ForgetTasksAfter));
     }
 
+    /// <summary>Esa tarea en segundo plano sigue viva, según la misma cuenta.</summary>
+    public bool Alive(AgentTask task, DateTimeOffset now) => Tracked(now).Any(t => Matches(t, task.Id, task.StepId));
+
+    /// <summary>Los pasos que dejaron algo corriendo aparte y de lo que Claude Code no dijo nada más (BackgroundStep).</summary>
+    public IEnumerable<AgentBlock> QuietlyTracked(DateTimeOffset now) => Tracked(now)
+        .Where(t => !_tasks.Values.Any(known => Matches(t, known.Id, known.StepId)))
+        .Select(t => Step(t.ToolUseId)).OfType<AgentBlock>();
+
     /// <summary>
     /// El agente arrancó un proceso nuevo (al abrir la pestaña, retomarla o volver de una pausa): lo que corría aparte
     /// murió con el anterior, así que las dos cuentas empiezan de cero.

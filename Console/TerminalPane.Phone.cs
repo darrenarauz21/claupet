@@ -84,8 +84,10 @@ sealed partial class TerminalPane
     {
         _watched = [.. keys];
         _talking.Clear();
-        foreach (var tab in _tabs.Where(t => _watched.Contains(t.Key) && OnPhone(t))) TalkChanged?.Invoke(tab.Key, PhoneTalk.Of(tab.Agent.Transcript));
+        foreach (var tab in _tabs.Where(t => _watched.Contains(t.Key) && OnPhone(t))) TalkChanged?.Invoke(tab.Key, TalkOf(tab));
     }
+
+    JsonObject TalkOf(Tab tab) => PhoneTalk.Of(tab.Agent.Transcript, tab.Agent.Running, Clock());
 
     void TellTalk(Tab tab)
     {
@@ -94,7 +96,7 @@ sealed partial class TerminalPane
         _talkTimer ??= DispatcherTimer.RunOnce(() =>
         {
             _talkTimer = null;
-            foreach (var changed in _talking.Where(_tabs.Contains)) TalkChanged?.Invoke(changed.Key, PhoneTalk.Of(changed.Agent.Transcript));
+            foreach (var changed in _talking.Where(_tabs.Contains)) TalkChanged?.Invoke(changed.Key, TalkOf(changed));
             _talking.Clear();
         }, TalkEvery);
     }

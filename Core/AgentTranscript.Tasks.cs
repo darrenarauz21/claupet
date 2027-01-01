@@ -18,6 +18,10 @@ sealed class AgentTask
     public StepState State { get; set; } = StepState.Running;
     /// <summary>La última herramienta que usó, si lo dijo.</summary>
     public string? LastTool { get; set; }
+    /// <summary>Lo último que dijo que hace (el description de task_progress, en el idioma de Claude Code).</summary>
+    public string? Doing { get; set; }
+    public required DateTimeOffset Started { get; set; }
+    public DateTimeOffset? Ended { get; set; }
     public string? Summary { get; set; }
     public int ToolUses { get; set; }
     public long Tokens { get; set; }
@@ -76,7 +80,10 @@ sealed partial class AgentTranscript
             }
             case "task_progress" when Json.Str(r, "task_id") is { } id:
             {
+                // Aquí «description» no es qué es la tarea sino lo que hace ahora: antes le cambiaba el nombre.
+                var known = _tasks.TryGetValue(id, out var before) ? before.Description : "";
                 var task = TaskFor(id, r);
+                if (known.Length > 0) (task.Doing, task.Description) = (task.Description, known);
                 task.LastTool = Json.Str(r, "last_tool_name") ?? task.LastTool;
                 if (Json.Str(r, "summary") is { Length: > 0 } summary) task.Summary = summary;
                 Usage(task, r);
@@ -101,7 +108,8 @@ sealed partial class AgentTranscript
 
     AgentTask TaskFor(string id, JsonElement r)
     {
-        if (!_tasks.TryGetValue(id, out var task)) _tasks[id] = task = new AgentTask { Id = id };
+        if (!_tasks.TryGetValue(id, out var task)) _tasks[id] = task = new AgentTask { Id = id, Started = EventTime() };
+        if (Json.Num(r, "start_time") is var ms and > 0) task.Started = DateTimeOffset.FromUnixTimeMilliseconds((long)ms);
         task.StepId = Json.Str(r, "tool_use_id") ?? task.StepId;
         if (Json.Str(r, "description") is { Length: > 0 } description) task.Description = description;
         task.Type = Json.Str(r, "task_type") ?? task.Type;
@@ -120,6 +128,7 @@ sealed partial class AgentTranscript
     {
         if (task.State != StepState.Running) return;
         task.State = state;
+        task.Ended = EventTime();
         if (task.Background)
         {
             _finished.Add(task);
