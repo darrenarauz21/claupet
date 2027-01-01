@@ -170,7 +170,7 @@ sealed partial class TerminalPane
     static string ModelName(Tab tab) => KnownModel(tab) ?? L.T("modelo por defecto");
 
     static string? KnownModel(Tab tab) =>
-        (tab.Agent.Transcript.Model ?? tab.Agent.Options.Model) is { } model ? Format.ModelChoice(model) : null;
+        tab.Agent.Model is { } model ? Format.ModelChoice(model) : null;
 
     /// <summary>
     /// La cuenta de la pestaña: con otra, la misma conversación sigue con esa cuenta (se pasa a su carpeta y se retoma en
@@ -212,7 +212,7 @@ sealed partial class TerminalPane
             return;
         }
         var options = new AgentOptions(o.Folder, account.ConfigDir, o.Model, tab.Agent.Effort ?? o.Effort,
-            tab.FollowsSession ? null : t.PermissionMode ?? o.PermissionMode, AgentKinds.Claude, id, o.Specialist);
+            tab.FollowsSession ? null : tab.Agent.PermissionMode, AgentKinds.Claude, id, o.Specialist);
         var draft = _input.Text ?? "";
         StartResumed(options, account.Label, past, opened =>
         {
@@ -241,7 +241,7 @@ sealed partial class TerminalPane
         Control? focus = null;
         Border? current = null;
         // Los de ACP traen el ID tal cual («opencode/claude-opus-5-5»); Claude Code, el modelo al que fue el alias elegido.
-        string? model = ClaudeModels.ChoiceFor(agent.Transcript.Model, choices, agent.Options.Model, agent.Transcript.Offered ?? ClaudeModels.Known);
+        var model = agent.ModelChoice;
 
         void Paint()
         {

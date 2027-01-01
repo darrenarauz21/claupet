@@ -37,8 +37,10 @@ sealed partial class TerminalPane
         _ = Task.Run(async () =>
         {
             JsonObject? start = null;
+            JsonArray? specialists = null;
             try
             {
+                specialists = PhoneSpecialistsOf(Specialists.All());
                 var branches = await Task.WhenAll(projects.Select(p => PhoneBranchesAsync(p.Folder, p.Last)));
                 start = PhoneStartOf(PhoneAgents(), recents, [.. projects.Select((p, i) => (p.Folder, branches[i]))], asks);
             }
@@ -46,11 +48,10 @@ sealed partial class TerminalPane
             Dispatcher.UIThread.Post(() =>
             {
                 _readingStart = false;
-                if (start is not null && !JsonNode.DeepEquals(start, PhoneStart))
-                {
-                    PhoneStart = start;
-                    SessionsChanged?.Invoke();
-                }
+                var changed = false;
+                if (specialists is not null && !JsonNode.DeepEquals(specialists, _phoneSpecialists)) (_phoneSpecialists, changed) = (specialists, true);
+                if (start is not null && !JsonNode.DeepEquals(start, PhoneStart)) (PhoneStart, changed) = (start, true);
+                if (changed) SessionsChanged?.Invoke();
                 if (!_readStartAgain) return;
                 _readStartAgain = false;
                 ReadPhoneStart();
@@ -102,11 +103,12 @@ sealed partial class TerminalPane
         return last is { Length: > 0 } && !main.Contains(last) ? [.. main, last] : main;
     }
 
+    static JsonArray PhoneNamed(IEnumerable<string> ids, Func<string, string> name) =>
+        new([.. ids.Select(id => new JsonObject { ["id"] = id, ["name"] = id.Length == 0 ? L.T("por defecto") : name(id) })]);
+
     internal static JsonObject PhoneStartOf(IReadOnlyList<string> agents, TerminalRecents recents,
         IReadOnlyList<(string Folder, IReadOnlyList<string> Branches)> projects, IReadOnlyList<string> asks)
     {
-        static JsonArray Named(IEnumerable<string> ids, Func<string, string> name) =>
-            new([.. ids.Select(id => new JsonObject { ["id"] = id, ["name"] = id.Length == 0 ? L.T("por defecto") : name(id) })]);
         var names = projects.Select(p => FolderName(p.Folder)).ToList();
         return new JsonObject
         {
@@ -115,8 +117,8 @@ sealed partial class TerminalPane
                 var agent = new JsonObject { ["id"] = a, ["name"] = AgentKinds.Label(a) };
                 // Los otros agentes abren con lo suyo, como en la pestaña nueva.
                 if (a != AgentKinds.Claude) return agent;
-                agent["models"] = Named(PhoneModels(recents.Model), Format.ModelChoice);
-                agent["efforts"] = Named(["", .. Launcher.Efforts], EffortLabel);
+                agent["models"] = PhoneNamed(PhoneModels(recents.Model), Format.ModelChoice);
+                agent["efforts"] = PhoneNamed(["", .. Launcher.Efforts], EffortLabel);
                 agent["model"] = recents.Model ?? "";
                 agent["effort"] = recents.Effort is { } effort && Launcher.Efforts.Contains(effort) ? effort : "";
                 return agent;

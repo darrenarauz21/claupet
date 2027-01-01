@@ -34,9 +34,9 @@ sealed partial class AgentTranscript
     internal void CodexThread(JsonElement result, string mode)
     {
         if (result.TryGetProperty("thread", out var thread)) SessionId = Json.Str(thread, "id") ?? SessionId;
-        Model = Json.Str(result, "model") ?? Model;
+        SaysModel(Json.Str(result, "model"));
         Cwd = Json.Str(result, "cwd") ?? Cwd;
-        PermissionMode = mode;
+        SaysMode(mode);
     }
 
     /// <summary>
@@ -83,8 +83,8 @@ sealed partial class AgentTranscript
         return string.Join("\n", parts).Trim();
     }
 
-    internal void CodexModel(string? model) => Model = model ?? Model;
-    internal void CodexMode(string mode) => PermissionMode = mode;
+    internal void CodexModel(string? model) => SaysModel(model);
+    internal void CodexMode(string mode) => SaysMode(mode);
 
     /// <summary>Empieza un turno que estaba en cola (el anterior ya cerró).</summary>
     internal void CodexBusy() => Busy = true;
@@ -169,7 +169,7 @@ sealed partial class AgentTranscript
                 CodexLimits(limits);
                 break;
             case "model/rerouted":
-                Model = Json.Str(p, "toModel") ?? Model;
+                SaysModel(Json.Str(p, "toModel"));
                 break;
             case "serverRequest/resolved" when p.TryGetProperty("requestId", out var resolved):
                 // Si el servidor lo retiró sin respuesta (el turno se cortó), el bloque queda cerrado.

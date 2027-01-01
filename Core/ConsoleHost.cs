@@ -53,7 +53,7 @@ interface IConsoleApp
     /// <summary>La Console se abrió o se cerró.</summary>
     void ConsoleChanged(bool open) { }
     /// <summary>Las sesiones abiertas en la Terminal, para los teléfonos.</summary>
-    void PhoneSessions(IReadOnlyList<OpenSession> sessions, System.Text.Json.Nodes.JsonObject? start) { }
+    void PhoneSessions(IReadOnlyList<OpenSession> sessions, System.Text.Json.Nodes.JsonObject? start, System.Text.Json.Nodes.JsonObject? choices) { }
     /// <summary>La Console cerró la sesión que pidió un teléfono.</summary>
     void PhoneClosed(string key) { }
     /// <summary>Qué pasó con lo que un teléfono pidió en una sesión (PhoneReply).</summary>
@@ -222,7 +222,7 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
                 _ = ScreenAsync(manager, screen, request);
                 break;
             case ConsoleLink.PhoneSessions:
-                app.PhoneSessions(message.Sessions ?? [], message.Start);
+                app.PhoneSessions(message.Sessions ?? [], message.Start, message.Choices);
                 break;
             case ConsoleLink.PhoneClosed when message.Key is { Length: > 0 } closed:
                 app.PhoneClosed(closed);
@@ -313,6 +313,12 @@ sealed class ConsoleHost(IConsoleApp app) : IDisposable, IConsoleSurface
     public void WatchSessions(IReadOnlyList<string> keys)
     {
         if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhoneWatched, Watched = keys });
+    }
+
+    /// <summary>Cambió la lista de teléfonos vinculados: estos siguen.</summary>
+    public void PhonesLeft(IReadOnlyList<string> phones)
+    {
+        if (_server.IsConnected) _server.Send(new ConsoleMessage { Type = ConsoleLink.PhonesLeft, Watched = phones });
     }
 
     /// <summary>Los planes o los canvas (kind: PhoneSheet.Plan o Canvas) que mira algún teléfono.</summary>

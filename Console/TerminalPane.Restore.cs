@@ -71,7 +71,7 @@ sealed partial class TerminalPane
             }
             tab.SavedSession = tab.Agent.Transcript.SessionId;
             tabs.Add(new OpenTab(o.Folder, o.Kind, o.ConfigDir, o.Model, tab.Agent.Effort ?? o.Effort,
-                tab.FollowsSession ? null : tab.Agent.Transcript.PermissionMode ?? o.PermissionMode,
+                tab.FollowsSession ? null : tab.Agent.PermissionMode,
                 tab.Agent.Transcript.SessionId ?? o.Resume, null, null, tab.Draft)
             {
                 Role = tab.Role?.Id,

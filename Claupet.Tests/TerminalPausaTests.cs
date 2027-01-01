@@ -52,6 +52,31 @@ public sealed class TerminalPausaTests
         agent.Dispose();
     }
 
+    /// <summary>
+    /// Una conversación de antes dice con qué modelo y qué permisos respondió. Lo que se elige en pausa es lo que se ve, lo
+    /// que se anota para la próxima vez y con lo que se retoma: antes, lo de la conversación lo tapaba.
+    /// </summary>
+    [Fact]
+    public void LoElegidoEnPausaSeVeAunqueLaConversaciónDigaOtraCosa() => Headless.Run(() =>
+    {
+        using var dir = new TempDir();
+        var saved = Path.Combine(dir.Path, "pestanas.json");
+        var pane = new TerminalPane { OpenTabsPath = saved };
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(dir.Path), a => a()), "cuenta");
+        tab.Agent.Transcript.Apply("""{"type":"system","subtype":"init","session_id":"s","model":"claude-opus-5-5","permissionMode":"default"}""");
+        pane.Add(tab);
+        tab.Agent.Pause();
+        tab.FollowsSession = false;
+        Assert.Equal(Format.ModelChoice("claude-opus-5-5"), Assert.Single(pane.PhoneSessions()).Model);
+
+        tab.Agent.SetModel("sonnet");
+        tab.Agent.SetPermissionMode("plan");
+        Assert.Equal(Format.ModelChoice("sonnet"), Assert.Single(pane.PhoneSessions()).Model);
+        typeof(TerminalPane).GetMethod("SaveOpen", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(pane, null);
+        var noted = JsonDocument.Parse(File.ReadAllText(saved)).RootElement.GetProperty("Tabs")[0];
+        Assert.Equal(("sonnet", "plan"), (noted.GetProperty("Model").GetString(), noted.GetProperty("Mode").GetString()));
+    });
+
     [Fact]
     public void LasPestanasDeLaUltimaVezVuelvenEnPausa() => Headless.Run(() =>
     {

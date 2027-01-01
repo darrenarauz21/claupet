@@ -33,16 +33,32 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
     public string? Canvas { get; init; }
     /// <summary>Su agente no ve imágenes: le llegan como cualquier otro archivo.</summary>
     public bool NoImages { get; init; }
+    /// <summary>El modelo, el esfuerzo, los permisos y los especialistas que tiene, para cambiarlos desde el teléfono.</summary>
+    public PhoneSetup? Setup { get; init; }
+}
+
+/// <summary>
+/// Lo que tiene puesto una sesión, con los ids de su menú (TerminalPane.PhoneChoices). Model: "" es el de siempre. ModeName se
+/// ve también con un modo que el teléfono no puede poner. Fixed: se abrió como ese especialista y no se le cambia.
+/// </summary>
+sealed record PhoneSetup(string Menu, string Model, string? Effort, string? Mode, string ModeName, IReadOnlyList<string> Specialists, bool Fixed)
+{
+    // La de un record compararía la lista por referencia, y las sesiones se mandarían siempre.
+    public bool Equals(PhoneSetup? other) => other is not null
+        && (Menu, Model, Effort, Mode, ModeName, Fixed) == (other.Menu, other.Model, other.Effort, other.Mode, other.ModeName, other.Fixed)
+        && Specialists.SequenceEqual(other.Specialists);
+
+    public override int GetHashCode() => HashCode.Combine(Menu, Model, Effort, Mode, ModeName, Specialists.Count, Fixed);
 }
 
 /// <summary>
 /// Lo que un teléfono le pide a la Console. En una sesión: escribirle (con el id que le puso al mensaje), cambiarle el nombre
 /// (Name; vacío, el automático), enviar ya o quitar un mensaje que espera (Waiting), contestar lo que preguntó
-/// (Answer) o, sin nada, detener su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
+/// (Answer), cambiarle algo (Change) o, sin nada, detener su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
 /// Files: lo que va con el mensaje.
 /// </summary>
 sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null, PhoneOpening? Open = null, PhoneMove? Move = null, PhoneComment? Comment = null,
-    string? Name = null, PhoneWaiting? Waiting = null, IReadOnlyList<PhoneFile>? Files = null, PhoneAnswer? Answer = null);
+    string? Name = null, PhoneWaiting? Waiting = null, IReadOnlyList<PhoneFile>? Files = null, PhoneAnswer? Answer = null, PhoneChange? Change = null);
 
 /// <summary>Un mensaje que espera, por el id de su elemento: que se envíe ya (Cut: aunque se corte lo que el agente hace) o que se quite.</summary>
 sealed record PhoneWaiting(string Item, bool Remove = false, bool Cut = false);
@@ -58,6 +74,15 @@ sealed record PhoneComment(string Canvas, string Section);
 
 /// <summary>Qué pregunta se contesta (AgentBlock.Asking) y lo elegido en cada una, como en el bloque.</summary>
 sealed record PhoneAnswer(string Asking, IReadOnlyDictionary<string, IReadOnlyList<string>> Picks);
+
+/// <summary>Lo que se le cambia a una sesión, una sola cosa, y qué teléfono lo pide. Sin especialistas (la lista vacía) es quitarlos.</summary>
+sealed record PhoneChange(string Phone)
+{
+    public string? Model { get; init; }
+    public string? Effort { get; init; }
+    public string? Mode { get; init; }
+    public IReadOnlyList<string>? Specialists { get; init; }
+}
 
 /// <summary>Cómo va una sesión, con las palabras del protocolo del teléfono.</summary>
 static class PhoneStatus
@@ -90,12 +115,16 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
     int _orders;
     IReadOnlyList<OpenSession> _sessions = [];
     IReadOnlyList<PendingApproval> _pending = [];
-    JsonObject? _start, _usage;
+    JsonObject? _start, _usage, _choices;
     JsonArray? _plans, _canvases;
     IReadOnlyList<AlertEntry>? _alerts;
 
-    /// <summary>Las sesiones de la Console cambiaron, o con qué se puede abrir otra; vacía cuando la Console se cierra.</summary>
-    public void SetSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start = null) => (_sessions, _start) = (sessions, start);
+    /// <summary>
+    /// Las sesiones de la Console cambiaron, con qué se puede abrir otra o qué se les puede elegir (TerminalPane.PhoneChoices);
+    /// vacía cuando la Console se cierra.
+    /// </summary>
+    public void SetSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start = null, JsonObject? choices = null) =>
+        (_sessions, _start, _choices) = (sessions, start, choices);
 
     public IReadOnlyList<OpenSession> Sessions => _sessions;
 
@@ -136,6 +165,12 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
                 if (s.OpenedBy is { } opened) session["opened_by"] = opened;
                 if (s.Tasks > 0) (session["tasks"], session["tasks_since"]) = (s.Tasks, s.TasksSince);
                 if (s.NoImages) session["no_images"] = true;
+                if (s.Setup is { } setup)
+                    session["setup"] = new JsonObject
+                    {
+                        ["menu"] = setup.Menu, ["model"] = setup.Model, ["effort"] = setup.Effort, ["mode"] = setup.Mode, ["mode_name"] = setup.ModeName,
+                        ["specialists"] = Strings(setup.Specialists), ["fixed"] = setup.Fixed,
+                    };
                 return session;
             })]),
             ["permissions"] = permissions,
@@ -143,6 +178,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         };
         if (Questions() is { Count: > 0 } questions) state["questions"] = questions;
         if (_start is not null) state["start"] = _start.DeepClone();
+        foreach (var (name, all) in _choices ?? []) state[name] = all?.DeepClone();
         if (_usage is not null) state["usage"] = _usage.DeepClone();
         if (_plans is not null) state["plans"] = _plans.DeepClone();
         if (_canvases is not null) state["canvases"] = _canvases.DeepClone();
@@ -163,6 +199,8 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
             }
         return questions;
     }
+
+    static JsonArray Strings(IEnumerable<string> all) => new([.. all.Select(s => (JsonNode)s)]);
 
     /// <summary>
     /// Se puede contestar desde el teléfono: lo que Claupet Terminal todavía espera. Lo que pide una sesión abierta fuera de
@@ -234,6 +272,15 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "comment" when Json.Str(request, "canvas") is { } canvas && Json.Str(request, "section") is { } section
             && Json.Str(request, "message") is { } id && Json.Str(request, "text") is { } text && _canvases is not null =>
             OrderAsync(new PhoneOrder(++_orders, "", id, text, Comment: new PhoneComment(canvas, section))),
+        "choose_model" when Json.Str(request, "session") is { } key && Json.Str(request, "model") is { } model =>
+            ChangeAsync(key, new PhoneChange(phone) { Model = model }),
+        "choose_effort" when Json.Str(request, "session") is { } key && Json.Str(request, "effort") is { } effort =>
+            ChangeAsync(key, new PhoneChange(phone) { Effort = effort }),
+        "choose_mode" when Json.Str(request, "session") is { } key && Json.Str(request, "mode") is { } mode =>
+            ChangeAsync(key, new PhoneChange(phone) { Mode = mode }),
+        "choose_specialists" when Json.Str(request, "session") is { } key && request.TryGetProperty("specialists", out var all)
+            && all.ValueKind == JsonValueKind.Array && all.EnumerateArray().All(s => s.ValueKind == JsonValueKind.String) =>
+            ChangeAsync(key, new PhoneChange(phone) { Specialists = [.. all.EnumerateArray().Select(s => s.GetString()!)] }),
         "stop_turn" when Json.Str(request, "session") is { } key => OrderAsync(new PhoneOrder(++_orders, key)),
         "rename_session" when Json.Str(request, "session") is { } key && Json.Str(request, "title") is { } name =>
             OrderAsync(new PhoneOrder(++_orders, key, Name: name)),
@@ -287,6 +334,8 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         if (reply is PhoneReply.Done or PhoneReply.TooLate) replied?.Invoke(item);
         return reply;
     }
+
+    Task<string> ChangeAsync(string key, PhoneChange change) => OrderAsync(new PhoneOrder(++_orders, key, Change: change));
 
     async Task<string> OrderAsync(PhoneOrder asked)
     {

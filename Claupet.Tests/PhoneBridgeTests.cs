@@ -296,12 +296,44 @@ public sealed class PhoneBridgeTests
     [Fact]
     public void LasSesionesVanDeLaConsoleALaBandeja()
     {
-        var sent = new ConsoleMessage { Type = ConsoleLink.PhoneSessions, Sessions = [Open, new("b", null, "Nueva", PhoneStatus.Ready)] };
+        var setup = new PhoneSetup("m", "", null, "sesion", "el de la sesión", ["a", "b"], false);
+        var sent = new ConsoleMessage { Type = ConsoleLink.PhoneSessions, Sessions = [Open, new("b", null, "Nueva", PhoneStatus.Ready) { Setup = setup }], Choices = new() { ["menus"] = new System.Text.Json.Nodes.JsonArray() } };
         var received = ConsoleLink.Decode(ConsoleLink.Encode(sent))!;
+        Assert.NotNull(received.Choices!["menus"]);
 
         Assert.Equal(sent.Sessions, received.Sessions);
         // Una bandeja de antes no lo manda: no hay teléfonos.
         Assert.False(ConsoleLink.Decode("""{"Type":"estado"}""")!.Phone);
+    }
+
+    [Fact]
+    public async Task LoQueSeEligeEnUnaSesiónLoHaceLaConsole()
+    {
+        var choices = new System.Text.Json.Nodes.JsonObject { ["menus"] = new System.Text.Json.Nodes.JsonArray("m"), ["specialists"] = new System.Text.Json.Nodes.JsonArray() };
+        _bridge.SetSessions([Open with { Setup = new PhoneSetup("m", "opus", null, "plan", "solo planifica", ["a"], true) }], null, choices);
+        var state = _bridge.State();
+        Assert.Equal("""{"menu":"m","model":"opus","effort":null,"mode":"plan","mode_name":"solo planifica","specialists":["a"],"fixed":true}""", state["sessions"]![0]!["setup"]!.ToJsonString());
+        Assert.Equal("""["m"]""", state["menus"]!.ToJsonString());
+        Assert.Equal("[]", state["specialists"]!.ToJsonString());
+
+        foreach (var (request, wanted) in new (string, PhoneChange)[]
+        {
+            ("""{"type":"choose_model","session":"pestaña","model":""}""", new("t1") { Model = "" }),
+            ("""{"type":"choose_effort","session":"pestaña","effort":"high"}""", new("t1") { Effort = "high" }),
+            ("""{"type":"choose_mode","session":"pestaña","mode":"plan"}""", new("t1") { Mode = "plan" }),
+            ("""{"type":"choose_specialists","session":"pestaña","specialists":["a","b"]}""", new("t1") { Specialists = ["a", "b"] }),
+        })
+        {
+            var asked = _bridge.Handle("t1", Json(request));
+            var order = ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = _orders[^1] }))!.Order!;
+            Assert.Equal(Open.Key, order.Session);
+            Assert.Equal((wanted.Phone, wanted.Model, wanted.Effort, wanted.Mode), (order.Change!.Phone, order.Change.Model, order.Change.Effort, order.Change.Mode));
+            Assert.Equal(wanted.Specialists, order.Change.Specialists);
+            _bridge.Ordered(order.Token, PhoneReply.Done);
+            Assert.Equal(PhoneReply.Done, await asked.WaitAsync(Espera.Tope));
+        }
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", Json("""{"type":"choose_specialists","session":"pestaña","specialists":"a"}""")));
+        Assert.Equal(PhoneReply.AlreadyClosed, await _bridge.Handle("t1", Json("""{"type":"choose_mode","session":"otra","mode":"plan"}""")));
     }
 
     [Fact]

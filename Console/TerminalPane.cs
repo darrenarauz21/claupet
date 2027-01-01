@@ -110,6 +110,8 @@ sealed partial class TerminalPane : Grid
         public string? RoleNote { get; set; }
         /// <summary>El modelo y el esfuerzo de antes de elegir un especialista que trae los suyos: vuelven al quitarlo.</summary>
         public (string? Model, string? Effort)? RoleRestore { get; set; }
+        /// <summary>Los permisos que le puso un teléfono y que dejan de preguntar, y los de antes (TerminalPane.PhoneChoices.cs); null, ninguno.</summary>
+        public (string Phone, string Mode, string Before)? PhoneMode { get; set; }
         /// <summary>Ya se le dijo que los especialistas son también sus subagentes (con el primer pedido).</summary>
         public bool SubagentsTold { get; set; }
         /// <summary>Se pausó sola por estar quieta (TerminalPane.Idle.cs): al volver a ella se retoma sin pedirlo.</summary>
@@ -618,7 +620,8 @@ sealed partial class TerminalPane : Grid
     bool ListStateChanged(Tab tab)
     {
         var t = tab.Agent.Transcript;
-        var state = (t.Busy, Waiting(t), tab.Agent.Running, t.BackgroundTasks > 0, Title(tab) + " · " + Describe(tab));
+        // Los permisos no van en la lista, pero los teléfonos se enteran con ella (SessionsChanged).
+        var state = (t.Busy, Waiting(t), tab.Agent.Running, t.BackgroundTasks > 0, Title(tab) + " · " + Describe(tab) + " · " + tab.Agent.PermissionMode);
         if (_tabState.TryGetValue(tab, out var before) && before == state) return false;
         _tabState[tab] = state;
         return true;
@@ -930,8 +933,8 @@ sealed partial class TerminalPane : Grid
     static string ModeText(Tab tab)
     {
         var agent = tab.Agent;
-        if (!tab.FollowsSession) return ModeLabel(agent.Transcript.PermissionMode ?? agent.Options.PermissionMode ?? "default");
-        return agent.Transcript.PermissionMode is { } mode ? $"{L.T("de la sesión")} · {ModeLabel(mode)}" : L.T("el de la sesión");
+        if (!tab.FollowsSession) return ModeLabel(agent.PermissionMode ?? "default");
+        return agent.PermissionMode is { } mode ? $"{L.T("de la sesión")} · {ModeLabel(mode)}" : L.T("el de la sesión");
     }
 
     static string ModeLabel(string mode) => mode switch
