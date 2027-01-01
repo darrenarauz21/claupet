@@ -101,6 +101,13 @@ sealed partial class TerminalPane
         _ => 0,
     };
 
+    /// <summary>El de ahora. Si se eligió otro y el agente todavía no lo confirma, el que más pregunta de los dos.</summary>
+    static int FreedomNow(TerminalAgent agent)
+    {
+        var (kind, chosen) = (agent.Options.Kind, Freedom(agent.Options.Kind, agent.PermissionMode));
+        return agent.Running ? Math.Min(chosen, Freedom(kind, agent.Transcript.PermissionMode)) : chosen;
+    }
+
     /// <summary>Lo mismo que elegirlo en la caja de esa pestaña, que puede no ser la que se ve.</summary>
     async Task<string> ChangeFromPhoneAsync(Tab tab, PhoneChange change)
     {
@@ -125,12 +132,21 @@ sealed partial class TerminalPane
         else if (change.Mode is { } mode)
         {
             var offered = PhoneModes(tab).FirstOrDefault(m => m.Id == mode);
-            if (offered.Id is null) return PhoneReply.TooLate;
+            // Uno a la vez: el segundo se compararía con uno que el agente todavía no confirmó.
+            if (offered.Id is null || tab.PhoneModeChanging) return PhoneReply.TooLate;
             // Dejaría de preguntar y la persona no lo sabía: que lo decida.
-            if (!change.Confirmed && Freedom(agent.Options.Kind, ModeFor(agent, mode) ?? agent.Transcript.SessionMode) > Freedom(agent.Options.Kind, agent.PermissionMode))
+            if (!change.Confirmed && Freedom(agent.Options.Kind, ModeFor(agent, mode) ?? agent.Transcript.SessionMode) > FreedomNow(agent))
                 return PhoneReply.TooLate;
             var (before, left) = (tab.PhoneMode?.Before ?? ModeChoice(tab), _left);
-            if (!await agent.SetPermissionModeAsync(ModeFor(agent, mode), PhoneModeLimit)) return PhoneReply.Failed;
+            tab.PhoneModeChanging = true;
+            bool changed;
+            try { changed = await agent.SetPermissionModeAsync(ModeFor(agent, mode), PhoneModeLimit); }
+            finally { tab.PhoneModeChanging = false; }
+            if (!changed)
+            {
+                SaveOpen(); // mientras se esperaba pudo anotarse el que no quedó
+                return PhoneReply.Failed;
+            }
             if (_left != left && _left?.Contains(change.Phone) == false) // lo quitaron mientras se esperaba al agente
             {
                 ChooseMode(tab, before);

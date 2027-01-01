@@ -116,6 +116,8 @@ sealed partial class TerminalPane : Grid
         public PhoneModePut? PhoneMode { get; set; }
         /// <summary>Los que tenía puestos un teléfono antes de cerrar la Console (o de pasar a otra cuenta): vuelven cuando se sabe que sigue vinculado.</summary>
         public PhoneModePut? PhoneModeWas { get; set; }
+        /// <summary>Un teléfono le está cambiando los permisos y el agente todavía no contesta.</summary>
+        public bool PhoneModeChanging { get; set; }
         /// <summary>Ya se le dijo que los especialistas son también sus subagentes (con el primer pedido).</summary>
         public bool SubagentsTold { get; set; }
         /// <summary>Se pausó sola por estar quieta (TerminalPane.Idle.cs): al volver a ella se retoma sin pedirlo.</summary>

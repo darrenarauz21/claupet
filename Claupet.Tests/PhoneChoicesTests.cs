@@ -211,6 +211,31 @@ public sealed class PhoneChoicesTests : IDisposable
         Assert.Equal(["auto", "default", "auto", "plan"], Modes());
     });
 
+    /// <summary>Dos cambios a la vez: el segundo se compararía con uno que el agente todavía no confirmó.</summary>
+    [Fact]
+    public void UnCambioDePermisosALaVezYContraElQueElAgenteConfirmó() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane { PhoneModeLimit = TimeSpan.FromMilliseconds(300) };
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(_dir.Path), a => a()) { Wire = _ => { } }, "cuenta");
+        pane.Add(tab);
+        Says(tab, Init);
+
+        var first = pane.FromPhoneAsync(Order(tab, Mode("auto")));
+        Assert.Equal(PhoneReply.TooLate, Ask(pane, tab, Mode("acceptEdits", "t2", confirmed: false)));
+        Assert.Equal(PhoneReply.TooLate, Ask(pane, tab, Mode("plan", "t2")));
+        Headless.Until(() => first.IsCompleted);
+        Assert.Equal(PhoneReply.Failed, first.Result);
+
+        // En el equipo se eligió uno que el agente todavía no confirma: cuenta el más cuidadoso de los dos.
+        tab.Agent.SetPermissionMode("auto");
+        Assert.Equal(PhoneReply.TooLate, Ask(pane, tab, Mode("acceptEdits", confirmed: false)));
+        Says(tab, """{"type":"system","subtype":"status","permissionMode":"auto"}""");
+        var calmer = pane.FromPhoneAsync(Order(tab, Mode("acceptEdits", confirmed: false)));
+        Says(tab, """{"type":"system","subtype":"status","permissionMode":"acceptEdits"}""");
+        Headless.Until(() => calmer.IsCompleted);
+        Assert.Equal(PhoneReply.Done, calmer.Result);
+    });
+
     [Fact]
     public void SiElAgenteSeCierraSinContestarNoQuedaParaCuandoAbra() => Headless.Run(() =>
     {
