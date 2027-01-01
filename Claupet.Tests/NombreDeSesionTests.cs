@@ -164,6 +164,7 @@ public sealed class NombreDeSesionTests
         Assert.Null(SessionTitles.GivenTo(id));
 
         Assert.Null(SessionTitles.Given(" \n "));
+        Assert.Equal("Arreglo 👩‍💻 gpj.exe", SessionTitles.Given("Arreglo\n👩‍💻\u0007 \u202egpj.exe")); // nada que no se vea ni que le dé vuelta a lo demás
         Assert.Equal(SessionTitles.LongestName, SessionTitles.Given(new string('a', 500))!.Length);
         Assert.Equal(SessionTitles.LongestName - 1, SessionTitles.Given(new string('a', SessionTitles.LongestName - 1) + "😀")!.Length);
 

@@ -49,10 +49,10 @@ static partial class SessionTitles
         lock (Gate) Names.Put(id, name);
     }
 
-    /// <summary>Un nombre escrito a mano, en una línea y sin pasarse de largo; null si no dice nada.</summary>
+    /// <summary>Un nombre escrito a mano, en una línea, sin caracteres que no se ven y sin pasarse de largo; null si no dice nada.</summary>
     public static string? Given(string? name)
     {
-        name = Spaces().Replace(name ?? "", " ").Trim();
+        name = Hidden().Replace(Spaces().Replace(name ?? "", " "), "").Trim();
         if (name.Length > LongestName) name = name[..(char.IsHighSurrogate(name[LongestName - 1]) ? LongestName - 1 : LongestName)].TrimEnd();
         return name.Length == 0 ? null : name;
     }
@@ -157,6 +157,10 @@ static partial class SessionTitles
     private static partial Regex ImageMark();
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    /// <summary>De control y de formato (los que dan vuelta al texto), menos los que unen letras y emojis.</summary>
+    [GeneratedRegex(@"[\p{Cc}\p{Cf}-[\u200C\u200D]]")]
+    private static partial Regex Hidden();
     [GeneratedRegex(@"[.?!](?:\s|$)")]
     private static partial Regex SentenceEnd();
     [GeneratedRegex(@"^(?:t[ií]tulo|title)\s*:\s*", RegexOptions.IgnoreCase)]
