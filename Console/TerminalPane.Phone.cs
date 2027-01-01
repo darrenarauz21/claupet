@@ -115,6 +115,7 @@ sealed partial class TerminalPane
             return PhoneReply.Done;
         }
         if (order.Waiting is { } waiting) return WaitingFromPhone(tab, waiting);
+        if (order.Answer is { } answer) return AnswerFromPhone(tab.Agent, answer);
         // Si el turno terminó mientras tanto, no hay nada que detener.
         tab.Agent.Interrupt();
         return PhoneReply.Done;
@@ -132,6 +133,15 @@ sealed partial class TerminalPane
         // Ahora habría que cortar lo que hace y la persona no lo sabía: que lo decida.
         if (ask is null || (tab.Agent.Driver.SendNowCuts && !order.Cut)) return PhoneReply.TooLate;
         return tab.Agent.SendNow(ask) ? PhoneReply.Done : PhoneReply.TooLate;
+    }
+
+    /// <summary>Lo mismo que contestar en su bloque, si todavía espera.</summary>
+    static string AnswerFromPhone(TerminalAgent agent, PhoneAnswer answer)
+    {
+        if (agent.Transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Permission && b.Asking == answer.Asking) is not { Questions: not null, Answer: null } block)
+            return PhoneReply.TooLate;
+        agent.Answer(block, answer.Picks);
+        return block.Answer is null ? PhoneReply.Failed : PhoneReply.Done; // null: el agente ya no está abierto
     }
 
     /// <summary>Como si se escribiera en la caja de esa pestaña, que puede no ser la que se ve. En pausa, la retoma.</summary>

@@ -300,6 +300,9 @@ public sealed class CodexDriverTests
         var question = Assert.Single(permission.Questions!);
         Assert.Equal("¿Qué color prefiere?", question.Question);
         Assert.Equal(["Rojo", "Azul"], question.Options.Select(o => o.Label));
+        // Por la bandeja, igual: es la que se ofrece en el teléfono.
+        var asked = Approvals.Parse(AgentProtocol.IslandRequest(permission, "s", "/repo"))!;
+        Assert.Equal(("Color", "¿Qué color prefiere?", permission.Asking), (PhoneQuestions.Answerable(asked)![0].Header, asked.Questions![0].Question, asked.Asking));
 
         var reply = Parse(Assert.Single(d.Answer(permission, new Dictionary<string, IReadOnlyList<string>> { ["¿Qué color prefiere?"] = ["Azul"] })));
         Assert.Equal("Azul", (string?)reply["result"]!["answers"]!["color"]!["answers"]![0]);

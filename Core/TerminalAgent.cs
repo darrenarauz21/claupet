@@ -95,6 +95,9 @@ sealed class AgentBlock
 
     // Un permiso: a qué pedido responde, a qué paso pertenece y lo que hace falta para contestarlo.
     public string? RequestId { get; init; }
+    /// <summary>Con el que lo nombra la bandeja. Nunca se repite: los de RequestId empiezan de nuevo al reabrir Codex.</summary>
+    public string Asking => _asking ??= Guid.NewGuid().ToString("N");
+    string? _asking;
     public string? StepId { get; init; }
     public JsonNode? Input { get; init; }
     public JsonNode? Suggestions { get; init; }
@@ -1075,6 +1078,7 @@ static class AgentProtocol
         ["tool_name"] = permission.Tool,
         ["tool_input"] = permission.Input?.DeepClone() ?? new JsonObject(),
         [Approvals.TerminalField] = true,
+        [Approvals.AskingField] = permission.Asking,
     });
 
     /// <summary>

@@ -37,11 +37,12 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
 
 /// <summary>
 /// Lo que un teléfono le pide a la Console. En una sesión: escribirle (con el id que le puso al mensaje), cambiarle el nombre
-/// (Name; vacío, el automático), enviar ya o quitar un mensaje que espera (Waiting) o, sin nada, detener su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
+/// (Name; vacío, el automático), enviar ya o quitar un mensaje que espera (Waiting), contestar lo que preguntó
+/// (Answer) o, sin nada, detener su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
 /// Files: lo que va con el mensaje.
 /// </summary>
 sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null, PhoneOpening? Open = null, PhoneMove? Move = null, PhoneComment? Comment = null,
-    string? Name = null, PhoneWaiting? Waiting = null, IReadOnlyList<PhoneFile>? Files = null);
+    string? Name = null, PhoneWaiting? Waiting = null, IReadOnlyList<PhoneFile>? Files = null, PhoneAnswer? Answer = null);
 
 /// <summary>Un mensaje que espera, por el id de su elemento: que se envíe ya (Cut: aunque se corte lo que el agente hace) o que se quite.</summary>
 sealed record PhoneWaiting(string Item, bool Remove = false, bool Cut = false);
@@ -55,6 +56,9 @@ sealed record PhoneMove(string Plan, string Task, string From, string To);
 /// <summary>Dónde se comenta.</summary>
 sealed record PhoneComment(string Canvas, string Section);
 
+/// <summary>Qué pregunta se contesta (AgentBlock.Asking) y lo elegido en cada una, como en el bloque.</summary>
+sealed record PhoneAnswer(string Asking, IReadOnlyDictionary<string, IReadOnlyList<string>> Picks);
+
 /// <summary>Cómo va una sesión, con las palabras del protocolo del teléfono.</summary>
 static class PhoneStatus
 {
@@ -64,18 +68,19 @@ static class PhoneStatus
 /// <summary>Qué pasó con lo que pidió un teléfono, con las palabras del protocolo.</summary>
 static class PhoneReply
 {
-    public const string Done = "done", AlreadyClosed = "already_closed", TooLate = "too_late", TooLong = "too_long", NotSupported = "not_supported", Failed = "failed";
+    public const string Done = "done", AlreadyClosed = "already_closed", TooLate = "too_late", TooLong = "too_long", SeeOnComputer = "see_on_computer", NotSupported = "not_supported", Failed = "failed";
 }
 
 enum PhoneChoice { AllowOnce, AllowInSession, Deny }
 
 /// <summary>
 /// Lo que ve y puede hacer un teléfono vinculado: las sesiones abiertas en Claupet Terminal, y solo esas, los permisos que
-/// piden, y los planes y los canvas. Aquí no se decide nada nuevo: contestar un permiso es lo mismo que contestarlo en la isla;
-/// lo demás (abrir o cerrar una sesión, escribirle, cambiarle el nombre, detener su turno, mover una tarea, comentar un canvas) lo hace Claupet
-/// Console, que avisa qué pasó. Corre en el hilo de la interfaz de la bandeja.
+/// piden, lo que preguntan, y los planes y los canvas. Aquí no se decide nada nuevo: contestar un permiso es lo mismo que
+/// contestarlo en la isla; lo demás (contestar una pregunta, abrir o cerrar una sesión, escribirle, cambiarle el nombre, detener su
+/// turno, mover una tarea, comentar un canvas) lo hace Claupet Console, que avisa qué pasó. Corre en el hilo de la interfaz de la bandeja.
 /// </summary>
-sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> answer, Action<string> close, Action<PhoneOrder> order)
+/// <param name="replied">Una pregunta ya tiene respuesta: deja de esperar también en la isla.</param>
+sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> answer, Action<string> close, Action<PhoneOrder> order, Action<PendingApproval>? replied = null)
 {
     /// <summary>Lo que la Console tiene para hacer lo que se le pide y avisar.</summary>
     static readonly TimeSpan Limit = TimeSpan.FromSeconds(15);
@@ -136,6 +141,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
             ["permissions"] = permissions,
             ["attachments"] = PhoneFiles.Limits(),
         };
+        if (Questions() is { Count: > 0 } questions) state["questions"] = questions;
         if (_start is not null) state["start"] = _start.DeepClone();
         if (_usage is not null) state["usage"] = _usage.DeepClone();
         if (_plans is not null) state["plans"] = _plans.DeepClone();
@@ -144,11 +150,29 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         return state;
     }
 
+    JsonArray Questions()
+    {
+        var questions = new JsonArray();
+        foreach (var item in _pending)
+            if (Asks(item) && SessionOf(item) is { } session)
+            {
+                var question = PhoneQuestions.Of(item.Request);
+                question["id"] = item.Id;
+                question["session"] = session.Key;
+                questions.Add(question);
+            }
+        return questions;
+    }
+
     /// <summary>
-    /// Se puede contestar desde el teléfono: un permiso que Claupet Terminal todavía espera. Las preguntas y lo que pide una
-    /// sesión abierta fuera de Claupet se contestan en el equipo.
+    /// Se puede contestar desde el teléfono: lo que Claupet Terminal todavía espera. Lo que pide una sesión abierta fuera de
+    /// Claupet se contesta en el equipo.
     /// </summary>
-    static bool Permits(PendingApproval item) => item.Request is { IsQuestion: false, FromTerminal: true } && !item.Detached;
+    static bool Waits(PendingApproval item) => item.Request.FromTerminal && !item.Detached;
+
+    static bool Permits(PendingApproval item) => Waits(item) && !PhoneQuestions.Is(item.Request);
+
+    static bool Asks(PendingApproval item) => Waits(item) && PhoneQuestions.Is(item.Request);
 
     OpenSession? SessionOf(PendingApproval item) =>
         _sessions.FirstOrDefault(s => string.Equals(s.Session, item.Request.SessionId, StringComparison.OrdinalIgnoreCase));
@@ -221,6 +245,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
             Task.FromResult(Answer(phone, id, choice)),
         "see_alert" when Json.Str(request, "alert") is { } id && request.TryGetProperty("news", out var news) && news.TryGetInt32(out var which) && See is { } see =>
             SeeAsync(see, id, which),
+        "answer_question" when Json.Str(request, "question") is { } id && request.TryGetProperty("picked", out var picked) => ReplyAsync(id, picked),
         _ => Task.FromResult(PhoneReply.NotSupported),
     };
 
@@ -247,6 +272,20 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         if (_pending.FirstOrDefault(i => i.Id == id) is not { } item || !Permits(item) || SessionOf(item) is null) return PhoneReply.TooLate;
         answer(item, decided, decided == PhoneChoice.Deny ? Json.Str(choice, "reason") : null, phone);
         return PhoneReply.Done;
+    }
+
+    /// <summary>
+    /// La contesta la Console en su bloque, que es donde se sabe si alguien se adelantó: en el bloque, en la isla o en otro
+    /// teléfono. Vale la primera.
+    /// </summary>
+    async Task<string> ReplyAsync(string id, JsonElement picked)
+    {
+        if (_pending.FirstOrDefault(i => i.Id == id) is not { } item || !Asks(item) || SessionOf(item) is not { } session) return PhoneReply.TooLate;
+        if (item.Request.Asking is not { } asking || PhoneQuestions.Answerable(item.Request) is not { } questions) return PhoneReply.SeeOnComputer;
+        if (PhoneQuestions.Picks(questions, picked) is not { } picks) return PhoneReply.Failed;
+        var reply = await OrderAsync(new PhoneOrder(++_orders, session.Key, Answer: new PhoneAnswer(asking, picks)));
+        if (reply is PhoneReply.Done or PhoneReply.TooLate) replied?.Invoke(item);
+        return reply;
     }
 
     async Task<string> OrderAsync(PhoneOrder asked)
