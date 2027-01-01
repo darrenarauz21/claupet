@@ -53,7 +53,7 @@ public sealed class PhoneChoicesTests : IDisposable
     static PhoneOrder Order(TerminalPane.Tab tab, PhoneChange change) => new(1, tab.Key, Change: change);
     static PhoneChange Model(string id) => new("t1") { Model = id };
     static PhoneChange Effort(string id) => new("t1") { Effort = id };
-    static PhoneChange Mode(string id, string phone = "t1") => new(phone) { Mode = id };
+    static PhoneChange Mode(string id, string phone = "t1", bool confirmed = true) => new(phone) { Mode = id, Confirmed = confirmed };
     static PhoneChange Team(params string[] ids) => new("t1") { Specialists = ids };
 
     static string Ask(TerminalPane pane, TerminalPane.Tab tab, PhoneChange change)
@@ -242,6 +242,53 @@ public sealed class PhoneChoicesTests : IDisposable
         Assert.Equal(PhoneReply.Failed, asked.Result);
         Assert.Equal(("sesion", "default"), (Setup(pane, tab).Mode, tab.Agent.PermissionMode));
         Assert.DoesNotContain(tab.Agent.Transcript.Blocks, b => b.Kind == AgentBlockKind.Notice);
+    });
+
+    [Theory]
+    [InlineData(AgentKinds.Claude, "default", "acceptEdits", true)]
+    [InlineData(AgentKinds.Claude, "plan", "auto", true)]
+    [InlineData(AgentKinds.Claude, "acceptEdits", "auto", true)]
+    [InlineData(AgentKinds.Claude, "dontAsk", "acceptEdits", true)] // no se sabe cuánto deja de preguntar
+    [InlineData(AgentKinds.Claude, null, "auto", true)]
+    [InlineData(AgentKinds.Codex, "acceptEdits", "auto", true)]
+    [InlineData(AgentKinds.Claude, "auto", "acceptEdits", false)]
+    [InlineData(AgentKinds.Claude, "auto", "auto", false)]
+    [InlineData(AgentKinds.Claude, "acceptEdits", "plan", false)]
+    [InlineData(AgentKinds.Claude, "plan", "default", false)]
+    [InlineData(AgentKinds.Claude, "bypassPermissions", "auto", false)]
+    public void UnModoQueDejaDePreguntarMásPideQueLaPersonaLoConfirme(string kind, string? now, string asked, bool needs) => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(_dir.Path, PermissionMode: now, Kind: kind), a => a()), "cuenta");
+        pane.Add(tab);
+        var before = tab.Agent.PermissionMode;
+
+        Assert.Equal(needs ? PhoneReply.TooLate : PhoneReply.Done, Ask(pane, tab, Mode(asked, confirmed: false)));
+        Assert.Equal(needs ? before : asked, tab.Agent.PermissionMode);
+        Assert.Equal(PhoneReply.Done, Ask(pane, tab, Mode(asked)));
+        Assert.Equal(asked, tab.Agent.PermissionMode);
+    });
+
+    [Fact]
+    public void LosDemásAgentesTambiénVanDeMenosAMás()
+    {
+        static List<int> Of(string kind, params string[] modes) => [.. modes.Select(m => TerminalPane.Freedom(kind, m))];
+        Assert.Equal([0, 0, 1, 3], Of(AgentKinds.Gemini, "plan", "default", "autoEdit", "yolo"));
+        Assert.Equal([0, 0, 3], Of(AgentKinds.Copilot, "agent", "plan", "autopilot"));
+        Assert.Equal(0, TerminalPane.Freedom(AgentKinds.Claude, "uno-nuevo"));
+    }
+
+    [Fact]
+    public void VolverAlDeLaSesiónTambiénLoPideSiPreguntaMenos() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        var tab = Tab();
+        tab.Agent.Transcript.Apply(Init.Replace("default", "auto"));
+        pane.Add(tab);
+        Assert.Equal(PhoneReply.Done, Ask(pane, tab, Mode("plan", confirmed: false)));
+        Assert.Equal(PhoneReply.TooLate, Ask(pane, tab, Mode("sesion", confirmed: false)));
+        Assert.Equal("plan", Setup(pane, tab).Mode);
+        Assert.Equal(PhoneReply.Done, Ask(pane, tab, Mode("sesion")));
     });
 
     [Fact]

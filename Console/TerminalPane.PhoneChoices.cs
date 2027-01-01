@@ -89,6 +89,18 @@ sealed partial class TerminalPane
         _ => (false, null),
     };
 
+    /// <summary>
+    /// Cuánto deja de preguntar, de menos a más, para saber si un cambio pide que la persona lo confirme (PhoneChange.Confirmed).
+    /// Uno que no está aquí vale como si lo preguntara todo: pasar de él a otro que no, también lo pide.
+    /// </summary>
+    internal static int Freedom(string kind, string? mode) => (kind, mode) switch
+    {
+        (_, "acceptEdits" or "autoEdit") => 1,
+        (_, "auto") => 2,
+        (AgentKinds.Gemini, "yolo") or (AgentKinds.Copilot, "autopilot") or (AgentKinds.Claude, "bypassPermissions") => 3,
+        _ => 0,
+    };
+
     /// <summary>Lo mismo que elegirlo en la caja de esa pestaña, que puede no ser la que se ve.</summary>
     async Task<string> ChangeFromPhoneAsync(Tab tab, PhoneChange change)
     {
@@ -114,6 +126,9 @@ sealed partial class TerminalPane
         {
             var offered = PhoneModes(tab).FirstOrDefault(m => m.Id == mode);
             if (offered.Id is null) return PhoneReply.TooLate;
+            // Dejaría de preguntar y la persona no lo sabía: que lo decida.
+            if (!change.Confirmed && Freedom(agent.Options.Kind, ModeFor(agent, mode) ?? agent.Transcript.SessionMode) > Freedom(agent.Options.Kind, agent.PermissionMode))
+                return PhoneReply.TooLate;
             var (before, left) = (tab.PhoneMode?.Before ?? ModeChoice(tab), _left);
             if (!await agent.SetPermissionModeAsync(ModeFor(agent, mode), PhoneModeLimit)) return PhoneReply.Failed;
             if (_left != left && _left?.Contains(change.Phone) == false) // lo quitaron mientras se esperaba al agente

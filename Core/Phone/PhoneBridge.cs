@@ -81,6 +81,8 @@ sealed record PhoneChange(string Phone)
     public string? Model { get; init; }
     public string? Effort { get; init; }
     public string? Mode { get; init; }
+    /// <summary>Con Mode: la persona aceptó en el teléfono que deje de preguntar.</summary>
+    public bool Confirmed { get; init; }
     public IReadOnlyList<string>? Specialists { get; init; }
 }
 
@@ -277,7 +279,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "choose_effort" when Json.Str(request, "session") is { } key && Json.Str(request, "effort") is { } effort =>
             ChangeAsync(key, new PhoneChange(phone) { Effort = effort }),
         "choose_mode" when Json.Str(request, "session") is { } key && Json.Str(request, "mode") is { } mode =>
-            ChangeAsync(key, new PhoneChange(phone) { Mode = mode }),
+            ChangeAsync(key, new PhoneChange(phone) { Mode = mode, Confirmed = Says(request, "confirmed") }),
         "choose_specialists" when Json.Str(request, "session") is { } key && request.TryGetProperty("specialists", out var all)
             && all.ValueKind == JsonValueKind.Array && all.EnumerateArray().All(s => s.ValueKind == JsonValueKind.String) =>
             ChangeAsync(key, new PhoneChange(phone) { Specialists = [.. all.EnumerateArray().Select(s => s.GetString()!)] }),
@@ -285,7 +287,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "rename_session" when Json.Str(request, "session") is { } key && Json.Str(request, "title") is { } name =>
             OrderAsync(new PhoneOrder(++_orders, key, Name: name)),
         "send_now" when Json.Str(request, "session") is { } key && Json.Str(request, "item") is { } item =>
-            OrderAsync(new PhoneOrder(++_orders, key, Waiting: new PhoneWaiting(item, Cut: request.TryGetProperty("cut", out var cut) && cut.ValueKind == JsonValueKind.True))),
+            OrderAsync(new PhoneOrder(++_orders, key, Waiting: new PhoneWaiting(item, Cut: Says(request, "cut")))),
         "remove_message" when Json.Str(request, "session") is { } key && Json.Str(request, "item") is { } item =>
             OrderAsync(new PhoneOrder(++_orders, key, Waiting: new PhoneWaiting(item, Remove: true))),
         "answer_permission" when Json.Str(request, "permission") is { } id && request.TryGetProperty("choice", out var choice) =>
@@ -334,6 +336,8 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         if (reply is PhoneReply.Done or PhoneReply.TooLate) replied?.Invoke(item);
         return reply;
     }
+
+    static bool Says(JsonElement request, string name) => request.TryGetProperty(name, out var said) && said.ValueKind == JsonValueKind.True;
 
     Task<string> ChangeAsync(string key, PhoneChange change) => OrderAsync(new PhoneOrder(++_orders, key, Change: change));
 

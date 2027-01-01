@@ -321,13 +321,16 @@ public sealed class PhoneBridgeTests
             ("""{"type":"choose_model","session":"pestaña","model":""}""", new("t1") { Model = "" }),
             ("""{"type":"choose_effort","session":"pestaña","effort":"high"}""", new("t1") { Effort = "high" }),
             ("""{"type":"choose_mode","session":"pestaña","mode":"plan"}""", new("t1") { Mode = "plan" }),
+            ("""{"type":"choose_mode","session":"pestaña","mode":"auto","confirmed":true}""", new("t1") { Mode = "auto", Confirmed = true }),
+            ("""{"type":"choose_mode","session":"pestaña","mode":"auto","confirmed":"true"}""", new("t1") { Mode = "auto" }),
+            ("""{"type":"choose_mode","session":"pestaña","mode":"auto","confirmed":null}""", new("t1") { Mode = "auto" }),
             ("""{"type":"choose_specialists","session":"pestaña","specialists":["a","b"]}""", new("t1") { Specialists = ["a", "b"] }),
         })
         {
             var asked = _bridge.Handle("t1", Json(request));
             var order = ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = _orders[^1] }))!.Order!;
             Assert.Equal(Open.Key, order.Session);
-            Assert.Equal((wanted.Phone, wanted.Model, wanted.Effort, wanted.Mode), (order.Change!.Phone, order.Change.Model, order.Change.Effort, order.Change.Mode));
+            Assert.Equal((wanted.Phone, wanted.Model, wanted.Effort, wanted.Mode, wanted.Confirmed), (order.Change!.Phone, order.Change.Model, order.Change.Effort, order.Change.Mode, order.Change.Confirmed));
             Assert.Equal(wanted.Specialists, order.Change.Specialists);
             _bridge.Ordered(order.Token, PhoneReply.Done);
             Assert.Equal(PhoneReply.Done, await asked.WaitAsync(Espera.Tope));
