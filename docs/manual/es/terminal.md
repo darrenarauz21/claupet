@@ -312,6 +312,22 @@ El botón **Ramas, cambios y procesos**, arriba de la sesión, abre un panel a l
 > Un script puede informar su avance con `cpt progress "<título>" <40 | 3/25 | done | failed> [detalle]`. Si lo corre un
 > agente de la Terminal, sale en la sesión de ese agente.
 
+### Alertas de los agentes
+
+Pídale a un agente que vigile algo y le avise, por ejemplo: «revise la red cada 10 minutos y mándeme una alerta urgente
+si aparece un equipo nuevo». El agente usa `alert_send` y Claupet muestra un aviso con el nombre de la sesión y del
+agente. Hay tres niveles: **info** se cierra sola, **warning** y **urgent** se quedan hasta que las cierre. Toque el
+aviso para ir a esa sesión. Una alerta solo muestra texto: no aprueba permisos ni ejecuta nada.
+
+Cada sesión puede avisar hasta 5 veces en 10 minutos, y otras 5 con las urgentes. Las repetidas se juntan en una.
+
+Un script avisa igual, sin modelo:
+
+```sh
+cpt alert "Disco casi lleno" "Quedan 2 GB" --level warning --key disco
+cpt alert --key disco --resolved "Se liberaron 40 GB"
+```
+
 <p align="center">
   <img src="../../capturas/manual/terminal-panel-ramas.png" alt="La pestaña Ramas del panel" width="48%">
   <img src="../../capturas/manual/terminal-panel-cambios.png" alt="La pestaña Cambios del panel, con un diff" width="48%">

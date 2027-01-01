@@ -29,6 +29,7 @@ sealed partial class TerminalPane
         "whiteboard" => Icons.Board,
         "session" or "board" => "M5,5 H19 A2,2 0 0 1 21,7 V15 A2,2 0 0 1 19,17 H10 L6,20.5 V17 H5 A2,2 0 0 1 3,15 V7 A2,2 0 0 1 5,5 Z",
         "progress" => "M5,19 V14 M10,19 V9 M15,19 V12 M20,19 V5",
+        "alert" => "M6,17 V11 A6,6 0 0 1 18,11 V17 L19.5,19 H4.5 Z M10,21.5 H14",
         "contracts" => "M12,3 L20,6 V12 C20,16.5 16.6,20 12,21 C7.4,20 4,16.5 4,12 V6 Z M8.5,12 L11,14.5 L15.5,9.5",
         _ => "M9,3 V7 M15,3 V7 M7,7 H17 V11 A5,5 0 0 1 7,11 Z M12,16 V21",
     };
@@ -44,6 +45,7 @@ sealed partial class TerminalPane
             "session" or "board" => (0xF0A0C0, 0xA23B66),
             "whiteboard" => (0xA3E635, 0x4D7C0F),
             "progress" => (0x60A5FA, 0x2563B8),
+            "alert" => (0xF87171, 0xB42318),
             "contracts" => (0x4FD1C5, 0x0F766E),
             "extension" => (0xA78BFA, 0x6D4FD1),
             _ => (-1, -1),

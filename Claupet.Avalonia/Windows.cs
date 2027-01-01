@@ -94,7 +94,9 @@ sealed class ToastWindow : Window
 
     public event Action<ToastWindow>? Clicked;
     public event Action<ToastWindow>? Dismissed;
-    public Notice Notice { get; }
+    /// <summary>La persona lo cerró con la ✕ (no se fue solo).</summary>
+    public event Action<ToastWindow>? CloseClicked;
+    public Notice Notice { get; private set; }
 
     /// <summary>Un permiso o una pregunta: se va solo cuando se respondió, donde sea (lo mira ToastStack.Sessions).</summary>
     public AnswerWatch? Watch { get; }
@@ -128,7 +130,7 @@ sealed class ToastWindow : Window
         _view = new ToastView(notice, theme);
         Content = new Border { BorderThickness = new Thickness(WinStyles.Rounded ? 0 : 1), BorderBrush = Gfx.B(theme.Border), Child = _view };
         _view.Clicked += () => { Clicked?.Invoke(this); Dismiss(); };
-        _view.CloseClicked += Dismiss;
+        _view.CloseClicked += () => { CloseClicked?.Invoke(this); Dismiss(); };
         _timer.Tick += (_, _) => Tick();
         // Cerrado de cualquier forma (también con CloseAll), el temporizador no sigue vivo.
         Closed += (_, _) => _timer.Stop();
@@ -151,6 +153,16 @@ sealed class ToastWindow : Window
     public void MoveTo(PixelPoint target) => _target = target;
 
     public void Dismiss() => _closingSince ??= Environment.TickCount64;
+
+    public bool Closing => _closingSince is not null;
+
+    /// <summary>La misma alerta, con lo de ahora: cambia en su lugar.</summary>
+    public void Update(Notice notice)
+    {
+        Notice = notice;
+        _remaining = Lifetime;
+        _view.Update(notice);
+    }
 
     void Tick()
     {
@@ -219,6 +231,12 @@ sealed class ToastView(Notice notice, Theme theme) : Control
     bool _hoverClose;
     (int Frame, int Bar) _shown = (-1, -1);
 
+    public void Update(Notice now)
+    {
+        notice = now;
+        InvalidateVisual();
+    }
+
     /// <summary>Repinta solo si cambió el cuadro de la mascota o el largo de la barra, en pixeles.</summary>
     public void Refresh()
     {
@@ -258,9 +276,9 @@ sealed class ToastView(Notice notice, Theme theme) : Control
         var width = Bounds.Width - x - 34;
         var titleColor = notice.Kind switch
         {
-            NoticeKind.Failed or NoticeKind.UsageCritical or NoticeKind.Closed => t.Danger,
-            NoticeKind.Question or NoticeKind.Permission or NoticeKind.UsageHigh or NoticeKind.Expired or NoticeKind.Retrying => t.Warn,
-            NoticeKind.Reminder or NoticeKind.Extension => t.Accent,
+            NoticeKind.Failed or NoticeKind.UsageCritical or NoticeKind.Closed or NoticeKind.AlertUrgent => t.Danger,
+            NoticeKind.Question or NoticeKind.Permission or NoticeKind.UsageHigh or NoticeKind.Expired or NoticeKind.Retrying or NoticeKind.AlertWarning => t.Warn,
+            NoticeKind.Reminder or NoticeKind.Extension or NoticeKind.AlertInfo => t.Accent,
             _ => t.Success,
         };
         var y = 15.0;
@@ -309,26 +327,73 @@ sealed class ToastStack
 
     public event Action<Notice>? Clicked;
     public event Action? Shown;
+    /// <summary>La persona lo cerró con la ✕.</summary>
+    public event Action<Notice>? CloseClicked;
 
     readonly List<ToastWindow> _toasts = new();
+    /// <summary>Las alertas que no caben: salen cuando se cierra otro, la que más espera primero.</summary>
+    readonly List<Notice> _waiting = new();
 
     /// <summary>Los avisos abiertos (para esconderlos mientras se captura la pantalla).</summary>
     public IReadOnlyList<Window> Windows => _toasts;
 
     public void Show(Notice notice, Theme theme)
     {
+        // La misma alerta con otra novedad: en su lugar, no otra al lado.
+        if (notice.AlertId is { } alert)
+        {
+            _waiting.RemoveAll(n => n.AlertId == alert);
+            if (_toasts.FirstOrDefault(t => t.Notice.AlertId == alert && !t.Closing) is { } same)
+            {
+                same.Update(notice);
+                Shown?.Invoke();
+                return;
+            }
+        }
+        var open = _toasts.Where(t => !t.Closing).ToList();
+        if (open.Count >= MaxVisible)
+        {
+            var leaves = Leaves([notice.Kind, .. open.Select(t => t.Notice.Kind)]);
+            var left = leaves == 0 ? notice : open[leaves - 1].Notice;
+            if (left is { Sticky: true, AlertId: not null }) _waiting.Add(left);
+            if (leaves == 0) return;
+            open[leaves - 1].Dismiss();
+        }
         var toast = new ToastWindow(notice, theme);
         toast.Clicked += t => Clicked?.Invoke(t.Notice);
+        toast.CloseClicked += t => CloseClicked?.Invoke(t.Notice);
         toast.Dismissed += t =>
         {
             _toasts.Remove(t);
             Layout();
+            if (_waiting.Count == 0 || _toasts.Count(o => !o.Closing) >= MaxVisible) return;
+            var next = _waiting[0];
+            _waiting.RemoveAt(0);
+            Show(next, theme);
         };
         _toasts.Insert(0, toast);
-        foreach (var old in _toasts.Skip(MaxVisible)) old.Dismiss();
         toast.Present(ToastWindow.Slot(toast, 0, toast.PixelHeight));
         Layout();
         Shown?.Invoke();
+    }
+
+    /// <summary>Cuál se va cuando no caben (el más nuevo primero): el más viejo, pero nunca una alerta urgente; si todas lo son, no entra el nuevo.</summary>
+    internal static int Leaves(IReadOnlyList<NoticeKind> kinds) => Math.Max(0, kinds.ToList().FindLastIndex(k => k != NoticeKind.AlertUrgent));
+
+    /// <summary>Cómo van las alertas sin ver: las que se ven cambian en su lugar y se va la que ya no está (la vio en el teléfono).</summary>
+    public void Alerts(IReadOnlyList<Notice> now)
+    {
+        Notice? Now(Notice shown) => now.FirstOrDefault(n => n.AlertId == shown.AlertId);
+        foreach (var toast in _toasts.Where(t => t.Notice.AlertId is not null && !t.Closing).ToList())
+        {
+            if (Now(toast.Notice) is not { } alert) toast.Dismiss();
+            else if (alert != toast.Notice) toast.Update(alert);
+        }
+        for (var i = _waiting.Count - 1; i >= 0; i--)
+        {
+            if (Now(_waiting[i]) is { } alert) _waiting[i] = alert;
+            else _waiting.RemoveAt(i);
+        }
     }
 
     /// <summary>Con cada lectura de las sesiones: se van los avisos de permisos y preguntas que ya se respondieron.</summary>
@@ -350,6 +415,7 @@ sealed class ToastStack
     {
         foreach (var toast in _toasts.ToList()) toast.Close();
         _toasts.Clear();
+        _waiting.Clear();
     }
 
     void Layout()

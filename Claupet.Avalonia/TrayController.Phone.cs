@@ -20,7 +20,7 @@ sealed partial class TrayController
     /// <summary>Lo que cada teléfono permitió «en esta sesión» (Approvals.SameKey → su id): al quitar el teléfono, se retira.</summary>
     readonly Dictionary<string, string> _phoneAllowed = [];
 
-    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order));
+    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order)) { See = SeeAlertAsync };
 
     PhonePairing? _phonePairing;
     PhonePairing PhonePairing => _phonePairing ??= new PhonePairing(() => _phoneLink, OnPairingChanged, () => DateTimeOffset.Now);

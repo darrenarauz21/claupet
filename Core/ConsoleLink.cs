@@ -248,12 +248,17 @@ static class ConsoleLink
 }
 
 /// <summary>
-/// La sesión que la isla pide ver en la Terminal de Claupet Console («Abrir en la terminal»): va como la sección que se
+/// La sesión que la isla o una alerta piden ver en la Terminal de Claupet Console («Abrir en la terminal»). Id: la de Claude
+/// Code, la clave de su pestaña o la de su agente (CanvasAgentModel). Va como la sección que se
 /// abre («sesion:» y la sesión en JSON), así llega igual con la Console abierta o al abrirla.
 /// </summary>
 sealed record SessionTarget(string Id, string Folder, string? ConfigDir)
 {
     const string Prefix = "sesion:";
+
+    /// <summary>Si no está en ninguna pestaña, no se abre otra: solo se muestra la Terminal (una alerta, TrayController.Alerts.cs).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OnlyOpen { get; init; }
 
     [JsonIgnore]
     public string Section => Prefix + System.Text.Json.JsonSerializer.Serialize(this);

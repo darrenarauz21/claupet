@@ -31,7 +31,7 @@ static partial class McpSteps
     }
 
     // Las partes de Claupet y los contratos: su nombre, ícono y color.
-    const string Canvas = "canvas", Plans = "plan", Specialists = "specialist", Sessions = "session", Board = "board", Whiteboard = "whiteboard", Progress = "progress", Contracts = "contracts";
+    const string Canvas = "canvas", Plans = "plan", Specialists = "specialist", Sessions = "session", Board = "board", Whiteboard = "whiteboard", Progress = "progress", AlertPart = "alert", Contracts = "contracts";
 
     /// <summary>Las herramientas propias: de qué parte son y qué hacen (claves en español; L.T las traduce).</summary>
     static readonly Dictionary<string, (string Part, string Running, string Done)> Known = new()
@@ -61,6 +61,7 @@ static partial class McpSteps
         ["claupet-canvas/board_edit"] = (Whiteboard, "cambiando la pizarra", "cambió la pizarra"),
         ["claupet-canvas/board_present"] = (Whiteboard, "preparando la explicación", "preparó la explicación"),
         ["claupet-canvas/progress_update"] = (Progress, "publicando el avance", "publicó el avance"),
+        ["claupet-canvas/alert_send"] = (AlertPart, "mandando una alerta", "mandó una alerta"),
         ["contratos/contract_list"] = (Contracts, "viendo los contratos", "vio los contratos"),
         ["contratos/contract_search"] = (Contracts, "buscando en los contratos", "buscó en los contratos"),
         ["contratos/contract_read"] = (Contracts, "leyendo el contrato", "leyó el contrato"),
@@ -78,6 +79,7 @@ static partial class McpSteps
             "session" => Sessions,
             "board" => Board,
             "progress" => Progress,
+            "alert" => AlertPart,
             _ => Canvas,
         };
 
@@ -116,6 +118,7 @@ static partial class McpSteps
         Board => L.T("Pizarra del proyecto"),
         Whiteboard => L.T("Pizarra"),
         Progress => L.T("Avance"),
+        AlertPart => L.T("Alertas"),
         _ => L.T("Contratos"),
     };
 
