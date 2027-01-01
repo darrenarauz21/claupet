@@ -223,6 +223,31 @@ public sealed class PhoneQuestionsTests
     });
 
     [Fact]
+    public void NiLaDeOtraSesiónNiLaQueElAgenteYaNoEsperaSeContestan() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        TerminalPane.Tab Tab()
+        {
+            var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(Path.GetTempPath()), a => a()) { Wire = _ => { } }, "cuenta");
+            pane.Add(tab);
+            Ask(tab.Agent, "r-1");
+            return tab;
+        }
+        var (one, two) = (Tab(), Tab());
+        var question = two.Agent.Transcript.Blocks[^1];
+        var picks = new Dictionary<string, IReadOnlyList<string>> { ["¿Color?"] = ["Azul"], ["¿Frutas?"] = ["Uva"] };
+        string Answer(TerminalPane.Tab tab) => pane.FromPhone(new PhoneOrder(1, tab.Key, Answer: new PhoneAnswer(question.Asking, picks)));
+
+        Assert.Equal(PhoneReply.TooLate, Answer(one));
+        Assert.Null(question.Answer);
+
+        two.Agent.Received("""{"type":"control_cancel_request","request_id":"r-1"}"""); // se cortó el turno
+        Assert.Equal(PhoneReply.TooLate, Answer(two));
+        Assert.Equal(PermissionAnswer.Deny, question.Answer);
+        Assert.Null(question.Picks);
+    });
+
+    [Fact]
     public void LoQuePreguntaCadaAgenteLlegaIgualALaBandeja()
     {
         var transcript = new AgentTranscript();

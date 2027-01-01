@@ -290,7 +290,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
             OrderAsync(new PhoneOrder(++_orders, key, Waiting: new PhoneWaiting(item, Remove: true))),
         "answer_permission" when Json.Str(request, "permission") is { } id && request.TryGetProperty("choice", out var choice) =>
             Task.FromResult(Answer(phone, id, choice)),
-        "see_alert" when Json.Str(request, "alert") is { } id && request.TryGetProperty("news", out var news) && news.TryGetInt32(out var which) && See is { } see =>
+        "see_alert" when Json.Str(request, "alert") is { } id && request.TryGetProperty("news", out var news) && news.ValueKind == JsonValueKind.Number && news.TryGetInt32(out var which) && See is { } see =>
             SeeAsync(see, id, which),
         "answer_question" when Json.Str(request, "question") is { } id && request.TryGetProperty("picked", out var picked) => ReplyAsync(id, picked),
         _ => Task.FromResult(PhoneReply.NotSupported),

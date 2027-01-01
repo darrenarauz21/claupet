@@ -322,7 +322,8 @@ public sealed class AlertasTests : IDisposable
         Assert.Equal(PhoneReply.TooLate, await bridge.Handle("t", Asked("""{"type":"see_alert","alert":"otra","news":1}""")));
         Assert.Equal(PhoneReply.Done, await bridge.Handle("t", Asked($$"""{"type":"see_alert","alert":"{{id}}","news":1}""")));
         Assert.True(Take().All.Single().Seen);
-        Assert.Equal(PhoneReply.NotSupported, await bridge.Handle("t", Asked("""{"type":"see_alert","alert":"otra"}""")));
+        foreach (var wrong in new[] { """{"type":"see_alert","alert":"otra"}""", """{"type":"see_alert","alert":"otra","news":"1"}""", """{"type":"see_alert","alert":"otra","news":1.5}""" })
+            Assert.Equal(PhoneReply.NotSupported, await bridge.Handle("t", Asked(wrong)));
     }
 
     [Fact]
