@@ -65,6 +65,7 @@ sealed partial class AgentTranscript
             }
         Close(changed);
         Busy = false;
+        OnTitled(Json.Str(thread, "name"));
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = L.T("Sesión retomada: lo de arriba es lo de antes. Siga escribiendo abajo.") }, changed);
     }
 
@@ -104,6 +105,9 @@ sealed partial class AgentTranscript
     {
         switch (method)
         {
+            case "thread/name/updated":
+                OnTitled(Json.Str(p, "threadName"));
+                break;
             case "turn/started":
                 Busy = true;
                 _codexTurnStart = _codexTotal;

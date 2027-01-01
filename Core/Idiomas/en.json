@@ -3086,5 +3086,6 @@
   "Este teléfono ya no verá sus sesiones. Lo que permitió «en esta sesión» se volverá a preguntar.": "This phone will no longer see your sessions. What it allowed “in this session” will be asked again.",
   "Intentar otra vez": "Try again",
   "No se pudo quitar del todo {0}": "{0} could not be fully removed",
-  "Podría volver a entrar al reiniciar Claupet.": "It could get back in when Claupet restarts."
+  "Podría volver a entrar al reiniciar Claupet.": "It could get back in when Claupet restarts.",
+  "Vacío, la sesión vuelve a su nombre automático.": "Leave it empty and the session goes back to its automatic name."
 }

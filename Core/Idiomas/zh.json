@@ -3086,5 +3086,6 @@
   "Este teléfono ya no verá sus sesiones. Lo que permitió «en esta sesión» se volverá a preguntar.": "此手机将无法再查看您的会话。它“在本次会话中”允许的内容将再次询问。",
   "Intentar otra vez": "重试",
   "No se pudo quitar del todo {0}": "未能完全移除 {0}",
-  "Podría volver a entrar al reiniciar Claupet.": "重启 Claupet 后，它可能会重新连接。"
+  "Podría volver a entrar al reiniciar Claupet.": "重启 Claupet 后，它可能会重新连接。",
+  "Vacío, la sesión vuelve a su nombre automático.": "留空则会话恢复自动名称。"
 }

@@ -61,7 +61,7 @@ sealed partial class TerminalPane
     {
         PaintInFlight(); // se abrió o se cerró una pestaña, o un comando de una terminal empezó o terminó
         RenderDockTabs();
-        _list.Children.Clear();
+        var rows = new List<Control>();
         var projects = Projects();
         foreach (var folder in projects)
         {
@@ -70,21 +70,43 @@ sealed partial class TerminalPane
             {
                 // Solo íconos: cada proyecto con su ficha (sus iniciales y su color) y sus pestañas, con la cara de cada una.
                 if (tabs.Count == 0) continue;
-                _list.Children.Add(IconGroup(folder, tabs));
+                rows.Add(IconGroup(folder, tabs, first: rows.Count == 0));
                 continue;
             }
             RefreshGit(folder);
             var folded = _projects.IsFolded(folder);
-            _list.Children.Add(ProjectHead(folder, tabs, folded));
+            rows.Add(ProjectHead(folder, tabs, folded));
             if (folded) continue;
-            foreach (var tab in tabs) _list.Children.Add(TabItem(tab));
+            foreach (var tab in tabs) rows.Add(_naming is { } naming && naming.Tab == tab ? naming.Row : TabItem(tab));
         }
         if (projects.Count == 0 && !_look.IconsOnly)
         {
             var empty = Ui.Text(L.T("Sin sesiones abiertas"), 13, _ink.Tertiary);
             empty.Margin = new Thickness(10, 8);
-            _list.Children.Add(empty);
+            rows.Add(empty);
         }
+        Show(rows);
+    }
+
+    /// <summary>
+    /// Cambia las filas por estas. La que se está escribiendo (el nombre de una pestaña) no se saca de la ventana: perdería
+    /// el foco, y una sesión que trabaja rehace la lista a cada rato.
+    /// </summary>
+    void Show(List<Control> rows)
+    {
+        var at = _naming is { } naming ? rows.IndexOf(naming.Row) : -1;
+        var shown = at < 0 ? -1 : _list.Children.IndexOf(rows[at]);
+        if (at < 0) _naming = null;
+        if (shown < 0)
+        {
+            _list.Children.Clear();
+            _list.Children.AddRange(rows);
+            return;
+        }
+        _list.Children.RemoveRange(shown + 1, _list.Children.Count - shown - 1);
+        _list.Children.RemoveRange(0, shown);
+        _list.Children.InsertRange(0, rows[..at]);
+        _list.Children.AddRange(rows[(at + 1)..]);
     }
 
     /// <summary>La fila de un proyecto: la flecha, el nombre, la rama, el estado del repositorio y el «⋯» al pasar el cursor.</summary>

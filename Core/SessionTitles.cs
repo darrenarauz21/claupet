@@ -15,10 +15,11 @@ static partial class SessionTitles
     public const int PromptLimit = 600;
     const int MaxTitle = 60;
 
-    static readonly Lock Gate = new();
-    static Dictionary<string, string>? _titles;
+    /// <summary>Hasta cuántos caracteres tiene el nombre que le pone la persona a una sesión.</summary>
+    public const int LongestName = 200;
 
-    static string FilePath => DataFolder.In("historial-titulos.json");
+    static readonly Lock Gate = new();
+    static readonly Kept Written = new("historial-titulos.json"), Names = new("historial-nombres.json");
 
     public const string System =
         "Escribe un título corto (de 3 a 6 palabras) para una sesión de programación a partir del primer pedido de la persona. " +
@@ -27,38 +28,68 @@ static partial class SessionTitles
     /// <summary>El título que ya se escribió para esa sesión; null si todavía no hay.</summary>
     public static string? Cached(string id)
     {
-        lock (Gate) return Load().GetValueOrDefault(id);
+        lock (Gate) return Written.Load().GetValueOrDefault(id);
     }
 
     /// <summary>Guarda el título de una sesión (lo de antes del archivo se respeta: otra ventana pudo agregar títulos).</summary>
     public static void Remember(string id, string title)
     {
-        lock (Gate)
+        lock (Gate) Written.Put(id, title);
+    }
+
+    /// <summary>El nombre que la persona le puso a esa sesión; null si no le puso ninguno.</summary>
+    public static string? GivenTo(string id)
+    {
+        lock (Gate) return Names.Load().GetValueOrDefault(id);
+    }
+
+    /// <summary>Guarda el nombre que le puso la persona; null, vuelve a su título.</summary>
+    public static void Give(string id, string? name)
+    {
+        lock (Gate) Names.Put(id, name);
+    }
+
+    /// <summary>Un nombre escrito a mano, en una línea y sin pasarse de largo; null si no dice nada.</summary>
+    public static string? Given(string? name)
+    {
+        name = Spaces().Replace(name ?? "", " ").Trim();
+        if (name.Length > LongestName) name = name[..(char.IsHighSurrogate(name[LongestName - 1]) ? LongestName - 1 : LongestName)].TrimEnd();
+        return name.Length == 0 ? null : name;
+    }
+
+    /// <summary>Un archivo con un texto por sesión.</summary>
+    sealed class Kept(string file)
+    {
+        Dictionary<string, string>? _all;
+
+        public void Put(string id, string? text)
         {
-            _titles = null;
-            var titles = Load();
-            titles[id] = title;
+            _all = null;
+            var all = Load();
+            if (text is not null) all[id] = text;
+            else if (!all.Remove(id)) return;
+            var path = DataFolder.In(file);
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-                var temp = FilePath + ".tmp";
-                File.WriteAllText(temp, JsonSerializer.Serialize(titles));
-                File.Move(temp, FilePath, overwrite: true);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var temp = path + ".tmp";
+                File.WriteAllText(temp, JsonSerializer.Serialize(all));
+                File.Move(temp, path, overwrite: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
-    }
 
-    static Dictionary<string, string> Load()
-    {
-        if (_titles is not null) return _titles;
-        try
+        public Dictionary<string, string> Load()
         {
-            if (File.Exists(FilePath))
-                return _titles = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(FilePath)) ?? [];
+            if (_all is not null) return _all;
+            var path = DataFolder.In(file);
+            try
+            {
+                if (File.Exists(path)) return _all = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? [];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+            return _all = [];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        return _titles = [];
     }
 
     /// <summary>

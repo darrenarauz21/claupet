@@ -32,10 +32,11 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
 }
 
 /// <summary>
-/// Lo que un teléfono le pide a la Console. En una sesión: escribirle (con el id que le puso al mensaje) o, sin texto, detener
-/// su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
+/// Lo que un teléfono le pide a la Console. En una sesión: escribirle (con el id que le puso al mensaje), cambiarle el nombre
+/// (Name; vacío, el automático) o, sin nada, detener su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
 /// </summary>
-sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null, PhoneOpening? Open = null, PhoneMove? Move = null, PhoneComment? Comment = null);
+sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null, PhoneOpening? Open = null, PhoneMove? Move = null, PhoneComment? Comment = null,
+    string? Name = null);
 
 /// <summary>Con qué se abre una sesión desde el teléfono, con los ids que se le dieron (PhoneStart).</summary>
 sealed record PhoneOpening(string Agent, string Project, string? Branch = null, string? Model = null, string? Effort = null);
@@ -63,7 +64,7 @@ enum PhoneChoice { AllowOnce, AllowInSession, Deny }
 /// <summary>
 /// Lo que ve y puede hacer un teléfono vinculado: las sesiones abiertas en Claupet Terminal, y solo esas, los permisos que
 /// piden, y los planes y los canvas. Aquí no se decide nada nuevo: contestar un permiso es lo mismo que contestarlo en la isla;
-/// lo demás (abrir o cerrar una sesión, escribirle, detener su turno, mover una tarea, comentar un canvas) lo hace Claupet
+/// lo demás (abrir o cerrar una sesión, escribirle, cambiarle el nombre, detener su turno, mover una tarea, comentar un canvas) lo hace Claupet
 /// Console, que avisa qué pasó. Corre en el hilo de la interfaz de la bandeja.
 /// </summary>
 sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> answer, Action<string> close, Action<PhoneOrder> order)
@@ -190,6 +191,8 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
             && Json.Str(request, "message") is { } id && Json.Str(request, "text") is { } text && _canvases is not null =>
             OrderAsync(new PhoneOrder(++_orders, "", id, text, Comment: new PhoneComment(canvas, section))),
         "stop_turn" when Json.Str(request, "session") is { } key => OrderAsync(new PhoneOrder(++_orders, key)),
+        "rename_session" when Json.Str(request, "session") is { } key && Json.Str(request, "title") is { } name =>
+            OrderAsync(new PhoneOrder(++_orders, key, Name: name)),
         "answer_permission" when Json.Str(request, "permission") is { } id && request.TryGetProperty("choice", out var choice) =>
             Task.FromResult(Answer(phone, id, choice)),
         _ => Task.FromResult(PhoneReply.NotSupported),

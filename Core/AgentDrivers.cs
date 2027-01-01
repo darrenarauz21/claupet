@@ -81,6 +81,9 @@ interface IAgentDriver
     IEnumerable<string> SetMode(string mode);
     IEnumerable<string> Interrupt();
 
+    /// <summary>Le dice al agente cómo se llama la sesión; null si el agente no guarda nombres o todavía no puede.</summary>
+    IEnumerable<string>? Rename(string title) => null;
+
     IEnumerable<string> Answer(AgentBlock permission, PermissionAnswer answer);
     IEnumerable<string> Answer(AgentBlock permission, IReadOnlyDictionary<string, IReadOnlyList<string>> picks);
 
@@ -197,6 +200,7 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
     public IEnumerable<string> SetEffort(string effort) => Launcher.Efforts.Contains(effort) ? [AgentProtocol.SetEffort(NextId(), effort)] : [];
     public IEnumerable<string> SetMode(string mode) => TerminalAgent.Modes.Contains(mode) ? [AgentProtocol.SetPermissionMode(NextId(), mode)] : [];
     public IEnumerable<string> Interrupt() => [AgentProtocol.Interrupt(NextId())];
+    public IEnumerable<string>? Rename(string title) => transcript.SessionId is null ? null : [AgentProtocol.RenameSession(AgentProtocol.Quiet + NextId(), title)];
     public IEnumerable<string> Answer(AgentBlock permission, PermissionAnswer answer) => [AgentProtocol.Answer(permission, answer)];
     public IEnumerable<string> Answer(AgentBlock permission, IReadOnlyDictionary<string, IReadOnlyList<string>> picks) => [AgentProtocol.Answer(permission, picks)];
 

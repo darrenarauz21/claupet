@@ -116,6 +116,18 @@ public sealed class PhoneBridgeTests
     }
 
     [Fact]
+    public async Task ElNombreNuevoLoPoneLaConsole()
+    {
+        var rename = _bridge.Handle("t1", Json("""{"type":"rename_session","session":"pestaña","title":""}"""));
+        var order = Assert.Single(_orders);
+        Assert.Equal(new PhoneOrder(1, Open.Key, Name: ""), order); // vacío: el automático
+        Assert.Equal(order, ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order }))!.Order);
+        _bridge.Ordered(1, PhoneReply.Done);
+        Assert.Equal(PhoneReply.Done, await rename.WaitAsync(Espera.Tope));
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", Json("""{"type":"rename_session","session":"pestaña"}""")));
+    }
+
+    [Fact]
     public async Task EscribirYDetenerLosHaceLaConsoleYSeEsperaLoQueDiga()
     {
         var send = _bridge.Handle("t1", Json("""{"type":"send_message","session":"pestaña","message":"m-1","text":"Agregue una prueba"}"""));

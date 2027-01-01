@@ -125,6 +125,7 @@ sealed partial class TerminalPane
         if (!Directory.Exists(folder)) return;
         OtherHistory.Forget(past.Kind, folder);
         var agent = NewAgent(new AgentOptions(folder, Kind: past.Kind, Resume: past.Id));
+        agent.RestoreName(SessionTitles.GivenTo(past.Id));
         var tab = new Tab(agent, AgentKinds.Label(past.Kind));
         agent.Changed += changed => OnChanged(tab, changed);
         Add(tab);
@@ -139,6 +140,7 @@ sealed partial class TerminalPane
         _ = Task.Run(() =>
         {
             ClaudeHistory.Replay(past.Path, agent.Transcript);
+            agent.RestoreName(SessionTitles.GivenTo(past.Id));
             agent.Transcript.Notice(L.T("Sesión retomada: lo de arriba es lo de antes. Siga escribiendo abajo."));
             Dispatcher.UIThread.Post(() =>
             {
@@ -230,7 +232,7 @@ sealed partial class TerminalPane
         var draft = _input.Text ?? "";
         if (tab.Shell is { } shell)
         {
-            OpenShell(shell.Shell, o.Folder);
+            OpenShell(shell.Shell, o.Folder, tab.Agent.Name);
             ReplaceEnded(tab, _current, draft);
             return;
         }
@@ -249,6 +251,7 @@ sealed partial class TerminalPane
     internal void ReplaceEnded(Tab ended, Tab? opened, string draft)
     {
         opened?.Images.AddRange(ended.Images);
+        if (opened is not null && opened != ended && ended.Agent.Name is { } name) opened.Agent.Rename(name);
         // Sigue con el mismo especialista: una conversación retomada ya tiene su nota (salvo que no haya llegado a salir);
         // una nueva la recibe con el próximo pedido.
         if (opened is not null && opened != ended && ended.Role is { } role && opened.Agent.Options.Specialist is null)

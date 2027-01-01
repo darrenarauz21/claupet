@@ -107,6 +107,11 @@ sealed partial class TerminalPane
         if (order is { Open: { } opening, Message: { } id, Text: { } first }) return OpenFromPhone(opening, id, first.Trim());
         if (_tabs.FirstOrDefault(t => t.Key == order.Session && OnPhone(t)) is not { } tab) return PhoneReply.AlreadyClosed;
         if (order is { Text: { } text, Message: { } message }) return WriteFromPhone(tab, message, text.Trim());
+        if (order.Name is { } name)
+        {
+            Rename(tab, name);
+            return PhoneReply.Done;
+        }
         // Si el turno terminó mientras tanto, no hay nada que detener.
         tab.Agent.Interrupt();
         return PhoneReply.Done;

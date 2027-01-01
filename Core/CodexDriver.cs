@@ -29,6 +29,8 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
     AgentOptions? _options;
     int _requests;
     string? _thread, _turn;
+    /// <summary>El hilo ya tiene un turno: antes, Codex no lo guarda y no hay a qué ponerle nombre.</summary>
+    bool _saved;
     /// <summary>Ya se intentó retomar el hilo (options.Resume): si falla, se abre uno nuevo.</summary>
     bool _resumeTried;
     /// <summary>Se mandó un turn/start y su turno todavía no terminó.</summary>
@@ -167,7 +169,7 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                     transcript.CodexFailure(message, true, changed);
                     Next(replies);
                     break;
-                case "turn/interrupt":
+                case "turn/interrupt" or "thread/name/set":
                     break;
                 case "thread/resume":
                     // No se pudo retomar: un hilo nuevo en la misma carpeta, y el aviso.
@@ -203,7 +205,8 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                 break;
             case "thread/start" or "thread/resume":
                 _thread = result.TryGetProperty("thread", out var thread) ? Json.Str(thread, "id") : null;
-                if (method == "thread/resume" && thread.ValueKind == JsonValueKind.Object) transcript.CodexReplay(thread, changed);
+                _saved = method == "thread/resume";
+                if (_saved && thread.ValueKind == JsonValueKind.Object) transcript.CodexReplay(thread, changed);
                 transcript.CodexThread(result, _mode);
                 if (_mode != "plan" && result.TryGetProperty("sandbox", out var sandbox) && sandbox.ValueKind == JsonValueKind.Object)
                     _writeSandbox = JsonNode.Parse(sandbox.GetRawText());
@@ -231,6 +234,7 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         {
             case "turn/started" when p.TryGetProperty("turn", out var started):
                 _turn = Json.Str(started, "id") ?? _turn;
+                _saved = true;
                 break;
             case "turn/completed":
                 transcript.CodexNotification(method, p, changed);
@@ -375,6 +379,9 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         transcript.CodexMode(mode);
         return [];
     }
+
+    public IEnumerable<string>? Rename(string title) =>
+        _thread is null || !_saved ? null : [Request("thread/name/set", new JsonObject { ["threadId"] = _thread, ["name"] = title })];
 
     public IEnumerable<string> Interrupt()
     {

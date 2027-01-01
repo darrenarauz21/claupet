@@ -140,12 +140,12 @@ static partial class AgentHistory
     }
 
     /// <summary>
-    /// Una sesión de la lista: el título del agente; si no tiene, el escrito por el asistente; si no, el pedido recortado;
+    /// Una sesión de la lista: el nombre que le puso la persona; si no, el título del agente; si no tiene, el escrito por el asistente; si no, el pedido recortado;
     /// y si tampoco se sabe qué se pidió, «Sesión de OpenCode».
     /// </summary>
     static PastSession Entry(string id, string kind, string? title, string prompt, DateTime? when)
     {
-        var named = title ?? SessionTitles.Cached(id);
+        var named = SessionTitles.GivenTo(id) ?? title ?? SessionTitles.Cached(id);
         var shown = named ?? (prompt.Length > 0 ? SessionTitles.Short(prompt) : L.T("Sesión de {0}", AgentKinds.Label(kind)));
         return new PastSession(id, shown, when ?? DateTime.MinValue, "", prompt, named is not null, kind);
     }

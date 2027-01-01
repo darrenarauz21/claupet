@@ -143,6 +143,15 @@ sealed partial class AgentTranscript
 
     public IReadOnlyList<AgentBlock> Blocks => _blocks;
     public string? SessionId { get; private set; }
+
+    /// <summary>La sesión recibió un nombre en el agente (/rename de Claude Code, el del hilo de Codex).</summary>
+    public event Action<string>? Titled;
+
+    internal void OnTitled(string? title)
+    {
+        if (!string.IsNullOrWhiteSpace(title)) Titled?.Invoke(title);
+    }
+
     public string? Model { get; private set; }
     /// <summary>Los modelos que ofrece Claude Code en esta sesión (la respuesta a initialize); null hasta que responde.</summary>
     public IReadOnlyList<ClaudeModel>? Offered { get; private set; }
@@ -343,6 +352,9 @@ sealed partial class AgentTranscript
                 SessionMode ??= PermissionMode;
                 // Los comandos de barra de la sesión (/model, /compact, los del proyecto…): los menús los muestran tal cual.
                 if (r.TryGetProperty("slash_commands", out var slash) && AgentCommands.Parse(slash) is { Count: > 0 } commands) Commands = commands;
+                break;
+            case "session_title_changed":
+                OnTitled(Json.Str(r, "title"));
                 break;
             case "commands_changed" when r.TryGetProperty("commands", out var updated) && AgentCommands.Parse(updated) is { Count: > 0 } list:
                 // A mitad de la sesión (skills o comandos que aparecen al trabajar en una carpeta): la lista nueva reemplaza la de antes.
@@ -597,6 +609,7 @@ sealed partial class AgentTranscript
     {
         if (Json.Str(response, "subtype") == "error")
         {
+            if (Json.Str(response, "request_id")?.StartsWith(AgentProtocol.Quiet, StringComparison.Ordinal) == true) return;
             if (Json.Str(response, "error") is { Length: > 0 } error) Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = error }, changed);
             return;
         }
@@ -950,6 +963,17 @@ static class AgentProtocol
         ["request"] = new JsonObject { ["subtype"] = "interrupt" },
     });
 
+    /// <summary>Con esto empieza el id de lo que se pide sin que la persona espere nada: si falla (un Claude Code viejo no lo conoce), no se le avisa.</summary>
+    public const string Quiet = "quiet-";
+
+    /// <summary>Lo mismo que /rename: el nombre queda en la conversación de Claude Code.</summary>
+    public static string RenameSession(string id, string title) => Line(new JsonObject
+    {
+        ["type"] = "control_request",
+        ["request_id"] = id,
+        ["request"] = new JsonObject { ["subtype"] = "rename_session", ["title"] = title },
+    });
+
     public static string UserMessage(string text, IReadOnlyList<AgentImage>? images = null)
     {
         JsonNode content = text;
@@ -1089,6 +1113,69 @@ sealed class TerminalAgent : IDisposable
         _post = post;
         Effort = options.Effort;
         _driver = AgentKinds.Driver(options.Kind, Transcript);
+        Transcript.Titled += Titled;
+    }
+
+    // ── El nombre que se le pone a mano ─────────────────────────────────────────────────────
+
+    /// <summary>El nombre que le puso la persona, aquí o en el agente (/rename): vale el último. Null: el automático, su primer pedido.</summary>
+    public string? Name { get; private set; }
+
+    /// <summary>El agente todavía no sabe el nombre (o que volvió al automático): se le dice apenas pueda oírlo.</summary>
+    public bool NameUntold { get; private set; }
+
+    /// <summary>Los nombres que se le dijeron al agente y todavía no repitió: su eco no es un nombre nuevo.</summary>
+    readonly List<string> _namesTold = [];
+
+    /// <summary>Le cambia el nombre. Vacío, vuelve al automático.</summary>
+    public void Rename(string? name)
+    {
+        name = SessionTitles.Given(name);
+        if (name == Name) return;
+        Name = name;
+        NameUntold = true;
+        TellName();
+        Republish();
+    }
+
+    /// <summary>Al volver a abrir la sesión: el nombre que tenía. El que trae su conversación es más nuevo, salvo que este no se le haya dicho (untold).</summary>
+    public void RestoreName(string? name, bool untold = false)
+    {
+        if (!untold && (Name is not null || name is null)) return;
+        Name = SessionTitles.Given(name);
+        NameUntold = true;
+    }
+
+    void Titled(string title)
+    {
+        if (_namesTold.Remove(title)) return;
+        Name = title == Automatic ? null : SessionTitles.Given(title);
+        NameUntold = false;
+        Republish();
+    }
+
+    /// <summary>El primer pedido, corto.</summary>
+    string? Automatic => Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask) is { } ask ? Short(ask.Text) : null;
+
+    void TellName()
+    {
+        // Ninguno acepta un nombre vacío: volver al automático es decirle el primer pedido.
+        if (!NameUntold || !Running || (Name ?? Automatic) is not { Length: > 0 } title || _driver.Rename(title) is not { } lines) return;
+        NameUntold = false;
+        _namesTold.Add(title);
+        Write(lines);
+    }
+
+    /// <summary>Las otras sesiones la ven con su nombre nuevo.</summary>
+    void Republish()
+    {
+        if (!Coordinate || !Running) return;
+        if (Automatic is not null) Publish();
+        var title = Name ?? Automatic;
+        _sending = _sending.ContinueWith(_ =>
+        {
+            if (_workspace is { } self) Workspace.Save(_workspace = self with { Title = title });
+        }, TaskScheduler.Default);
     }
 
     /// <summary>Lo que se puede elegir en esta sesión: los modelos, esfuerzos y modos de su agente.</summary>
@@ -1259,7 +1346,8 @@ sealed class TerminalAgent : IDisposable
         }
         var touched = Touched();
         var sessionId = Transcript.SessionId;
-        _sending = _sending.ContinueWith(_ => SendWithNoteAsync(text, prompt, images, touched, sessionId), TaskScheduler.Default).Unwrap();
+        var title = Name ?? Automatic;
+        _sending = _sending.ContinueWith(_ => SendWithNoteAsync(title, prompt, images, touched, sessionId), TaskScheduler.Default).Unwrap();
         return ask;
     }
 
@@ -1280,7 +1368,7 @@ sealed class TerminalAgent : IDisposable
     /// El pedido con la nota de Claupet al final: las reglas con el primero y, después, solo si cambió quién más trabaja
     /// en la carpeta o qué cambios no son suyos. Si algo falla, el pedido sale igual, sin nota.
     /// </summary>
-    async Task SendWithNoteAsync(string text, string prompt, IReadOnlyList<AgentImage>? images, IReadOnlyList<string> touched, string? sessionId)
+    async Task SendWithNoteAsync(string? title, string prompt, IReadOnlyList<AgentImage>? images, IReadOnlyList<string> touched, string? sessionId)
     {
         string? note = null;
         try
@@ -1288,7 +1376,7 @@ sealed class TerminalAgent : IDisposable
             await _registered;
             if (_workspace is { } self)
             {
-                _workspace = self = self with { Touched = touched, SessionId = sessionId ?? self.SessionId, Title = self.Title ?? Short(text) };
+                _workspace = self = self with { Touched = touched, SessionId = sessionId ?? self.SessionId, Title = title };
                 Workspace.Save(self);
                 var state = await Workspace.ReadAsync(_options.Folder, self, ClaudeDirs).WaitAsync(TimeSpan.FromSeconds(5));
                 var print = Workspace.Fingerprint(state);
@@ -1497,6 +1585,7 @@ sealed class TerminalAgent : IDisposable
             foreach (var block in _driver.Apply(line, replies))
                 if (!changed.Contains(block)) changed.Add(block);
         Write(replies);
+        TellName();
         NoteModel();
         foreach (var permission in changed.Where(b => b.Kind == AgentBlockKind.Permission && b.Answer is null)) CheckRisky(permission);
         if (AskIsland)
@@ -1512,8 +1601,12 @@ sealed class TerminalAgent : IDisposable
     /// </summary>
     void Share(IReadOnlyList<AgentBlock> changed)
     {
-        if (!Coordinate || !changed.Any(b => b.Kind is AgentBlockKind.Ask or AgentBlockKind.Done)) return;
-        try { SessionShare.Publish(SessionShare.CardOf(_driver.CanvasKey, _driver.Name, _options, Transcript, Touched())); }
+        if (Coordinate && changed.Any(b => b.Kind is AgentBlockKind.Ask or AgentBlockKind.Done)) Publish();
+    }
+
+    void Publish()
+    {
+        try { SessionShare.Publish(SessionShare.CardOf(_driver.CanvasKey, _driver.Name, _options, Transcript, Touched(), Name)); }
         catch (Exception ex) { ErrorLog.Write(ex); }
     }
 
