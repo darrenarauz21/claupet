@@ -66,7 +66,6 @@ public sealed class PhoneQuestionsTests
 
     [Theory]
     [InlineData("""{"questions":[{"question":"¿Seguimos?","options":[{"label":"Sí"}]}]}""", "b-1")] // una sola opción: la isla tampoco la muestra
-    [InlineData("""{"questions":[{"question":"¿Seguimos?","options":[{"label":"Sí"},{"label":"No"}]},{"question":"¿Seguimos?","options":[{"label":"A"},{"label":"B"}]}]}""", "b-1")] // no se sabría cuál es cuál
     [InlineData("""{"questions":[{"question":"¿Seguimos?","options":[{"label":"Sí"},{"label":"No"}]}]}""", null)] // una Claupet Console de antes
     public async Task LaQueNoSePuedeContestarDesdeElTeléfonoLoDice(string input, string? asking)
     {

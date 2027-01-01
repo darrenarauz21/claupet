@@ -537,10 +537,10 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         if (permission.RequestId is not { } id || transcript.CodexPending(id) is not { } pending) return [];
         if (pending.Method != "item/tool/requestUserInput") return Answer(permission, PermissionAnswer.Allow);
         var answers = new JsonObject();
-        foreach (var q in permission.Input?["questions"] as JsonArray ?? [])
+        // Questions son las mismas y en el mismo orden (CodexRequest).
+        foreach (var (q, asked) in (permission.Input?["questions"] as JsonArray ?? []).Zip(permission.Questions ?? []))
         {
-            var question = (string?)q?["question"] ?? "";
-            if ((string?)q?["id"] is { } questionId && picks.TryGetValue(question, out var chosen))
+            if ((string?)q?["id"] is { } questionId && picks.TryGetValue(asked.Key, out var chosen))
                 answers[questionId] = new JsonObject { ["answers"] = new JsonArray([.. chosen.Select(c => (JsonNode?)c)]) };
         }
         return [Reply(id, new JsonObject { ["answers"] = answers })];

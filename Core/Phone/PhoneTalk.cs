@@ -181,7 +181,7 @@ static class PhoneTalk
 
     static string? Picked(AgentBlock block) =>
         block.Questions is not { } questions || block.Picks is not { } picks ? null
-        : Start(string.Join('\n', questions.Select(q => picks.TryGetValue(q.Question, out var chosen) ? string.Join(", ", chosen) : "").Where(c => c.Length > 0)));
+        : Start(string.Join('\n', questions.Select(q => picks.TryGetValue(q.Key, out var chosen) ? string.Join(", ", chosen) : "").Where(c => c.Length > 0)));
 
     static string Start(string text) => text.Length <= Longest ? text : text[..Longest];
 }

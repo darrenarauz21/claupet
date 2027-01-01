@@ -13,11 +13,10 @@ static class PhoneQuestions
     public static bool Is(ApprovalRequest request) => request.IsQuestion || request.Tool == "AskUserQuestion";
 
     /// <summary>
-    /// Las preguntas que se pueden contestar desde el teléfono; null si solo se puede en el equipo. Las respuestas van por el
-    /// texto de cada pregunta: con dos iguales no se sabría cuál es cuál.
+    /// Las preguntas que se pueden contestar desde el teléfono; null si solo se puede en el equipo.
     /// </summary>
     public static IReadOnlyList<AskedQuestion>? Answerable(ApprovalRequest request) =>
-        request is { Asking: not null, Questions: { Count: > 0 } questions } && questions.DistinctBy(q => q.Question).Count() == questions.Count ? questions : null;
+        request is { Asking: not null, Questions: { Count: > 0 } questions } ? questions : null;
 
     public static JsonObject Of(ApprovalRequest request)
     {
@@ -60,7 +59,7 @@ static class PhoneQuestions
                 chosen.Add(other.Trim());
             }
             if (chosen.Count == 0 || chosen.Count > 1 && !question.MultiSelect) return null;
-            picks[question.Question] = [.. chosen.Distinct()];
+            picks[question.Key] = [.. chosen.Distinct()];
         }
         return picks;
     }

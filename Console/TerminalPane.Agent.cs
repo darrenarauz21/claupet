@@ -929,7 +929,7 @@ sealed partial class TerminalPane
             {
                 var row = new StackPanel { Spacing = 2 };
                 row.Children.Add(Wrapped(q.Question, 12.5, _ink.Secondary));
-                var chosen = block.Picks?.TryGetValue(q.Question, out var list) == true ? string.Join(", ", list) : "";
+                var chosen = block.Picks?.TryGetValue(q.Key, out var list) == true ? string.Join(", ", list) : "";
                 if (answer != PermissionAnswer.Deny && chosen.Length > 0) row.Children.Add(Wrapped("→ " + chosen, 13, _ink.Text, FontWeight.SemiBold));
                 panel.Children.Add(row);
             }
@@ -939,7 +939,7 @@ sealed partial class TerminalPane
             return panel;
         }
 
-        var picks = questions.ToDictionary(q => q.Question, _ => new List<string>());
+        var picks = questions.ToDictionary(q => q.Key, _ => new List<string>());
         var instant = questions.Count == 1 && !questions[0].MultiSelect;
         var refreshers = new List<Action>();
         Border? send = null;
@@ -957,7 +957,7 @@ sealed partial class TerminalPane
         for (var i = 0; i < questions.Count; i++)
         {
             var q = questions[i];
-            var chosen = picks[q.Question];
+            var chosen = picks[q.Key];
             var title = questions.Count > 1 ? L.T("Pregunta {0} de {1}", i + 1, questions.Count) : "";
             if (q.MultiSelect) title += (title.Length > 0 ? " · " : "") + L.T("puede elegir varias");
             if (title.Length > 0) panel.Children.Add(Ui.Text(title, 11.5, _ink.Tertiary));

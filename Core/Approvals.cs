@@ -9,6 +9,8 @@ namespace Claupet;
 /// <summary>Una pregunta de Claude Code (AskUserQuestion) con sus opciones.</summary>
 sealed record AskedQuestion(string Question, IReadOnlyList<(string Label, string Description)> Options, bool MultiSelect)
 {
+    /// <summary>Con qué se guarda su respuesta: el texto de la pregunta o, si otra de antes tiene el mismo, ese texto con un número.</summary>
+    public string Key { get => field ?? Question; init; }
     /// <summary>De qué trata, en una o dos palabras; vacío si no lo dice.</summary>
     public string Header { get; init; } = "";
     /// <summary>Lo que adjunta cada opción para compararla (un dibujo con letras, por ejemplo), en el orden de Options; null, nada.</summary>
@@ -177,6 +179,15 @@ static class Approvals
     public static IReadOnlyList<AskedQuestion>? QuestionsOf(JsonElement input)
     {
         if (input.ValueKind != JsonValueKind.Object || !input.TryGetProperty("questions", out var list) || list.ValueKind != JsonValueKind.Array) return null;
+        // Una clave repetida juntaría dos respuestas; una como el texto de otra pregunta, también.
+        static string Free(string text, IReadOnlySet<string> texts, List<AskedQuestion> before)
+        {
+            if (before.All(q => q.Question != text)) return text;
+            var n = 2;
+            while (texts.Contains($"{text} ({n})") || before.Any(q => q.Key == $"{text} ({n})")) n++;
+            return $"{text} ({n})";
+        }
+        var texts = list.EnumerateArray().Select(q => Json.Str(q, "question")).OfType<string>().ToHashSet();
         var questions = new List<AskedQuestion>();
         foreach (var q in list.EnumerateArray())
         {
@@ -189,6 +200,7 @@ static class Approvals
             questions.Add(new AskedQuestion(text, [.. options.Select(x => (Json.Str(x, "label")!, Json.Str(x, "description") ?? ""))],
                 q.TryGetProperty("multiSelect", out var m) && m.ValueKind == JsonValueKind.True)
             {
+                Key = Free(text, texts, questions),
                 Header = Json.Str(q, "header") ?? "",
                 Previews = [.. options.Select(x => Json.Str(x, "preview"))],
             });
@@ -229,7 +241,8 @@ static class Approvals
 
     /// <summary>
     /// El pedido con sus respuestas en «answers»: por pregunta, una etiqueta o (si se pueden elegir varias) la lista.
-    /// Claude Code se las pasa así al modelo (probado con 2.1, también por stdio en la Terminal).
+    /// Claude Code se las pasa así al modelo (probado con 2.1, también por stdio en la Terminal). Las reconoce por el texto de la
+    /// pregunta y no deja repetirlo; si llegara repetido, van todas, cada una con su clave (AskedQuestion.Key).
     /// </summary>
     public static JsonObject Answered(JsonNode? input, IReadOnlyList<AskedQuestion>? questions, IReadOnlyDictionary<string, IReadOnlyList<string>> picks)
     {
@@ -237,8 +250,8 @@ static class Approvals
         var answers = new JsonObject();
         foreach (var q in questions ?? [])
         {
-            if (!picks.TryGetValue(q.Question, out var chosen) || chosen.Count == 0) continue;
-            answers[q.Question] = q.MultiSelect ? new JsonArray([.. chosen.Select(c => (JsonNode)JsonValue.Create(c)!)]) : JsonValue.Create(chosen[0]);
+            if (!picks.TryGetValue(q.Key, out var chosen) || chosen.Count == 0) continue;
+            answers[q.Key] = q.MultiSelect ? new JsonArray([.. chosen.Select(c => (JsonNode)JsonValue.Create(c)!)]) : JsonValue.Create(chosen[0]);
         }
         answered["answers"] = answers;
         return answered;
