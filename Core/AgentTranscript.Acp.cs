@@ -43,8 +43,8 @@ sealed partial class AgentTranscript
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = L.T("Sesión retomada: lo de arriba es lo de antes. Siga escribiendo abajo.") }, changed);
     }
 
-    internal void AcpModel(string? model) => Model = model ?? Model;
-    internal void AcpMode(string? mode) => PermissionMode = mode ?? PermissionMode;
+    internal void AcpModel(string? model) => SaysModel(model);
+    internal void AcpMode(string? mode) => SaysMode(mode);
 
     /// <summary>Sale un pedido guardado: empieza otro turno (el bloque Ask ya lo puso la sesión).</summary>
     internal void AcpTurn() => Busy = true;
@@ -73,7 +73,7 @@ sealed partial class AgentTranscript
                 // Gemini CLI avisa así que cambió el modo (al entrar o salir del modo plan): no es respuesta.
                 if (text.StartsWith("[MODE_UPDATE] ", StringComparison.Ordinal))
                 {
-                    PermissionMode = text["[MODE_UPDATE] ".Length..].Trim();
+                    SaysMode(text["[MODE_UPDATE] ".Length..].Trim());
                     break;
                 }
                 var say = _blocks.LastOrDefault() is { Kind: AgentBlockKind.Say, Open: true } open ? open : null;

@@ -151,7 +151,15 @@ sealed partial class AgentTranscript
     /// <summary>El modo con el que abrió la sesión: el configurado en Claude Code si Claupet no le pidió otro.</summary>
     public string? SessionMode { get; private set; }
     /// <summary>Hay un turno en curso: desde que se envía un pedido hasta su resultado.</summary>
-    public bool Busy { get; private set; }
+    public bool Busy
+    {
+        get;
+        private set
+        {
+            if (value && !field) Turn++;
+            field = value;
+        }
+    }
     /// <summary>Lo que el agente dejó corriendo aparte (comandos, subagentes): sigue vivo aunque el turno haya terminado.</summary>
     public int BackgroundTasks { get; private set; }
     /// <summary>El uso de la cuenta (0–100), si llegó: la sesión de 5 horas y la semana.</summary>
@@ -298,7 +306,7 @@ sealed partial class AgentTranscript
                 if (_parent is not null) { } // el modelo, el uso y el límite son los de la sesión, no los de un subagente
                 else if (Json.Str(m, "model") is { } used && !used.StartsWith('<'))
                 {
-                    Model = used;
+                    SaysModel(used);
                     // Un turno que Claude Code empezó solo (al terminar una tarea en segundo plano, por ejemplo) no pasa por
                     // Ask: sin esto, trabajaba con la luz de la pestaña apagada. El resultado del turno la vuelve a apagar.
                     Busy = true;
@@ -335,9 +343,9 @@ sealed partial class AgentTranscript
         {
             case "init":
                 SessionId = Json.Str(r, "session_id") ?? SessionId;
-                Model = Json.Str(r, "model") ?? Model;
+                SaysModel(Json.Str(r, "model"));
                 Cwd = Json.Str(r, "cwd") ?? Cwd;
-                PermissionMode = Json.Str(r, "permissionMode") ?? PermissionMode;
+                SaysMode(Json.Str(r, "permissionMode"));
                 SessionMode ??= PermissionMode;
                 // Los comandos de barra de la sesión (/model, /compact, los del proyecto…): los menús los muestran tal cual.
                 if (r.TryGetProperty("slash_commands", out var slash) && AgentCommands.Parse(slash) is { Count: > 0 } commands) Commands = commands;
@@ -353,7 +361,7 @@ sealed partial class AgentTranscript
                 Touch(think, changed);
                 break;
             case "status":
-                PermissionMode = Json.Str(r, "permissionMode") ?? PermissionMode;
+                SaysMode(Json.Str(r, "permissionMode"));
                 // Mientras resume la conversación avisa «compacting» (y lo repite); si falla, el aviso que lo cierra lo dice.
                 if (Json.Str(r, "status") == "compacting") CompactStarted(changed);
                 else if (Compacting && Json.Str(r, "compact_result") == "failed")
@@ -590,12 +598,13 @@ sealed partial class AgentTranscript
     {
         if (Json.Str(response, "subtype") == "error")
         {
+            Refused++;
             if (Json.Str(response, "error") is { Length: > 0 } error) Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = error }, changed);
             return;
         }
         if (!response.TryGetProperty("response", out var body) || body.ValueKind != JsonValueKind.Object) return;
-        Model = Json.Str(body, "model") ?? Model;
-        PermissionMode = Json.Str(body, "mode") ?? PermissionMode;
+        SaysModel(Json.Str(body, "model"));
+        SaysMode(Json.Str(body, "mode"));
         if (body.TryGetProperty("models", out var models) && ClaudeModels.Parse(models) is { Count: > 0 } offered) Offered = offered;
     }
 
@@ -1100,6 +1109,9 @@ sealed class TerminalAgent : IDisposable
     {
         if (_process is not null) return;
         Paused = Ended = true;
+        // Abre con esto, aunque la conversación de antes haya respondido con otra cosa.
+        if (_options.Model is { } model) _pickedModel = Pick(model);
+        if (_options.PermissionMode is { } mode) _pickedMode = Pick(mode);
     }
 
     /// <summary>
@@ -1341,35 +1353,96 @@ sealed class TerminalAgent : IDisposable
 
     string? _effort;
 
+    /// <summary>Algo elegido aquí, y cuánto había dicho el agente hasta entonces.</summary>
+    readonly record struct Picked(string? Value, int ModelTold, int ModeTold, int Refused, int Turn, bool Busy);
+
+    Picked? _pickedModel, _pickedMode;
+
+    Picked Pick(string? value) => new(value, Transcript.ModelTold, Transcript.ModeTold, Transcript.Refused, Transcript.Turn, Transcript.Busy);
+
+    /// <summary>
+    /// El modelo que vale: el que se acaba de elegir, hasta que el agente diga otro. Lo que diga en un turno que ya corría
+    /// al elegirlo no cuenta: ese sigue con el de antes. Null: el de la cuenta.
+    /// </summary>
+    public string? Model => _pickedModel is { } p && p.Refused == Transcript.Refused
+        && (p.ModelTold == Transcript.ModelTold || p.Busy && Transcript.ModelTurn <= p.Turn) ? p.Value : Transcript.Model ?? _options.Model;
+
+    /// <summary>Lo mismo con los permisos; null, los de la sesión y todavía no los dijo.</summary>
+    public string? PermissionMode => _pickedMode is { } p && p.Refused == Transcript.Refused && p.ModeTold == Transcript.ModeTold
+        ? p.Value : Transcript.PermissionMode ?? _options.PermissionMode;
+
+    /// <summary>Cuál de los modelos que ofrece es el que vale (ClaudeModels.ChoiceFor); null, el de la cuenta.</summary>
+    public string? ModelChoice => Model is { } model ? ClaudeModels.ChoiceFor(model, _driver.Models, _options.Model, Transcript.Offered ?? ClaudeModels.Known) : null;
+
     /// <summary>
     /// Cambia el modelo para los turnos que siguen (null: el de la cuenta). La respuesta llega por la transcripción. Sin
     /// el agente abierto (en pausa al volver a abrir la Console, o terminado), queda para cuando abra: antes se perdía.
+    /// Devuelve si el agente lo toma: uno que no cambia de modelo con la sesión abierta, no.
     /// </summary>
-    public void SetModel(string? model)
+    public bool SetModel(string? model)
     {
-        if (Running)
+        var picked = Pick(model);
+        if (!Running) _options = _options with { Model = model };
+        else
         {
-            Write(_driver.SetModel(model));
+            var lines = _driver.SetModel(model).ToList();
+            if (lines.Count == 0) return Transcript.ModelTold != picked.ModelTold; // Codex lo anota y va con el próximo turno
+            Write(lines);
             _modelWhileRunning = (model, true);
         }
-        else _options = _options with { Model = model };
+        _pickedModel = picked;
+        return true;
     }
 
-    /// <summary>El modo de permisos; sin el agente abierto, queda para cuando abra.</summary>
-    public void SetPermissionMode(string mode)
+    /// <summary>
+    /// El modo de permisos; sin el agente abierto, queda para cuando abra, y null es no pedirle ninguno. Devuelve si el
+    /// agente lo toma.
+    /// </summary>
+    public bool SetPermissionMode(string? mode)
     {
-        if (!_driver.Modes.Contains(mode)) return;
-        if (Running) Write(_driver.SetMode(mode));
-        else _options = _options with { PermissionMode = mode };
+        if (mode is null ? Running : !_driver.Modes.Contains(mode)) return false;
+        var picked = Pick(mode);
+        if (!Running) _options = _options with { PermissionMode = mode };
+        else
+        {
+            var lines = _driver.SetMode(mode!).ToList();
+            if (lines.Count == 0) return Transcript.ModeTold != picked.ModeTold;
+            Write(lines);
+        }
+        _pickedMode = picked;
+        return true;
     }
 
-    /// <summary>El esfuerzo; sin el agente abierto, queda para cuando abra (--effort).</summary>
-    public void SetEffort(string effort)
+    /// <summary>Lo mismo, y espera a que el agente diga que quedó: si no lo dice a tiempo o dice que no, no cambió.</summary>
+    public async Task<bool> SetPermissionModeAsync(string? mode, TimeSpan limit)
     {
-        if (!_driver.Efforts.Contains(effort)) return;
+        var (told, refused) = (Transcript.ModeTold, Transcript.Refused);
+        if (!SetPermissionMode(mode)) return false;
+        if (!Running) return true;
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Look(IReadOnlyList<AgentBlock> _)
+        {
+            if (Transcript.ModeTold != told && Transcript.PermissionMode == mode) done.TrySetResult(true);
+            else if (Transcript.Refused != refused || !Running) done.TrySetResult(false);
+        }
+        Changed += Look;
+        try
+        {
+            Look([]);
+            return await done.Task.WaitAsync(limit);
+        }
+        catch (TimeoutException) { return false; }
+        finally { Changed -= Look; }
+    }
+
+    /// <summary>El esfuerzo; sin el agente abierto, queda para cuando abra (--effort). Devuelve si el modelo lo admite.</summary>
+    public bool SetEffort(string effort)
+    {
+        if (!_driver.Efforts.Contains(effort)) return false;
         Effort = effort;
         if (Running) Write(_driver.SetEffort(effort));
         else _options = _options with { Effort = effort };
+        return true;
     }
 
     /// <summary>Corta el turno en curso (como Esc en la TUI). La sesión sigue abierta.</summary>

@@ -92,6 +92,7 @@ sealed partial class TerminalPane
         {
             ChooseTeam(tab, picked);
             changed();
+            SessionsChanged?.Invoke();
             Fill();
         }
         Fill();
@@ -167,7 +168,7 @@ sealed partial class TerminalPane
             }
             if (role is { Agent: AgentKinds.Claude } && (role.Model is not null || role.Effort is not null))
             {
-                tab.RoleRestore ??= (ClaudeModels.ChoiceFor(agent.Transcript.Model, agent.Driver.Models, agent.Options.Model, agent.Transcript.Offered ?? ClaudeModels.Known), agent.Effort);
+                tab.RoleRestore ??= (agent.ModelChoice, agent.Effort);
                 if (role.Model is { } model) agent.SetModel(model);
                 if (role.Effort is { } effort) agent.SetEffort(effort);
             }

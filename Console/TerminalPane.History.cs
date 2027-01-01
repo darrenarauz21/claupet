@@ -101,7 +101,7 @@ sealed partial class TerminalPane
         AgentOptions options;
         if (from.Shell is null)
             options = new AgentOptions(o.Folder, o.ConfigDir, o.Model, from.Agent.Effort ?? o.Effort,
-                from.FollowsSession ? null : from.Agent.Transcript.PermissionMode ?? o.PermissionMode, AgentKinds.Claude, past.Id);
+                from.FollowsSession ? null : from.Agent.PermissionMode, AgentKinds.Claude, past.Id);
         else
         {
             // Desde una pestaña de shell (su historial es el de la cuenta de siempre): el modelo y el modo recordados.

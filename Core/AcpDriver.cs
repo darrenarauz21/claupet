@@ -317,6 +317,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 break;
             default:
                 // Un modo, un modelo o una opción que no tomó: queda el aviso, el turno sigue.
+                transcript.Refuse();
                 transcript.AcpError(message, changed);
                 break;
         }
