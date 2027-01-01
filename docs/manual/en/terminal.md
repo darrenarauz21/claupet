@@ -313,6 +313,22 @@ these tabs:
 > A script can report its progress with `cpt progress "<title>" <40 | 3/25 | done | failed> [detail]`. If an agent of the
 > Terminal runs it, it shows up in that agent's session.
 
+### Agent alerts
+
+Ask an agent to watch something and tell you, for example: "check the network every 10 minutes and send me an urgent
+alert if a new device shows up". The agent uses `alert_send` and Claupet shows a notice with the name of the session and
+of the agent. There are three levels: **info** closes by itself, **warning** and **urgent** stay until you close them. Tap
+the notice to go to that session. An alert only shows text: it doesn't approve permissions or run anything.
+
+Each session can alert up to 5 times in 10 minutes, and another 5 with urgent ones. Repeated alerts are merged into one.
+
+A script can alert too, without a model:
+
+```sh
+cpt alert "Disk almost full" "2 GB left" --level warning --key disk
+cpt alert --key disk --resolved "Freed 40 GB"
+```
+
 <p align="center">
   <img src="../../capturas/manual/terminal-panel-ramas.png" alt="The panel's Branches tab" width="48%">
   <img src="../../capturas/manual/terminal-panel-cambios.png" alt="The panel's Changes tab, with a diff" width="48%">

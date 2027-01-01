@@ -53,9 +53,6 @@ sealed record CanvasOp(
         e.ValueKind == JsonValueKind.Array ? [.. e.EnumerateArray().Select(Parse)] : [Parse(e)];
 }
 
-/// <summary>Una operación que no se puede hacer, con un mensaje que le sirve al modelo para corregirla.</summary>
-sealed class CanvasException(string message) : Exception(message);
-
 /// <summary>El resultado de aplicar operaciones: el canvas nuevo y lo que cambió.</summary>
 sealed record CanvasApplied(CanvasDoc Doc, IReadOnlyList<string> Sections, string Summary);
 
