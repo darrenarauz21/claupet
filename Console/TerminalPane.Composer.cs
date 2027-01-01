@@ -399,7 +399,8 @@ sealed partial class TerminalPane
     void ChooseMode(Tab tab, string choice)
     {
         tab.FollowsSession = choice == SessionModeChoice;
-        tab.PhoneMode = tab.PhoneModeWas = null;
+        tab.PhoneMode = UnderPlan(tab, choice);
+        tab.PhoneModeWas = null;
         tab.Agent.SetPermissionMode(ModeFor(tab.Agent, choice));
         SaveOpen();
         SessionsChanged?.Invoke();

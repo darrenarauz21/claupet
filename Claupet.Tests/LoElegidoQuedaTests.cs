@@ -32,12 +32,12 @@ public sealed class LoElegidoQuedaTests : IDisposable
 
     string Saved => _dir["pestanas.json"];
 
-    (TerminalPane Pane, TerminalPane.Tab Tab) Open()
+    (TerminalPane Pane, TerminalPane.Tab Tab) Open(List<string>? sent = null, string own = "default")
     {
         var pane = new TerminalPane { OpenTabsPath = Saved };
-        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(_dir.Path, ConfigDir: _dir.Path, Model: "opus", Effort: "high"), a => a()) { Wire = _ => { } }, "cuenta");
+        var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(_dir.Path, ConfigDir: _dir.Path, Model: "opus", Effort: "high"), a => a()) { Wire = line => sent?.Add(line) }, "cuenta");
         pane.Add(tab);
-        tab.Agent.Received(Init.Replace("@S", _session));
+        tab.Agent.Received(Init.Replace("@S", _session).Replace("\"default\"", $"\"{own}\""));
         return (pane, tab);
     }
 
@@ -155,6 +155,84 @@ public sealed class LoElegidoQuedaTests : IDisposable
         stays.PhonesLeft([]);
         Assert.Equal("plan", again.Agent.Options.PermissionMode);
         Assert.DoesNotContain("auto", File.ReadAllText(Saved));
+    });
+
+    /// <summary>Lo que confirmó el proceso que se cerró no vale más que lo elegido después.</summary>
+    [Fact]
+    public void AlRetomarUnaQueSeCerróNoVuelvenLosPermisosDeUnTeléfonoYaDesvinculado() => Headless.Run(() =>
+    {
+        var (pane, tab) = Open();
+        Call(pane, "ChooseMode", tab, "acceptEdits");
+        Assert.Equal(PhoneReply.Done, Ask(pane, tab, new("t1") { Mode = "auto", Confirmed = true }));
+        tab.Agent.Closed(code: 1, problem: "");
+        pane.PhonesLeft(["t2"]);
+        Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(1, tab.Key, Message: "m1", Text: "continúe")));
+        Assert.Equal((_session, "acceptEdits"), (tab.Agent.Options.Resume, tab.Agent.Options.PermissionMode));
+    });
+
+    [Fact]
+    public void AlRetomarUnaQueSeCerróValeLoQueLaPersonaEligióDespués() => Headless.Run(() =>
+    {
+        foreach (var (choice, mode) in new[] { ("default", "default"), ("sesion", null) })
+        {
+            var (pane, tab) = Open();
+            tab.Agent.Received("""{"type":"system","subtype":"status","permissionMode":"auto"}""");
+            tab.Agent.Closed(code: 1, problem: "");
+            Call(pane, "ChooseMode", tab, choice);
+            Call(pane, "ChooseModel", tab, "sonnet");
+            Call(pane, "ChooseEffort", tab, "low");
+            Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(1, tab.Key, Message: "m1", Text: "continúe")));
+            Assert.Equal((_session, mode, "sonnet", "low"), (tab.Agent.Options.Resume, tab.Agent.Options.PermissionMode, tab.Agent.Options.Model, tab.Agent.Options.Effort));
+        }
+        // El especialista trae los suyos.
+        var (other, role) = Open();
+        role.Agent.Closed(code: 1, problem: "");
+        Assert.Equal(PhoneReply.Done, Ask(other, role, new("t1") { Specialists = ["aaaaaaaa1111"] }));
+        Assert.Equal(PhoneReply.Done, other.FromPhone(new PhoneOrder(1, role.Key, Message: "m1", Text: "continúe")));
+        Assert.Equal(("haiku", "low", "aaaaaaaa1111"), (role.Agent.Options.Model, role.Agent.Options.Effort, role.Role?.Id));
+    });
+
+    /// <summary>
+    /// Al salir del plan, Claude Code vuelve al modo que tenía al entrar: al desvincular el teléfono que lo puso, ese tiene
+    /// que ser el de antes, haya entrado solo, lo haya elegido la persona o ya estuviera en plan.
+    /// </summary>
+    [Theory]
+    [InlineData("acceptEdits", "agente", "acceptEdits")]
+    [InlineData(null, "agente", "default")]
+    [InlineData("acceptEdits", "persona", "acceptEdits")]
+    [InlineData("acceptEdits", "teléfono", "acceptEdits")]
+    [InlineData("plan", "agente", "default")]
+    [InlineData("plan", "nadie", "default")]
+    public void AlSalirDelPlanNoVuelvenLosPermisosDeUnTeléfonoYaDesvinculado(string? before, string planned, string after) => Headless.Run(() =>
+    {
+        const string plan = """{"type":"system","subtype":"status","permissionMode":"plan"}""";
+        var sent = new List<string>();
+        var (pane, tab) = Open(sent);
+        if (before is not null) Call(pane, "ChooseMode", tab, before);
+        Assert.Equal(PhoneReply.Done, Ask(pane, tab, new("t1") { Mode = "auto", Confirmed = true }));
+        if (planned == "persona") Call(pane, "ChooseMode", tab, "plan");
+        if (planned == "teléfono") Assert.Equal(PhoneReply.Done, Ask(pane, tab, new("t1") { Mode = "plan" }));
+        if (planned is "persona" or "agente") tab.Agent.Received(plan);
+        sent.Clear();
+
+        pane.PhonesLeft(["t2"]);
+
+        var modes = sent.Select(l => JsonNode.Parse(l)!["request"]).Where(r => (string?)r?["subtype"] == "set_permission_mode").Select(r => (string)r!["mode"]!);
+        Assert.Equal([after, "plan"], modes);
+        Assert.Equal(("plan", null), (tab.Agent.PermissionMode, tab.PhoneMode));
+        sent.Clear();
+        pane.PhonesLeft([]);
+        Assert.Empty(sent);
+    });
+
+    /// <summary>Un modo de la configuración que no se puede pedir: en vez de dejar el del teléfono, pregunta todo.</summary>
+    [Fact]
+    public void SiElDeAntesNoSePuedePedirPreguntaTodo() => Headless.Run(() =>
+    {
+        var (pane, tab) = Open(own: "dontAsk");
+        Assert.Equal(PhoneReply.Done, Ask(pane, tab, new("t1") { Mode = "auto", Confirmed = true }));
+        pane.PhonesLeft([]);
+        Assert.Equal("default", tab.Agent.PermissionMode);
     });
 
     [Fact]

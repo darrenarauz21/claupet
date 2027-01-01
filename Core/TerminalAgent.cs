@@ -1300,7 +1300,7 @@ sealed class TerminalAgent : IDisposable
     {
         if (_options.Kind != AgentKinds.Claude || Transcript.SessionId is not { } id || !Guid.TryParse(id, out _)) return false;
         _options = ResumeOptions(_options, id, _modelWhileRunning, Effort,
-            ResumeMode(followsSession, Transcript.PermissionMode, Transcript.SessionMode, _options.PermissionMode));
+            ResumeMode(followsSession, PermissionMode, Transcript.SessionMode, _options.PermissionMode));
         _modelWhileRunning = default;
         return true;
     }
@@ -1331,7 +1331,8 @@ sealed class TerminalAgent : IDisposable
         o with { Resume = sessionId, Model = chosen.Set ? chosen.Model : o.Model, Effort = effort ?? o.Effort, PermissionMode = mode };
 
     /// <summary>
-    /// El modo de permisos con que se retoma: el real de la sesión (el último que dijo Claude Code), o null para que Claude
+    /// El modo de permisos con que se retoma: el que vale en la sesión (PermissionMode: el que se eligió después de lo último
+    /// que dijo Claude Code, también con su proceso ya cerrado; si no, lo que dijo), o null para que Claude
     /// Code ponga el de su configuración. Null si la pestaña sigue a la sesión y el modo es el de al abrirla, y también con
     /// un modo que no se elige en Claupet (bypassPermissions, dontAsk): ese lo pone la configuración de Claude Code, que
     /// lo vuelve a poner al retomar sin --permission-mode (Arguments no los pasa). Sin modo conocido, el elegido.
@@ -1660,8 +1661,22 @@ sealed class TerminalAgent : IDisposable
         finally { Changed -= Look; }
         // No contestó, y todavía puede aplicarlo: se le pide el de antes, y el que no confirmó no se da por puesto. Si mientras
         // tanto se eligió otro, ese vale.
-        if (Transcript.Refused == refused && _pickedMode == asked && !(Running && SetPermissionMode(before ?? Transcript.SessionMode ?? "default"))) _pickedMode = null;
+        if (Transcript.Refused == refused && _pickedMode == asked && !(Running && BackToMode(before ?? Transcript.SessionMode ?? "default"))) _pickedMode = null;
         return false;
+    }
+
+    /// <summary>
+    /// Vuelve a un modo sin que quede por debajo el que había: al salir del plan, Claude Code vuelve al modo en que estaba al
+    /// entrar (comprobado con la 2.1.358). Si está en plan, sigue en plan y al salir vale ese; si el modo es el plan, al salir
+    /// pregunta todo, igual que con uno que no se puede pedir (dontAsk). mode null: el de la sesión, sin el agente abierto.
+    /// </summary>
+    public bool BackToMode(string? mode)
+    {
+        const string plan = "plan";
+        if (_options.Kind == AgentKinds.Claude && mode is not null && !_driver.Modes.Contains(mode)) mode = "default";
+        var planning = _options.Kind == AgentKinds.Claude && (mode == plan || PermissionMode == plan);
+        if (!SetPermissionMode(planning && mode is null or plan ? "default" : mode)) return false;
+        return !planning || SetPermissionMode(plan);
     }
 
     /// <summary>El esfuerzo; sin el agente abierto, queda para cuando abra (--effort). Devuelve si el modelo lo admite.</summary>

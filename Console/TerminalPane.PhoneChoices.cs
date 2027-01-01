@@ -149,11 +149,11 @@ sealed partial class TerminalPane
             }
             if (_left != left && _left?.Contains(change.Phone) == false) // lo quitaron mientras se esperaba al agente
             {
-                ChooseMode(tab, before);
+                BackTo(tab, before);
                 return PhoneReply.Failed;
             }
             tab.FollowsSession = mode == SessionModeChoice;
-            tab.PhoneMode = offered.Stops is null ? null : new(change.Phone, mode, before);
+            tab.PhoneMode = offered.Stops is null ? UnderPlan(tab, mode) : new(change.Phone, mode, before);
             tab.PhoneModeWas = null;
             agent.Announce(string.Join(" ", new[] { L.T("Desde un teléfono se cambiaron los permisos de esta sesión a «{0}».", offered.Name), offered.Stops }.OfType<string>()));
         }
@@ -194,6 +194,25 @@ sealed partial class TerminalPane
     }
 
     /// <summary>
+    /// Lo que puso un teléfono sigue debajo del plan: al salir de él, Claude Code vuelve a ese modo. Así, si se desvincula
+    /// mientras tanto, se sabe que hay que quitarlo. Con cualquier otro modo ya no cuenta.
+    /// </summary>
+    static PhoneModePut? UnderPlan(Tab tab, string choice) =>
+        choice != "plan" || tab.Agent.Options.Kind != AgentKinds.Claude || tab.PhoneMode is not { } put ? null
+            : put.Mode == SessionModeChoice && tab.Agent.Transcript.SessionMode is { } own ? put with { Mode = own } : put;
+
+    /// <summary>Los permisos de antes de que un teléfono los cambiara. En plan sigue el plan, y al salir de él valen esos.</summary>
+    void BackTo(Tab tab, string before)
+    {
+        var planning = UnderPlan(tab, tab.Agent.PermissionMode ?? "") is not null && before != "plan";
+        tab.FollowsSession = !planning && before == SessionModeChoice;
+        tab.PhoneMode = tab.PhoneModeWas = null;
+        tab.Agent.BackToMode(ModeFor(tab.Agent, before));
+        SaveOpen();
+        SessionsChanged?.Invoke();
+    }
+
+    /// <summary>
     /// Los teléfonos que siguen vinculados, al abrir la Console y cuando cambian: los permisos que dejó puestos uno que ya no
     /// está vuelven a los de antes.
     /// </summary>
@@ -204,12 +223,18 @@ sealed partial class TerminalPane
         foreach (var tab in _tabs.ToList())
         {
             if (tab.PhoneMode is not { } put || phones.Contains(put.Phone)) continue;
-            tab.PhoneMode = null;
-            if (ModeChoice(tab) != put.Mode) continue; // ya se cambió de nuevo
+            var planning = UnderPlan(tab, tab.Agent.PermissionMode ?? "") is not null;
+            if (!planning && ModeChoice(tab) != put.Mode) // ya se cambió de nuevo
+            {
+                tab.PhoneMode = null;
+                continue;
+            }
             var said = tab.Agent.Transcript.Blocks.Count;
-            ChooseMode(tab, put.Before);
-            tab.Agent.Announce(L.T("El teléfono que cambió los permisos de esta sesión ya no está vinculado: vuelven a «{0}».",
-                put.Before == SessionModeChoice ? L.T("el de la sesión") : ModeLabel(put.Before)));
+            BackTo(tab, put.Before);
+            var back = put.Before == SessionModeChoice ? L.T("el de la sesión") : ModeLabel(put.Before);
+            tab.Agent.Announce(planning && put.Before != "plan"
+                ? L.T("El teléfono que cambió los permisos de esta sesión ya no está vinculado: al salir del plan vuelven a «{0}».", back)
+                : L.T("El teléfono que cambió los permisos de esta sesión ya no está vinculado: vuelven a «{0}».", back));
             PhoneChanged(tab, said);
         }
     }

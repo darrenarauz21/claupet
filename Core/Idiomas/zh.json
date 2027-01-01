@@ -940,6 +940,7 @@
   "Cambia archivos y ejecuta comandos dentro del proyecto sin preguntar. Para salir de él, pregunta.": "在项目内更改文件和运行命令时不询问。要离开项目时会询问。",
   "Nunca pregunta. Cambia archivos y ejecuta comandos dentro del proyecto, y lo que no puede hacer ahí, no lo hace.": "从不询问。在项目内更改文件和运行命令，在那里做不到的事就不做。",
   "Desde un teléfono se cambiaron los permisos de esta sesión a «{0}».": "此会话的权限已从手机更改为“{0}”。",
+  "El teléfono que cambió los permisos de esta sesión ya no está vinculado: al salir del plan vuelven a «{0}».": "更改此会话权限的手机已不再配对：退出计划后，权限恢复为“{0}”。",
   "El teléfono que cambió los permisos de esta sesión ya no está vinculado: vuelven a «{0}».": "更改此会话权限的手机已不再配对：权限恢复为“{0}”。",
   "Este comando se usa en Claupet Terminal, en el equipo.": "此命令需在电脑上的 Claupet Terminal 中使用。",
   "Esta sesión terminó: lo que escriba no llega hasta retomarla.": "此会话已结束：在恢复会话之前，输入的内容不会被发送。",

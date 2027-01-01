@@ -940,6 +940,7 @@
   "Cambia archivos y ejecuta comandos dentro del proyecto sin preguntar. Para salir de él, pregunta.": "Altera arquivos e executa comandos dentro do projeto sem perguntar. Para sair dele, pergunta.",
   "Nunca pregunta. Cambia archivos y ejecuta comandos dentro del proyecto, y lo que no puede hacer ahí, no lo hace.": "Nunca pergunta. Altera arquivos e executa comandos dentro do projeto, e o que não pode fazer ali, não faz.",
   "Desde un teléfono se cambiaron los permisos de esta sesión a «{0}».": "Em um telefone, as permissões desta sessão foram alteradas para “{0}”.",
+  "El teléfono que cambió los permisos de esta sesión ya no está vinculado: al salir del plan vuelven a «{0}».": "O telefone que alterou as permissões desta sessão não está mais vinculado: ao sair do plano, elas voltam para “{0}”.",
   "El teléfono que cambió los permisos de esta sesión ya no está vinculado: vuelven a «{0}».": "O telefone que alterou as permissões desta sessão não está mais vinculado: elas voltam para “{0}”.",
   "Este comando se usa en Claupet Terminal, en el equipo.": "Este comando é usado no Claupet Terminal, no computador.",
   "Esta sesión terminó: lo que escriba no llega hasta retomarla.": "Esta sessão terminou: o que você digitar só chega quando retomá-la.",
