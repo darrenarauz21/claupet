@@ -42,6 +42,12 @@ sealed record CustomTheme(string Id, string Name, ThemeColors Light, ThemeColors
 /// <summary>Cómo terminó crear o importar un tema: el tema guardado, o el error para mostrar; Note, algo que avisar (el modelo que se usó).</summary>
 sealed record ThemeResult(CustomTheme? Theme, string? Error, string? Note = null);
 
+/// <summary>Con qué se crea un tema: el agente (null: el que usa la persona), su modelo (null: el de la calidad) y la calidad.</summary>
+sealed record ThemeChoice(string? Agent, string? Model, string Quality)
+{
+    public static ThemeChoice Of(AppSettings settings) => new(settings.ThemeAgent, settings.ThemeModel, settings.ThemeQuality);
+}
+
 /// <summary>
 /// Los temas propios: un JSON por tema en temas/, junto a settings.json, que Claude crea a partir de un prompt (o que
 /// se importa de otro equipo). Van aparte de las paletas: el elegido está en AppSettings.CustomTheme, y la bandeja y la
@@ -359,11 +365,11 @@ static class CustomThemes
     /// <summary>
     /// Con qué modelos se pide a ese agente: el elegido o, si no, los de la calidad, de lo preferido a lo que sigue.
     /// </summary>
-    static async Task<IReadOnlyList<AgentPick>> PicksAsync(string kind, AppSettings settings, CancellationToken cancel)
+    static async Task<IReadOnlyList<AgentPick>> PicksAsync(string kind, AppSettings settings, ThemeChoice choice, CancellationToken cancel)
     {
-        var chosen = settings.ThemeAgent == kind || (settings.ThemeAgent is null && kind == AgentAsk.Order(settings).FirstOrDefault()) ? settings.ThemeModel : null;
-        if (kind == AgentKinds.Claude) return chosen is not null ? [new(chosen)] : [.. Quality(settings.ThemeQuality).Models.Select(m => new AgentPick(m))];
-        var picks = await AgentAsk.PicksAsync(kind, Level(settings.ThemeQuality), cancel);
+        var chosen = choice.Agent == kind || (choice.Agent is null && kind == AgentAsk.Order(settings).FirstOrDefault()) ? choice.Model : null;
+        if (kind == AgentKinds.Claude) return chosen is not null ? [new(chosen)] : [.. Quality(choice.Quality).Models.Select(m => new AgentPick(m))];
+        var picks = await AgentAsk.PicksAsync(kind, Level(choice.Quality), cancel);
         // El esfuerzo sigue a la calidad también con un modelo elegido, si ese modelo lo admite.
         return chosen is null ? picks : [new(chosen, picks.FirstOrDefault(p => p.Model == chosen)?.Effort)];
     }
@@ -387,20 +393,22 @@ static class CustomThemes
     /// Con el asistente de una extensión, va una vez con el modelo de ese proveedor. Una respuesta que no se puede leer, o
     /// sin los motivos que pide la calidad, se vuelve a pedir una sola vez. Cancelado: sin tema ni error.
     /// </summary>
-    public static async Task<ThemeResult> CreateAsync(string request, AppSettings settings, CancellationToken cancel = default)
+    /// <param name="choice">Con qué se crea; null, lo de Ajustes.</param>
+    /// <param name="asking">Avisa a qué agente se le pregunta, y si es otra vez porque su respuesta no servía.</param>
+    public static async Task<ThemeResult> CreateAsync(string request, AppSettings settings, CancellationToken cancel = default, ThemeChoice? choice = null, Action<string, bool>? asking = null)
     {
-        try { return await MakeAsync(request, settings, cancel); }
+        try { return await MakeAsync(request, settings, choice ?? ThemeChoice.Of(settings), asking, cancel); }
         // Al cancelar, la lectura del agente se corta con una excepción: no es un error que mostrar.
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return new(null, null); }
     }
 
-    static async Task<ThemeResult> MakeAsync(string request, AppSettings settings, CancellationToken cancel)
+    static async Task<ThemeResult> MakeAsync(string request, AppSettings settings, ThemeChoice choice, Action<string, bool>? asking, CancellationToken cancel)
     {
         var extension = Assistant.External?.Invoke() is not null;
-        IReadOnlyList<string> agents = settings.ThemeAgent is { } only ? [only] : AgentAsk.Order(settings);
+        IReadOnlyList<string> agents = choice.Agent is { } only ? [only] : AgentAsk.Order(settings);
         // Sin ninguno instalado, Claude: su error dice qué falta.
         if (extension || agents.Count == 0) agents = [AgentKinds.Claude];
-        var prompt = Prompt(request, settings.ThemeQuality);
+        var prompt = Prompt(request, choice.Quality);
         var notes = new List<string>();
         AgentReply answer = new("");
         string agent = agents[0];
@@ -410,7 +418,8 @@ static class CustomThemes
         for (var a = 0; a < agents.Count; a++)
         {
             agent = agents[a];
-            var picks = extension ? [new()] : await PicksAsync(agent, settings, cancel);
+            var picks = extension ? [new()] : await PicksAsync(agent, settings, choice, cancel);
+            asking?.Invoke(agent, false);
             for (var p = 0; p < picks.Count; p++)
             {
                 pick = picks[p];
@@ -434,9 +443,10 @@ static class CustomThemes
                 : L.T("{0} no está disponible en esta cuenta: el tema se hizo con {1}.", AgentLabel(first.Agent), AgentLabel(agent)));
 
         var theme = Parse(answer.Text, request);
-        var motifs = Quality(settings.ThemeQuality).Id != "rapida";
+        var motifs = Quality(choice.Quality).Id != "rapida";
         if (theme is null || (motifs && theme.Scene?.Sprites is null))
         {
+            asking?.Invoke(agent, true);
             var again = await AskAgentAsync(agent, prompt + (theme is null ? Unreadable(answer.Text) : MissingMotifs(answer.Text)), pick, settings, cancel);
             cancel.ThrowIfCancellationRequested();
             var second = again.Failed ? null : Parse(again.Text, request);

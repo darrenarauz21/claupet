@@ -371,6 +371,7 @@ sealed partial class TrayController
     {
         View.SetSettingsState(((IConsoleApp)this).SettingsState()); // el mismo estado que Claupet Console
         _consoleHost?.PushSettings(); // Claupet Console, si está abierta
+        PublishThemes(); // y los teléfonos que miren los temas
     }
 
     /// <summary>
@@ -657,6 +658,7 @@ sealed partial class TrayController
         _refreshIcons.Clear(); // se vuelven a dibujar con el acento nuevo
         ShowRefreshFrame();
         UpdateTray();
+        PublishThemes();
     }
 
     /// <summary>El cuadro actual de la animación en el ícono y en el pie de la ventana.</summary>

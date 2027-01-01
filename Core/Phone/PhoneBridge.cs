@@ -79,6 +79,9 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
     /// <summary>Los planes y los canvas (PhoneSheet.Brief); null si la Console no los dice.</summary>
     public void SetSheets(JsonArray? plans, JsonArray? canvases) => (_plans, _canvases) = (plans, canvases);
 
+    /// <summary>Lo que atiende los temas (PhoneThemes.Handle); null si esta app no los da.</summary>
+    public Func<JsonElement, string>? Themes { get; set; }
+
     /// <summary>Lo de Uso (PhoneUsage).</summary>
     public void SetUsage(JsonObject usage) => _usage = usage;
 
@@ -185,6 +188,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "stop_turn" when Json.Str(request, "session") is { } key => OrderAsync(new PhoneOrder(++_orders, key)),
         "answer_permission" when Json.Str(request, "permission") is { } id && request.TryGetProperty("choice", out var choice) =>
             Task.FromResult(Answer(phone, id, choice)),
+        "create_theme" or "cancel_theme" or "delete_theme" when Themes is { } themes => Task.FromResult(themes(request)),
         _ => Task.FromResult(PhoneReply.NotSupported),
     };
 

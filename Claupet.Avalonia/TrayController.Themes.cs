@@ -20,7 +20,7 @@ sealed partial class TrayController
         if (SkillTyped(key, value)) return true;
         switch (key)
         {
-            case SettingsPages.ThemeCreateKey: _ = CreateThemeAsync(value.Trim()); return true;
+            case SettingsPages.ThemeCreateKey: _ = CreateThemeAsync(value.Trim(), ThemeChoice.Of(_settings)); return true;
             case SettingsPages.ThemeImportKey: ImportTheme(value); return true;
         }
         if (!key.StartsWith(SettingsPages.ThemeExportKey, StringComparison.Ordinal)) return false;
@@ -87,18 +87,24 @@ sealed partial class TrayController
 
     string ThemeQualityText => QualityLabel(CustomThemes.Quality(_settings.ThemeQuality));
 
-    async Task CreateThemeAsync(string prompt)
+    /// <summary>phone: el id del pedido, si vino de un teléfono. Ese tema queda en la galería; cuál se usa aquí se elige aquí.</summary>
+    async Task CreateThemeAsync(string prompt, ThemeChoice choice, string? phone = null)
     {
         if (prompt.Length == 0 || _themeCreating is not null) return;
         _themeCreating = prompt;
         using var cancel = _themeCancel = new CancellationTokenSource();
+        PhoneThemes.Begin(phone, choice.Agent ?? ThemeAgent, DateTimeOffset.Now);
         ThemeDone(null);
         ThemeResult result;
         try
         {
             CustomThemes.FontInstalled = Ink.Installed;
             CustomThemes.InstalledFonts = Ink.Families;
-            result = await CustomThemes.CreateAsync(prompt, _settings, cancel.Token);
+            result = await CustomThemes.CreateAsync(prompt, _settings, cancel.Token, choice, (agent, again) =>
+            {
+                PhoneThemes.Ask(agent, again);
+                PublishThemes();
+            });
         }
         catch (Exception ex) { result = new(null, L.T("No se pudo crear el tema: {0}", ex.Message)); }
         finally
@@ -106,7 +112,8 @@ sealed partial class TrayController
             _themeCreating = null;
             _themeCancel = null;
         }
-        if (result.Theme is not null) SetCustomTheme(result.Theme.Id);
+        PhoneThemes.End(result);
+        if (result.Theme is not null && phone is null) SetCustomTheme(result.Theme.Id);
         ThemeDone(result.Error is { } error ? (error, true) : result.Note is { } note ? (note, false) : null);
     }
 
@@ -117,11 +124,13 @@ sealed partial class TrayController
         ThemeDone(result.Error is { } error ? (error, true) : null);
     }
 
-    /// <summary>Borra el tema; si era el elegido, vuelve a la paleta.</summary>
-    void DeleteTheme(string id)
+    /// <summary>Borra el tema; si era el elegido, vuelve a la paleta. false si no se pudo.</summary>
+    bool DeleteTheme(string id)
     {
         if (_settings.CustomTheme == id) SetCustomTheme(null);
-        ThemeDone(CustomThemes.Delete(id) ? null : (L.T("No se pudo borrar el tema."), true));
+        var deleted = CustomThemes.Delete(id);
+        ThemeDone(deleted ? null : (L.T("No se pudo borrar el tema."), true));
+        return deleted;
     }
 
     /// <summary>La nota bajo el cuadro (null: ninguna) y Ajustes al día, en la bandeja y en la Console.</summary>

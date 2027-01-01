@@ -259,4 +259,14 @@ public sealed class PhoneBridgeTests
         Assert.Contains("Mejor sin red", Approvals.Deny(" Mejor sin red "));
         Assert.Equal(Approvals.Deny(), Approvals.Deny("  "));
     }
+
+    [Fact]
+    public async Task LosTemasNoPidenUnaSesiónAbierta()
+    {
+        var request = Json("""{"type":"delete_theme","theme":"mar"}""");
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", request));
+        _bridge.Themes = asked => asked.GetProperty("theme").GetString()!;
+        _bridge.SetSessions([]);
+        Assert.Equal("mar", await _bridge.Handle("t1", request));
+    }
 }
