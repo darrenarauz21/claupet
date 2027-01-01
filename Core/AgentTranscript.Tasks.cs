@@ -120,7 +120,12 @@ sealed partial class AgentTranscript
     {
         if (task.State != StepState.Running) return;
         task.State = state;
-        if (task.Background) _finished.Add(task);
+        if (task.Background)
+        {
+            _finished.Add(task);
+            // Su paso respondió al lanzarla: lo que tardó es hasta aquí.
+            if (StepById(task.StepId) is { } step) step.Finished = EventTime();
+        }
         Touch(task, changed);
     }
 

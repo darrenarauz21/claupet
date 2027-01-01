@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Claupet.Tests;
@@ -25,7 +26,67 @@ public sealed class PhoneTalkTests
 
         var step = Block(AgentBlockKind.Step, "src/tax.rs", "Edit");
         (step.State, step.Added, step.Removed, step.Diff, step.Output) = (StepState.Done, 1, 1, ["-a", "+b"], "ok");
-        Assert.Equal("""{"type":"step","kind":"edit","verb":"editó","target":"src/tax.rs","progress":"done","added":1,"removed":1,"diff":"-a\n+b","output":"ok"}""", What(step));
+        Assert.Equal("""{"type":"step","kind":"edit","verb":"editó","target":"src/tax.rs","summary":"","millis":null,"progress":"done","added":1,"removed":1,"diff":"-a\n+b","output":"ok"}""", What(step));
+    }
+
+    static readonly DateTimeOffset Now = new(2026, 12, 31, 15, 0, 0, TimeSpan.Zero);
+
+    static JsonObject Last(AgentTranscript t) => (JsonObject)PhoneTalk.Of(t)["items"]!.AsArray()[^1]!["what"]!;
+
+    /// <summary>Lo que hace un comando se lee en palabras, sin abrirlo, y cuánto tardó al terminar.</summary>
+    [Fact]
+    public void UnComandoDiceQuéHaceYCuántoTardó()
+    {
+        var now = Now;
+        var t = new AgentTranscript { Clock = () => now };
+        t.Ask("Pruebe");
+        t.Apply("""{"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"cd /repo && dotnet test --filter Impuesto","description":"Correr las pruebas del impuesto"}}]}}""");
+        Assert.Equal(("Correr las pruebas del impuesto", null), ((string?)Last(t)["summary"], (long?)Last(t)["millis"]));
+        now += TimeSpan.FromMilliseconds(4200);
+        t.Apply("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b1","content":"ok"}]}}""");
+        Assert.Equal(4200, (long?)Last(t)["millis"]);
+
+        // Sin descripción no se inventa.
+        t.Apply("""{"type":"assistant","message":{"id":"n","content":[{"type":"tool_use","id":"b2","name":"Bash","input":{"command":"ls"}}]}}""");
+        Assert.Equal("", (string?)Last(t)["summary"]);
+    }
+
+    /// <summary>El paso que dejó algo corriendo aparte responde enseguida: eso no es lo que tardó.</summary>
+    [Fact]
+    public void LoQueSigueAparteTardaHastaQueTermina()
+    {
+        var now = Now;
+        var t = new AgentTranscript { Clock = () => now };
+        t.Ask("Pruebe");
+        t.Apply("""{"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"npm run dev","run_in_background":true}}]}}""");
+        t.Apply("""{"type":"system","subtype":"task_started","task_id":"a","tool_use_id":"b1","task_type":"local_bash","is_backgrounded":true}""");
+        now += TimeSpan.FromSeconds(1);
+        t.Apply("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b1","content":"corre"}]}}""");
+        Assert.Null((long?)Last(t)["millis"]);
+        now += TimeSpan.FromSeconds(60);
+        t.Apply("""{"type":"system","subtype":"task_notification","task_id":"a","tool_use_id":"b1","status":"completed"}""");
+        Assert.Equal(61_000, (long?)Last(t)["millis"]);
+    }
+
+    /// <summary>Por ACP, el título del paso cuenta solo si no es el mismo comando ni el nombre de la herramienta.</summary>
+    [Theory]
+    [InlineData("""{"command":"npm test","description":"Correr las pruebas"}""", "npm test", "Correr las pruebas")]
+    [InlineData("""{"command":"npm test"}""", "Correr las pruebas", "Correr las pruebas")]
+    [InlineData("""{"command":"npm test"}""", "`npm test`", "")]
+    [InlineData("""{"command":"npm test && npm run lint"}""", "npm test…", "")]
+    [InlineData("""{"command":"npm test"}""", "shell", "")]
+    [InlineData("""{"cwd":"/repo"}""", "shell", "")]
+    public void LosAgentesPorAcpTambiénDicenQuéHaceSiLoDicen(string input, string title, string summary)
+    {
+        var now = Now;
+        var t = new AgentTranscript { Clock = () => now };
+        t.Ask("Pruebe");
+        void Step(string update) => t.AcpUpdate(JsonDocument.Parse(update).RootElement, []);
+        Step($$"""{"sessionUpdate":"tool_call","toolCallId":"1","name":"shell","kind":"execute","title":"{{title}}","status":"in_progress","rawInput":{{input}}}""");
+        Assert.Equal((summary, null), ((string?)Last(t)["summary"], (long?)Last(t)["millis"]));
+        now += TimeSpan.FromSeconds(2);
+        Step("""{"sessionUpdate":"tool_call_update","toolCallId":"1","status":"completed"}""");
+        Assert.Equal((summary, 2000), ((string?)Last(t)["summary"], (long?)Last(t)["millis"]));
     }
 
     [Theory]

@@ -63,6 +63,8 @@ sealed class AgentBlock
         _growing.Append(piece);
     }
     public string? Tool { get; init; }
+    /// <summary>En un paso que corre un comando, lo que el agente dice que hace, en palabras; null si no lo dijo.</summary>
+    public string? Summary { get; set; }
     /// <summary>
     /// El paso que delegó (Task o Agent) si lo hizo su subagente; null si es de la conversación principal. Lo de un
     /// subagente se ve en su carril, debajo de ese paso, y no mezclado con lo que responde la sesión.
@@ -858,6 +860,7 @@ static class AgentSteps
     public static void Describe(AgentBlock step, string? tool, JsonElement input, string? cwd)
     {
         step.Text = Target(tool, input, cwd);
+        if (tool is "Bash" or "PowerShell" && input.ValueKind == JsonValueKind.Object) step.Summary = FirstLine(Json.Str(input, "description"));
         if (McpSteps.Parse(tool) is not (string server, string name)) return;
         step.Args = McpSteps.Args(server, name, input);
         if (step.Text.Length == 0) step.Text = string.Join(" · ", McpSteps.Chips(step.Args));
@@ -885,6 +888,10 @@ static class AgentSteps
         var first = text.ReplaceLineEndings("\n").Split('\n')[0].Trim();
         return first.Length < text.Trim().Length ? first + " …" : first;
     }
+
+    /// <summary>La primera línea de lo que el agente dice de un paso; null si no dijo nada.</summary>
+    public static string? FirstLine(string? said) =>
+        said?.Trim().ReplaceLineEndings("\n").Split('\n')[0].TrimEnd() is { Length: > 0 } line ? line : null;
 
     static string Relative(string path, string? cwd)
     {

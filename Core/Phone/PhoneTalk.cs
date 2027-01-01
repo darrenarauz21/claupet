@@ -16,13 +16,15 @@ static class PhoneTalk
     /// <summary>De un texto más largo solo va el principio: claupet-link lo corta a menos que esto y lo marca con puntos suspensivos.</summary>
     internal const int Longest = 20_000;
 
-    public static JsonObject Of(IReadOnlyList<AgentBlock> blocks)
+    public static JsonObject Of(AgentTranscript transcript) => Of(transcript.Blocks, transcript);
+
+    internal static JsonObject Of(IReadOnlyList<AgentBlock> blocks, AgentTranscript? transcript = null)
     {
         var items = new List<JsonNode>();
         var earlier = false;
         for (var i = blocks.Count - 1; i >= 0 && !earlier; i--)
         {
-            if (What(blocks[i]) is not { } what) continue;
+            if (What(blocks[i], transcript) is not { } what) continue;
             if (items.Count == Shown) earlier = true;
             else items.Add(new JsonObject { ["id"] = blocks[i].Number.ToString(CultureInfo.InvariantCulture), ["what"] = what });
         }
@@ -30,7 +32,7 @@ static class PhoneTalk
         return new JsonObject { ["items"] = new JsonArray([.. items]), ["earlier"] = earlier };
     }
 
-    static JsonObject? What(AgentBlock block) => block switch
+    static JsonObject? What(AgentBlock block, AgentTranscript? transcript) => block switch
     {
         { Parent: not null } => null,
         { Kind: AgentBlockKind.Ask } => new() { ["type"] = "asked", ["text"] = Start(block.Text), ["attachments"] = block.Images, ["message"] = block.Message },
@@ -42,6 +44,8 @@ static class PhoneTalk
             ["kind"] = Kind(block.Tool),
             ["verb"] = AgentSteps.Verb(block),
             ["target"] = Start(block.Text),
+            ["summary"] = block.Summary ?? "",
+            ["millis"] = Took(block, transcript),
             ["progress"] = block.State switch
             {
                 StepState.Running => "running",
@@ -79,6 +83,12 @@ static class PhoneTalk
         },
         _ => null,
     };
+
+    /// <summary>Cuánto tardó; null si no se sabe o si dejó algo corriendo aparte, que todavía no termina.</summary>
+    static long? Took(AgentBlock step, AgentTranscript? transcript) =>
+        step is not { Started: { } started, Finished: { } finished, State: StepState.Done or StepState.Failed } || finished < started
+        || transcript?.TaskOf(step.Id) is { Background: true, State: StepState.Running } ? null
+        : (long)(finished - started).TotalMilliseconds;
 
     static string Kind(string? tool) => tool switch
     {

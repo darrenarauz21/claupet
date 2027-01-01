@@ -345,6 +345,7 @@ sealed partial class AgentTranscript
                     var output = Json.Str(item, "aggregatedOutput") ?? (_codexOutput.TryGetValue(id, out var partial) ? partial.ToString() : "");
                     step.Output = FirstLines(output);
                     _codexOutput.Remove(id);
+                    StepEnded(step);
                 }
                 Touch(step, changed);
                 break;
@@ -365,7 +366,11 @@ sealed partial class AgentTranscript
                     step = Add(new AgentBlock { Kind = AgentBlockKind.Step, Id = id, Tool = kind == "add" ? "Write" : "Edit", Text = target, State = StepState.Running }, changed);
                 }
                 if (changes.ValueKind == JsonValueKind.Array) CodexChanges(step, changes);
-                if (completed) CodexState(step, Json.Str(item, "status"), false);
+                if (completed)
+                {
+                    CodexState(step, Json.Str(item, "status"), false);
+                    StepEnded(step);
+                }
                 Touch(step, changed);
                 break;
             }
@@ -399,7 +404,11 @@ sealed partial class AgentTranscript
                     step = Add(new AgentBlock { Kind = AgentBlockKind.Step, Id = id, Tool = "WebSearch", State = StepState.Running }, changed);
                 }
                 if (Json.Str(item, "query") is { Length: > 0 } query) step.Text = query;
-                if (completed) step.State = StepState.Done;
+                if (completed)
+                {
+                    step.State = StepState.Done;
+                    StepEnded(step);
+                }
                 Touch(step, changed);
                 break;
             }
@@ -411,6 +420,12 @@ sealed partial class AgentTranscript
         if (_blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Think && b.Id == id) is { } think) return think;
         Close(changed);
         return Add(new AgentBlock { Kind = AgentBlockKind.Think, Id = id, Open = true }, changed);
+    }
+
+    /// <summary>Terminó ahora. En lo que se repite de una sesión anterior (sin turno) no se sabe cuánto tardó.</summary>
+    void StepEnded(AgentBlock step)
+    {
+        if (Busy) step.Finished ??= EventTime();
     }
 
     /// <summary>El estado del paso según el de Codex: inProgress, completed, failed o declined.</summary>
