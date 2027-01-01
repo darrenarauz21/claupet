@@ -45,7 +45,7 @@ public sealed class PhoneBridgeTests
         var item = Permission();
         _bridge.SetPending([item]);
 
-        Assert.Equal($$"""{"sessions":[{"id":"s","title":"Impuesto","status":"waiting","agent":"claude","agent_name":"Claude Code","model":"Opus","effort":"alto","project":"facturas","branch":"main","since":1790000000}],"permissions":[{"id":"{{item.Id}}","session":"s","text":"cargo test","expires":null}]}""",
+        Assert.Equal($$"""{"sessions":[{"id":"s","title":"Impuesto","status":"waiting","agent":"claude","agent_name":"Claude Code","model":"Opus","effort":"alto","project":"facturas","branch":"main","since":1790000000}],"permissions":[{"id":"{{item.Id}}","session":"s","text":"cargo test","expires":null}],"attachments":{"largest":20000000,"most":10,"side":2000}""" + "}",
             _bridge.State().ToJsonString().Replace("pesta\\u00F1a", "s"));
     }
 
@@ -178,6 +178,23 @@ public sealed class PhoneBridgeTests
         _bridge.Ordered(_orders[0].Token, PhoneReply.TooLate);
         Assert.Equal(PhoneReply.TooLate, await moving.WaitAsync(Espera.Tope));
         Assert.Equal(PhoneReply.Done, await commenting.WaitAsync(Espera.Tope));
+    }
+
+    [Fact]
+    public async Task LoAdjuntoVaConSuMensajeALaConsole()
+    {
+        PhoneFile[] files = [new("a/1.jpg", "Foto 1.jpg", "image/jpeg"), new("a/2.pdf", "2.pdf")];
+        var writing = _bridge.Handle("t1", Json("""{"type":"send_message","session":"pestaña","message":"m-1","text":"","attachments":["x","y"]}"""), files);
+        var order = Assert.Single(_orders);
+        Assert.Equal(new PhoneOrder(order.Token, "pestaña", "m-1", "", Files: files), order);
+        var heard = ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order }))!.Order!;
+        Assert.Equal("", heard.Text); // vacío, pero un mensaje: no es detener el turno
+        Assert.Equal(files, heard.Files);
+        _bridge.Ordered(order.Token, PhoneReply.Done);
+        Assert.Equal(PhoneReply.Done, await writing.WaitAsync(Espera.Tope));
+
+        _bridge.SetSessions([Open with { NoImages = true }]);
+        Assert.True((bool)_bridge.State()["sessions"]![0]!["no_images"]!);
     }
 
     [Fact]

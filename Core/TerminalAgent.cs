@@ -29,6 +29,9 @@ sealed class AgentBlock
     public long Number { get; } = Interlocked.Increment(ref _count);
     /// <summary>En un pedido escrito en un teléfono, el id que le puso; null si se escribió aquí.</summary>
     public string? Message { get; set; }
+    /// <summary>En un pedido de un teléfono con adjuntos, lo que se escribió, sin sus marcas, y cómo se llama cada uno.</summary>
+    public string? Typed { get; set; }
+    public IReadOnlyList<string>? Attached { get; set; }
     /// <summary>En un pedido, cuántas imágenes llevaba.</summary>
     public int Images { get; init; }
     /// <summary>El id del paso (tool_use_id) o de la parte del mensaje («msg_…:2»).</summary>

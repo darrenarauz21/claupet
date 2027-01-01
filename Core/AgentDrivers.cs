@@ -46,9 +46,13 @@ static class AgentKinds
 /// <summary>Una imagen pegada en la caja de un agente: su tipo (image/png…) y sus bytes en base64.</summary>
 sealed record AgentImage(string MediaType, string Base64)
 {
+    /// <summary>Dónde está, si ya es un archivo.</summary>
+    public string? Saved { get; init; }
+
     /// <summary>La imagen guardada en un archivo temporal (para los agentes que la reciben por su ruta, como Codex).</summary>
     public string SaveTemp()
     {
+        if (Saved is { } saved) return saved;
         var dir = Path.Combine(Path.GetTempPath(), "Claupet", "imagenes");
         Directory.CreateDirectory(dir);
         var extension = MediaType switch { "image/jpeg" => ".jpg", "image/gif" => ".gif", "image/webp" => ".webp", _ => ".png" };
@@ -73,8 +77,11 @@ interface IAgentDriver
     IReadOnlyList<AgentBlock> Apply(string line, List<string> replies);
 
     /// <summary>Un pedido de la persona (el bloque Ask ya lo puso TerminalAgent). Si la sesión aún no está lista, se guarda.</summary>
-    /// <summary>Un pedido, con las imágenes pegadas (si el agente las recibe; si no, va solo el texto).</summary>
+    /// <summary>Un pedido, con las imágenes pegadas.</summary>
     IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null);
+
+    /// <summary>El agente ve las imágenes. Si no, le llega dónde está cada una, como con cualquier otro archivo.</summary>
+    bool SeesImages => true;
 
     IEnumerable<string> SetModel(string? model);
     IEnumerable<string> SetEffort(string effort);
