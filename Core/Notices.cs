@@ -4,14 +4,19 @@ using System.Text.Json;
 
 namespace Claupet;
 
-/// <summary>Extension: lo que avisa una extensión (notice/show), con su nombre en Detail.</summary>
-enum NoticeKind { Done, Question, Permission, Failed, Retrying, Closed, UsageHigh, UsageCritical, UsageReset, Expired, Reminder, Extension }
+/// <summary>Extension: lo que avisa una extensión (notice/show), con su nombre en Detail. Alert*: una alerta de un agente o de un script (AlertNotices).</summary>
+enum NoticeKind { Done, Question, Permission, Failed, Retrying, Closed, UsageHigh, UsageCritical, UsageReset, Expired, Reminder, Extension, AlertInfo, AlertWarning, AlertUrgent }
 
 sealed record Notice(NoticeKind Kind, string Title, string Subtitle, string Detail, string? SessionId = null, string? AccountDir = null)
 {
     /// <summary>Lo que necesita su atención se queda hasta que lo cierre; lo demás se va a los 6 s.</summary>
     public bool Sticky => Kind is NoticeKind.Question or NoticeKind.Permission or NoticeKind.Failed
-        or NoticeKind.Closed or NoticeKind.Expired or NoticeKind.Reminder;
+        or NoticeKind.Closed or NoticeKind.Expired or NoticeKind.Reminder or NoticeKind.AlertWarning or NoticeKind.AlertUrgent;
+
+    /// <summary>La alerta que muestra, cuál de sus novedades (AlertEntry.News) y a qué sesión lleva; null si no es una o no vino de una sesión.</summary>
+    public string? AlertId { get; init; }
+    public int AlertNews { get; init; }
+    public SessionTarget? Target { get; init; }
 
     /// <summary>
     /// El pedido del hook PermissionRequest que lo originó (si vino por ahí): el aviso sabe qué herramienta y qué pedido
@@ -243,5 +248,6 @@ sealed class NoticeDetector
         new(NoticeKind.UsageCritical, L.T("Uso al 96 %"), L.T("Semana · principal"), L.T("Reinicia el jueves, 6:00 a. m.")),
         new(NoticeKind.UsageReset, L.T("Límite reiniciado"), L.T("Sesión de 5 h · personal"), L.T("Ya puede volver a usarlo")),
         new(NoticeKind.Expired, L.T("Sesión vencida"), L.T("personal"), L.T("Abra Claude Code con esta cuenta")),
+        .. AlertNotices.Samples(),
     ];
 }

@@ -166,6 +166,10 @@ sealed class AppSettings
     /// <summary>Hay teléfonos vinculados que atender (TrayController.Phone.cs).</summary>
     public bool Phones { get; set; }
 
+    /// <summary>Las alertas de los agentes que se guardan (Alerts): cuántas, a lo más, y por cuántos días.</summary>
+    public int AlertsKept { get; set; } = 100;
+    public int AlertDays { get; set; } = 30;
+
     /// <summary>La isla del borde de arriba de la pantalla.</summary>
     public bool Island { get; set; }
     /// <summary>La isla se abre con el cursor encima (si no, con un clic).</summary>

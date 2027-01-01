@@ -403,7 +403,7 @@ Una habilidad que declara `events` arranca al abrir la app y recibe `skill/event
 
 | `event` | Permiso | `data` |
 |---|---|---|
-| `notice` | — | `kind` (`done`, `question`, `permission`, `failed`, `retrying`, `closed`, `usagehigh`, `usagecritical`, `usagereset`, `expired`, `reminder`, `extension`), `title`, `text`, `session` |
+| `notice` | — | `kind` (`done`, `question`, `permission`, `failed`, `retrying`, `closed`, `usagehigh`, `usagecritical`, `usagereset`, `expired`, `reminder`, `extension`, `alertinfo`, `alertwarning`, `alerturgent`), `title`, `text`, `session` |
 | `session` | `sessions` | La sesión que cambió de estado, como en `sessions/list` |
 | `toolUse` | `sessions` | `session`, `title`, `action` (lo que está haciendo la sesión) |
 | `drop` | — | `file` (la ruta), `where` (`pet` o `island`): un archivo soltado que no es un `.claupet` |

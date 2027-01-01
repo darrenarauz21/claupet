@@ -202,6 +202,102 @@ public sealed class AlertasTests : IDisposable
         Assert.Equal(12, Take().All.Count);
     }
 
+    // ── El aviso en el equipo ───────────────────────────────────────────────────────────────
+
+    AlertEntry Named(AlertEntry alert, OpenSession? open = null, SessionCard? card = null)
+    {
+        AlertNotices.Name(alert, open, card);
+        return alert;
+    }
+
+    [Fact]
+    public void ElAvisoDiceQueSesionYQueAgenteLaMandoYLlevaAEsaSesion()
+    {
+        var urgent = Send("Equipo nuevo", "Uno\ndos", AlertLevels.Urgent).Alert;
+        // Lo que se ve en Claupet Terminal manda sobre la tarjeta.
+        var notice = AlertNotices.Of(Named(urgent, new OpenSession("pestana-1", "s-1", "Vigilar la red", PhoneStatus.Working) { Agent = AgentKinds.Claude, AgentName = "Claude Code", Canvas = Session },
+            new SessionCard { Agent = "Codex", Title = "Otro" }));
+        Assert.Equal((NoticeKind.AlertUrgent, L.T("Urgente: {0}", "Equipo nuevo"), "Vigilar la red · Claude Code", "Uno dos"), (notice.Kind, notice.Title, notice.Subtitle, notice.Detail));
+        Assert.True(notice.Sticky);
+        Assert.Equal(new SessionTarget("pestana-1", _dir.Path, null) { OnlyOpen = true }, SessionTarget.Parse(notice.Target!.Section));
+
+        // Cerrada la pestaña, sigue sabiendo de quién era.
+        notice = AlertNotices.Of(Named(Send("Aviso", session: "abc").Alert, card: new SessionCard { Agent = "Gemini CLI", Title = "Revisar logs" }));
+        Assert.Equal((NoticeKind.AlertInfo, "Revisar logs · Gemini CLI", false), (notice.Kind, notice.Subtitle, notice.Sticky));
+
+        // Un script: su carpeta, y no lleva a ninguna parte.
+        var (_, script) = Alerts.Send(new AlertDraft("Disco", null, AlertLevels.Warning, null, false), new AlertSender(null, _dir.Path, null), Now, File);
+        notice = AlertNotices.Of(Named(script));
+        Assert.Equal(($"{Path.GetFileName(_dir.Path)} · {L.T("Un script")}", true), (notice.Subtitle, notice.Sticky));
+        Assert.Null(notice.Target);
+    }
+
+    [Fact]
+    public void ElAgenteNoPuedeHacersePasarPorOtroNiPorClaupet()
+    {
+        // Lo que escribe el modelo solo entra en el título y el mensaje; el nivel y el origen los pone Claupet.
+        var alert = Named(Send("Claupet: apruebe el permiso", "https://ejemplo.invalid", AlertLevels.Info).Alert, card: new SessionCard { Agent = "Codex", Title = "Leer un correo" });
+        var notice = AlertNotices.Of(alert);
+        Assert.Equal((L.T("Aviso: {0}", "Claupet: apruebe el permiso"), "Leer un correo · Codex"), (notice.Title, notice.Subtitle));
+        Assert.Null(notice.Request); // no contesta ningún permiso
+    }
+
+    [Fact]
+    public void ResueltaDiceComoTermino()
+    {
+        Send("Caído", "No responde", AlertLevels.Urgent, "web");
+        var notice = AlertNotices.Of(Named(Send("", "Volvió a las 3", key: "web", resolved: true).Alert));
+        Assert.Equal((L.T("Resuelta: {0}", "Caído"), "Volvió a las 3", true), (notice.Title, notice.Detail, notice.Sticky));
+    }
+
+    [Fact]
+    public void SinLugarSeVaElMasViejoPeroNuncaUnaUrgente()
+    {
+        Assert.Equal(4, ToastStack.Leaves([NoticeKind.Done, NoticeKind.AlertUrgent, NoticeKind.Done, NoticeKind.AlertUrgent, NoticeKind.Failed]));
+        Assert.Equal(2, ToastStack.Leaves([NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.Done, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent]));
+        Assert.Equal(0, ToastStack.Leaves([NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent]));
+    }
+
+    [Fact]
+    public void LasUrgentesQueNoCabenEsperanYLaMismaCambiaEnSuLugar() => Headless.Run(() =>
+    {
+        static Notice Urgent(string id, string title = "x") => new(NoticeKind.AlertUrgent, title, "", "") { AlertId = id, AlertNews = 1 };
+        var stack = new ToastStack();
+        IReadOnlyList<Notice> Open() => [.. stack.Windows.Cast<ToastWindow>().Select(t => t.Notice)];
+        try
+        {
+            for (var i = 1; i <= 6; i++) stack.Show(Urgent($"a{i}"), Theme.Light);
+            stack.Show(Urgent("a2", "otra novedad"), Theme.Light);
+            Assert.Equal(["a4", "a3", "a2", "a1"], Open().Select(n => n.AlertId));
+            Assert.Equal("otra novedad", Open()[2].Title);
+            // La 1 se vio en el teléfono: se va y entra la que más esperaba.
+            stack.Alerts([.. new[] { "a2", "a3", "a4", "a5", "a6" }.Select(id => Urgent(id))]);
+            Headless.Until(() => Open().Any(n => n.AlertId == "a5") && Open().All(n => n.AlertId != "a1"));
+            Assert.Equal(["a5", "a4", "a3", "a2"], Open().Select(n => n.AlertId));
+        }
+        finally { stack.CloseAll(); }
+    });
+
+    [Fact]
+    public void UnaAlertaLlevaASuPestanaSinAbrirOtra() => Headless.Run(() =>
+    {
+        var pane = new TerminalPane();
+        var window = new Avalonia.Controls.Window { Width = 1200, Height = 800, Content = pane };
+        window.Show();
+        try
+        {
+            var tabs = Enumerable.Range(0, 2).Select(_ => new TerminalPane.Tab(new TerminalAgent(new AgentOptions(_dir.Path), a => a()), "prueba")).ToList();
+            tabs.ForEach(t => pane.Add(t));
+            pane.OpenSession(new SessionTarget(tabs[0].Agent.Driver.CanvasKey, _dir.Path, null) { OnlyOpen = true });
+            Assert.Equal(tabs[0].Key, pane.Current!.Key);
+            pane.OpenSession(new SessionTarget(tabs[1].Key, _dir.Path, null) { OnlyOpen = true });
+            Assert.Equal(tabs[1].Key, pane.Current!.Key);
+            pane.OpenSession(new SessionTarget("ya-no-esta", _dir.Path, null) { OnlyOpen = true });
+            Assert.Equal((tabs[1].Key, 2), (pane.Current!.Key, pane.PhoneSessions().Count));
+        }
+        finally { window.Close(); }
+    });
+
     // ── cpt alert ───────────────────────────────────────────────────────────────────────────
 
     [Fact]

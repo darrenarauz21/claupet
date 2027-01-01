@@ -164,11 +164,13 @@ sealed partial class TerminalPane
             DispatcherTimer.RunOnce(() => OpenSession(target), TimeSpan.FromMilliseconds(200));
             return;
         }
-        if (_tabs.FirstOrDefault(t => t.Shell is null && (t.Agent.Transcript.SessionId == target.Id || t.Agent.Options.Resume == target.Id)) is { } open)
+        if (_tabs.FirstOrDefault(t => t.Shell is null && (t.Agent.Transcript.SessionId == target.Id || t.Agent.Options.Resume == target.Id
+            || t.Key == target.Id || t.Agent.Driver.CanvasKey == target.Id)) is { } open)
         {
             Select(open);
             return;
         }
+        if (target.OnlyOpen) return;
         var configDir = target.ConfigDir ?? global::Claupet.Account.DefaultDir;
         _ = Task.Run(() =>
         {

@@ -132,6 +132,7 @@ sealed partial class TrayController
 
         // Sesiones: cada 1,5 s con la ventana abierta y cada 3 s cerrada (solo con notificaciones).
         _sessionTimer.Tick += (_, _) => _ = ScanSessionsAsync();
+        StartAlerts();
         _sessionTimer.Start();
         _popup.PropertyChanged += (_, e) =>
         {
@@ -682,6 +683,12 @@ sealed partial class TrayController
 
     void OpenNotice(Notice notice)
     {
+        if (notice.AlertId is not null)
+        {
+            _ = SeeAlertAsync(notice);
+            if (notice.Target is { } target) _ = OpenConsoleAsync(target.Section);
+            return;
+        }
         if (notice == _updateNotice || notice == _codexNotice || notice == _claudeNotice)
         {
             _ = OpenConsoleAsync("general");

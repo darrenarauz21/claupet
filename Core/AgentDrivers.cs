@@ -8,6 +8,8 @@ static class AgentKinds
 {
     public const string Claude = "claude", Codex = "codex", Gemini = "gemini", Copilot = "copilot", OpenCode = "opencode";
 
+    public static readonly string[] All = [Claude, Codex, Gemini, Copilot, OpenCode];
+
     public static string Label(string kind) => kind switch
     {
         Codex => "Codex",

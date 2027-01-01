@@ -638,10 +638,10 @@ static partial class ChibiSprite
     {
         NoticeKind.Done => ChibiMove.Cheer,
         NoticeKind.UsageReset => ChibiMove.Maracas, // límite renovado: chachachá
-        NoticeKind.Failed or NoticeKind.UsageCritical => ChibiMove.Dizzy,
+        NoticeKind.Failed or NoticeKind.UsageCritical or NoticeKind.AlertUrgent => ChibiMove.Dizzy,
         NoticeKind.Closed => ChibiMove.Sleep,
-        NoticeKind.Reminder or NoticeKind.Extension => ChibiMove.Wave, // un recordatorio o una extensión: llama con la mano
-        _ => ChibiMove.Think, // pregunta, permiso, reintento, uso alto y sesión vencida: algo que mirar
+        NoticeKind.Reminder or NoticeKind.Extension or NoticeKind.AlertInfo => ChibiMove.Wave, // un recordatorio, una extensión o una alerta leve: llama con la mano
+        _ => ChibiMove.Think, // pregunta, permiso, reintento, uso alto, sesión vencida y una alerta: algo que mirar
     };
 
     /// <summary>El gesto del flujo de cada familia de herramientas (una pregunta ya respondida: pensar).</summary>
@@ -1340,6 +1340,7 @@ static class MascotLines
             NoticeKind.Expired => L.T("Hmm… la cuenta «{0}» pide que abras Claude Code otra vez. (._.)", s),
             NoticeKind.Reminder => L.T("{0}¡Te recuerdo! {1} (^_^)/", oi, notice.Subtitle),
             NoticeKind.Extension => notice.Subtitle.Length > 0 ? $"{notice.Title}: {notice.Subtitle}" : notice.Title,
+            NoticeKind.AlertInfo or NoticeKind.AlertWarning or NoticeKind.AlertUrgent => $"{notice.Title} ({s})",
             _ => notice.Title,
         };
     }

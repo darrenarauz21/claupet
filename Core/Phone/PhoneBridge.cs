@@ -23,6 +23,8 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
     public long Since { get; init; }
     /// <summary>El id que un teléfono le puso al pedido con que la abrió: así sabe cuál es la suya.</summary>
     public string? OpenedBy { get; init; }
+    /// <summary>La clave con que se abrió su agente (CanvasAgentModel): con ella se reconocen sus alertas.</summary>
+    public string? Canvas { get; init; }
 }
 
 /// <summary>
@@ -75,6 +77,8 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
 
     /// <summary>Las sesiones de la Console cambiaron, o con qué se puede abrir otra; vacía cuando la Console se cierra.</summary>
     public void SetSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start = null) => (_sessions, _start) = (sessions, start);
+
+    public IReadOnlyList<OpenSession> Sessions => _sessions;
 
     /// <summary>Los planes y los canvas (PhoneSheet.Brief); null si la Console no los dice.</summary>
     public void SetSheets(JsonArray? plans, JsonArray? canvases) => (_plans, _canvases) = (plans, canvases);

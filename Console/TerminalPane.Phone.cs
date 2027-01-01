@@ -28,6 +28,7 @@ sealed partial class TerminalPane
             Branch = t.Branch,
             Since = since.At.ToUnixTimeSeconds(),
             OpenedBy = t.OpenedBy,
+            Canvas = t.Agent.Driver.CanvasKey,
         };
     })];
 
