@@ -29,7 +29,12 @@ sealed partial class TerminalPane
         /// <summary>El nombre que le puso la persona; NameUntold: su agente todavía no lo sabe (TerminalAgent.NameUntold).</summary>
         public string? Name { get; init; }
         public bool NameUntold { get; init; }
+        /// <summary>Los permisos que le puso un teléfono; Mode tiene los de antes.</summary>
+        public PhoneModePut? PhoneMode { get; init; }
     }
+
+    /// <summary>Los permisos que un teléfono le puso a una sesión y que dejan de preguntar, y los que tenía antes.</summary>
+    internal sealed record PhoneModePut(string Phone, string Mode, string Before);
 
     internal sealed record OpenTabs(List<OpenTab> Tabs, int Current);
 
@@ -70,8 +75,9 @@ sealed partial class TerminalPane
                 continue;
             }
             tab.SavedSession = tab.Agent.Transcript.SessionId;
-            tabs.Add(new OpenTab(o.Folder, o.Kind, o.ConfigDir, o.Model, tab.Agent.Effort ?? o.Effort,
-                tab.FollowsSession ? null : tab.Agent.PermissionMode,
+            tab.SavedModel = tab.Agent.ChosenModel;
+            tabs.Add(new OpenTab(o.Folder, o.Kind, o.ConfigDir, tab.Agent.ChosenModel, tab.Agent.Effort ?? o.Effort,
+                ModeToReopen(tab),
                 tab.Agent.Transcript.SessionId ?? o.Resume, null, null, tab.Draft)
             {
                 Role = tab.Role?.Id,
@@ -81,6 +87,7 @@ sealed partial class TerminalPane
                 Team = tab.Team.Count > 1 ? [.. tab.Team.Select(s => s.Id)] : null,
                 Name = tab.Agent.Name,
                 NameUntold = tab.Agent.NameUntold,
+                PhoneMode = o.Kind == AgentKinds.Claude ? PhoneModeToKeep(tab) : null,
             });
         }
         try
@@ -173,6 +180,8 @@ sealed partial class TerminalPane
         _input.Text = tab.Draft;
         // En pausa: el agente abre al retomarla (ResumePaused), no ahora.
         agent.Pause();
+        tab.PhoneModeWas = saved.PhoneMode;
+        RestorePhoneMode(tab);
         SessionsChanged?.Invoke();
         return tab;
     }
@@ -185,11 +194,8 @@ sealed partial class TerminalPane
     /// </summary>
     void ResumePaused(Tab tab)
     {
-        var hibernated = tab.Hibernated;
         tab.Hibernated = false;
         tab.Agent.Resume();
-        if (!hibernated && tab.Agent.Running && tab.Agent.Options.Kind == AgentKinds.Claude && tab.Role is { Agent: AgentKinds.Claude, Model: { } model })
-            tab.Agent.SetModel(model);
         if (tab != _current) return;
         // Si después termina, la franja dice eso y no «en pausa».
         if (_ended.Children.OfType<TextBlock>().FirstOrDefault() is { } message)

@@ -130,7 +130,7 @@ sealed partial class TrayController
                 link.CodeGone += code => Dispatcher.UIThread.Post(() => PhonePairing.Gone(code));
                 _phoneLink = link;
                 PublishPhone();
-                if (_settings.Phones) _ = PhonePairing.RefreshAsync();
+                if (_settings.Phones) _ = TellPhonesAsync(link);
             }
             catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
             {
@@ -138,6 +138,12 @@ sealed partial class TrayController
             }
         }
         UpdateApprovals();
+    }
+
+    /// <summary>Al arrancar, la Console sabe cuáles siguen vinculados: los permisos que puso uno que ya no está no vuelven.</summary>
+    async Task TellPhonesAsync(PhoneLink link)
+    {
+        if (await PhonePairing.RefreshAsync() && _phoneLink == link) ConsoleHost.PhonesLeft([.. PhonePairing.Phones!.Select(p => p.Id)]);
     }
 
     /// <summary>Sin claupet-link nadie mira nada: la Console deja de contar lo que se dice en sus sesiones, y los planes y canvas enteros.</summary>

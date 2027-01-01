@@ -62,6 +62,8 @@ sealed partial class TerminalPane : Grid
         public bool Unseen { get; set; }
         /// <summary>La sesión con que quedó anotada entre las pestañas abiertas (al cambiar, se vuelve a anotar).</summary>
         public string? SavedSession { get; set; }
+        /// <summary>El modelo que se anotó por última vez.</summary>
+        public string? SavedModel { get; set; }
         /// <summary>Las imágenes pegadas en la caja («[Imagen #1]»…): van con el pedido si su marca sigue en el texto.</summary>
         public List<AgentImage> Images { get; } = [];
         /// <summary>
@@ -111,7 +113,9 @@ sealed partial class TerminalPane : Grid
         /// <summary>El modelo y el esfuerzo de antes de elegir un especialista que trae los suyos: vuelven al quitarlo.</summary>
         public (string? Model, string? Effort)? RoleRestore { get; set; }
         /// <summary>Los permisos que le puso un teléfono y que dejan de preguntar, y los de antes (TerminalPane.PhoneChoices.cs); null, ninguno.</summary>
-        public (string Phone, string Mode, string Before)? PhoneMode { get; set; }
+        public PhoneModePut? PhoneMode { get; set; }
+        /// <summary>Los que tenía puestos un teléfono antes de cerrar la Console (o de pasar a otra cuenta): vuelven cuando se sabe que sigue vinculado.</summary>
+        public PhoneModePut? PhoneModeWas { get; set; }
         /// <summary>Ya se le dijo que los especialistas son también sus subagentes (con el primer pedido).</summary>
         public bool SubagentsTold { get; set; }
         /// <summary>Se pausó sola por estar quieta (TerminalPane.Idle.cs): al volver a ella se retoma sin pedirlo.</summary>
@@ -753,6 +757,8 @@ sealed partial class TerminalPane : Grid
             SaveOpen();
             SessionsChanged?.Invoke(); // con ella se reconocen sus permisos
         }
+        // Cambió de modelo con /model en la caja.
+        else if (tab.SavedModel != tab.Agent.ChosenModel && changed.Any(b => b.Kind == AgentBlockKind.Done)) SaveOpen();
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).
         if (changed.Any(b => b.Kind == AgentBlockKind.Done))
         {

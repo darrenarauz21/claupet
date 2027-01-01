@@ -1320,6 +1320,9 @@ sealed class TerminalAgent : IDisposable
     /// </summary>
     (string? Model, bool Set) _modelWhileRunning;
 
+    /// <summary>El modelo con que se retoma; null, el de la cuenta. En los otros agentes, el de al abrirla.</summary>
+    public string? ChosenModel => _options.Kind == AgentKinds.Claude && _modelWhileRunning.Set ? _modelWhileRunning.Model : _options.Model;
+
     /// <summary>
     /// Con qué opciones se retoma una sesión pausada sola: su conversación (--resume), el modelo elegido con ella abierta
     /// (si no se eligió otro, el de al abrirla), el esfuerzo y el modo de permisos.
@@ -1603,7 +1606,7 @@ sealed class TerminalAgent : IDisposable
     public bool SetModel(string? model)
     {
         var picked = Pick(model);
-        if (!Running) _options = _options with { Model = model };
+        if (!Running) (_options, _modelWhileRunning) = (_options with { Model = model }, default);
         else
         {
             var lines = _driver.SetModel(model).ToList();

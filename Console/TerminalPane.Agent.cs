@@ -189,7 +189,7 @@ sealed partial class TerminalPane
                 var account = accounts.First(a => a.ConfigDir == picked);
                 if ((tab.Agent.Transcript.SessionId ?? tab.Agent.Options.Resume) is not { } id)
                 {
-                    OpenAgent(AgentKinds.Claude, tab.Agent.Options.Folder, account, tab.Agent.Options.Model, tab.Agent.Effort);
+                    OpenAgent(AgentKinds.Claude, tab.Agent.Options.Folder, account, tab.Agent.ChosenModel, tab.Agent.Effort);
                     return;
                 }
                 ContinueWith(tab, account, id);
@@ -211,14 +211,32 @@ sealed partial class TerminalPane
             t.Notice(L.T("No se pudo pasar la conversación a «{0}».", account.Label));
             return;
         }
-        var options = new AgentOptions(o.Folder, account.ConfigDir, o.Model, tab.Agent.Effort ?? o.Effort,
-            tab.FollowsSession ? null : tab.Agent.PermissionMode, AgentKinds.Claude, id, o.Specialist);
         var draft = _input.Text ?? "";
-        StartResumed(options, account.Label, past, opened =>
+        StartResumed(OptionsWith(tab, account, id), account.Label, past, opened =>
         {
             ReplaceEnded(tab, opened, draft);
             opened.Agent.Transcript.Notice(L.T("Sigue con la cuenta «{0}»: es la misma conversación.", account.Label));
         });
+    }
+
+    /// <summary>Con qué sigue la conversación de la pestaña en otra cuenta.</summary>
+    internal AgentOptions OptionsWith(Tab tab, global::Claupet.Account account, string id)
+    {
+        var o = tab.Agent.Options;
+        return new(o.Folder, account.ConfigDir, tab.Agent.ChosenModel, tab.Agent.Effort ?? o.Effort,
+            ModeToReopen(tab), AgentKinds.Claude, id, o.Specialist);
+    }
+
+    void ChooseModel(Tab tab, string? model)
+    {
+        tab.Agent.SetModel(model);
+        SaveOpen();
+    }
+
+    void ChooseEffort(Tab tab, string effort)
+    {
+        tab.Agent.SetEffort(effort);
+        SaveOpen();
     }
 
     /// <summary>Desde cuántos modelos el menú lleva buscador (OpenCode anuncia decenas).</summary>
@@ -252,14 +270,14 @@ sealed partial class TerminalPane
         void Choose(string? value)
         {
             model = value;
-            agent.SetModel(value);
+            ChooseModel(tab, value);
             Paint();
         }
 
         Control Efforts() => EffortSection([.. driver.Efforts], () => agent.Effort, e =>
         {
             if (e is null) return;
-            agent.SetEffort(e);
+            ChooseEffort(tab, e);
             Paint();
         }, paints);
 

@@ -382,11 +382,26 @@ sealed partial class TerminalPane
     static string? ModeFor(TerminalAgent agent, string choice) =>
         choice != SessionModeChoice ? choice : agent.Running ? agent.Transcript.SessionMode : null;
 
+    /// <summary>
+    /// Con qué permisos abre la próxima vez; null, los de la sesión. Si los subió un teléfono, los de antes: los suyos van
+    /// aparte (PhoneModeWas) y vuelven solo si sigue vinculado.
+    /// </summary>
+    static string? ModeToReopen(Tab tab)
+    {
+        var choice = ModeChoice(tab);
+        if (tab.PhoneMode is { } put && put.Mode == choice) choice = put.Before;
+        return choice == SessionModeChoice ? null : tab.PhoneMode is null ? tab.Agent.PermissionMode : choice;
+    }
+
+    /// <summary>Los que le puso un teléfono y siguen puestos, o los que esperan a saber si sigue vinculado.</summary>
+    static PhoneModePut? PhoneModeToKeep(Tab tab) => tab.PhoneMode is { } put && put.Mode == ModeChoice(tab) ? put : tab.PhoneModeWas;
+
     void ChooseMode(Tab tab, string choice)
     {
         tab.FollowsSession = choice == SessionModeChoice;
-        tab.PhoneMode = null;
+        tab.PhoneMode = tab.PhoneModeWas = null;
         tab.Agent.SetPermissionMode(ModeFor(tab.Agent, choice));
+        SaveOpen();
         SessionsChanged?.Invoke();
     }
 

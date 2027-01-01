@@ -109,8 +109,8 @@ sealed partial class TerminalPane
         var account = Accounts().FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, configDir));
         AgentOptions options;
         if (from.Shell is null)
-            options = new AgentOptions(o.Folder, o.ConfigDir, o.Model, from.Agent.Effort ?? o.Effort,
-                from.FollowsSession ? null : from.Agent.PermissionMode, AgentKinds.Claude, past.Id);
+            options = new AgentOptions(o.Folder, o.ConfigDir, from.Agent.ChosenModel, from.Agent.Effort ?? o.Effort,
+                ModeToReopen(from), AgentKinds.Claude, past.Id);
         else
         {
             // Desde una pestaña de shell (su historial es el de la cuenta de siempre): el modelo y el modo recordados.
@@ -255,7 +255,7 @@ sealed partial class TerminalPane
             return;
         }
         var account = Accounts().FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, configDir));
-        OpenAgent(o.Kind, o.Folder, account, o.Model, tab.Agent.Effort ?? o.Effort);
+        OpenAgent(o.Kind, o.Folder, account, tab.Agent.ChosenModel, tab.Agent.Effort ?? o.Effort);
         ReplaceEnded(tab, _current, draft);
     }
 
@@ -270,9 +270,15 @@ sealed partial class TerminalPane
             opened.Role = role;
             opened.RoleRestore = ended.RoleRestore;
             opened.RoleNote = ended.RoleNote ?? (opened.Agent.Options.Resume is null ? SpecialistTools.RoleNote(role, null) : null);
-            if (opened.Agent.Options.Kind == AgentKinds.Claude && role is { Agent: AgentKinds.Claude, Model: { } model }) opened.Agent.SetModel(model);
+            // El suyo o el que la persona eligió después.
+            if (opened.Agent.Options.Kind == AgentKinds.Claude && opened.Agent.ChosenModel != ended.Agent.ChosenModel) opened.Agent.SetModel(ended.Agent.ChosenModel);
         }
         if (opened is not null && opened != ended && ended.Team.Count > 1 && opened.Agent.Options.Specialist is null) opened.Team = [.. ended.Team];
+        if (opened is not null && opened != ended && opened.Agent.Options.Resume is not null)
+        {
+            opened.PhoneModeWas = PhoneModeToKeep(ended);
+            RestorePhoneMode(opened);
+        }
         // Queda en el lugar de la que reemplaza, no al final de la lista.
         if (opened is not null && opened != ended && _tabs.Remove(opened)) _tabs.Insert(_tabs.IndexOf(ended), opened);
         CloseTab(ended);

@@ -144,7 +144,7 @@ static class ConsoleLink
     /// manda PhoneTalk (Key: la clave) al oírlo y cada vez que cambia lo que se dice en ellas.
     /// PhoneOrdered (bandeja → Console, en Order): escribirle a una sesión, cambiarle el nombre u otra cosa, enviar ya o quitar
     /// un mensaje, detener su turno, contestar lo que preguntó o abrir otra; vuelve con el mismo Token y qué pasó en Value (PhoneReply).
-    /// PhonesLeft (bandeja → Console, en Watched): cambió la lista de teléfonos vinculados y quedan estos.
+    /// PhonesLeft (bandeja → Console, en Watched): los teléfonos vinculados, al empezar y cada vez que cambian.
     /// </summary>
     public const string PhoneSessions = "telefono-sesiones", PhoneClose = "telefono-cerrar", PhoneClosed = "telefono-cerrada",
         PhoneWatched = "telefono-miradas", PhoneTalk = "telefono-conversacion", PhoneOrdered = "telefono-pedido", PhonesLeft = "telefono-quedan";

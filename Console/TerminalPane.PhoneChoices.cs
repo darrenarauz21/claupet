@@ -137,7 +137,8 @@ sealed partial class TerminalPane
                 return PhoneReply.Failed;
             }
             tab.FollowsSession = mode == SessionModeChoice;
-            tab.PhoneMode = offered.Stops is null ? null : (change.Phone, mode, before);
+            tab.PhoneMode = offered.Stops is null ? null : new(change.Phone, mode, before);
+            tab.PhoneModeWas = null;
             agent.Announce(string.Join(" ", new[] { L.T("Desde un teléfono se cambiaron los permisos de esta sesión a «{0}».", offered.Name), offered.Stops }.OfType<string>()));
         }
         else return PhoneReply.NotSupported;
@@ -149,6 +150,7 @@ sealed partial class TerminalPane
     void PhoneChanged(Tab tab, int said)
     {
         if (!_tabs.Contains(tab)) return;
+        SaveOpen();
         OnChanged(tab, [.. tab.Agent.Transcript.Blocks.Skip(said)]);
         if (tab == _current && !_creating)
         {
@@ -161,10 +163,28 @@ sealed partial class TerminalPane
     /// <summary>Los de la última PhonesLeft.</summary>
     IReadOnlyList<string>? _left;
 
-    /// <summary>Los teléfonos que siguen vinculados: los permisos que dejó puestos uno que ya no está vuelven a los de antes.</summary>
+    /// <summary>Vuelven los permisos que le tenía puestos un teléfono, si se sabe que sigue vinculado. Sin saberlo todavía, esperan.</summary>
+    void RestorePhoneMode(Tab tab)
+    {
+        if (tab.PhoneModeWas is not { } put || _left is not { } left) return;
+        tab.PhoneModeWas = null;
+        if (left.Contains(put.Phone) && ModeChoice(tab) == put.Before && PhoneModes(tab).Any(m => m.Id == put.Mode && m.Stops is not null))
+        {
+            tab.FollowsSession = false;
+            tab.Agent.SetPermissionMode(put.Mode);
+            tab.PhoneMode = put;
+        }
+        if (_tabs.Contains(tab)) PhoneChanged(tab, tab.Agent.Transcript.Blocks.Count);
+    }
+
+    /// <summary>
+    /// Los teléfonos que siguen vinculados, al abrir la Console y cuando cambian: los permisos que dejó puestos uno que ya no
+    /// está vuelven a los de antes.
+    /// </summary>
     public void PhonesLeft(IReadOnlyList<string> phones)
     {
         _left = phones;
+        foreach (var tab in _tabs.ToList()) RestorePhoneMode(tab);
         foreach (var tab in _tabs.ToList())
         {
             if (tab.PhoneMode is not { } put || phones.Contains(put.Phone)) continue;
