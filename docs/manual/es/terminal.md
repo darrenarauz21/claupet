@@ -64,6 +64,19 @@ Los modos de **Permisos** de Claude Code:
 Escriba en la caja de abajo («Escriba a Claude Code…»). **Intro** envía y **Mayús+Intro** hace otra línea.
 Mientras trabaja, **Interrumpir** (las dos barras de arriba, o **Esc**) corta el turno.
 
+Lo que escriba mientras trabaja queda **En espera** y lo lee cuando puede. Para que lo lea ya, envíelo con **Ctrl+Intro**;
+con la caja vacía, **Ctrl+Intro** envía lo que ya esperaba. Al pasar el mouse por ese mensaje también están **Enviar
+ahora** y **Quitar el mensaje**. Claude Code, Codex y OpenCode siguen con lo que hacían. Gemini CLI y Copilot CLI tienen que
+cortarlo, igual que Claude Code si espera un permiso o una herramienta MCP: Claupet pregunta antes.
+
+### Cómo cambiar el nombre de una sesión
+
+Pulse **F2**, o haga clic derecho en la sesión › **Cambiar el nombre**. **Intro** guarda y **Esc** lo deja como estaba.
+Si lo deja vacío, vuelve el automático: el principio de su primer pedido. El nombre se conserva al reabrir Claupet y en
+el historial, y Claude Code y Codex también lo guardan.
+
+### La barra de la sesión
+
 Arriba de la sesión se ven la carpeta, su rama y lo que falta subir, y cuánto del contexto lleva (una barra
 con su porcentaje; al pasar el mouse, también el uso de la sesión de 5 horas de la cuenta).
 

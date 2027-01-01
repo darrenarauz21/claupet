@@ -64,6 +64,20 @@ Claude Code's **Permissions** modes:
 Type in the box at the bottom ("Write to Claude Code…"). **Enter** sends and **Shift+Enter** adds a new line.
 While it's working, **Interrupt** (the two bars at the top, or **Esc**) stops the turn.
 
+What you write while it works shows **Waiting**, and the agent reads it when it can. To have it read right away, send it
+with **Ctrl+Enter**; with the box empty, **Ctrl+Enter** sends what was already waiting. Hovering over that message also
+shows **Send now** and **Remove the message**. Claude Code, Codex and OpenCode go on with what they were doing. Gemini CLI
+and Copilot CLI have to interrupt it, and so does Claude Code if it is waiting for a permission or an MCP tool: Claupet asks
+first.
+
+### How to rename a session
+
+Press **F2**, or right-click the session › **Rename**. **Enter** saves and **Esc** leaves it as it was. If you leave it
+empty, the automatic name comes back: the start of your first request. The name is kept when Claupet reopens and in the
+history, and Claude Code and Codex store it too.
+
+### The session bar
+
 At the top of the session you see the folder, its branch and what's left to push, and how much of the context it
 has used (a bar with its percentage; hovering also shows the account's 5-hour session usage).
 
