@@ -20,7 +20,7 @@ sealed partial class TrayController
     /// <summary>Lo que cada teléfono permitió «en esta sesión» (Approvals.SameKey → su id): al quitar el teléfono, se retira.</summary>
     readonly Dictionary<string, string> _phoneAllowed = [];
 
-    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order));
+    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order), OnPhoneReplied);
 
     PhonePairing? _phonePairing;
     PhonePairing PhonePairing => _phonePairing ??= new PhonePairing(() => _phoneLink, OnPairingChanged, () => DateTimeOffset.Now);
@@ -183,6 +183,13 @@ sealed partial class TrayController
     {
         if (choice == PhoneChoice.AllowInSession) _phoneAllowed[Approvals.SameKey(item.Request)] = phone;
         _pendingApprovals?.Answer(item, choice == PhoneChoice.Deny ? Approvals.Deny(reason) : Approvals.Allow(choice == PhoneChoice.AllowInSession));
+        _toasts.Answered(item.Request);
+    }
+
+    /// <summary>Una pregunta ya se contestó en su bloque: se quita de la isla sin decir nada a quien la hizo, que ya lo sabe.</summary>
+    void OnPhoneReplied(PendingApproval item)
+    {
+        _pendingApprovals?.Answer(item, null);
         _toasts.Answered(item.Request);
     }
 

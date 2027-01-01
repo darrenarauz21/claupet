@@ -90,9 +90,19 @@ sealed partial class TerminalPane
         if (order is { Open: { } opening, Message: { } id, Text: { } first }) return OpenFromPhone(opening, id, first.Trim());
         if (_tabs.FirstOrDefault(t => t.Key == order.Session && OnPhone(t)) is not { } tab) return PhoneReply.AlreadyClosed;
         if (order is { Text: { } text, Message: { } message }) return WriteFromPhone(tab, message, text.Trim());
+        if (order.Answer is { } answer) return AnswerFromPhone(tab.Agent, answer);
         // Si el turno terminó mientras tanto, no hay nada que detener.
         tab.Agent.Interrupt();
         return PhoneReply.Done;
+    }
+
+    /// <summary>Lo mismo que contestar en su bloque, si todavía espera.</summary>
+    static string AnswerFromPhone(TerminalAgent agent, PhoneAnswer answer)
+    {
+        if (agent.Transcript.Blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Permission && b.Asking == answer.Asking) is not { Questions: not null, Answer: null } block)
+            return PhoneReply.TooLate;
+        agent.Answer(block, answer.Picks);
+        return block.Answer is null ? PhoneReply.Failed : PhoneReply.Done; // null: el agente ya no está abierto
     }
 
     /// <summary>Como si se escribiera en la caja de esa pestaña, que puede no ser la que se ve. En pausa, la retoma.</summary>

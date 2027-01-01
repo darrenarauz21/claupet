@@ -7,7 +7,13 @@ using System.Text.Json.Nodes;
 namespace Claupet;
 
 /// <summary>Una pregunta de Claude Code (AskUserQuestion) con sus opciones.</summary>
-sealed record AskedQuestion(string Question, IReadOnlyList<(string Label, string Description)> Options, bool MultiSelect);
+sealed record AskedQuestion(string Question, IReadOnlyList<(string Label, string Description)> Options, bool MultiSelect)
+{
+    /// <summary>De qué trata, en una o dos palabras; vacío si no lo dice.</summary>
+    public string Header { get; init; } = "";
+    /// <summary>Lo que adjunta cada opción para compararla (un dibujo con letras, por ejemplo), en el orden de Options; null, nada.</summary>
+    public IReadOnlyList<string?> Previews { get; init; } = [];
+}
 
 /// <summary>
 /// Un pedido de permiso que llegó por el hook PermissionRequest: qué sesión, qué herramienta y sobre
@@ -22,6 +28,9 @@ sealed record ApprovalRequest(string SessionId, string Cwd, string Tool, string 
     /// es porque se respondió en el bloque.
     /// </summary>
     public bool FromTerminal { get; init; }
+
+    /// <summary>Solo lo pone Claupet Terminal: cuál de sus bloques espera (AgentBlock.Asking), para contestarlo ahí mismo.</summary>
+    public string? Asking { get; init; }
 }
 
 /// <summary>
@@ -109,11 +118,15 @@ static class Approvals
             tool == "AskUserQuestion" ? QuestionsOf(input) : null)
         {
             FromTerminal = r.TryGetProperty(TerminalField, out var terminal) && terminal.ValueKind == JsonValueKind.True,
+            Asking = Json.Str(r, AskingField),
         };
     }
 
     /// <summary>El campo con que Claupet Terminal marca sus pedidos (el hook de Claude Code no lo trae).</summary>
     public const string TerminalField = "claupet_terminal";
+
+    /// <summary>El campo con ApprovalRequest.Asking.</summary>
+    public const string AskingField = "claupet_asking";
 
     /// <summary>
     /// El pedido de una herramienta resumido en un número, igual venga del hook o del registro de la sesión (cada uno
@@ -169,11 +182,16 @@ static class Approvals
         {
             var text = Json.Str(q, "question");
             var options = q.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array
-                ? o.EnumerateArray().Select(x => (Json.Str(x, "label") ?? "", Json.Str(x, "description") ?? "")).Where(x => x.Item1.Length > 0).ToList()
+                ? o.EnumerateArray().Where(x => Json.Str(x, "label") is { Length: > 0 }).ToList()
                 : [];
             // Una pregunta que no se puede mostrar entera (sin texto o con menos de dos opciones) queda para la terminal.
             if (string.IsNullOrWhiteSpace(text) || options.Count < 2) return null;
-            questions.Add(new AskedQuestion(text, options, q.TryGetProperty("multiSelect", out var m) && m.ValueKind == JsonValueKind.True));
+            questions.Add(new AskedQuestion(text, [.. options.Select(x => (Json.Str(x, "label")!, Json.Str(x, "description") ?? ""))],
+                q.TryGetProperty("multiSelect", out var m) && m.ValueKind == JsonValueKind.True)
+            {
+                Header = Json.Str(q, "header") ?? "",
+                Previews = [.. options.Select(x => Json.Str(x, "preview"))],
+            });
         }
         return questions.Count is > 0 and <= 4 ? questions : null;
     }
