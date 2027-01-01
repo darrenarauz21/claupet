@@ -87,6 +87,13 @@ public sealed class PhoneLinkTests
         _fake.Tell("plans.watched", Json("""{"plans":["p1"]}"""));
         _fake.Tell("canvases.watched", Json("""{"canvases":["c1","c2"]}"""));
         _fake.Tell("canvases.watched", Json("""{"canvases":7}"""));
+        // Mal formados: se ignoran enteros.
+        foreach (var words in new[] { """["mar",7,"pan","sol"]""", """["mar",null,{},[]]""", """["mar","\ud800","pan","sol"]""" })
+            _fake.Tell("candidate", Json($$"""{"code":9,"id":"t9","name":"Pixel","words":{{words}}}"""));
+        _fake.Tell("sessions.watched", Json("""{"sessions":["a",7]}"""));
+        _fake.Tell("plans.watched", Json("""{"plans":[null]}"""));
+        _fake.Tell("gallery.watched", Json("""{"gallery":[1]}"""));
+        _fake.Tell("candidate", Json("""[3]"""));
         _fake.Tell("gallery.watched", Json("""{"gallery":["gallery"]}"""));
         _fake.Tell("gallery.watched", Json("""{"gallery":[]}"""));
         _fake.Tell("maker.watched", Json("""{"maker":["maker"]}"""));

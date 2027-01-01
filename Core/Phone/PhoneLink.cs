@@ -74,8 +74,8 @@ sealed class PhoneLink : IAsyncDisposable
     {
         switch (method)
         {
-            case "candidate" when Number(p, "code") is { } code && Json.Str(p, "id") is { } id && p.TryGetProperty("words", out var words) && words.ValueKind == JsonValueKind.Array:
-                Candidate?.Invoke(new PhoneCandidate(code, id, Json.Str(p, "name") ?? "", [.. words.EnumerateArray().Select(w => w.GetString() ?? "")]));
+            case "candidate" when Number(p, "code") is { } code && Json.Str(p, "id") is { } id && Ids(p, "words") is { } words:
+                Candidate?.Invoke(new PhoneCandidate(code, id, Json.Str(p, "name") ?? "", words));
                 break;
             case "code.digits" when Number(p, "code") is { } typed && Json.Str(p, "digits") is { Length: 8 } digits: CodeDigits?.Invoke(typed, digits); break;
             case "code.gone" when Number(p, "code") is { } gone: CodeGone?.Invoke(gone); break;
@@ -88,9 +88,14 @@ sealed class PhoneLink : IAsyncDisposable
         }
     }
 
-    static IReadOnlyList<string>? Ids(JsonElement p, string name) =>
-        p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var ids) && ids.ValueKind == JsonValueKind.Array
-            ? [.. ids.EnumerateArray().Select(i => i.GetString() ?? "")] : null;
+    /// <summary>Una lista de textos; null si no lo es: con algo que no es un texto, el aviso se ignora entero.</summary>
+    static IReadOnlyList<string>? Ids(JsonElement p, string name)
+    {
+        if (p.ValueKind != JsonValueKind.Object || !p.TryGetProperty(name, out var ids) || ids.ValueKind != JsonValueKind.Array
+            || ids.EnumerateArray().Any(i => i.ValueKind != JsonValueKind.String)) return null;
+        try { return [.. ids.EnumerateArray().Select(i => i.GetString()!)]; }
+        catch (InvalidOperationException) { return null; } // no es Unicode válido
+    }
 
     static long? Number(JsonElement p, string name) =>
         p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
