@@ -377,8 +377,25 @@ sealed class ToastStack
         Shown?.Invoke();
     }
 
-    /// <summary>Cuál se va cuando no caben (el más nuevo primero): el más viejo, pero nunca una alerta urgente; si todas lo son, no entra el nuevo.</summary>
-    internal static int Leaves(IReadOnlyList<NoticeKind> kinds) => Math.Max(0, kinds.ToList().FindLastIndex(k => k != NoticeKind.AlertUrgent));
+    /// <summary>
+    /// Cuál se va cuando no caben (el primero es el nuevo; 0, no entra): el más viejo. Una alerta urgente solo le deja su lugar
+    /// a lo que espera una respuesta, y lo que espera una respuesta no se lo deja a una urgente si ya hay otra a la vista.
+    /// </summary>
+    internal static int Leaves(IReadOnlyList<NoticeKind> kinds)
+    {
+        static bool Asks(NoticeKind kind) => kind is NoticeKind.Permission or NoticeKind.Question;
+        int Oldest(Func<NoticeKind, bool> leaves)
+        {
+            for (var i = kinds.Count - 1; i > 0; i--)
+                if (leaves(kinds[i])) return i;
+            return 0;
+        }
+        var plain = Oldest(k => k != NoticeKind.AlertUrgent && !Asks(k));
+        if (plain > 0) return plain;
+        var urgent = Oldest(k => k == NoticeKind.AlertUrgent);
+        if (Asks(kinds[0]) && urgent > 0) return urgent;
+        return kinds[0] == NoticeKind.AlertUrgent && urgent > 0 ? 0 : Oldest(Asks);
+    }
 
     /// <summary>Cómo van las alertas sin ver: las que se ven cambian en su lugar y se va la que ya no está (la vio en el teléfono).</summary>
     public void Alerts(IReadOnlyList<Notice> now)

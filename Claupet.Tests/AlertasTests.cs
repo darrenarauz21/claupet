@@ -258,6 +258,32 @@ public sealed class AlertasTests : IDisposable
         Assert.Equal(0, ToastStack.Leaves([NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent, NoticeKind.AlertUrgent]));
     }
 
+    /// <summary>Con cuatro urgentes a la vista, lo que espera una respuesta entra igual: una urgente le da su lugar y vuelve después.</summary>
+    [Theory]
+    [InlineData(NoticeKind.Permission)]
+    [InlineData(NoticeKind.Question)]
+    public void LoQueEsperaUnaRespuestaEntraAunqueTodasSeanUrgentes(object kind) => Headless.Run(() =>
+    {
+        static Notice Urgent(string id) => new(NoticeKind.AlertUrgent, id, "", "") { AlertId = id, AlertNews = 1 };
+        var stack = new ToastStack();
+        IReadOnlyList<string> Open() => [.. stack.Windows.Cast<ToastWindow>().Where(t => !t.Closing).Select(t => t.Notice.Title)];
+        try
+        {
+            for (var i = 1; i <= 4; i++) stack.Show(Urgent($"a{i}"), Theme.Light);
+            stack.Show(new Notice((NoticeKind)kind, "contesta", "", ""), Theme.Light);
+            Assert.Equal(["contesta", "a4", "a3", "a2"], Open());
+            // Otra urgente no lo quita: espera.
+            Headless.Until(() => stack.Windows.Count == 4);
+            stack.Show(Urgent("a5"), Theme.Light);
+            Assert.Equal(["contesta", "a4", "a3", "a2"], Open());
+            // Al contestarlo, vuelve la que más espera.
+            stack.Windows.Cast<ToastWindow>().First(t => t.Notice.Title == "contesta").Dismiss();
+            Headless.Until(() => Open().Count == 4);
+            Assert.Equal(["a1", "a4", "a3", "a2"], Open());
+        }
+        finally { stack.CloseAll(); }
+    });
+
     [Fact]
     public void LasUrgentesQueNoCabenEsperanYLaMismaCambiaEnSuLugar() => Headless.Run(() =>
     {
