@@ -14,7 +14,11 @@ sealed record PhoneFile(string Path, string Name, string? Image = null);
 /// Lo que un mensaje del teléfono lleva adjunto, listo para el agente como si se adjuntara en la caja: las imágenes, lo que se ve
 /// en el pedido (sus marcas y los nombres), la nota con dónde está lo demás, que la persona no ve, y cómo se llama cada uno.
 /// </summary>
-sealed record PhoneAttached(IReadOnlyList<AgentImage> Images, string Marks, string? Note, IReadOnlyList<string> Names);
+sealed record PhoneAttached(IReadOnlyList<AgentImage> Images, string Marks, string? Note, IReadOnlyList<string> Names)
+{
+    /// <summary>Dónde está cada uno.</summary>
+    public IReadOnlyList<string> Paths { get; init; } = [];
+}
 
 static partial class PhoneFiles
 {
@@ -54,7 +58,24 @@ static partial class PhoneFiles
         }
         var note = others.Count == 0 ? null
             : $"\n\n<{Workspace.Tag}>\nFiles the user attached to this message from their phone (name and where each one is, as JSON strings; read them from there and call them by their name):\n{string.Join('\n', others)}\n</{Workspace.Tag}>";
-        return new PhoneAttached(images, string.Join(' ', marks), note, [.. files.Select(f => f.Name)]);
+        return new PhoneAttached(images, string.Join(' ', marks), note, [.. files.Select(f => f.Name)]) { Paths = [.. files.Select(f => f.Path)] };
+    }
+
+    /// <summary>
+    /// Borra lo que iba con un mensaje que se quitó sin que el agente lo leyera. Lo que no esté en la carpeta donde claupet-link
+    /// los guarda no se toca; lo que no se pueda borrar lo borra él después.
+    /// </summary>
+    public static void Forget(IReadOnlyList<string> paths)
+    {
+        var folder = Path.GetFullPath(DataFolder.In("telefonos", "adjuntos"));
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        foreach (var path in paths)
+            try
+            {
+                var file = Path.GetFullPath(path);
+                if (string.Equals(Path.GetDirectoryName(file), folder, comparison)) File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); }
     }
 
     /// <summary>

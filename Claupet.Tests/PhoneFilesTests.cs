@@ -23,6 +23,7 @@ public sealed class PhoneFilesTests
         Assert.Equal("Revise", Workspace.Strip("Revise" + attached.Note));
 
         Assert.Null((await PhoneFiles.LoadAsync([new(photo, "Foto 1.jpg", "image/jpeg")]))!.Note);
+        Assert.Equal([photo, pdf, photo], attached.Paths);
         Assert.Null(await PhoneFiles.LoadAsync(null));
         await Assert.ThrowsAnyAsync<IOException>(() => PhoneFiles.LoadAsync([new(pdf + "-no-está", "b.pdf")]));
     }

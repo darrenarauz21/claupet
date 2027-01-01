@@ -627,4 +627,56 @@ public sealed class EnviarAhoraTests
         Assert.True(agent.Withdraw(ask));
         Assert.Contains(uuid!, _sent[^1].ToJsonString()); // se quita el mismo mensaje, con todo lo suyo
     }
+
+    /// <summary>Un archivo como los que deja claupet-link, con un nombre de ningún otro.</summary>
+    static string Received(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".pdf");
+        File.WriteAllText(path, "pdf");
+        return path;
+    }
+
+    static string Received() => Received(DataFolder.In("telefonos", "adjuntos"));
+
+    static AgentBlock WithFiles(AgentBlock ask, params string[] paths)
+    {
+        ask.Files = paths;
+        return ask;
+    }
+
+    [Fact]
+    public void QuitadoSinLeerSeBorranSusArchivosYSoloEsos() => InPane(AgentKinds.Codex, (pane, _, tab) =>
+    {
+        using var dir = new TempDir();
+        var (one, two, other, outside, deeper) = (Received(), Received(), Received(), Received(dir.Path), Received(DataFolder.In("telefonos", "adjuntos", "otra")));
+        void Write(string text, params string[] paths) => Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(1, tab.Key, "m-" + text, text), Files with { Paths = paths }));
+        Write("tres", one, two, outside, deeper, Path.Combine(DataFolder.In("telefonos", "adjuntos"), "ya-no-está.pdf"), DataFolder.In("telefonos", "adjuntos", "..", "..", Path.GetFileName(outside)));
+        Write("cuatro", other);
+        Assert.True(File.Exists(one));
+
+        Assert.Equal(PhoneReply.Done, Order(pane, tab, Ask(tab.Agent, "tres\n" + Files.Marks), remove: true));
+        Assert.Equal([false, false, true, true, true], new[] { one, two, other, outside, deeper }.Select(File.Exists));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // lo leyó antes de que llegara el pedido de quitarlo
+    public void ConClaudeCodeSoloSeBorranCuandoDiceQueLoQuitó(bool cancelled)
+    {
+        var agent = Claude("dos");
+        var file = Received();
+        WithFiles(Ask(agent, "dos"), file);
+        Assert.True(agent.Withdraw(Ask(agent, "dos")));
+        Assert.True(File.Exists(file)); // todavía no lo dijo
+
+        if (!cancelled) Cycle(agent, "dos", "started");
+        Tell(agent, new JsonObject
+        {
+            ["type"] = "control_response",
+            ["response"] = new JsonObject { ["subtype"] = "success", ["request_id"] = (string?)_sent[^1]["request_id"], ["response"] = new JsonObject { ["cancelled"] = cancelled } },
+        }.ToJsonString());
+        Assert.Equal(!cancelled, File.Exists(file));
+        Assert.Equal(cancelled ? ["uno"] : ["uno", "dos:Read"], Asks(agent));
+    }
 }

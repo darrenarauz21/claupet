@@ -39,7 +39,11 @@ sealed partial class AgentTranscript
     }
 
     /// <summary>La persona quitó un pedido que el agente no leyó.</summary>
-    internal void Withdraw(AgentBlock ask) => _blocks.Remove(ask);
+    internal void Withdraw(AgentBlock ask)
+    {
+        _blocks.Remove(ask);
+        if (ask.Files is { } files) PhoneFiles.Forget(files);
+    }
 
     /// <summary>El agente ya no va a leer lo que esperaba.</summary>
     internal void NotRead()

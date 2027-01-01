@@ -35,6 +35,8 @@ sealed class AgentBlock
     /// <summary>En un pedido de un teléfono con adjuntos, lo que se escribió, sin sus marcas, y cómo se llama cada uno.</summary>
     public string? Typed { get; set; }
     public IReadOnlyList<string>? Attached { get; set; }
+    /// <summary>Dónde están esos archivos: se borran si se quita antes de que el agente lo lea.</summary>
+    public IReadOnlyList<string>? Files { get; set; }
     /// <summary>En un pedido, cuántas imágenes llevaba.</summary>
     public int Images { get; init; }
     /// <summary>El id del paso (tool_use_id) o de la parte del mensaje («msg_…:2»).</summary>

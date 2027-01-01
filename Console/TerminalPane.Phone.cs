@@ -191,6 +191,6 @@ sealed partial class TerminalPane
     static void Sign(AgentBlock ask, string message, string text, PhoneAttached? attached)
     {
         ask.Message = message;
-        if (attached is not null) (ask.Typed, ask.Attached) = (text, attached.Names);
+        if (attached is not null) (ask.Typed, ask.Attached, ask.Files) = (text, attached.Names, attached.Paths);
     }
 }
