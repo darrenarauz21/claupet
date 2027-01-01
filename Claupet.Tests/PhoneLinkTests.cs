@@ -72,6 +72,8 @@ public sealed class PhoneLinkTests
         _link.PhonesChanged += () => heard.Add("teléfonos");
         _link.Watched += sessions => heard.Add("miran " + string.Join(' ', sessions));
         _link.SheetsWatched += (kind, ids) => heard.Add($"miran {kind} " + string.Join(' ', ids));
+        _link.GalleryWatched += watched => heard.Add("galería " + watched);
+        _link.MakerWatched += watched => heard.Add("crear " + watched);
         _link.Stopped += heard.Add;
 
         _fake.Tell("ready", Json("""{"id":"x","addresses":[]}"""));
@@ -85,10 +87,13 @@ public sealed class PhoneLinkTests
         _fake.Tell("plans.watched", Json("""{"plans":["p1"]}"""));
         _fake.Tell("canvases.watched", Json("""{"canvases":["c1","c2"]}"""));
         _fake.Tell("canvases.watched", Json("""{"canvases":7}"""));
+        _fake.Tell("gallery.watched", Json("""{"gallery":["gallery"]}"""));
+        _fake.Tell("gallery.watched", Json("""{"gallery":[]}"""));
+        _fake.Tell("maker.watched", Json("""{"maker":["maker"]}"""));
         _fake.Fail("se cayó");
 
         Assert.Equal((3L, "t1", "Pixel", "mar luz pan sol"), (candidate!.Code, candidate.Id, candidate.Name, string.Join(' ', candidate.Words)));
-        Assert.Equal(["cifras 3 12345678", "código 4", "teléfonos", "miran a b", "miran plan p1", "miran canvas c1 c2", "se cayó"], heard);
+        Assert.Equal(["cifras 3 12345678", "código 4", "teléfonos", "miran a b", "miran plan p1", "miran canvas c1 c2", "galería True", "galería False", "crear True", "se cayó"], heard);
     }
 
     [Fact]
@@ -97,6 +102,14 @@ public sealed class PhoneLinkTests
         await _link.PublishSheetAsync(PhoneSheet.Plan, "p1", new JsonObject { ["title"] = "a" });
         await _link.PublishSheetAsync(PhoneSheet.Canvas, "c1", new JsonObject { ["title"] = "b" });
         Assert.Equal([("plan.publish", """{"title":"a","id":"p1"}"""), ("canvas.publish", """{"title":"b","id":"c1"}""")], _fake.Calls);
+    }
+
+    [Fact]
+    public async Task LosTemasVanEnteros()
+    {
+        await _link.PublishGalleryAsync(new JsonObject { ["worn"] = "mar" });
+        await _link.PublishMakerAsync(new JsonObject { ["quality"] = "alta" });
+        Assert.Equal([("gallery.publish", """{"worn":"mar"}"""), ("maker.publish", """{"quality":"alta"}""")], _fake.Calls);
     }
 
     [Fact]

@@ -114,7 +114,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     /// Cómo se abre: el .cmd de npm se salta y se corre lo que él corre (el .js con node, o el ejecutable de Copilot de su
     /// paquete de plataforma), así no pasa por cmd.exe. Si no se reconoce, va por cmd.exe; los argumentos son solo opciones.
     /// </summary>
-    static void Launch(ProcessStartInfo start, string path)
+    internal static void Launch(ProcessStartInfo start, string path)
     {
         if (!OperatingSystem.IsWindows() || !path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
         {

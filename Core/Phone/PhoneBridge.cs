@@ -139,6 +139,9 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
     /// <summary>La persona vio una en el teléfono (su id y cuál de sus novedades). Dice si valió.</summary>
     public Func<string, int, Task<bool>>? See { get; init; }
 
+    /// <summary>Lo que atiende los temas (PhoneThemes.Handle); null si esta app no los da.</summary>
+    public Func<JsonElement, string>? Themes { get; set; }
+
     /// <summary>Lo de Uso (PhoneUsage).</summary>
     public void SetUsage(JsonObject usage) => _usage = usage;
 
@@ -295,6 +298,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "see_alert" when Json.Str(request, "alert") is { } id && request.TryGetProperty("news", out var news) && news.ValueKind == JsonValueKind.Number && news.TryGetInt32(out var which) && See is { } see =>
             SeeAsync(see, id, which),
         "answer_question" when Json.Str(request, "question") is { } id && request.TryGetProperty("picked", out var picked) => ReplyAsync(id, picked),
+        "create_theme" or "cancel_theme" or "delete_theme" when Themes is { } themes => Task.FromResult(themes(request)),
         _ => Task.FromResult(PhoneReply.NotSupported),
     };
 

@@ -38,6 +38,8 @@ sealed class PhoneLink : IAsyncDisposable
     public event Action<IReadOnlyList<string>>? Watched;
     /// <summary>Lo mismo con los planes o los canvas (PhoneSheet.Plan o Canvas): se publican enteros con PublishSheetAsync.</summary>
     public event Action<string, IReadOnlyList<string>>? SheetsWatched;
+    /// <summary>Algún teléfono mira la galería de temas, o con qué se crean (PublishGalleryAsync y PublishMakerAsync).</summary>
+    public event Action<bool>? GalleryWatched, MakerWatched;
     /// <summary>El programa terminó sin que se le pidiera, con el motivo.</summary>
     public event Action<string>? Stopped;
 
@@ -81,6 +83,8 @@ sealed class PhoneLink : IAsyncDisposable
             case "sessions.watched" when Ids(p, "sessions") is { } sessions: Watched?.Invoke(sessions); break;
             case "plans.watched" when Ids(p, "plans") is { } plans: SheetsWatched?.Invoke(PhoneSheet.Plan, plans); break;
             case "canvases.watched" when Ids(p, "canvases") is { } canvases: SheetsWatched?.Invoke(PhoneSheet.Canvas, canvases); break;
+            case "gallery.watched" when Ids(p, "gallery") is { } gallery: GalleryWatched?.Invoke(gallery.Count > 0); break;
+            case "maker.watched" when Ids(p, "maker") is { } maker: MakerWatched?.Invoke(maker.Count > 0); break;
         }
     }
 
@@ -109,6 +113,12 @@ sealed class PhoneLink : IAsyncDisposable
         sheet["id"] = id;
         return CallAsync(kind + ".publish", sheet);
     }
+
+    /// <summary>Todos los temas del equipo (PhoneThemes.Gallery).</summary>
+    public Task PublishGalleryAsync(JsonObject gallery) => CallAsync("gallery.publish", gallery);
+
+    /// <summary>Con qué se crea un tema y cómo va el último (PhoneThemes.Maker).</summary>
+    public Task PublishMakerAsync(JsonObject maker) => CallAsync("maker.publish", maker);
 
     public async Task<PairingCode> ShowCodeAsync(TimeSpan life)
     {

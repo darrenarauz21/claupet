@@ -77,6 +77,10 @@ sealed class AppSettings
     public string? CustomTheme { get; set; }
     /// <summary>Con qué calidad se crean los temas propios (CustomThemes.Qualities).</summary>
     public string ThemeQuality { get; set; } = CustomThemes.Qualities[0].Id;
+    /// <summary>Con qué agente se crean (AgentKinds); null, el que usa la persona y, si no puede, el siguiente instalado.</summary>
+    public string? ThemeAgent { get; set; }
+    /// <summary>Con qué modelo de ese agente; null, el que corresponde a la calidad.</summary>
+    public string? ThemeModel { get; set; }
     /// <summary>Animación al actualizar (RefreshSprite.Styles). Se elige junto con Mascot, en la opción «Mascota» (Mascots).</summary>
     public string Animation { get; set; } = "mascota";
     /// <summary>Mascota de los avisos y de la animación «mascota»: Mascots.Classic o el id de un personaje (chibi, dokki…).</summary>

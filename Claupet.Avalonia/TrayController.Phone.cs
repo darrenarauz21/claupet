@@ -20,7 +20,7 @@ sealed partial class TrayController
     /// <summary>Lo que cada teléfono permitió «en esta sesión» (Approvals.SameKey → su id): al quitar el teléfono, se retira.</summary>
     readonly Dictionary<string, string> _phoneAllowed = [];
 
-    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order), OnPhoneReplied) { See = SeeAlertAsync };
+    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order), OnPhoneReplied) { See = SeeAlertAsync, Themes = PhoneThemes.Handle };
 
     PhonePairing? _phonePairing;
     PhonePairing PhonePairing => _phonePairing ??= new PhonePairing(() => _phoneLink, OnPairingChanged, () => DateTimeOffset.Now);
@@ -125,6 +125,8 @@ sealed partial class TrayController
                 link.CodeDigits += (code, digits) => Dispatcher.UIThread.Post(() => PhonePairing.Typed(code, digits));
                 link.Watched += sessions => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) ConsoleHost.WatchSessions(sessions); });
                 link.SheetsWatched += (kind, ids) => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) ConsoleHost.WatchSheets(kind, ids); });
+                link.GalleryWatched += watched => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) WatchGallery(watched); });
+                link.MakerWatched += watched => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) WatchMaker(watched); });
                 link.CodeGone += code => Dispatcher.UIThread.Post(() => PhonePairing.Gone(code));
                 _phoneLink = link;
                 PublishPhone();
@@ -143,6 +145,8 @@ sealed partial class TrayController
     {
         _phoneLink = null;
         _phoneState = null;
+        WatchGallery(false);
+        WatchMaker(false);
         ConsoleHost.WatchSessions([]);
         ConsoleHost.WatchSheets(PhoneSheet.Plan, []);
         ConsoleHost.WatchSheets(PhoneSheet.Canvas, []);

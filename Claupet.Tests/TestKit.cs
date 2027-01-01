@@ -15,6 +15,8 @@ static class DatosDePrueba
         var root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "claupet-pruebas", "datos-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         DataFolder.RootForTests = root;
+        // Ni sus agentes: las pruebas que preguntan dicen cuáles hay.
+        AgentAsk.Installed = () => [AgentKinds.Claude];
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
             try { Directory.Delete(root, recursive: true); }
