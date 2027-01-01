@@ -128,6 +128,19 @@ public sealed class PhoneBridgeTests
     }
 
     [Fact]
+    public async Task EnviarYaYQuitarUnMensajeQueEsperaLosHaceLaConsole()
+    {
+        _ = _bridge.Handle("t1", Json("""{"type":"send_now","session":"pestaña","item":"7"}"""));
+        _ = _bridge.Handle("t1", Json("""{"type":"send_now","session":"pestaña","item":"7","cut":true}"""));
+        _ = _bridge.Handle("t1", Json("""{"type":"remove_message","session":"pestaña","item":"8"}"""));
+        Assert.Equal([new PhoneOrder(1, Open.Key, Waiting: new PhoneWaiting("7")), new PhoneOrder(2, Open.Key, Waiting: new PhoneWaiting("7", Cut: true)),
+            new PhoneOrder(3, Open.Key, Waiting: new PhoneWaiting("8", Remove: true))], _orders);
+        foreach (var order in _orders)
+            Assert.Equal(order, ConsoleLink.Decode(ConsoleLink.Encode(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Order = order }))!.Order);
+        Assert.Equal(PhoneReply.NotSupported, await _bridge.Handle("t1", Json("""{"type":"send_now","session":"pestaña"}""")));
+    }
+
+    [Fact]
     public async Task EscribirYDetenerLosHaceLaConsoleYSeEsperaLoQueDiga()
     {
         var send = _bridge.Handle("t1", Json("""{"type":"send_message","session":"pestaña","message":"m-1","text":"Agregue una prueba"}"""));

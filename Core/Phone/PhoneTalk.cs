@@ -20,10 +20,13 @@ static class PhoneTalk
     /// <summary>Lo que corre aparte y la lista de tareas que van, a lo más; claupet-link puede mandar menos si no caben.</summary>
     internal const int Aside = 30, Todos = 60;
 
-    /// <summary>open: el agente está abierto. Cerrado (o en pausa), no corre nada aparte.</summary>
-    public static JsonObject Of(AgentTranscript transcript, bool open, DateTimeOffset now)
+    /// <summary>El id de su elemento: el mismo mientras la Console siga abierta.</summary>
+    public static string IdOf(AgentBlock block) => block.Number.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>open: el agente está abierto. Cerrado (o en pausa), no corre nada aparte. cuts: enviar ya un mensaje que espera cortaría lo que hace.</summary>
+    public static JsonObject Of(AgentTranscript transcript, bool open, DateTimeOffset now, bool cuts = false)
     {
-        var talk = Of(transcript.Blocks, transcript);
+        var talk = Of(transcript.Blocks, transcript, cuts);
         talk["tasks"] = new JsonArray([.. Tasks(transcript, open, now)]);
         talk["todos"] = new JsonArray([.. transcript.TodoList.Take(Todos).Select(t => new JsonObject
         {
@@ -69,7 +72,7 @@ static class PhoneTalk
                 ["steps"] = Math.Max(lane.Count(b => b.Kind == AgentBlockKind.Step), task?.ToolUses ?? 0),
                 ["since"] = started.ToUnixTimeSeconds(),
                 ["background"] = background,
-                ["item"] = step is { Parent: null } ? step.Number.ToString(CultureInfo.InvariantCulture) : null,
+                ["item"] = step is { Parent: null } ? IdOf(step) : null,
             }));
         }
     }
@@ -83,15 +86,17 @@ static class PhoneTalk
         _ => task?.Doing ?? "",
     };
 
-    internal static JsonObject Of(IReadOnlyList<AgentBlock> blocks, AgentTranscript? transcript = null)
+    internal static JsonObject Of(IReadOnlyList<AgentBlock> blocks, AgentTranscript? transcript = null, bool cuts = false)
     {
         var items = new List<JsonNode>();
         var earlier = false;
         for (var i = blocks.Count - 1; i >= 0 && !earlier; i--)
         {
             if (What(blocks[i], transcript) is not { } what) continue;
+            if (blocks[i].Delivery is { } delivery)
+                what["delivery"] = new JsonObject { ["state"] = delivery.ToString().ToLowerInvariant(), ["interrupts"] = cuts && delivery == Delivery.Waiting };
             if (items.Count == Shown) earlier = true;
-            else items.Add(new JsonObject { ["id"] = blocks[i].Number.ToString(CultureInfo.InvariantCulture), ["what"] = what });
+            else items.Add(new JsonObject { ["id"] = IdOf(blocks[i]), ["what"] = what });
         }
         items.Reverse();
         return new JsonObject { ["items"] = new JsonArray([.. items]), ["earlier"] = earlier };

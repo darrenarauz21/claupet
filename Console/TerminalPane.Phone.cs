@@ -87,7 +87,7 @@ sealed partial class TerminalPane
         foreach (var tab in _tabs.Where(t => _watched.Contains(t.Key) && OnPhone(t))) TalkChanged?.Invoke(tab.Key, TalkOf(tab));
     }
 
-    JsonObject TalkOf(Tab tab) => PhoneTalk.Of(tab.Agent.Transcript, tab.Agent.Running, Clock());
+    JsonObject TalkOf(Tab tab) => PhoneTalk.Of(tab.Agent.Transcript, tab.Agent.Running, Clock(), tab.Agent.Driver.SendNowCuts);
 
     void TellTalk(Tab tab)
     {
@@ -112,9 +112,24 @@ sealed partial class TerminalPane
             Rename(tab, name);
             return PhoneReply.Done;
         }
+        if (order.Waiting is { } waiting) return WaitingFromPhone(tab, waiting);
         // Si el turno terminó mientras tanto, no hay nada que detener.
         tab.Agent.Interrupt();
         return PhoneReply.Done;
+    }
+
+    /// <summary>
+    /// Enviar ya o quitar un mensaje que espera. Si ya pasó lo que se pedía (el teléfono no supo y repite), está hecho. Lo que
+    /// el agente conteste se ve en la conversación.
+    /// </summary>
+    static string WaitingFromPhone(Tab tab, PhoneWaiting order)
+    {
+        var ask = tab.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask && PhoneTalk.IdOf(b) == order.Item);
+        if (order.Remove) return ask is null || tab.Agent.Withdraw(ask) ? PhoneReply.Done : PhoneReply.TooLate;
+        if (ask?.Delivery is Delivery.Sending or Delivery.Read) return PhoneReply.Done;
+        // Ahora habría que cortar lo que hace y la persona no lo sabía: que lo decida.
+        if (ask is null || (tab.Agent.Driver.SendNowCuts && !order.Cut)) return PhoneReply.TooLate;
+        return tab.Agent.SendNow(ask) ? PhoneReply.Done : PhoneReply.TooLate;
     }
 
     /// <summary>Como si se escribiera en la caja de esa pestaña, que puede no ser la que se ve. En pausa, la retoma.</summary>

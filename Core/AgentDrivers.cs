@@ -74,7 +74,16 @@ interface IAgentDriver
 
     /// <summary>Un pedido de la persona (el bloque Ask ya lo puso TerminalAgent). Si la sesión aún no está lista, se guarda.</summary>
     /// <summary>Un pedido, con las imágenes pegadas (si el agente las recibe; si no, va solo el texto).</summary>
-    IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null);
+    IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null, AgentBlock? ask = null);
+
+    /// <summary>Que lea ya un pedido que espera (y los de antes, en orden), sin aguardar a que termine el turno.</summary>
+    IEnumerable<string> SendNow(AgentBlock ask);
+
+    /// <summary>Ahora mismo, SendNow cortaría lo que el agente hace.</summary>
+    bool SendNowCuts { get; }
+
+    /// <summary>Quita un pedido que espera. Sale de la sesión cuando se sabe que el agente no lo leyó.</summary>
+    IEnumerable<string> Withdraw(AgentBlock ask);
 
     IEnumerable<string> SetModel(string? model);
     IEnumerable<string> SetEffort(string effort);
@@ -180,6 +189,9 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
     public IReadOnlyList<AgentBlock> Apply(string line, List<string> replies)
     {
         var changed = transcript.Apply(line);
+        // Pudo empezar otro comando antes de que leyera lo que se le envió ya.
+        _hurried.RemoveAll(a => a.Delivery != Delivery.Sending);
+        if (_hurried.Count > 0) replies.AddRange(FreeIt());
         // Lo que ofrece Claude Code queda para los menús de toda la app (y para la próxima vez que se abra).
         if (transcript.Offered is { } offered && !ReferenceEquals(offered, _learned))
         {
@@ -192,7 +204,46 @@ sealed class ClaudeDriver(AgentTranscript transcript) : IAgentDriver
         return changed;
     }
 
-    public IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null) => [AgentProtocol.UserMessage(text, images)];
+    public IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null, AgentBlock? ask = null)
+    {
+        if (ask is null) return [AgentProtocol.UserMessage(text, images)];
+        var uuid = Guid.NewGuid().ToString();
+        transcript.Sent(uuid, ask);
+        return [AgentProtocol.UserMessage(text, images, uuid)];
+    }
+
+    /// <summary>Lo que se envió ya y todavía no leyó.</summary>
+    readonly List<AgentBlock> _hurried = [];
+    /// <summary>Los pasos que ya se le pidió pasar a segundo plano.</summary>
+    readonly HashSet<string> _freed = [];
+
+    public bool SendNowCuts => transcript.Stuck;
+
+    /// <summary>
+    /// Claude Code lee lo que espera entre un paso y otro: solo un comando o un subagente largo lo demora. Ese pasa a segundo
+    /// plano, sin cortarse, y lo lee enseguida. Si espera algo que no puede dejar, se corta el turno.
+    /// </summary>
+    public IEnumerable<string> SendNow(AgentBlock ask)
+    {
+        if (transcript.SentAs(ask) is not { } uuid) return [];
+        var cut = SendNowCuts;
+        foreach (var earlier in transcript.Blocks.TakeWhile(b => b != ask).Append(ask).Where(b => b.Delivery == Delivery.Waiting).ToList())
+        {
+            transcript.Deliver(earlier, Delivery.Sending);
+            _hurried.Add(earlier);
+        }
+        return cut ? [AgentProtocol.InterruptFor(NextId(), uuid)] : FreeIt();
+    }
+
+    IEnumerable<string> FreeIt() => transcript.Waited().Where(_freed.Add).Select(step => AgentProtocol.Background(AgentProtocol.Quiet + NextId(), step)).ToList();
+
+    public IEnumerable<string> Withdraw(AgentBlock ask)
+    {
+        if (transcript.SentAs(ask) is not { } uuid || transcript.IsWithdrawing(ask)) return [];
+        var id = AgentProtocol.Quiet + NextId();
+        transcript.Withdrawing(id, ask);
+        return [AgentProtocol.CancelMessage(id, uuid)];
+    }
 
     public IEnumerable<string> SetModel(string? model) =>
         model is not null && !Launcher.IsValid(model) ? [] : [AgentProtocol.SetModel(NextId(), model)];

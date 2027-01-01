@@ -29,6 +29,9 @@ sealed class AgentBlock
     public long Number { get; } = Interlocked.Increment(ref _count);
     /// <summary>En un pedido escrito en un teléfono, el id que le puso; null si se escribió aquí.</summary>
     public string? Message { get; set; }
+    /// <summary>En un pedido, que se escribió con el agente en un turno, y qué pasó con él; null, nada que decir.</summary>
+    public bool Late { get; init; }
+    public Delivery? Delivery { get; set; }
     /// <summary>En un pedido, cuántas imágenes llevaba.</summary>
     public int Images { get; init; }
     /// <summary>El id del paso (tool_use_id) o de la parte del mensaje («msg_…:2»).</summary>
@@ -210,7 +213,7 @@ sealed partial class AgentTranscript
 
     public AgentBlock Ask(string text, int images = 0)
     {
-        var block = Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text, Images = images });
+        var block = Add(new AgentBlock { Kind = AgentBlockKind.Ask, Text = text, Images = images, Late = Busy });
         Busy = true;
         LastAsk = Clock();
         // Un pedido nuevo: lo del límite era del turno anterior.
@@ -326,7 +329,16 @@ sealed partial class AgentTranscript
                 if (!(r.TryGetProperty("isReplay", out var replay) && replay.ValueKind == JsonValueKind.True)) Results(r, m, changed);
                 break;
             case "control_response" when r.TryGetProperty("response", out var response):
-                Response(response, changed);
+                if (!WithdrawReply(response)) Response(response, changed);
+                break;
+            case "control_cancel_request" when Json.Str(r, "request_id") is { } withdrawn
+                && _blocks.LastOrDefault(b => b.Kind == AgentBlockKind.Permission && b.RequestId == withdrawn) is { Answer: null } permission:
+                // Se cortó el turno: ya no espera respuesta.
+                permission.Answer = PermissionAnswer.Deny;
+                Touch(permission, changed);
+                break;
+            case "command_lifecycle":
+                Lifecycle(r);
                 break;
             case "control_request" when r.TryGetProperty("request", out var req) && Json.Str(req, "subtype") == "can_use_tool":
                 Permission(r, req, changed);
@@ -974,7 +986,31 @@ static class AgentProtocol
         ["request"] = new JsonObject { ["subtype"] = "rename_session", ["title"] = title },
     });
 
-    public static string UserMessage(string text, IReadOnlyList<AgentImage>? images = null)
+    /// <summary>Corta el turno y sigue con lo que esperaba hasta ese mensaje.</summary>
+    public static string InterruptFor(string id, string message) => Line(new JsonObject
+    {
+        ["type"] = "control_request",
+        ["request_id"] = id,
+        ["request"] = new JsonObject { ["subtype"] = "interrupt", ["send_now"] = true, ["message_uuid"] = message },
+    });
+
+    /// <summary>Pasa a segundo plano el comando o el subagente de ese paso. Sin decir cuál, alcanza también a lo que corre dentro de él.</summary>
+    public static string Background(string id, string step) => Line(new JsonObject
+    {
+        ["type"] = "control_request",
+        ["request_id"] = id,
+        ["request"] = new JsonObject { ["subtype"] = "background_tasks", ["tool_use_id"] = step },
+    });
+
+    /// <summary>Quita un mensaje que espera; contesta si llegó a tiempo.</summary>
+    public static string CancelMessage(string id, string message) => Line(new JsonObject
+    {
+        ["type"] = "control_request",
+        ["request_id"] = id,
+        ["request"] = new JsonObject { ["subtype"] = "cancel_async_message", ["message_uuid"] = message },
+    });
+
+    public static string UserMessage(string text, IReadOnlyList<AgentImage>? images = null, string? uuid = null)
     {
         JsonNode content = text;
         if (images is { Count: > 0 })
@@ -990,11 +1026,14 @@ static class AgentProtocol
             parts.Add(new JsonObject { ["type"] = "text", ["text"] = text });
             content = parts;
         }
-        return Line(new JsonObject
+        var message = new JsonObject
         {
             ["type"] = "user",
             ["message"] = new JsonObject { ["role"] = "user", ["content"] = content },
-        });
+        };
+        // Con él, Claude Code cuenta cuándo lo lee.
+        if (uuid is not null) message["uuid"] = uuid;
+        return Line(message);
     }
 
     /// <summary>La respuesta a un permiso. «Siempre aquí» devuelve las sugerencias que trajo el pedido (las guarda Claude Code).</summary>
@@ -1223,6 +1262,8 @@ sealed class TerminalAgent : IDisposable
         _process = null;
         try { process.StandardInput.Close(); } catch (Exception) { }
         Assistant.Kill(process);
+        Transcript.NotRead();
+        Delivered();
         Paused = Ended = true;
         Notice(notice);
         return true;
@@ -1341,14 +1382,43 @@ sealed class TerminalAgent : IDisposable
         var prompt = hidden is { Length: > 0 } ? text + hidden : text;
         if (!Coordinate)
         {
-            Write(_driver.Prompt(prompt, images));
+            Write(_driver.Prompt(prompt, images, ask));
+            Delivered();
             return ask;
         }
         var touched = Touched();
         var sessionId = Transcript.SessionId;
         var title = Name ?? Automatic;
-        _sending = _sending.ContinueWith(_ => SendWithNoteAsync(title, prompt, images, touched, sessionId), TaskScheduler.Default).Unwrap();
+        _sending = _sending.ContinueWith(_ => SendWithNoteAsync(ask, title, prompt, images, touched, sessionId), TaskScheduler.Default).Unwrap();
         return ask;
+    }
+
+    /// <summary>
+    /// Que el agente lea ya un pedido que espera, sin aguardar a que termine el turno. Driver.SendNowCuts dice si con eso se
+    /// corta lo que hace. False si ya no esperaba.
+    /// </summary>
+    public bool SendNow(AgentBlock ask)
+    {
+        if (!Running || ask.Delivery != Delivery.Waiting) return false;
+        Write(_driver.SendNow(ask));
+        DropCancelled();
+        Delivered();
+        return true;
+    }
+
+    /// <summary>Quita un pedido que espera: sale de la conversación cuando se sabe que el agente no lo leyó. False si ya no esperaba.</summary>
+    public bool Withdraw(AgentBlock ask)
+    {
+        if (!Running || ask.Delivery != Delivery.Waiting) return false;
+        Write(_driver.Withdraw(ask));
+        Changed?.Invoke([]);
+        return true;
+    }
+
+    /// <summary>Avisa de los pedidos que el agente leyó, o que ya no va a leer.</summary>
+    void Delivered()
+    {
+        if (Transcript.TakeDelivered() is { Count: > 0 } asks) Changed?.Invoke(asks);
     }
 
     // ── La coordinación con las otras sesiones de la carpeta (Workspace) ────────────────────
@@ -1368,7 +1438,7 @@ sealed class TerminalAgent : IDisposable
     /// El pedido con la nota de Claupet al final: las reglas con el primero y, después, solo si cambió quién más trabaja
     /// en la carpeta o qué cambios no son suyos. Si algo falla, el pedido sale igual, sin nota.
     /// </summary>
-    async Task SendWithNoteAsync(string? title, string prompt, IReadOnlyList<AgentImage>? images, IReadOnlyList<string> touched, string? sessionId)
+    async Task SendWithNoteAsync(AgentBlock ask, string? title, string prompt, IReadOnlyList<AgentImage>? images, IReadOnlyList<string> touched, string? sessionId)
     {
         string? note = null;
         try
@@ -1387,7 +1457,19 @@ sealed class TerminalAgent : IDisposable
             }
         }
         catch (Exception ex) { ErrorLog.Write(ex); }
-        Write(_driver.Prompt(note is null ? prompt : prompt + note, images));
+        // El agente se lleva solo en el hilo de la vista: ahí se aplica lo que responde.
+        var sent = new TaskCompletionSource();
+        _post(() =>
+        {
+            try
+            {
+                Write(_driver.Prompt(note is null ? prompt : prompt + note, images, ask));
+                Delivered();
+            }
+            catch (Exception ex) { ErrorLog.Write(ex); }
+            finally { sent.SetResult(); }
+        });
+        await sent.Task;
     }
 
     static string Short(string text)
@@ -1480,7 +1562,13 @@ sealed class TerminalAgent : IDisposable
     {
         if (!Running || !Transcript.Busy) return;
         Write(_driver.Interrupt());
-        // Los permisos que el agente canceló al interrumpir (ACP) se quitan también de la isla.
+        DropCancelled();
+        Delivered();
+    }
+
+    /// <summary>Los permisos que el agente canceló al interrumpir (ACP) se quitan también de la isla.</summary>
+    void DropCancelled()
+    {
         var cancelled = _island.Keys.Where(p => p.Answer is not null).ToList();
         foreach (var permission in cancelled) StopIsland(permission);
         if (cancelled.Count > 0) Changed?.Invoke(cancelled);
@@ -1560,6 +1648,8 @@ sealed class TerminalAgent : IDisposable
             var reason = code == 0 || problem.Length == 0 ? L.T("La sesión terminó.") : problem.Split('\n')[0].Trim();
             Ended = true;
             Unregister();
+            Transcript.NotRead();
+            Delivered();
             Notice(reason);
         });
     }
@@ -1584,6 +1674,8 @@ sealed class TerminalAgent : IDisposable
         while (_lines.TryDequeue(out var line))
             foreach (var block in _driver.Apply(line, replies))
                 if (!changed.Contains(block)) changed.Add(block);
+        foreach (var ask in Transcript.TakeDelivered())
+            if (!changed.Contains(ask)) changed.Add(ask);
         Write(replies);
         TellName();
         NoteModel();
@@ -1593,6 +1685,7 @@ sealed class TerminalAgent : IDisposable
                 _ = AskIslandAsync(permission);
         Changed?.Invoke(changed);
         Share(changed);
+        DropCancelled();
     }
 
     /// <summary>

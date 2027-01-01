@@ -33,10 +33,13 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
 
 /// <summary>
 /// Lo que un teléfono le pide a la Console. En una sesión: escribirle (con el id que le puso al mensaje), cambiarle el nombre
-/// (Name; vacío, el automático) o, sin nada, detener su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
+/// (Name; vacío, el automático), enviar ya o quitar un mensaje que espera (Waiting) o, sin nada, detener su turno. Sin sesión: abrir una (Open), mover una tarea (Move) o comentar un canvas (Comment).
 /// </summary>
 sealed record PhoneOrder(int Token, string Session, string? Message = null, string? Text = null, PhoneOpening? Open = null, PhoneMove? Move = null, PhoneComment? Comment = null,
-    string? Name = null);
+    string? Name = null, PhoneWaiting? Waiting = null);
+
+/// <summary>Un mensaje que espera, por el id de su elemento: que se envíe ya (Cut: aunque se corte lo que el agente hace) o que se quite.</summary>
+sealed record PhoneWaiting(string Item, bool Remove = false, bool Cut = false);
 
 /// <summary>Con qué se abre una sesión desde el teléfono, con los ids que se le dieron (PhoneStart).</summary>
 sealed record PhoneOpening(string Agent, string Project, string? Branch = null, string? Model = null, string? Effort = null);
@@ -193,6 +196,10 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "stop_turn" when Json.Str(request, "session") is { } key => OrderAsync(new PhoneOrder(++_orders, key)),
         "rename_session" when Json.Str(request, "session") is { } key && Json.Str(request, "title") is { } name =>
             OrderAsync(new PhoneOrder(++_orders, key, Name: name)),
+        "send_now" when Json.Str(request, "session") is { } key && Json.Str(request, "item") is { } item =>
+            OrderAsync(new PhoneOrder(++_orders, key, Waiting: new PhoneWaiting(item, Cut: request.TryGetProperty("cut", out var cut) && cut.ValueKind == JsonValueKind.True))),
+        "remove_message" when Json.Str(request, "session") is { } key && Json.Str(request, "item") is { } item =>
+            OrderAsync(new PhoneOrder(++_orders, key, Waiting: new PhoneWaiting(item, Remove: true))),
         "answer_permission" when Json.Str(request, "permission") is { } id && request.TryGetProperty("choice", out var choice) =>
             Task.FromResult(Answer(phone, id, choice)),
         _ => Task.FromResult(PhoneReply.NotSupported),

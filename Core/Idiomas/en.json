@@ -3087,5 +3087,14 @@
   "Intentar otra vez": "Try again",
   "No se pudo quitar del todo {0}": "{0} could not be fully removed",
   "Podría volver a entrar al reiniciar Claupet.": "It could get back in when Claupet restarts.",
-  "Vacío, la sesión vuelve a su nombre automático.": "Leave it empty and the session goes back to its automatic name."
+  "Vacío, la sesión vuelve a su nombre automático.": "Leave it empty and the session goes back to its automatic name.",
+  "En espera": "Waiting",
+  "Enviando…": "Sending…",
+  "Sin leer": "Not read",
+  "Enviar ahora (Ctrl+Intro)": "Send now (Ctrl+Enter)",
+  "Quitar el mensaje": "Remove the message",
+  "¿Enviar ahora?": "Send now?",
+  "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} cannot read it without interrupting what it is doing. Anything running in the background keeps going.",
+  "Cortar y enviar": "Interrupt and send",
+  "Esperar": "Wait"
 }

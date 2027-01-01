@@ -29,7 +29,13 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
 
     // Los pedidos que esperan respuesta: el método y el valor que se pidió (el modo o el modelo).
     readonly Dictionary<long, (string Method, string? Value)> _pending = [];
-    readonly Queue<(string Text, IReadOnlyList<AgentImage>? Images)> _queue = new();
+    readonly AskQueue _queue = new();
+    /// <summary>Con los que empezó el turno, hasta que el agente da señales de leerlos; y los que se le sumaron mientras corría.</summary>
+    readonly List<AgentBlock> _asking = [], _injected = [];
+    /// <summary>El que se está sumando al turno, hasta que contesta.</summary>
+    QueuedAsk? _steering;
+    /// <summary>Sabe sumar un pedido al turno que corre (_meta.steering, OpenCode). Con los demás hay que cortarlo.</summary>
+    bool _canSteer;
     readonly Stopwatch _clock = new();
     long _requests;
     AgentOptions? _options;
@@ -231,9 +237,32 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 if (AgentCommands.Parse(commands) is { Count: > 0 } parsed) _commands = AgentCommands.Learn(kind, parsed);
                 break;
             default:
+                Asked(Delivery.Read);
                 transcript.AcpUpdate(u, changed);
                 break;
         }
+    }
+
+    /// <summary>Qué pasó con los pedidos del turno, si alguno esperaba.</summary>
+    void Asked(Delivery state)
+    {
+        foreach (var ask in _asking) transcript.Deliver(ask, state);
+        _asking.Clear();
+    }
+
+    /// <summary>Terminó el turno. De los que se le sumaron, el agente no dice si los leyó.</summary>
+    void Ended(Delivery state)
+    {
+        _turn = false;
+        Asked(state);
+        foreach (var ask in _injected) transcript.Deliver(ask, null);
+        _injected.Clear();
+    }
+
+    /// <summary>Lo que esperaba ya no sale.</summary>
+    void Drop()
+    {
+        foreach (var ask in _queue.Clear()) transcript.Deliver(ask.Ask, Delivery.Unread);
     }
 
     void Response(JsonElement id, JsonElement r, List<AgentBlock> changed, List<string> replies)
@@ -255,6 +284,9 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                     && caps.ValueKind == JsonValueKind.Object && caps.TryGetProperty("mcpCapabilities", out var mcp)
                     && mcp.ValueKind == JsonValueKind.Object && mcp.TryGetProperty("http", out var http) && http.ValueKind == JsonValueKind.True;
                 (_canLoad, _canResume) = ResumeCapabilities(result);
+                _canSteer = result.ValueKind == JsonValueKind.Object && result.TryGetProperty("_meta", out var meta)
+                    && meta.ValueKind == JsonValueKind.Object && meta.TryGetProperty("steering", out var steering)
+                    && steering.ValueKind == JsonValueKind.Object && steering.TryGetProperty("supported", out var supported) && supported.ValueKind == JsonValueKind.True;
                 replies.Add(NewSession());
                 break;
             case "session/new" or "session/load" or "session/resume":
@@ -271,9 +303,19 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 replies.AddRange(Next());
                 break;
             case "session/prompt":
-                _turn = false;
+                Ended(Delivery.Read);
                 _briefed = true;
                 transcript.AcpDone(result.ValueKind == JsonValueKind.Object ? Json.Str(result, "stopReason") : null, _clock.Elapsed, changed);
+                replies.AddRange(Next());
+                break;
+            case Steering when _steering is { } steered:
+                _steering = null;
+                // «promptRequired»: el turno terminó antes de que llegara. Sale en uno nuevo.
+                if (result.ValueKind != JsonValueKind.Object || Json.Str(result, "outcome") != "injected") _queue.PutBack(steered);
+                else if (steered.Ask is { } injected)
+                    if (_turn) _injected.Add(injected);
+                    else transcript.Deliver(injected, null);
+                replies.AddRange(Steer());
                 replies.AddRange(Next());
                 break;
             case "session/set_mode":
@@ -303,16 +345,27 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
             case "initialize":
             case "session/new":
                 _creating = false;
-                _queue.Clear();
+                Drop();
                 transcript.AcpNotice(IsAuthError(error)
                     ? L.T("{0} necesita iniciar sesión: ejecute «{1}» una vez en una terminal y vuelva a escribir aquí ({2}).", Name, LoginCommand, message)
                     : L.T("{0} no pudo abrir la sesión: {1}", Name, message), changed);
                 break;
             case "session/prompt":
-                _turn = false;
+                Ended(Delivery.Unread);
                 transcript.AcpFailed(IsAuthError(error)
                     ? L.T("{0} necesita iniciar sesión: ejecute «{1}» una vez en una terminal y vuelva a escribir aquí ({2}).", Name, LoginCommand, message)
                     : message, _clock.Elapsed, changed);
+                replies.AddRange(Next());
+                break;
+            case Steering when _steering is { } refused:
+                _steering = null;
+                _queue.PutBack(refused);
+                // No lo tomó: los que iban ya esperan el final del turno.
+                foreach (var ask in _queue.All)
+                {
+                    ask.Now = false;
+                    if (_turn) transcript.Deliver(ask.Ask, Delivery.Waiting);
+                }
                 replies.AddRange(Next());
                 break;
             default:
@@ -425,12 +478,39 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         return lines;
     }
 
-    public IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null)
+    public IEnumerable<string> Prompt(string text, IReadOnlyList<AgentImage>? images = null, AgentBlock? ask = null)
     {
-        _queue.Enqueue((text, images));
+        _queue.Add(text, images, ask);
         // Sin sesión (porque falló al abrir), el pedido la vuelve a pedir: quizá ya inició sesión en una terminal.
-        if (_session is null) return _initialized && !_creating ? [NewSession()] : [];
-        return Next();
+        var lines = _session is not null ? Next() : _initialized && !_creating ? [NewSession()] : [];
+        if (ask is { Late: true } && _queue.All.Any(a => a.Ask == ask)) transcript.Deliver(ask, Delivery.Waiting);
+        return lines;
+    }
+
+    const string Steering = "_session/steering";
+
+    public bool SendNowCuts => _turn && !_canSteer;
+
+    /// <summary>OpenCode lo suma al turno que corre. Con los demás, se corta el turno y al terminar sale enseguida.</summary>
+    public IEnumerable<string> SendNow(AgentBlock ask)
+    {
+        _queue.Hurry(ask);
+        foreach (var queued in _queue.All.Where(a => a.Now)) transcript.Deliver(queued.Ask, Delivery.Sending);
+        return SendNowCuts ? Interrupt() : Steer();
+    }
+
+    public IEnumerable<string> Withdraw(AgentBlock ask)
+    {
+        if (_queue.Remove(ask)) transcript.Withdraw(ask);
+        return [];
+    }
+
+    /// <summary>Suma al turno que corre el primero que va ya; de a uno, para que se lean en orden.</summary>
+    IEnumerable<string> Steer()
+    {
+        if (!_canSteer || _session is null || !_turn || _steering is not null || _queue.First is not { Now: true }) return [];
+        _steering = _queue.Take()!;
+        return [Request(Steering, new JsonObject { ["sessionId"] = _session, ["prompt"] = Content(_steering.Text, _steering.Images) })];
     }
 
     /// <summary>El contenido del pedido en ACP: las imágenes (bloques image con sus bytes) y el texto.</summary>
@@ -443,15 +523,23 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         return parts;
     }
 
-    /// <summary>El siguiente pedido guardado, si hay sesión y no corre un turno.</summary>
+    /// <summary>
+    /// El siguiente pedido guardado, si hay sesión y no corre un turno. Los que se enviaron ya van juntos: por separado, el
+    /// segundo volvería a esperar. Un comando de barra va solo, que es como el agente lo reconoce.
+    /// </summary>
     IEnumerable<string> Next()
     {
-        if (_session is null || _turn || !_queue.TryDequeue(out var next)) return [];
-        var (text, images) = next;
+        if (_session is null || _turn || _steering is not null || _queue.Take() is not { } next) return [];
         _turn = true;
         _clock.Restart();
         transcript.AcpTurn();
-        var prompt = Content(text, images);
+        var prompt = Content(next.Text, next.Images);
+        Ask(next);
+        while (next is { Now: true } && !IsCommand(next) && _queue.First is { Now: true } more && !IsCommand(more))
+        {
+            foreach (var part in Content(more.Text, more.Images)) prompt.Add(part!.DeepClone());
+            Ask(_queue.Take()!);
+        }
         if (!_briefed && _options?.Specialist is { } specialist)
             prompt.Insert(0, new JsonObject { ["type"] = "text", ["text"] = $"<instrucciones>\n{specialist.Prompt()}\n</instrucciones>\n\n" });
         return [Request("session/prompt", new JsonObject
@@ -459,6 +547,16 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
             ["sessionId"] = _session,
             ["prompt"] = prompt,
         })];
+    }
+
+    static bool IsCommand(QueuedAsk ask) => ask.Text.StartsWith('/');
+
+    /// <summary>Sale en este turno.</summary>
+    void Ask(QueuedAsk next)
+    {
+        if (next.Ask is not { Delivery: not null } ask) return;
+        transcript.Deliver(ask, Delivery.Sending);
+        _asking.Add(ask);
     }
 
     /// <summary>Lo que anunció en initialize para retomar: loadSession y sessionCapabilities.resume.</summary>
@@ -523,7 +621,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     {
         if (_session is null || !_turn)
         {
-            _queue.Clear();
+            Drop();
             transcript.AcpIdle();
             return [];
         }
