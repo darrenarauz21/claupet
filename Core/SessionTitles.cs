@@ -50,11 +50,13 @@ static partial class SessionTitles
     }
 
     /// <summary>Un nombre escrito a mano, en una línea, sin caracteres que no se ven y sin pasarse de largo; null si no dice nada.</summary>
-    public static string? Given(string? name)
+    public static string? Given(string? name) => Line(name, LongestName) is { Length: > 0 } line ? line : null;
+
+    /// <summary>Un texto de otros en una línea, sin caracteres que no se ven y con lo que quepa.</summary>
+    public static string Line(string? text, int longest)
     {
-        name = Hidden().Replace(Spaces().Replace(name ?? "", " "), "").Trim();
-        if (name.Length > LongestName) name = name[..(char.IsHighSurrogate(name[LongestName - 1]) ? LongestName - 1 : LongestName)].TrimEnd();
-        return name.Length == 0 ? null : name;
+        text = Hidden().Replace(Spaces().Replace(text ?? "", " "), "").Trim();
+        return text.Length <= longest ? text : text[..(char.IsHighSurrogate(text[longest - 1]) ? longest - 1 : longest)].TrimEnd();
     }
 
     /// <summary>Un archivo con un texto por sesión.</summary>

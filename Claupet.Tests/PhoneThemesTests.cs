@@ -155,6 +155,35 @@ public sealed class PhoneThemesTests : IDisposable
         Assert.Equal(used.Id, Assert.Single(CustomThemes.All()).Id);
     }
 
+    [Theory]
+    [InlineData("../../settings")]
+    [InlineData("C:\\Windows\\win.ini")]
+    [InlineData("/etc/passwd")]
+    [InlineData("nul")]
+    [InlineData("un-nombre-larguísimo-que-no-cabe-entero-en-el-archivo")]
+    public async Task LoQueRespondeElAgenteSoloEscribeUnTemaEnSuCarpetaYSoloLoSuyo(string id)
+    {
+        using var all = new TempDir();
+        CustomThemes.Folder = Path.Combine(all.Path, "uno", "dos", "temas");
+        CustomThemes.Ask = (_, _) => Task.FromResult(new AssistantResult($$"""
+            { "id": {{JsonSerializer.Serialize(id)}}, "name": "Oto\u202Eño\u0007\nlargo", "description": "a\u200Fb", "run": "calc.exe", "font": "file:///x#y", "image": "https://ejemplo.invalid/a.png",
+              "light": { "accent": "#B4602A", "script": "x" }, "dark": { "accent": "red; x" },
+              "scene": { "kind": "../playa", "file": "x" } }
+            """, null, null, null, null));
+
+        // Dos veces: el segundo no pisa al primero.
+        for (var n = 1; n <= 2; n++)
+        {
+            var (theme, error, _) = await Task.Run(() => CustomThemes.CreateAsync("otoño", _settings, default, new(AgentKinds.Claude, null, "rapida"))).WaitAsync(Espera.Tope);
+            Assert.Null(error);
+            Assert.Equal((n == 1 ? "Otoño largo" : "Otoño largo 2", "ab", null, null), (theme!.Name, theme.Description, theme.Font, theme.Scene));
+            var files = Directory.GetFiles(all.Path, "*", SearchOption.AllDirectories);
+            Assert.Equal(n, files.Length);
+            Assert.All(files, f => Assert.Equal(CustomThemes.Folder, Path.GetDirectoryName(f)));
+            Assert.Equal(["format", "id", "name", "description", "font", "light", "dark"], Json(File.ReadAllText(CustomThemes.PathFor(theme.Id))).EnumerateObject().Select(p => p.Name));
+        }
+    }
+
     [Fact]
     public async Task AlCrearloMandaLoElegidoYSeAvisaACadaPregunta()
     {

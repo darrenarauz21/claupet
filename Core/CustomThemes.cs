@@ -223,7 +223,9 @@ static class CustomThemes
     {
         Directory.CreateDirectory(Folder);
         var id = SafeId(theme.Id);
-        for (var n = 2; File.Exists(PathFor(id)); n++) id = SafeId($"{SafeId(theme.Id)}-{n}");
+        // El número cabe siempre: con un id del largo máximo se perdía y nunca encontraba uno libre.
+        for (var (n, start) = (2, id); File.Exists(PathFor(id)); n++)
+            id = $"{start[..Math.Min(start.Length, LongestId - $"-{n}".Length)].TrimEnd('-')}-{n}";
         // Dos tarjetas con el mismo nombre no se distinguen (al importar uno que ya está): la nueva lleva un número.
         var names = All().Select(t => t.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         var name = theme.Name;
@@ -258,6 +260,8 @@ static class CustomThemes
         catch (Exception) { return false; }
     }
 
+    const int LongestId = 40;
+
     /// <summary>
     /// El id seguro para un nombre de archivo: minúsculas sin tildes, letras, cifras y guiones, hasta 40. Nada de
     /// barras, puntos ni nombres reservados de Windows; si no queda nada, «tema».
@@ -268,7 +272,7 @@ static class CustomThemes
         var sb = new StringBuilder();
         foreach (var ch in plain)
         {
-            if (sb.Length >= 40) break;
+            if (sb.Length >= LongestId) break;
             if (ch is >= 'a' and <= 'z' or >= '0' and <= '9') sb.Append(ch);
             else if (sb.Length > 0 && sb[^1] != '-') sb.Append('-');
         }
@@ -555,14 +559,13 @@ static class CustomThemes
 
         var lightRaw = root["light"] as JsonObject;
         var darkRaw = root["dark"] as JsonObject;
-        var name = (Str(root, "name") ?? fallbackName ?? "").Trim();
-        if (name.Length > 40) name = name[..40].TrimEnd();
+        var name = SessionTitles.Line(Str(root, "name") ?? fallbackName, 40);
         if (name.Length == 0) name = L.T("Tema propio");
         // Si falta un modo, sale del de Claupet con el acento del otro.
         var light = Fix(Read(lightRaw ?? darkRaw, Theme.Light, lightRaw is null), dark: false);
         var dark = Fix(Read(darkRaw ?? lightRaw, Theme.DarkTheme, darkRaw is null), dark: true);
-        var description = Str(root, "description")?.ReplaceLineEndings(" ").Trim();
-        if (description?.Length > 120) description = description[..120].TrimEnd() + "…";
+        var about = Str(root, "description");
+        var description = SessionTitles.Line(about, 120) is { Length: > 0 } line ? line + (line.Length < SessionTitles.Line(about, int.MaxValue).Length ? "…" : "") : null;
         // Los motivos al lado de la escena y no dentro: se entiende igual.
         if (root["scene"] is JsonObject scene && scene["sprites"] is null && root["sprites"] is { } loose) scene["sprites"] = loose.DeepClone();
         return new CustomTheme(SafeId(Str(root, "id") ?? name), name, light, dark, Font(Str(root, "font"), anyFont),
