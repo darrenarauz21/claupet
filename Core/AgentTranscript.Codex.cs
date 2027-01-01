@@ -93,10 +93,14 @@ sealed partial class AgentTranscript
     internal void CodexIdle() => Busy = false;
 
     /// <summary>Un error de un pedido de la app (thread/start, turn/start…): queda como aviso.</summary>
-    internal void CodexFailure(string text, bool turn, List<AgentBlock> changed)
+    internal void CodexFailure(string text, bool turn, List<AgentBlock> changed, string? said = null)
     {
         Close(changed);
-        if (turn) Busy = false;
+        if (turn)
+        {
+            if (Busy) EndedWith(StopSaid(said ?? text));
+            Busy = false;
+        }
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text }, changed);
     }
 
@@ -601,6 +605,7 @@ sealed partial class AgentTranscript
             return;
         }
         _codexError = message;
+        _codexStop = CodexStop(error);
         if (CodexLimitError(error)) _limitRejected = true;
         // En un turno, el error va en su cierre; fuera de uno, como aviso.
         if (!Busy) Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text }, changed);
@@ -625,6 +630,7 @@ sealed partial class AgentTranscript
         LimitHit = failed && (_limitRejected || (e.ValueKind == JsonValueKind.Object && CodexLimitError(e)));
         LimitResetsAt = LimitHit && _exhausted.Count > 0 ? _exhausted.Values.Max() : null;
         _limitRejected = false;
+        EndedWith(status != "failed" ? null : LimitHit ? TurnStop.UsageLimit : e.ValueKind == JsonValueKind.Object ? CodexStop(e) : _codexStop ?? TurnStop.Failed);
         Add(new AgentBlock
         {
             Kind = AgentBlockKind.Done,

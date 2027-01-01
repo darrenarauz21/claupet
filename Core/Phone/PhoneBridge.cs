@@ -35,6 +35,22 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
     public bool NoImages { get; init; }
     /// <summary>El modelo, el esfuerzo, los permisos y los especialistas que tiene, para cambiarlos desde el teléfono.</summary>
     public PhoneSetup? Setup { get; init; }
+    public PhoneStop? Stopped { get; init; }
+}
+
+/// <summary>
+/// La sesión se detuvo sola: por qué, con las palabras del protocolo del teléfono, y desde cuándo puede seguir, en segundos
+/// desde 1970, si el agente lo dijo. Nunca lo que escribió el agente.
+/// </summary>
+sealed record PhoneStop(string Reason, long? Until)
+{
+    public static PhoneStop? Of(AgentTranscript t) => t.Stopped is not { } why ? null : new(why switch
+    {
+        TurnStop.UsageLimit => "usage_limit",
+        TurnStop.SignedOut => "signed_out",
+        TurnStop.Failed => "failed",
+        _ => "unknown",
+    }, why == TurnStop.UsageLimit ? t.LimitResetsAt?.ToUnixTimeSeconds() : null);
 }
 
 /// <summary>
@@ -176,6 +192,12 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
                         ["menu"] = setup.Menu, ["model"] = setup.Model, ["effort"] = setup.Effort, ["mode"] = setup.Mode, ["mode_name"] = setup.ModeName,
                         ["specialists"] = Strings(setup.Specialists), ["fixed"] = setup.Fixed,
                     };
+                if (s.Stopped is { } stopped)
+                {
+                    var why = new JsonObject { ["reason"] = stopped.Reason };
+                    if (stopped.Until is { } until) why["until"] = until;
+                    session["stopped"] = why;
+                }
                 return session;
             })]),
             ["permissions"] = permissions,

@@ -51,9 +51,10 @@ sealed partial class AgentTranscript
     internal void AcpIdle() => Busy = false;
 
     /// <summary>Un aviso que cierra lo que estaba en curso (la sesión no abrió).</summary>
-    internal void AcpNotice(string text, List<AgentBlock> changed)
+    internal void AcpNotice(string text, TurnStop why, List<AgentBlock> changed)
     {
         Close(changed);
+        if (Busy) EndedWith(why);
         Busy = false;
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = text }, changed);
     }
@@ -346,12 +347,14 @@ sealed partial class AgentTranscript
             "cancelled" => L.T("Se interrumpió."),
             _ => null,
         };
+        EndedWith(problem is null || stopReason == "cancelled" ? null : TurnStop.Failed);
         Add(new AgentBlock { Kind = AgentBlockKind.Done, Duration = duration, Cost = _acpCost, Failed = problem is not null, Text = problem ?? "" }, changed);
     }
 
     /// <summary>El turno terminó con un error del agente (la respuesta a session/prompt fue un error).</summary>
-    internal void AcpFailed(string message, TimeSpan duration, List<AgentBlock> changed)
+    internal void AcpFailed(string message, TurnStop why, TimeSpan duration, List<AgentBlock> changed)
     {
+        EndedWith(why);
         Close(changed);
         EndCompact(changed);
         Busy = false;

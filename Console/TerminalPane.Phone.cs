@@ -42,6 +42,7 @@ sealed partial class TerminalPane
             Canvas = t.Agent.Driver.CanvasKey,
             NoImages = !t.Agent.Driver.SeesImages,
             Setup = PhoneSetupOf(t, menus),
+            Stopped = PhoneStop.Of(t.Agent.Transcript),
         };
     }
 
@@ -179,6 +180,8 @@ sealed partial class TerminalPane
             blocks.Last(b => b.Kind == AgentBlockKind.Ask).Message = message;
             return PhoneReply.Done;
         }
+        // Su proceso se cerró: se retoma aquí mismo, como una en pausa.
+        if (tab.Agent.Ended && !tab.Agent.Paused && CanResume(tab) && tab.Agent.PauseEnded(tab.FollowsSession)) tab.Hibernated = true;
         if (tab.Agent.Paused && Directory.Exists(tab.Agent.Options.Folder)) ResumePaused(tab);
         if (!tab.Agent.Running) return PhoneReply.Failed;
         if (Ask(tab, WithMarks(text, attached), text, attached?.Images ?? [], attached?.Note) is not { } ask) return PhoneReply.Failed;

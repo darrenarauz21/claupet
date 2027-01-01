@@ -178,7 +178,12 @@ sealed partial class AgentTranscript
         get;
         private set
         {
-            if (value && !field) Turn++;
+            if (value && !field)
+            {
+                Turn++;
+                _stopped = null;
+                _interrupted = false;
+            }
             field = value;
         }
     }
@@ -244,6 +249,8 @@ sealed partial class AgentTranscript
         _limitRejected = false;
         _limitResets = null;
         _syntheticText = null;
+        _stopped = null;
+        _claudeError = null;
     }
 
     /// <summary>Algo entre la persona y Claupet, no el agente (un comando de una extensión): no toca el turno en curso.</summary>
@@ -334,6 +341,7 @@ sealed partial class AgentTranscript
                     Busy = true;
                 }
                 else if (Json.Str(m, "model") is { } synthetic && synthetic.StartsWith('<')) _syntheticText = TextOf(m);
+                if (_parent is null) _claudeError = Json.Str(r, "error");
                 // El mensaje con que Claude Code avisa que la cuenta llegó a su límite viene marcado con este error.
                 if (Json.Str(r, "error") == "rate_limit") _limitRejected = true;
                 Assistant(m, changed);
@@ -713,6 +721,7 @@ sealed partial class AgentTranscript
             ContextWindow = window;
         var failed = r.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
         NoteLimit(Json.Str(r, "result"), failed);
+        EndedWith(ClaudeStop(r, failed));
         Add(new AgentBlock
         {
             Kind = AgentBlockKind.Done,
@@ -1272,11 +1281,7 @@ sealed class TerminalAgent : IDisposable
     /// </summary>
     public bool Hibernate(bool followsSession, string notice)
     {
-        if (_process is not { } process || _options.Kind != AgentKinds.Claude || Transcript.SessionId is not { } id || !Guid.TryParse(id, out _))
-            return false;
-        _options = ResumeOptions(_options, id, _modelWhileRunning, Effort,
-            ResumeMode(followsSession, Transcript.PermissionMode, Transcript.SessionMode, _options.PermissionMode));
-        _modelWhileRunning = default;
+        if (_process is not { } process || !KeepForResume(followsSession)) return false;
         foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
         Unregister();
         // Sin _process, su salida ya no cuenta como «la sesión terminó» (ReadAsync lo mira).
@@ -1288,6 +1293,24 @@ sealed class TerminalAgent : IDisposable
         Paused = Ended = true;
         Notice(notice);
         return true;
+    }
+
+    /// <summary>Con qué se retoma: su conversación y lo que tenía puesto. False si no se puede.</summary>
+    bool KeepForResume(bool followsSession)
+    {
+        if (_options.Kind != AgentKinds.Claude || Transcript.SessionId is not { } id || !Guid.TryParse(id, out _)) return false;
+        _options = ResumeOptions(_options, id, _modelWhileRunning, Effort,
+            ResumeMode(followsSession, Transcript.PermissionMode, Transcript.SessionMode, _options.PermissionMode));
+        _modelWhileRunning = default;
+        return true;
+    }
+
+    /// <summary>Una sesión cuyo proceso se cerró queda en pausa, para retomarla en su misma pestaña (Resume). Solo Claude Code.</summary>
+    public bool PauseEnded(bool followsSession)
+    {
+        if (!Ended || Paused || !KeepForResume(followsSession)) return false;
+        _process = null;
+        return Paused = true;
     }
 
     /// <summary>
@@ -1365,9 +1388,12 @@ sealed class TerminalAgent : IDisposable
     {
         // Lo que el proceso anterior dejó corriendo aparte murió con él: las tareas se cuentan de cero.
         Transcript.NewProcess();
+        _stopping = false;
+        if (Wire is not null) return;
         if (_driver.Start(_options) is not { } start)
         {
             Ended = true;
+            Transcript.EndedWith(TurnStop.Failed);
             Notice(L.T("No encontré {0}. ¿Está instalado y en el PATH?", _driver.Name));
             return;
         }
@@ -1377,6 +1403,7 @@ sealed class TerminalAgent : IDisposable
         catch (Exception ex)
         {
             Ended = true;
+            Transcript.EndedWith(TurnStop.Failed);
             Notice(L.T("No se pudo abrir {0}: {1}", _driver.Name, ex.Message));
             return;
         }
@@ -1648,6 +1675,7 @@ sealed class TerminalAgent : IDisposable
     public void Interrupt()
     {
         if (!Running || !Transcript.Busy) return;
+        Transcript.Interrupting();
         Write(_driver.Interrupt());
         DropCancelled();
         Delivered();
@@ -1730,15 +1758,21 @@ sealed class TerminalAgent : IDisposable
         var code = process.ExitCode;
         _post(() =>
         {
-            if (!ReferenceEquals(_process, process)) return;
-            foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
-            var reason = code == 0 || problem.Length == 0 ? L.T("La sesión terminó.") : problem.Split('\n')[0].Trim();
-            Ended = true;
-            Unregister();
-            Transcript.NotRead();
-            Delivered();
-            Notice(reason);
+            if (ReferenceEquals(_process, process)) Closed(code, problem);
         });
+    }
+
+    /// <summary>Su proceso se cerró: la sesión terminó y, si estaba en un turno, se detuvo sola (salvo que la detuviera la persona).</summary>
+    internal void Closed(int code, string problem)
+    {
+        foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
+        var said = code != 0 && problem.Length > 0;
+        if (Transcript.Busy) Transcript.EndedWith(_stopping ? null : said ? TurnStop.Failed : TurnStop.Unknown);
+        Ended = true;
+        Unregister();
+        Transcript.NotRead();
+        Delivered();
+        Notice(said ? problem.Split('\n')[0].Trim() : L.T("La sesión terminó."));
     }
 
     /// <summary>
@@ -1804,9 +1838,12 @@ sealed class TerminalAgent : IDisposable
         CanvasAgentModel.Write(_driver.CanvasKey, model);
     }
 
+    bool _stopping;
+
     /// <summary>Detiene el proceso (y lo que abrió); la pestaña queda, con el aviso de que la sesión terminó.</summary>
     public void Stop()
     {
+        _stopping = true;
         if (_process is { } process) Assistant.Kill(process);
     }
 

@@ -194,7 +194,7 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                 default:
                     // initialize o thread/start: la sesión no se puede usar; lo que estaba en cola no sale.
                     Drop();
-                    transcript.CodexFailure(L.T("No se pudo abrir la sesión de Codex: {0}", message), true, changed);
+                    transcript.CodexFailure(L.T("No se pudo abrir la sesión de Codex: {0}", message), true, changed, message);
                     break;
             }
             return;

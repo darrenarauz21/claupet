@@ -335,6 +335,8 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     void Failed(string method, JsonElement error, List<AgentBlock> changed, List<string> replies)
     {
         var message = ErrorMessage(error);
+        // Por ACP no hay un código para el límite de uso: solo se reconoce si el error lo nombra.
+        var why = LimitResume.IsLimitText(message) ? TurnStop.UsageLimit : IsAuthError(error) ? TurnStop.SignedOut : TurnStop.Failed;
         switch (method)
         {
             case "session/load" or "session/resume":
@@ -349,13 +351,13 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 Drop();
                 transcript.AcpNotice(IsAuthError(error)
                     ? L.T("{0} necesita iniciar sesión: ejecute «{1}» una vez en una terminal y vuelva a escribir aquí ({2}).", Name, LoginCommand, message)
-                    : L.T("{0} no pudo abrir la sesión: {1}", Name, message), changed);
+                    : L.T("{0} no pudo abrir la sesión: {1}", Name, message), why, changed);
                 break;
             case "session/prompt":
                 Ended(Delivery.Unread);
                 transcript.AcpFailed(IsAuthError(error)
                     ? L.T("{0} necesita iniciar sesión: ejecute «{1}» una vez en una terminal y vuelva a escribir aquí ({2}).", Name, LoginCommand, message)
-                    : message, _clock.Elapsed, changed);
+                    : message, why, _clock.Elapsed, changed);
                 replies.AddRange(Next());
                 break;
             case Steering when _steering is { } refused:
