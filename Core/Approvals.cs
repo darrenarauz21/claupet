@@ -192,7 +192,7 @@ static class Approvals
         foreach (var q in list.EnumerateArray())
         {
             var text = Json.Str(q, "question");
-            var options = q.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array
+            var options = text is not null && q.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array
                 ? o.EnumerateArray().Where(x => Json.Str(x, "label") is { Length: > 0 }).ToList()
                 : [];
             // Una pregunta que no se puede mostrar entera (sin texto o con menos de dos opciones) queda para la terminal.

@@ -252,7 +252,7 @@ sealed partial class AgentTranscript
                 foreach (var q in list.EnumerateArray())
                 {
                     var options = new JsonArray();
-                    if (q.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array)
+                    if (q.ValueKind == JsonValueKind.Object && q.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array)
                         foreach (var option in o.EnumerateArray())
                             options.Add(new JsonObject { ["label"] = Json.Str(option, "label") ?? "", ["description"] = Json.Str(option, "description") ?? "" });
                     questions.Add(new JsonObject

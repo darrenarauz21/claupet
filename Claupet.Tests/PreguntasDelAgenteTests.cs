@@ -107,4 +107,28 @@ public sealed class PreguntasDelAgenteTests
         Assert.Equal("Luna", (string?)answers["¿Cuál? (2)"]);
         Assert.Equal(["Azul", "Pera", "Luna"], answers.Select(a => (string?)a.Value));
     }
+
+    [Theory]
+    [InlineData("""["¿Seguimos?"]""")]
+    [InlineData("[null]")]
+    [InlineData("[[]]")]
+    [InlineData("""[{"question":"¿Seguimos?","options":["Sí","No"]}]""")]
+    [InlineData("""[{"question":"¿Seguimos?","options":[{"label":"Sí"},{"label":"No"}]},7]""")]
+    [InlineData("""[{"question":7,"options":{}}]""")]
+    public void UnaListaMalFormadaNoRompeNadaYNoSeContestaAMedias(string questions)
+    {
+        var input = $$"""{"questions":{{questions}}}""";
+        var request = Approvals.Parse($$"""{"hook_event_name":"PermissionRequest","session_id":"s","tool_name":"AskUserQuestion","tool_input":{{input}}}""")!;
+        Assert.Null(request.Questions);
+        Assert.True(PhoneQuestions.Is(request));
+        Assert.True((bool?)PhoneQuestions.Of(request)["cut"]);
+
+        var transcript = new AgentTranscript();
+        transcript.Apply($$$"""{"type":"control_request","request_id":"r","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{{{input}}},"tool_use_id":"tu"}}""");
+        Assert.Equal(("r", null), (transcript.Blocks[^1].RequestId, transcript.Blocks[^1].Questions)); // sigue ahí, para rechazarla
+
+        var agent = new TerminalAgent(new AgentOptions(Path.GetTempPath(), Kind: AgentKinds.Codex), a => a()) { Wire = _ => { } };
+        agent.Received($$$"""{"method":"item/tool/requestUserInput","id":7,"params":{"itemId":"i","questions":{{{questions}}}}}""");
+        Assert.Null(Question(agent).Questions);
+    }
 }
