@@ -18,8 +18,11 @@ sealed partial class TerminalPane
     {
         var status = PhoneStatusOf(t);
         if (t.PhoneSince is not { } since || since.Status != status) t.PhoneSince = since = (status, t.PhoneSince is null ? t.QuietSince : Clock());
+        t.PhoneTasks = TasksOf(t);
         return new OpenSession(t.Key, t.Agent.Transcript.SessionId, Title(t), status)
         {
+            Tasks = t.PhoneTasks,
+            TasksSince = t.PhoneTasks > 0 ? t.Agent.Transcript.TrackedSince(Clock())?.ToUnixTimeSeconds() : null,
             Agent = t.Agent.Options.Kind,
             AgentName = AgentKinds.Label(t.Agent.Options.Kind),
             Model = KnownModel(t),
@@ -42,6 +45,18 @@ sealed partial class TerminalPane
         : Waiting(tab.Agent.Transcript) ? PhoneStatus.Waiting
         : tab.Agent.Transcript.Busy || tab.FirstAsk is not null ? PhoneStatus.Working
         : PhoneStatus.Ready;
+
+    /// <summary>Lo que dejó corriendo aparte. Con su proceso cerrado (o en pausa) no corre nada.</summary>
+    int TasksOf(Tab tab) => tab.Agent.Running ? tab.Agent.Transcript.TrackedTasks(Clock()) : 0;
+
+    /// <summary>
+    /// Empezó o terminó una tarea aparte: los teléfonos lo saben al momento. La lista de aquí solo mira si hay alguna, y con
+    /// otra cuenta (ListStateChanged).
+    /// </summary>
+    void TellTasks(Tab tab)
+    {
+        if (OnPhone(tab) && TasksOf(tab) != tab.PhoneTasks) SessionsChanged?.Invoke();
+    }
 
     /// <summary>
     /// Un teléfono pidió cerrarla. La pregunta («se detiene», «queda sin contestar»…) ya se hizo allá: aquí no se repite.

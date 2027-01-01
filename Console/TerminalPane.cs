@@ -37,6 +37,8 @@ sealed partial class TerminalPane : Grid
         public string Account { get; } = account;
         /// <summary>Cómo va para los teléfonos (PhoneStatus) y desde cuándo.</summary>
         public (string Status, DateTimeOffset At)? PhoneSince { get; set; }
+        /// <summary>Cuántas tareas aparte se les contó que tiene corriendo.</summary>
+        public int PhoneTasks { get; set; }
         /// <summary>El id del pedido con que la abrió un teléfono, y su primer mensaje mientras el agente no arranca (TerminalPane.PhoneStart.cs).</summary>
         public string? OpenedBy { get; set; }
         public string? FirstAsk { get; set; }
@@ -713,12 +715,13 @@ sealed partial class TerminalPane : Grid
     }
 
     /// <summary>Llegaron eventos de una sesión: se cambian solo sus bloques (y la lista, si cambió su estado).</summary>
-    void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
+    internal void OnChanged(Tab tab, IReadOnlyList<AgentBlock> changed)
     {
         // Lo que corre cambia con los pasos y los turnos, no con cada pedazo de texto (sin bloques: el segundo plano).
         if (changed.Count == 0 || changed.Any(b => b.Kind is not (AgentBlockKind.Say or AgentBlockKind.Think))) PaintInFlight();
         NoticeFinished(tab);
         TellTalk(tab);
+        TellTasks(tab);
         // Claude Code le dio su sesión: se anota, para retomarla aunque la Console no se cierre bien.
         if (tab.Agent.Transcript.SessionId is { } session && session != tab.SavedSession)
         {

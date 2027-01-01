@@ -1084,7 +1084,10 @@ sealed class TerminalAgent : IDisposable
 
     public AgentOptions Options => _options;
     public AgentTranscript Transcript { get; } = new();
-    public bool Running => _process is { HasExited: false };
+    public bool Running => _process is { HasExited: false } || (Wire is not null && !Ended);
+
+    /// <summary>En una prueba: recibe lo que se le escribiría al agente, que así no se abre. Lo que respondería entra por Received.</summary>
+    internal Action<string>? Wire { get; init; }
 
     /// <summary>Terminó o no pudo abrir: no va a responder más (distinto de «todavía no arrancó»).</summary>
     public bool Ended { get; internal set; }
@@ -1443,10 +1446,7 @@ sealed class TerminalAgent : IDisposable
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)
             {
-                // Las líneas se juntan hasta que la interfaz las toma: con cien fragmentos de texto por segundo se
-                // repinta una vez por vuelta, no una por fragmento.
-                _lines.Enqueue(line);
-                if (Interlocked.Exchange(ref _draining, 1) == 0) _post(Drain);
+                Received(line);
             }
         }
         catch (Exception) { }
@@ -1462,6 +1462,16 @@ sealed class TerminalAgent : IDisposable
             Unregister();
             Notice(reason);
         });
+    }
+
+    /// <summary>
+    /// Una línea del agente. Se juntan hasta que la interfaz las toma: con cien fragmentos de texto por segundo se repinta
+    /// una vez por vuelta, no una por fragmento.
+    /// </summary>
+    internal void Received(string line)
+    {
+        _lines.Enqueue(line);
+        if (Interlocked.Exchange(ref _draining, 1) == 0) _post(Drain);
     }
 
     /// <summary>Aplica las líneas que llegaron y avisa una vez con los bloques que cambiaron (aunque no cambie ninguno:
@@ -1526,6 +1536,8 @@ sealed class TerminalAgent : IDisposable
 
     void Write(IEnumerable<string> lines)
     {
+        if (Wire is { } wire)
+            foreach (var line in lines) wire(line);
         if (_process is not { } process) return;
         lock (_write)
         {

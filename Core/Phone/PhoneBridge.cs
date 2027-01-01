@@ -21,6 +21,12 @@ sealed record OpenSession(string Key, string? Session, string Title, string Stat
     public string? Branch { get; init; }
     /// <summary>Desde cuándo está así, en segundos desde 1970.</summary>
     public long Since { get; init; }
+    /// <summary>
+    /// Lo que dejó corriendo aparte (subagentes, comandos) y sigue vivo, aunque su turno haya terminado, y desde cuándo corre
+    /// lo más viejo, en segundos desde 1970.
+    /// </summary>
+    public int Tasks { get; init; }
+    public long? TasksSince { get; init; }
     /// <summary>El id que un teléfono le puso al pedido con que la abrió: así sabe cuál es la suya.</summary>
     public string? OpenedBy { get; init; }
 }
@@ -105,6 +111,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
                     ["model"] = s.Model, ["effort"] = s.Effort, ["project"] = s.Project, ["branch"] = s.Branch, ["since"] = s.Since,
                 };
                 if (s.OpenedBy is { } opened) session["opened_by"] = opened;
+                if (s.Tasks > 0) (session["tasks"], session["tasks_since"]) = (s.Tasks, s.TasksSince);
                 return session;
             })]),
             ["permissions"] = permissions,

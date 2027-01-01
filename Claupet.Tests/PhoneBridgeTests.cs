@@ -50,6 +50,15 @@ public sealed class PhoneBridgeTests
     }
 
     [Fact]
+    public void LoQueCorreAparteVaConLaSesiónSoloSiHayAlgo()
+    {
+        _bridge.SetSessions([Open with { Status = PhoneStatus.Ready, Tasks = 2, TasksSince = 1_790_000_060 }, Open with { Key = "otra" }]);
+        var sessions = _bridge.State()["sessions"]!.AsArray();
+        Assert.Equal((PhoneStatus.Ready, 2, 1_790_000_060L), ((string)sessions[0]!["status"]!, (int)sessions[0]!["tasks"]!, (long)sessions[0]!["tasks_since"]!));
+        Assert.Null(sessions[1]!["tasks"]);
+    }
+
+    [Fact]
     public async Task SoloSeVeYSeContestaLoQueClaupetTerminalEspera()
     {
         var detached = Permission();
