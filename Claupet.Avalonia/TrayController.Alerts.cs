@@ -2,7 +2,7 @@ namespace Claupet;
 
 /// <summary>
 /// Las alertas que mandan los agentes (alert_send) y los scripts (cpt alert): esta app es la que las avisa, también las que
-/// llegaron con ella cerrada. Solo se muestran: tocar una lleva a su sesión.
+/// llegaron con ella cerrada, y la que las pasa a los teléfonos. Solo se muestran: tocar una lleva a su sesión.
 /// </summary>
 sealed partial class TrayController
 {
@@ -33,6 +33,8 @@ sealed partial class TrayController
                 keep, days, DateTimeOffset.Now));
             var first = _alertsAt == default;
             _alertsAt = at;
+            PhoneBridge.SetAlerts(all);
+            PublishPhone();
             _toasts.Alerts([.. all.Where(a => !a.Seen).Select(AlertNotices.Of)]);
             if (!_settings.Notifications) return;
             // Al abrir Claupet, las urgentes que nadie vio vuelven a la pantalla, sin repetir el sonido.
@@ -48,8 +50,15 @@ sealed partial class TrayController
     async Task SeeAlertAsync(Notice notice)
     {
         if (notice.AlertId is not { } id) return;
-        try { await Task.Run(() => Alerts.See(id, notice.AlertNews)); }
+        try { await SeeAlertAsync(id, notice.AlertNews); }
         catch (Exception ex) when (ex is CanvasException or IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); }
-        await TakeAlertsAsync();
+    }
+
+    /// <summary>La vio, aquí o en un teléfono.</summary>
+    async Task<bool> SeeAlertAsync(string id, int news)
+    {
+        var seen = await Task.Run(() => Alerts.See(id, news));
+        if (seen) await TakeAlertsAsync();
+        return seen;
     }
 }

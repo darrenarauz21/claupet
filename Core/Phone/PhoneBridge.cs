@@ -74,6 +74,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
     IReadOnlyList<PendingApproval> _pending = [];
     JsonObject? _start, _usage;
     JsonArray? _plans, _canvases;
+    IReadOnlyList<AlertEntry>? _alerts;
 
     /// <summary>Las sesiones de la Console cambiaron, o con qué se puede abrir otra; vacía cuando la Console se cierra.</summary>
     public void SetSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start = null) => (_sessions, _start) = (sessions, start);
@@ -82,6 +83,12 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
 
     /// <summary>Los planes y los canvas (PhoneSheet.Brief); null si la Console no los dice.</summary>
     public void SetSheets(JsonArray? plans, JsonArray? canvases) => (_plans, _canvases) = (plans, canvases);
+
+    /// <summary>Las alertas de los agentes, primero las urgentes sin ver y después las más recientes.</summary>
+    public void SetAlerts(IReadOnlyList<AlertEntry> alerts) => _alerts = alerts;
+
+    /// <summary>La persona vio una en el teléfono (su id y cuál de sus novedades). Dice si valió.</summary>
+    public Func<string, int, Task<bool>>? See { get; init; }
 
     /// <summary>Lo de Uso (PhoneUsage).</summary>
     public void SetUsage(JsonObject usage) => _usage = usage;
@@ -117,6 +124,7 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         if (_usage is not null) state["usage"] = _usage.DeepClone();
         if (_plans is not null) state["plans"] = _plans.DeepClone();
         if (_canvases is not null) state["canvases"] = _canvases.DeepClone();
+        if (_alerts is not null) state["alerts"] = PhoneAlerts.Of(_alerts, _sessions);
         return state;
     }
 
@@ -189,8 +197,20 @@ sealed class PhoneBridge(Action<PendingApproval, PhoneChoice, string?, string> a
         "stop_turn" when Json.Str(request, "session") is { } key => OrderAsync(new PhoneOrder(++_orders, key)),
         "answer_permission" when Json.Str(request, "permission") is { } id && request.TryGetProperty("choice", out var choice) =>
             Task.FromResult(Answer(phone, id, choice)),
+        "see_alert" when Json.Str(request, "alert") is { } id && request.TryGetProperty("news", out var news) && news.TryGetInt32(out var which) && See is { } see =>
+            SeeAsync(see, id, which),
         _ => Task.FromResult(PhoneReply.NotSupported),
     };
+
+    static async Task<string> SeeAsync(Func<string, int, Task<bool>> see, string id, int news)
+    {
+        try { return await see(id, news) ? PhoneReply.Done : PhoneReply.TooLate; }
+        catch (Exception ex) when (ex is CanvasException or IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(ex);
+            return PhoneReply.Failed;
+        }
+    }
 
     string Answer(string phone, string id, JsonElement choice)
     {

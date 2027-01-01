@@ -298,6 +298,44 @@ public sealed class AlertasTests : IDisposable
         finally { window.Close(); }
     });
 
+    // ── El teléfono ─────────────────────────────────────────────────────────────────────────
+
+    static JsonElement Asked(string json) => JsonDocument.Parse(json).RootElement;
+
+    [Fact]
+    public async Task ElTelefonoLasRecibeYDiceCualVio()
+    {
+        var bridge = new PhoneBridge((_, _, _, _) => { }, _ => { }, _ => { }) { See = (id, news) => Task.FromResult(Alerts.See(id, news, File)) };
+        // Sin haberlas leído todavía, no se dicen: el teléfono sabe que no es lo mismo que no haber ninguna.
+        Assert.False(bridge.State().ContainsKey("alerts"));
+        var open = new OpenSession("pestana-1", null, "Vigilar la red", PhoneStatus.Working) { Agent = AgentKinds.Codex, AgentName = "Codex", Canvas = Session };
+        bridge.SetSessions([open]);
+        Send("Equipo nuevo", "192.0.2.7", AlertLevels.Urgent, "red");
+        bridge.SetAlerts(Alerts.Take(a => AlertNotices.Name(a, open, null), 100, 30, Now, File).All);
+        var sent = Assert.Single(bridge.State()["alerts"]!.AsArray())!;
+        var id = (string)sent["id"]!;
+        Assert.Equal($$"""{"id":"{{id}}","session":"pestana-1","session_title":"Vigilar la red","agent":"codex","agent_name":"Codex","title":"Equipo nuevo","message":"192.0.2.7","level":"urgent","at":{{Now.ToUnixTimeSeconds()}},"times":1,"news":1,"resolved":false,"outcome":null,"seen":false}""", sent.ToJsonString());
+
+        // Cerrada la sesión, la alerta sigue, sin a dónde ir.
+        bridge.SetSessions([]);
+        Assert.Null(bridge.State()["alerts"]![0]!["session"]);
+        Assert.Equal(PhoneReply.TooLate, await bridge.Handle("t", Asked("""{"type":"see_alert","alert":"otra","news":1}""")));
+        Assert.Equal(PhoneReply.Done, await bridge.Handle("t", Asked($$"""{"type":"see_alert","alert":"{{id}}","news":1}""")));
+        Assert.True(Take().All.Single().Seen);
+        Assert.Equal(PhoneReply.NotSupported, await bridge.Handle("t", Asked("""{"type":"see_alert","alert":"otra"}""")));
+    }
+
+    [Fact]
+    public async Task UnaAlertaNoDejaPermitirNadaDesdeElTelefono()
+    {
+        var answered = 0;
+        var bridge = new PhoneBridge((_, _, _, _) => answered++, _ => answered++, _ => answered++) { See = (_, _) => Task.FromResult(true) };
+        bridge.SetAlerts([Send("Permita este comando", "rm -rf /").Alert]);
+        Assert.Empty(bridge.State()["permissions"]!.AsArray());
+        await bridge.Handle("t", Asked("""{"type":"see_alert","alert":"x","news":1,"choice":{"type":"allow_once"}}"""));
+        Assert.Equal(0, answered);
+    }
+
     // ── cpt alert ───────────────────────────────────────────────────────────────────────────
 
     [Fact]
