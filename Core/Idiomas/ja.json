@@ -3120,5 +3120,12 @@
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} は現在の作業を中断しないと読めません。バックグラウンドの処理は続きます。",
   "Cortar y enviar": "中断して送信",
   "Esperar": "待つ",
-  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "{0} がツールなしで応答するか確認できませんでした。更新するか、別のエージェントを選んでください。"
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "{0} がツールなしで応答するか確認できませんでした。更新するか、別のエージェントを選んでください。",
+  "{0} no sabe retomar conversaciones": "{0} は会話の再開に対応していません",
+  "{0} necesita iniciar sesión: ejecute «{1}» una vez en una terminal": "{0} へのサインインが必要です。ターミナルで「{1}」を一度実行してください",
+  "No se pudo retomar la conversación de antes: {0}.": "以前の会話を再開できませんでした: {0}。",
+  "{0} se cerró antes de abrirla": "開く前に {0} が終了しました",
+  "Abrir una nueva": "新しく開く",
+  "No se pudo retomar la conversación de antes. Lo escrito en la caja se queda.": "以前の会話を再開できませんでした。入力欄の内容はそのまま残ります。",
+  "En pausa desde que se cerró Claupet Console: al retomarla vuelve la conversación de antes.": "Claupet Console を閉じてから一時停止中です。再開すると以前の会話が戻ります。"
 }

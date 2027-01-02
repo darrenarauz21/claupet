@@ -7,9 +7,9 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// Las sesiones quietas y el límite de uso (Ajustes › Terminal). Una pestaña de Claude Code que terminó su turno, no se ve
-/// y nadie tocó en un rato se pausa sola: su proceso se cierra (cada Claude Code abierto ocupa memoria) y queda como las
-/// que vuelven al abrir la Console. Al volver a verla, o si le llega un mensaje de otra sesión, se retoma con --resume,
+/// Las sesiones quietas y el límite de uso (Ajustes › Terminal). Una pestaña de agente que terminó su turno, no se ve
+/// y nadie tocó en un rato se pausa sola: su proceso se cierra (cada agente abierto ocupa memoria) y queda como las
+/// que vuelven al abrir la Console. Al volver a verla, o si le llega un mensaje de otra sesión, se retoma su conversación,
 /// con lo escrito en su caja. Y si un turno se cortó por el límite de uso de la cuenta y se sabe cuándo se reinicia, a esa
 /// hora se le pide que siga, salvo que la persona le escriba antes, tenga algo escrito sin enviar o lo cancele en la
 /// franja de arriba de la caja.
@@ -33,6 +33,9 @@ sealed partial class TerminalPane
     /// sistema; las pruebas ponen otro).
     /// </summary>
     internal Func<IReadOnlyList<int>, IReadOnlyCollection<int>, IReadOnlySet<int>> Serving { get; set; } = LocalServers.Serving;
+
+    /// <summary>De esas sesiones, las que tienen abierto algún proceso que lanzó su agente (ProcessTree.StillRunning; las pruebas ponen otro).</summary>
+    internal Func<IReadOnlyList<(int Pid, DateTimeOffset Since)>, IReadOnlySet<int>> StillRunning { get; set; } = ProcessTree.StillRunning;
 
     /// <summary>Hay una consulta de quién escucha en curso: no se empieza otra hasta que termine.</summary>
     bool _checkingPorts;
@@ -113,6 +116,8 @@ sealed partial class TerminalPane
         var due = new List<Tab>();
         foreach (var tab in _tabs.Where(t => t.Shell is null).ToList())
         {
+            // Mientras algo suyo corre aparte no está quieta: al terminar, el agente todavía tiene que leer cómo salió.
+            if (tab.Agent.Driver.LeftRunning) tab.QuietSince = now;
             TellTasks(tab); // una que calló demasiado tiempo deja de contar sin que llegue nada
             // Mientras espera el reinicio del límite también se puede pausar: a la hora de seguir, se retoma primero.
             if (tab.ContinueAt is { } at && now >= at) ContinueAfterLimit(tab);
@@ -126,14 +131,17 @@ sealed partial class TerminalPane
         _look.HibernateIdle && SessionHibernation.Due(IdleOf(tab), now, TimeSpan.FromMinutes(SessionHibernation.Clamp(_look.HibernateMinutes)));
 
     /// <summary>
-    /// Pausa las que tocan, salvo las que sirven una página local abierta en el Navegador: al cerrar su proceso se cerraría
-    /// el servidor que dejaron corriendo. Quién escucha en esos puertos solo se lee si hay alguna página local abierta, y
+    /// Pausa las que tocan, salvo las que sirven una página local abierta en el Navegador (al cerrar su proceso se cerraría
+    /// el servidor que dejaron corriendo) y las de otros agentes que dejaron corriendo un proceso: Claude Code avisa de los
+    /// suyos, ellos no siempre. Quién escucha en esos puertos solo se lee si hay alguna página local abierta, y
     /// fuera del hilo de la vista (en macOS son dos comandos); al terminar se vuelve a mirar cada pestaña, que pudo cambiar.
     /// </summary>
     void PauseUnlessServing(List<Tab> due)
     {
         var ports = OpenLocalPorts?.Invoke() ?? [];
-        if (ports.Count == 0)
+        var launched = due.Where(t => t.Agent.Options.Kind != AgentKinds.Claude && t.Agent.ProcessId is not null && t.Agent.CommandsSince is not null)
+            .Select(t => (t.Agent.ProcessId!.Value, t.Agent.CommandsSince!.Value)).ToList();
+        if (ports.Count == 0 && launched.Count == 0)
         {
             foreach (var tab in due) Hibernate(tab);
             return;
@@ -143,15 +151,20 @@ sealed partial class TerminalPane
         if (sessions.Count == 0 || _checkingPorts) return;
         _checkingPorts = true;
         var roots = sessions.Select(s => s.Pid).ToList();
-        var serving = Serving;
-        _ = Task.Run(() => serving(roots, ports)).ContinueWith(check => Dispatcher.UIThread.Post(() =>
+        var (serving, running) = (Serving, StillRunning);
+        _ = Task.Run(() =>
+        {
+            var busy = running(launched);
+            return (Busy: busy, Kept: ports.Count == 0 ? busy : busy.Concat(serving(roots, ports)).ToHashSet());
+        }).ContinueWith(check => Dispatcher.UIThread.Post(() =>
         {
             _checkingPorts = false;
             // Si no se pudo saber, esta vez no se pausa ninguna: se vuelve a mirar en la próxima vuelta.
             if (!check.IsCompletedSuccessfully) return;
             var now = Clock();
             foreach (var (tab, pid) in sessions)
-                if (!check.Result.Contains(pid) && _tabs.Contains(tab) && tab.Agent.ProcessId == pid && DueNow(tab, now)) Hibernate(tab);
+                if (check.Result.Busy.Contains(pid)) tab.QuietSince = now; // como LeftRunning: cuenta desde que termine
+                else if (!check.Result.Kept.Contains(pid) && _tabs.Contains(tab) && tab.Agent.ProcessId == pid && DueNow(tab, now)) Hibernate(tab);
         }), TaskScheduler.Default);
     }
 
@@ -161,7 +174,7 @@ sealed partial class TerminalPane
         var agent = tab.Agent;
         var t = agent.Transcript;
         return new IdleTab(
-            Resumable: CanResume(tab),
+            Resumable: CanResume(tab) && agent.Driver.TellsBackground,
             Running: agent.Running,
             Busy: t.Busy,
             AwaitingAnswer: Waiting(t),
@@ -173,14 +186,16 @@ sealed partial class TerminalPane
         {
             Scheduled = SessionHibernation.Scheduled(t.Blocks),
             TrackedTasks = t.TrackedTasks(Clock()),
+            LeftRunning = agent.Driver.LeftRunning,
         };
     }
 
-    /// <summary>Se puede retomar después: Claude Code con su conversación guardada (los otros agentes abren de nuevo, sin ella).</summary>
+    /// <summary>Se puede retomar después: su conversación está guardada.</summary>
     static bool CanResume(Tab tab)
     {
         var o = tab.Agent.Options;
-        if (o.Kind != AgentKinds.Claude || tab.Agent.Transcript.SessionId is not { } id || !Guid.TryParse(id, out _)) return false;
+        if (o.Kind != AgentKinds.Claude) return tab.Agent.Driver.Resumable && tab.Agent.Transcript.Blocks.Any(b => b.Kind == AgentBlockKind.Ask);
+        if (tab.Agent.Transcript.SessionId is not { } id || !Guid.TryParse(id, out _)) return false;
         try { return File.Exists(Path.Combine(ClaudeHistory.ProjectDir(o.ConfigDir ?? global::Claupet.Account.DefaultDir, o.Folder), id + ".jsonl")); }
         catch (Exception) { return false; }
     }

@@ -206,17 +206,59 @@ sealed partial class TerminalPane
     // ── Una sesión que terminó ──────────────────────────────────────────────────────────────
 
     /// <summary>La franja sobre la caja de una sesión que terminó: qué pasó y cómo seguir (antes, Intro no hacía nada).</summary>
-    Grid EndedBar(string text, string action, Action reopen)
+    Grid EndedBar(string text, string action, Action reopen, Action? fresh = null)
     {
-        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(16, 0, 14, 8) };
+        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(16, 0, 14, 8) };
         var message = Ui.Text(text, 12.5, _ink.Secondary);
         message.TextWrapping = TextWrapping.Wrap;
         message.Margin = new Thickness(0, 0, 10, 0);
         bar.Children.Add(message);
         var button = Pill(action, _ink.Accent, Ink.On(_ink.Accent), reopen);
-        Grid.SetColumn(button, 1);
+        Grid.SetColumn(button, 2);
         bar.Children.Add(button);
+        if (fresh is null) return bar;
+        var other = Pill(L.T("Abrir una nueva"), _ink.Pill, _ink.Text, fresh);
+        other.Margin = new Thickness(0, 0, 6, 0);
+        Grid.SetColumn(other, 1);
+        bar.Children.Add(other);
         return bar;
+    }
+
+    /// <summary>«Retomar la sesión» sigue la misma conversación; si no, se abre una nueva.</summary>
+    static bool Resumes(TerminalAgent agent) =>
+        agent.Options.Kind == AgentKinds.Claude ? (agent.Transcript.SessionId ?? agent.Options.Resume) is not null
+            : agent.Paused ? agent.Options.Resume is not null : agent.Driver.Resumable && agent.Transcript.Blocks.Any(b => b.Kind == AgentBlockKind.Ask);
+
+    /// <summary>Para qué estado de la pestaña se armó la franja.</summary>
+    (Tab, bool, bool, string?)? _endedFor;
+
+    static (Tab, bool, bool, string?) EndedState(Tab tab) => (tab, tab.Agent.Paused, tab.Hibernated, tab.Agent.ResumeProblem);
+
+    Grid EndedOf(Tab tab)
+    {
+        var agent = tab.Agent;
+        var text = !agent.Paused ? L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla.")
+            : agent.ResumeProblem is not null ? L.T("No se pudo retomar la conversación de antes. Lo escrito en la caja se queda.")
+            : tab.Hibernated ? L.T("En pausa por estar quieta: se retoma al abrirla.")
+            : agent.Options.Kind != AgentKinds.Claude && Resumes(agent)
+                ? L.T("En pausa desde que se cerró Claupet Console: al retomarla vuelve la conversación de antes.")
+                : L.T("En pausa desde que se cerró Claupet Console: lo que escriba no llega hasta retomarla.");
+        var bar = EndedBar(text, Resumes(agent) ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab),
+            agent.ResumeProblem is not null ? () => OpenFresh(tab) : null);
+        bar.IsVisible = agent.Ended;
+        return bar;
+    }
+
+    /// <summary>La franja, al día con la pestaña: se rehace solo si cambió por qué no corre.</summary>
+    void PaintEnded(Tab tab)
+    {
+        if (tab.Shell is null && _endedFor is { } before && before != EndedState(tab) && _ended.Parent is Panel holder)
+        {
+            var bar = EndedOf(tab);
+            holder.Children[holder.Children.IndexOf(_ended)] = bar;
+            (_ended, _endedFor) = (bar, EndedState(tab));
+        }
+        _ended.IsVisible = tab.Shell?.Ended ?? tab.Agent.Ended;
     }
 
     /// <summary>
@@ -234,7 +276,7 @@ sealed partial class TerminalPane
                 message.Text = L.T("La carpeta «{0}» ya no existe: no se puede abrir de nuevo aquí.", o.Folder);
             return;
         }
-        if (tab.Agent.Paused)
+        if (tab.Agent.Paused || o.Kind != AgentKinds.Claude && CanResume(tab) && tab.Agent.PauseEnded(tab.FollowsSession))
         {
             ResumePaused(tab);
             return;
@@ -254,6 +296,16 @@ sealed partial class TerminalPane
             Resume(tab, past, replace: true, draft);
             return;
         }
+        OpenFresh(tab);
+    }
+
+    /// <summary>Una sesión nueva del mismo agente en lugar de esa pestaña, con lo escrito en su caja.</summary>
+    internal void OpenFresh(Tab tab)
+    {
+        tab.Reopening = true;
+        var o = tab.Agent.Options;
+        var draft = _input.Text ?? "";
+        var configDir = o.ConfigDir ?? global::Claupet.Account.DefaultDir;
         var account = Accounts().FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, configDir));
         OpenAgent(o.Kind, o.Folder, account, tab.Agent.ChosenModel, tab.Agent.Effort ?? o.Effort);
         ReplaceEnded(tab, _current, draft);

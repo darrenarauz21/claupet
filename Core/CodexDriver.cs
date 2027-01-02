@@ -122,8 +122,20 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         return start;
     }
 
+    public bool InSession => _thread is not null;
+    public bool Resumable => _thread is not null && _saved;
+
+    /// <summary>Los comandos que empezaron y no terminaron (una terminal que sigue después del turno), y los hilos de sus subagentes que trabajan.</summary>
+    readonly HashSet<string> _commands = [], _subagents = [];
+    public bool LeftRunning => _commands.Count > 0 || _subagents.Count > 0;
+
+    /// <summary>La conversación ya está en la transcripción (se pausó con ella a la vista): al retomarla no se repite.</summary>
+    bool _shown;
+    public string? CannotResume { get; private set; }
+
     public IEnumerable<string> Opening(AgentOptions options)
     {
+        Reset();
         _options = options;
         _model = options.Model;
         _effort = options.Effort;
@@ -135,6 +147,46 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
             // Lo experimental hace falta para el modo plan (collaborationMode).
             ["capabilities"] = new JsonObject { ["experimentalApi"] = true, ["requestAttestation"] = false },
         })];
+    }
+
+    /// <summary>Abre otro proceso: lo que se sabía del anterior ya no vale.</summary>
+    void Reset()
+    {
+        _pending.Clear();
+        _models.Clear();
+        _queue.Clear();
+        _steered.Clear();
+        _thread = _turn = null;
+        _starting = _steering = null;
+        _saved = _resumeTried = _active = _interruptPending = _echoes = _modelChanged = _modeChanged = _planned = false;
+        _writeSandbox = null;
+        CannotResume = null;
+        _commands.Clear();
+        _subagents.Clear();
+        _shown = transcript.Blocks.Any(b => b.Kind == AgentBlockKind.Ask);
+    }
+
+    /// <summary>Lo que otro hilo (un subagente) dice de sí mismo.</summary>
+    void Subagent(string thread, string method, JsonElement p)
+    {
+        var works = method switch
+        {
+            "turn/started" => true,
+            "turn/completed" or "thread/closed" => false,
+            "thread/status/changed" when p.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.Object => Json.Str(status, "type") == "active",
+            _ => (bool?)null,
+        };
+        if (works == true) _subagents.Add(thread);
+        else if (works == false) _subagents.Remove(thread);
+    }
+
+    /// <summary>Un comando del agente empieza o termina.</summary>
+    void Ran(JsonElement p, bool ended)
+    {
+        if (!p.TryGetProperty("item", out var item) || item.ValueKind != JsonValueKind.Object
+            || Json.Str(item, "type") != "commandExecution" || Json.Str(item, "id") is not { } id) return;
+        if (ended) _commands.Remove(id);
+        else _commands.Add(id);
     }
 
     public IReadOnlyList<AgentBlock> Apply(string line, List<string> replies)
@@ -186,6 +238,10 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                     break;
                 case "turn/interrupt" or "thread/name/set":
                     break;
+                case "thread/resume" or "initialize" when _options is { ResumeOnly: true }:
+                    Drop();
+                    CannotResume = message;
+                    break;
                 case "thread/resume":
                     // No se pudo retomar: un hilo nuevo en la misma carpeta, y el aviso.
                     transcript.CodexFailure(L.T("Codex no pudo retomar la sesión ({0}): se abrió una nueva.", message), false, changed);
@@ -221,7 +277,7 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
             case "thread/start" or "thread/resume":
                 _thread = result.TryGetProperty("thread", out var thread) ? Json.Str(thread, "id") : null;
                 _saved = method == "thread/resume";
-                if (_saved && thread.ValueKind == JsonValueKind.Object) transcript.CodexReplay(thread, changed);
+                if (_saved && !_shown && thread.ValueKind == JsonValueKind.Object) transcript.CodexReplay(thread, changed);
                 transcript.CodexThread(result, _mode);
                 if (_mode != "plan" && result.TryGetProperty("sandbox", out var sandbox) && sandbox.ValueKind == JsonValueKind.Object)
                     _writeSandbox = JsonNode.Parse(sandbox.GetRawText());
@@ -289,7 +345,11 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
     {
         if (p.ValueKind != JsonValueKind.Object) return;
         // Solo lo de esta sesión (los subagentes de Codex abren otras).
-        if (Json.Str(p, "threadId") is { } thread && _thread is not null && thread != _thread) return;
+        if (Json.Str(p, "threadId") is { } thread && _thread is not null && thread != _thread)
+        {
+            Subagent(thread, method, p);
+            return;
+        }
         switch (method)
         {
             case "turn/started" when p.TryGetProperty("turn", out var started):
@@ -301,8 +361,14 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                 break;
             case "item/started":
                 Echo(p);
+                Ran(p, ended: false);
+                break;
+            case "item/completed":
+                Ran(p, ended: true);
                 break;
             case "turn/completed":
+                // Un turno cortado no siempre cierra sus comandos: si alguno sigue, se ve en sus procesos.
+                if (p.TryGetProperty("turn", out var over) && over.ValueKind == JsonValueKind.Object && Json.Str(over, "status") != "completed") _commands.Clear();
                 transcript.CodexNotification(method, p, changed);
                 _turn = null;
                 _active = false;

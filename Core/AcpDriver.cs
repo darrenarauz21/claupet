@@ -59,6 +59,8 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     string? _modeConfig, _modelConfig, _effortConfig;
     /// <summary>El esfuerzo que anunció el agente (currentValue de thought_level).</summary>
     string? _effortNow;
+    /// <summary>El esfuerzo que se pidió al abrir y que el modelo de ese momento no tenía.</summary>
+    string? _effortWanted;
 
     public string? AnnouncedEffort => _effortNow;
     IReadOnlyList<AgentCommand> _commands = AgentCommands.Known(kind);
@@ -165,8 +167,27 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         catch (Exception) { return null; }
     }
 
+    public bool InSession => _session is not null;
+    public bool Resumable => _session is not null && (_canLoad || _canResume);
+
+    /// <summary>Copilot CLI puede dejar subagentes trabajando y no está comprobado que lo avise por ACP.</summary>
+    public bool TellsBackground => kind != AgentKinds.Copilot;
+
+    /// <summary>OpenCode avisa el estado de sus subagentes si se le pide al abrir. Sin pedirlo, no dice cuándo terminan.</summary>
+    const string ChildUpdates = "opencode/child-session-updates", ChildUpdate = "opencode/session/child_update";
+    bool _tellsChildren;
+    readonly HashSet<string> _children = [];
+    /// <summary>Lanzó algo aparte y no va a decir cuándo termina: no se pausa hasta que se cierre.</summary>
+    bool _leftAside;
+    public bool LeftRunning => _children.Count > 0 || _leftAside;
+
+    /// <summary>La conversación ya está en la transcripción (se pausó con ella a la vista): al retomarla no se repite.</summary>
+    bool _shown;
+    public string? CannotResume { get; private set; }
+
     public IEnumerable<string> Opening(AgentOptions options)
     {
+        Reset();
         _options = options;
         return [Request("initialize", new JsonObject
         {
@@ -176,6 +197,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
             {
                 ["fs"] = new JsonObject { ["readTextFile"] = false, ["writeTextFile"] = false },
                 ["terminal"] = false,
+                ["_meta"] = new JsonObject { [ChildUpdates] = true },
             },
             ["clientInfo"] = new JsonObject
             {
@@ -184,6 +206,40 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 ["version"] = typeof(AcpDriver).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
             },
         })];
+    }
+
+    /// <summary>Abre otro proceso: lo que se sabía del anterior ya no vale.</summary>
+    void Reset()
+    {
+        _pending.Clear();
+        _queue.Clear();
+        _asking.Clear();
+        _injected.Clear();
+        _steering = null;
+        _session = _effortWanted = null;
+        _initialized = _creating = _turn = _resumeTried = _briefed = false;
+        CannotResume = null;
+        _children.Clear();
+        _leftAside = false;
+        _shown = transcript.Blocks.Any(b => b.Kind == AgentBlockKind.Ask);
+    }
+
+    /// <summary>Un subagente de OpenCode: su estado, o un paso suyo (que se ve en la sesión como los demás).</summary>
+    void Child(JsonElement p, List<AgentBlock> changed)
+    {
+        if (Json.Str(p, "type") != "status") Update(p, changed);
+        else if (Json.Str(p, "childSessionId") is { } child)
+            if (Json.Str(p, "status") is "created" or "running") _children.Add(child);
+            else _children.Remove(child);
+    }
+
+    /// <summary>Un paso que pide seguir aparte. De un comando se ve su proceso; de lo demás, solo si el agente avisa.</summary>
+    void Aside(JsonElement u)
+    {
+        if (_tellsChildren || Json.Str(u, "kind") == "execute" || !u.TryGetProperty("rawInput", out var input) || input.ValueKind != JsonValueKind.Object) return;
+        foreach (var name in new[] { "background", "run_in_background", "is_background" })
+            if (input.TryGetProperty(name, out var on) && on.ValueKind == JsonValueKind.True) _leftAside = true;
+        if (Json.Str(input, "mode") == "background") _leftAside = true;
     }
 
     public IReadOnlyList<AgentBlock> Apply(string line, List<string> replies)
@@ -200,6 +256,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
             r.TryGetProperty("params", out var p);
             if (method is not null && hasId) AgentRequest(method, id, p, changed, replies);
             else if (method == "session/update" && p.ValueKind == JsonValueKind.Object) Update(p, changed);
+            else if (method == ChildUpdate && p.ValueKind == JsonValueKind.Object) Child(p, changed);
             else if (method is null && hasId) Response(id, r, changed, replies);
             return changed;
         }
@@ -239,7 +296,10 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 if (AgentCommands.Parse(commands) is { Count: > 0 } parsed) _commands = AgentCommands.Learn(kind, parsed);
                 break;
             default:
+                // Repite lo que ya se ve.
+                if (_creating && _shown) break;
                 Asked(Delivery.Read);
+                Aside(u);
                 transcript.AcpUpdate(u, changed);
                 break;
         }
@@ -285,10 +345,12 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 _mcpHttp = Announced(result, "mcpCapabilities", "http");
                 SeesImages = Announced(result, "promptCapabilities", "image");
                 (_canLoad, _canResume) = ResumeCapabilities(result);
+                _tellsChildren = Announced(result, "_meta", ChildUpdates);
                 _canSteer = result.ValueKind == JsonValueKind.Object && result.TryGetProperty("_meta", out var meta)
                     && meta.ValueKind == JsonValueKind.Object && meta.TryGetProperty("steering", out var steering)
                     && steering.ValueKind == JsonValueKind.Object && steering.TryGetProperty("supported", out var supported) && supported.ValueKind == JsonValueKind.True;
-                replies.Add(NewSession());
+                if (_options is { ResumeOnly: true } && !_canLoad && !_canResume) CannotResume = L.T("{0} no sabe retomar conversaciones", Name);
+                else replies.Add(NewSession());
                 break;
             case "session/new" or "session/load" or "session/resume":
                 _creating = false;
@@ -297,7 +359,11 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 if (request.Method != "session/new") session ??= _options?.Resume;
                 if (session is null) return;
                 _session = session;
-                if (request.Method != "session/new") transcript.AcpResumed(changed);
+                if (request.Method != "session/new")
+                {
+                    if (!_shown) transcript.AcpResumed(changed);
+                    _briefed = true;
+                }
                 transcript.AcpStarted(session, _options?.Folder);
                 SessionState(result);
                 replies.AddRange(Chosen());
@@ -327,6 +393,12 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 break;
             case "session/set_config_option" when result.ValueKind == JsonValueKind.Object && result.TryGetProperty("configOptions", out var options):
                 ConfigOptions(options);
+                // Los esfuerzos son de cada modelo: el que se pidió al abrir puede aparecer recién con el suyo.
+                if (_effortWanted is { } wanted && _effortConfig is not null && _efforts.Contains(wanted))
+                {
+                    _effortWanted = null;
+                    if (wanted != _effortNow) replies.AddRange(SetEffort(wanted));
+                }
                 break;
         }
     }
@@ -339,6 +411,11 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         var why = LimitResume.IsLimitText(message) ? TurnStop.UsageLimit : IsAuthError(error) ? TurnStop.SignedOut : TurnStop.Failed;
         switch (method)
         {
+            case "session/load" or "session/resume" or "initialize" when _options is { ResumeOnly: true }:
+                _creating = false;
+                Drop();
+                CannotResume = IsAuthError(error) ? L.T("{0} necesita iniciar sesión: ejecute «{1}» una vez en una terminal", Name, LoginCommand) : message;
+                break;
             case "session/load" or "session/resume":
                 // No se pudo retomar: una sesión nueva en la misma carpeta, y el aviso.
                 _creating = false;
@@ -478,7 +555,9 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
                 : ModeAliases.TryGetValue(wanted, out var aliases) ? aliases.FirstOrDefault(_modes.Contains) : null;
             if (mode is not null && mode != transcript.PermissionMode) lines.AddRange(SetMode(mode));
         }
-        if (_effortConfig is not null && _options.Effort is { } effort && _efforts.Contains(effort)) lines.AddRange(SetEffort(effort));
+        if (_options.Effort is { } effort)
+            if (_effortConfig is not null && _efforts.Contains(effort)) lines.AddRange(SetEffort(effort));
+            else _effortWanted = effort;
         return lines;
     }
 
@@ -587,7 +666,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
 
     /// <summary>
     /// La sesión: si se pidió retomar una (options.Resume), con session/load (el agente repite lo de antes) o, si solo
-    /// sabe session/resume, con ese; si no, o si ya falló, una nueva.
+    /// sabe session/resume o lo de antes ya se ve, con ese; si no, o si ya falló, una nueva.
     /// </summary>
     string NewSession()
     {
@@ -595,7 +674,7 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
         if (!_resumeTried && _options?.Resume is { Length: > 0 } resume && (_canLoad || _canResume))
         {
             _resumeTried = true;
-            return Request(_canLoad ? "session/load" : "session/resume", new JsonObject
+            return Request(_canLoad && !(_shown && _canResume) ? "session/load" : "session/resume", new JsonObject
             {
                 ["sessionId"] = resume,
                 ["cwd"] = _options.Folder,
@@ -616,7 +695,13 @@ sealed class AcpDriver(string kind, AgentTranscript transcript) : IAgentDriver
     }
 
     public IEnumerable<string> SetEffort(string effort) =>
-        _session is null || _effortConfig is null || !_efforts.Contains(effort) ? [] : [ConfigRequest(_effortConfig, effort)];
+        _session is null || _effortConfig is null || !_efforts.Contains(effort) ? [] : Chose(effort);
+
+    IEnumerable<string> Chose(string effort)
+    {
+        _effortWanted = null;
+        return [ConfigRequest(_effortConfig!, effort)];
+    }
 
     public IEnumerable<string> SetMode(string mode)
     {

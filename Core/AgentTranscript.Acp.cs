@@ -40,6 +40,11 @@ sealed partial class AgentTranscript
     {
         Close(changed);
         Busy = false;
+        foreach (var ask in _blocks.Where(b => b.Kind == AgentBlockKind.Ask && b.Text.Contains(Workspace.Tag, StringComparison.Ordinal)))
+        {
+            ask.Text = Workspace.Strip(ask.Text);
+            Touch(ask, changed);
+        }
         Add(new AgentBlock { Kind = AgentBlockKind.Notice, Text = L.T("Sesión retomada: lo de arriba es lo de antes. Siga escribiendo abajo.") }, changed);
     }
 

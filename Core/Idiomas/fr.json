@@ -3120,5 +3120,12 @@
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} ne peut pas le lire sans interrompre ce qu'il fait. Ce qui tourne en arrière-plan continue.",
   "Cortar y enviar": "Interrompre et envoyer",
   "Esperar": "Attendre",
-  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Impossible de vérifier que {0} répond sans outils. Mettez-le à jour ou choisissez un autre agent."
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Impossible de vérifier que {0} répond sans outils. Mettez-le à jour ou choisissez un autre agent.",
+  "{0} no sabe retomar conversaciones": "{0} ne sait pas reprendre les conversations",
+  "{0} necesita iniciar sesión: ejecute «{1}» una vez en una terminal": "{0} doit se connecter : exécutez « {1} » une fois dans un terminal",
+  "No se pudo retomar la conversación de antes: {0}.": "Impossible de reprendre la conversation précédente : {0}.",
+  "{0} se cerró antes de abrirla": "{0} s'est fermé avant de l'ouvrir",
+  "Abrir una nueva": "En ouvrir une nouvelle",
+  "No se pudo retomar la conversación de antes. Lo escrito en la caja se queda.": "Impossible de reprendre la conversation précédente. Ce que vous avez écrit dans la zone reste.",
+  "En pausa desde que se cerró Claupet Console: al retomarla vuelve la conversación de antes.": "En pause depuis la fermeture de Claupet Console : la conversation précédente revient quand vous la reprenez."
 }

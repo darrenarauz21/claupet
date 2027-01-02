@@ -228,7 +228,7 @@ sealed partial class TerminalPane
 
     /// <summary>El primer pedido de la pestaña (su título automático); null si todavía no pidió nada.</summary>
     static string? FirstAsk(Tab tab) =>
-        tab.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text is { Length: > 0 } ask ? (ask.Length > 200 ? ask[..200] : ask) : null;
+        tab.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text is { Length: > 0 } ask ? (ask.Length > 200 ? ask[..200] : ask) : tab.TitleWas;
 
     /// <summary>Un punto de estado arriba a la derecha, con el borde del fondo de la lista para que se despegue.</summary>
     Border MoodDot(IBrush color, double inset) => new()
