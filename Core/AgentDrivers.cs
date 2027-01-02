@@ -122,6 +122,15 @@ interface IAgentDriver
     /// <summary>El agente ya dio la sesión (nueva o retomada).</summary>
     bool InSession => true;
 
+    /// <summary>Guardó la conversación de ahora y sabe retomarla: su proceso se puede cerrar y abrir de nuevo. La de Claude Code se mira en su archivo.</summary>
+    bool Resumable => false;
+
+    /// <summary>Se sabe cuándo deja algo corriendo aparte. Si no, no se pausa sola: se perdería sin aviso.</summary>
+    bool TellsBackground => true;
+
+    /// <summary>Dejó algo corriendo aparte (un subagente, una terminal) que el agente avisa; los procesos se miran por su lado (ProcessTree.StillRunning).</summary>
+    bool LeftRunning => false;
+
     /// <summary>Por qué no pudo retomar la conversación con AgentOptions.ResumeOnly; null si pudo o si todavía no se sabe.</summary>
     string? CannotResume => null;
 

@@ -71,6 +71,34 @@ static class ProcessTree
         return found;
     }
 
+    /// <summary>
+    /// De esas sesiones (el proceso de cada agente y desde cuándo pudo dejar algo corriendo), las que tienen un proceso
+    /// abierto desde entonces. Si no se pueden leer, todas: no se corta nada sin saber. Fuera del hilo de la vista.
+    /// </summary>
+    public static IReadOnlySet<int> StillRunning(IReadOnlyList<(int Pid, DateTimeOffset Since)> sessions)
+    {
+        if (sessions.Count == 0) return new HashSet<int>();
+        if (ReadAll(TimeSpan.FromSeconds(3)) is not { } all) return sessions.Select(s => s.Pid).ToHashSet();
+        return sessions.Where(s => Descendants(all, s.Pid).Any(p => !Helper(p.Name) && StartedAfter(p.Pid, s.Since))).Select(s => s.Pid).ToHashSet();
+    }
+
+    /// <summary>
+    /// No es trabajo: la consola que Windows le pone a cada programa, y el que OpenCode (2.6) deja abierto desde su primer
+    /// comando para correr los demás. Lo que corre dentro de él es hijo suyo y sí cuenta.
+    /// </summary>
+    internal static bool Helper(string name) => Path.GetFileNameWithoutExtension(name) is "conhost" or "opencode-pty";
+
+    static bool StartedAfter(int pid, DateTimeOffset since)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return !process.HasExited && process.StartTime >= since.LocalDateTime;
+        }
+        catch (ArgumentException) { return false; } // ya terminó
+        catch (Exception) { return true; }
+    }
+
     /// <summary>La memoria en uso de un proceso (working set), o null si ya no está.</summary>
     public static long? Memory(int pid)
     {

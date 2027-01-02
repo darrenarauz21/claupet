@@ -779,7 +779,8 @@ sealed partial class TerminalPane : Grid
             ScheduleContinue(tab);
         }
         // Empezó o terminó un turno: el reloj para pausarla sola cuenta desde ahora.
-        if (changed.Any(b => b.Kind is AgentBlockKind.Done or AgentBlockKind.Ask)) tab.QuietSince = Clock();
+        // Los otros agentes pueden seguir solos, sin abrir otro turno, al terminar algo que dejaron aparte.
+        if (changed.Any(b => b.Kind is AgentBlockKind.Done or AgentBlockKind.Ask) || changed.Count > 0 && tab.Agent.Options.Kind != AgentKinds.Claude) tab.QuietSince = Clock();
         // La lista se rehace solo si cambió lo que muestra de la pestaña: con cada pedazo de texto la rehacía entera.
         var listChanged = ListStateChanged(tab);
         if (tab == _current && !_creating) _paintMode?.Invoke();

@@ -1,7 +1,7 @@
 namespace Claupet;
 
 /// <summary>
-/// Lo que se mira de una pestaña de agente para pausarla sola: si se puede retomar después (Claude Code con su conversación
+/// Lo que se mira de una pestaña de agente para pausarla sola: si se puede retomar después (con su conversación
 /// guardada), si su proceso corre, si trabaja o espera una respuesta de la persona, si se ve, si dejó tareas en segundo
 /// plano, especialistas corriendo, algo programado o mensajes de otras sesiones por entregar, y desde cuándo está quieta
 /// (terminó su turno, dejó de verse o le escribieron: lo último de eso).
@@ -17,12 +17,15 @@ readonly record struct IdleTab(bool Resumable, bool Running, bool Busy, bool Awa
     /// y los Agent o Task con run_in_background): la otra fuente, además de BackgroundTasks. Retiene con cualquiera de las dos.
     /// </summary>
     public int TrackedTasks { get; init; }
+
+    /// <summary>Otro agente avisó que dejó algo corriendo aparte (IAgentDriver.LeftRunning).</summary>
+    public bool LeftRunning { get; init; }
 }
 
 /// <summary>
-/// Pausar las sesiones quietas (Ajustes › Terminal): cada Claude Code abierto ocupa memoria aunque no haga nada. Una
+/// Pausar las sesiones quietas (Ajustes › Terminal): cada agente abierto ocupa memoria aunque no haga nada. Una
 /// pestaña que terminó su turno, no se ve y nadie tocó en un rato cierra su proceso y queda en pausa, como las que vuelven
-/// al abrir la Console; al volver a ella se retoma con --resume (TerminalPane.Idle.cs). Tampoco se pausa la que sirve una
+/// al abrir la Console; al volver a ella se retoma con su conversación (TerminalPane.Idle.cs). Tampoco se pausa la que sirve una
 /// página abierta en el Navegador (LocalServers): eso lo mira la Terminal aparte, porque hay que leer el sistema.
 /// </summary>
 static class SessionHibernation
@@ -44,7 +47,7 @@ static class SessionHibernation
     /// </summary>
     public static bool Due(IdleTab tab, DateTimeOffset now, TimeSpan after) =>
         tab.Resumable && tab.Running && !tab.Busy && !tab.AwaitingAnswer && !tab.Visible && tab.BackgroundTasks == 0
-        && tab.TrackedTasks == 0 && !tab.SpecialistsRunning && !tab.MessagesWaiting && !tab.Scheduled && now - tab.QuietSince >= after;
+        && tab.TrackedTasks == 0 && !tab.SpecialistsRunning && !tab.MessagesWaiting && !tab.Scheduled && !tab.LeftRunning && now - tab.QuietSince >= after;
 
     /// <summary>
     /// Si la sesión dejó algo vivo que su lista de tareas en segundo plano no cuenta y que se perdería al cerrar el proceso:

@@ -1292,7 +1292,7 @@ sealed class TerminalAgent : IDisposable
     /// <summary>
     /// Pausa una sesión quieta (Ajustes › Terminal): cierra su proceso y la deja como las que vuelven al abrir la Console,
     /// con su conversación para retomarla (Resume, con --resume), el modelo y el esfuerzo que tenía y su modo de permisos
-    /// real (ResumeOptions, ResumeMode). Solo Claude Code con su sesión anotada; devuelve si la pausó. followsSession: los
+    /// real (ResumeOptions, ResumeMode). Solo con su conversación guardada; devuelve si la pausó. followsSession: los
     /// permisos de la pestaña siguen a los de la sesión. notice: el aviso que queda en la conversación.
     /// </summary>
     public bool Hibernate(bool followsSession, string notice)
@@ -1323,14 +1323,16 @@ sealed class TerminalAgent : IDisposable
     /// <summary>Con qué se retoma: su conversación y lo que tenía puesto. False si no se puede.</summary>
     bool KeepForResume(bool followsSession)
     {
-        if (_options.Kind != AgentKinds.Claude || Transcript.SessionId is not { } id || !Guid.TryParse(id, out _)) return false;
+        if (Transcript.SessionId is not { } id) return false;
+        var claude = _options.Kind == AgentKinds.Claude;
+        if (claude ? !Guid.TryParse(id, out _) : !_driver.Resumable) return false;
         _options = ResumeOptions(_options, id, _modelWhileRunning, Effort,
-            ResumeMode(followsSession, PermissionMode, Transcript.SessionMode, _options.PermissionMode));
+            claude ? ResumeMode(followsSession, PermissionMode, Transcript.SessionMode, _options.PermissionMode) : PermissionMode) with { ResumeOnly = !claude };
         _modelWhileRunning = default;
         return true;
     }
 
-    /// <summary>Una sesión cuyo proceso se cerró queda en pausa, para retomarla en su misma pestaña (Resume). Solo Claude Code.</summary>
+    /// <summary>Una sesión cuyo proceso se cerró queda en pausa, para retomarla en su misma pestaña (Resume), si se puede.</summary>
     public bool PauseEnded(bool followsSession)
     {
         if (!Ended || Paused || !KeepForResume(followsSession)) return false;
@@ -1392,6 +1394,14 @@ sealed class TerminalAgent : IDisposable
         Changed?.Invoke([]);
     }
 
+    /// <summary>
+    /// Desde cuándo este proceso pudo dejar otros corriendo: su primer paso que no es solo leer, buscar o editar. Los de
+    /// antes (sus servidores MCP) son suyos. null, no hizo ninguno.
+    /// </summary>
+    public DateTimeOffset? CommandsSince { get; private set; }
+
+    static bool OnlyFiles(string? tool) => tool is "Read" or "Grep" or "Glob" or "Edit" or "Write" or "WebFetch" or "WebSearch";
+
     /// <summary>El proceso de la sesión (para el panel de procesos), mientras corre.</summary>
     public int? ProcessId => _process is { HasExited: false } process ? process.Id : null;
 
@@ -1419,6 +1429,7 @@ sealed class TerminalAgent : IDisposable
         // Lo que el proceso anterior dejó corriendo aparte murió con él: las tareas se cuentan de cero.
         Transcript.NewProcess();
         _stopping = false;
+        CommandsSince = null;
         if (Wire is not null) return;
         if (_driver.Start(_options) is not { } start)
         {
@@ -1862,6 +1873,8 @@ sealed class TerminalAgent : IDisposable
         }
         TellName();
         NoteModel();
+        // Un margen: el proceso puede arrancar antes de que llegue el aviso. Lo que repite al retomar no cuenta.
+        if (CommandsSince is null && Transcript.Busy && changed.Any(b => b.Kind == AgentBlockKind.Step && !OnlyFiles(b.Tool))) CommandsSince = DateTimeOffset.Now.AddSeconds(-2);
         foreach (var permission in changed.Where(b => b.Kind == AgentBlockKind.Permission && b.Answer is null)) CheckRisky(permission);
         if (AskIsland)
             foreach (var permission in changed.Where(b => b.Kind == AgentBlockKind.Permission && b.Answer is null && !_island.ContainsKey(b)))

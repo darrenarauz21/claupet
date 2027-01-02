@@ -227,7 +227,7 @@ sealed partial class TerminalPane
     /// <summary>«Retomar la sesión» sigue la misma conversación; si no, se abre una nueva.</summary>
     static bool Resumes(TerminalAgent agent) =>
         agent.Options.Kind == AgentKinds.Claude ? (agent.Transcript.SessionId ?? agent.Options.Resume) is not null
-            : agent.Paused && agent.Options.Resume is not null;
+            : agent.Paused ? agent.Options.Resume is not null : agent.Driver.Resumable && agent.Transcript.Blocks.Any(b => b.Kind == AgentBlockKind.Ask);
 
     /// <summary>Para qué estado de la pestaña se armó la franja.</summary>
     (Tab, bool, bool, string?)? _endedFor;
@@ -276,7 +276,7 @@ sealed partial class TerminalPane
                 message.Text = L.T("La carpeta «{0}» ya no existe: no se puede abrir de nuevo aquí.", o.Folder);
             return;
         }
-        if (tab.Agent.Paused)
+        if (tab.Agent.Paused || o.Kind != AgentKinds.Claude && CanResume(tab) && tab.Agent.PauseEnded(tab.FollowsSession))
         {
             ResumePaused(tab);
             return;
