@@ -205,15 +205,15 @@ static partial class ToastSprite
             NoticeKind.Failed => Eyes.Dizzy,
             NoticeKind.Retrying => t / 400 % 2 == 0 ? Eyes.Left : Eyes.Right,
             NoticeKind.Closed => Eyes.Closed,
-            NoticeKind.UsageCritical => Eyes.Squint,
+            NoticeKind.UsageCritical or NoticeKind.AlertUrgent => Eyes.Squint,
             _ => blink ? Eyes.Closed : Eyes.Open,
         };
     }
 
     static Mouth MouthFor(NoticeKind kind) => kind switch
     {
-        NoticeKind.Done or NoticeKind.UsageReset or NoticeKind.UsageHigh or NoticeKind.Reminder or NoticeKind.Extension => Mouth.Smile,
-        NoticeKind.Failed or NoticeKind.UsageCritical or NoticeKind.Expired => Mouth.Frown,
+        NoticeKind.Done or NoticeKind.UsageReset or NoticeKind.UsageHigh or NoticeKind.Reminder or NoticeKind.Extension or NoticeKind.AlertInfo => Mouth.Smile,
+        NoticeKind.Failed or NoticeKind.UsageCritical or NoticeKind.Expired or NoticeKind.AlertUrgent => Mouth.Frown,
         NoticeKind.Question => Mouth.Open,
         _ => Mouth.Neutral,
     };
@@ -356,7 +356,7 @@ static partial class ToastSprite
             case NoticeKind.UsageCritical:
                 Flames(p, t, small: false);
                 break;
-            case NoticeKind.Reminder:
+            case NoticeKind.Reminder or NoticeKind.AlertInfo:
             {
                 // Una campanita que se mece.
                 var swing = (int)(t / 250 % 2);
@@ -364,7 +364,7 @@ static partial class ToastSprite
                 p.Px(Amber, 21 + swing, 5);
                 break;
             }
-            case NoticeKind.Expired:
+            case NoticeKind.Expired or NoticeKind.AlertWarning or NoticeKind.AlertUrgent:
             {
                 // Burbuja ámbar con «!».
                 if (t / 500 % 4 != 3)

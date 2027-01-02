@@ -40,6 +40,9 @@ sealed partial class TerminalPane
     /// <summary>Los de Command que abren algo en esta ventana: desde un teléfono no sirven.</summary>
     static bool OnlyHere(string text) => text.ToLowerInvariant() is "/resume" or "/clear" or "/new";
 
+    /// <summary>Es un comando de Command: el agente no se entera. agents: los del agente.</summary>
+    bool NotForAgent(string text, IReadOnlyList<AgentCommand> agents) => OnlyHere(text) || OfExtension(text, agents);
+
     /// <summary>Los comandos de las extensiones encendidas, que dice la bandeja; vacío sin ella.</summary>
     public IReadOnlyList<AgentCommand> ExtensionCommands { get; set; } = [];
 
@@ -48,13 +51,19 @@ sealed partial class TerminalPane
 
     readonly Dictionary<string, Tab> _extensionAsks = [];
 
-    /// <summary>«/comando …» de una extensión: lo contesta ella en la pestaña, y el agente no se entera. Si el agente tiene uno igual, es de él.</summary>
-    bool ExtensionCommand(Tab tab, string text)
+    /// <summary>Es «/comando …» de una extensión. Si el agente tiene uno igual, es de él.</summary>
+    bool OfExtension(string text, IReadOnlyList<AgentCommand> agents)
     {
         if (text.Length < 2 || text[0] != '/') return false;
         var name = text[1..].Split(' ', '\n')[0];
         bool Has(IEnumerable<AgentCommand> commands) => commands.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (!Has(ExtensionCommands) || Has(tab.Agent.Driver.Commands)) return false;
+        return Has(ExtensionCommands) && !Has(agents);
+    }
+
+    /// <summary>El comando de una extensión: lo contesta ella en la pestaña, y el agente no se entera.</summary>
+    bool ExtensionCommand(Tab tab, string text)
+    {
+        if (!OfExtension(text, tab.Agent.Driver.Commands)) return false;
         var id = Guid.NewGuid().ToString("N");
         if (AskExtension?.Invoke(id, text) != true) return false;
         _extensionAsks[id] = tab;
@@ -100,8 +109,8 @@ sealed partial class TerminalPane
         var account = Accounts().FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, configDir));
         AgentOptions options;
         if (from.Shell is null)
-            options = new AgentOptions(o.Folder, o.ConfigDir, o.Model, from.Agent.Effort ?? o.Effort,
-                from.FollowsSession ? null : from.Agent.Transcript.PermissionMode ?? o.PermissionMode, AgentKinds.Claude, past.Id);
+            options = new AgentOptions(o.Folder, o.ConfigDir, from.Agent.ChosenModel, from.Agent.Effort ?? o.Effort,
+                ModeToReopen(from), AgentKinds.Claude, past.Id);
         else
         {
             // Desde una pestaña de shell (su historial es el de la cuenta de siempre): el modelo y el modo recordados.
@@ -125,6 +134,7 @@ sealed partial class TerminalPane
         if (!Directory.Exists(folder)) return;
         OtherHistory.Forget(past.Kind, folder);
         var agent = NewAgent(new AgentOptions(folder, Kind: past.Kind, Resume: past.Id));
+        agent.RestoreName(SessionTitles.GivenTo(past.Id));
         var tab = new Tab(agent, AgentKinds.Label(past.Kind));
         agent.Changed += changed => OnChanged(tab, changed);
         Add(tab);
@@ -139,6 +149,7 @@ sealed partial class TerminalPane
         _ = Task.Run(() =>
         {
             ClaudeHistory.Replay(past.Path, agent.Transcript);
+            agent.RestoreName(SessionTitles.GivenTo(past.Id));
             agent.Transcript.Notice(L.T("Sesión retomada: lo de arriba es lo de antes. Siga escribiendo abajo."));
             Dispatcher.UIThread.Post(() =>
             {
@@ -164,11 +175,13 @@ sealed partial class TerminalPane
             DispatcherTimer.RunOnce(() => OpenSession(target), TimeSpan.FromMilliseconds(200));
             return;
         }
-        if (_tabs.FirstOrDefault(t => t.Shell is null && (t.Agent.Transcript.SessionId == target.Id || t.Agent.Options.Resume == target.Id)) is { } open)
+        if (_tabs.FirstOrDefault(t => t.Shell is null && (t.Agent.Transcript.SessionId == target.Id || t.Agent.Options.Resume == target.Id
+            || t.Key == target.Id || t.Agent.Driver.CanvasKey == target.Id)) is { } open)
         {
             Select(open);
             return;
         }
+        if (target.OnlyOpen) return;
         var configDir = target.ConfigDir ?? global::Claupet.Account.DefaultDir;
         _ = Task.Run(() =>
         {
@@ -230,7 +243,7 @@ sealed partial class TerminalPane
         var draft = _input.Text ?? "";
         if (tab.Shell is { } shell)
         {
-            OpenShell(shell.Shell, o.Folder);
+            OpenShell(shell.Shell, o.Folder, tab.Agent.Name);
             ReplaceEnded(tab, _current, draft);
             return;
         }
@@ -242,13 +255,14 @@ sealed partial class TerminalPane
             return;
         }
         var account = Accounts().FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, configDir));
-        OpenAgent(o.Kind, o.Folder, account, o.Model, tab.Agent.Effort ?? o.Effort);
+        OpenAgent(o.Kind, o.Folder, account, tab.Agent.ChosenModel, tab.Agent.Effort ?? o.Effort);
         ReplaceEnded(tab, _current, draft);
     }
 
     internal void ReplaceEnded(Tab ended, Tab? opened, string draft)
     {
         opened?.Images.AddRange(ended.Images);
+        if (opened is not null && opened != ended && ended.Agent.Name is { } name) opened.Agent.Rename(name);
         // Sigue con el mismo especialista: una conversación retomada ya tiene su nota (salvo que no haya llegado a salir);
         // una nueva la recibe con el próximo pedido.
         if (opened is not null && opened != ended && ended.Role is { } role && opened.Agent.Options.Specialist is null)
@@ -256,9 +270,15 @@ sealed partial class TerminalPane
             opened.Role = role;
             opened.RoleRestore = ended.RoleRestore;
             opened.RoleNote = ended.RoleNote ?? (opened.Agent.Options.Resume is null ? SpecialistTools.RoleNote(role, null) : null);
-            if (opened.Agent.Options.Kind == AgentKinds.Claude && role is { Agent: AgentKinds.Claude, Model: { } model }) opened.Agent.SetModel(model);
+            // El suyo o el que la persona eligió después.
+            if (opened.Agent.Options.Kind == AgentKinds.Claude && opened.Agent.ChosenModel != ended.Agent.ChosenModel) opened.Agent.SetModel(ended.Agent.ChosenModel);
         }
         if (opened is not null && opened != ended && ended.Team.Count > 1 && opened.Agent.Options.Specialist is null) opened.Team = [.. ended.Team];
+        if (opened is not null && opened != ended && opened.Agent.Options.Resume is not null)
+        {
+            opened.PhoneModeWas = PhoneModeToKeep(ended);
+            RestorePhoneMode(opened);
+        }
         // Queda en el lugar de la que reemplaza, no al final de la lista.
         if (opened is not null && opened != ended && _tabs.Remove(opened)) _tabs.Insert(_tabs.IndexOf(ended), opened);
         CloseTab(ended);

@@ -441,8 +441,13 @@ sealed partial class TerminalPane : ISidePanelSection
     {
         if (SessionTitles.Clean(title) is not { } clean) return;
         SessionTitles.Remember(id, clean);
-        _historySessions = _historySessions.Select(p => p.Id == id ? p with { Title = clean, Named = true } : p).ToList();
-        if (_historyTitles.TryGetValue(id, out var text)) text.Text = clean;
+        if (SessionTitles.GivenTo(id) is null) ShowTitle(id, clean);
+    }
+
+    void ShowTitle(string id, string title)
+    {
+        _historySessions = _historySessions.Select(p => p.Id == id ? p with { Title = title, Named = true } : p).ToList();
+        if (_historyTitles.TryGetValue(id, out var text)) text.Text = title;
     }
 
     /// <summary>

@@ -33,7 +33,7 @@ sealed class Sounds : IDisposable
         NoticeKind.Done or NoticeKind.UsageReset => "terminado",
         NoticeKind.Question => "pregunta",
         NoticeKind.Permission => "permiso",
-        NoticeKind.Failed or NoticeKind.Closed or NoticeKind.Expired => "fallo",
+        NoticeKind.Failed or NoticeKind.Closed or NoticeKind.Expired or NoticeKind.AlertUrgent => "fallo",
         NoticeKind.UsageHigh or NoticeKind.UsageCritical => "uso",
         _ => "aviso",
     };

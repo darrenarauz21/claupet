@@ -21,7 +21,8 @@ sealed class JsonRpcException(int code, string message) : Exception(message)
 /// - «$/progress» {"id", "value"}: un avance de la petición id (los trozos de una respuesta o de audio);
 /// - «$/cancelRequest» {"id"}: que deje de hacer esa petición.
 /// Un mensaje de más de MaxMessage, un encabezado malformado o un JSON inválido cierran la conexión:
-/// del otro lado hay un programa que no cumple el protocolo y seguir sería adivinar.
+/// del otro lado hay un programa que no cumple el protocolo y seguir sería adivinar. Uno entero pero con datos que no
+/// corresponden, o que hace fallar a quien lo atiende, se anota y se ignora: los demás siguen llegando.
 /// </summary>
 sealed class JsonRpcConnection : IAsyncDisposable
 {
@@ -133,11 +134,16 @@ sealed class JsonRpcConnection : IAsyncDisposable
                 JsonDocument doc;
                 try { doc = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 64 }); }
                 catch (JsonException) { reason = L.T("La extensión mandó un JSON inválido."); break; }
-                using (doc) Dispatch(doc.RootElement);
+                using (doc)
+                {
+                    try { Dispatch(doc.RootElement); }
+                    catch (Exception ex) { ErrorLog.Write(ex); }
+                }
             }
         }
         catch (InvalidDataException ex) { reason = ex.Message; }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { }
+        // Pase lo que pase se cierra: con el lector muerto y la conexión abierta, lo que se pida esperaría para siempre.
+        catch (Exception ex) { if (ex is not (IOException or ObjectDisposedException or OperationCanceledException)) ErrorLog.Write(ex); }
         Close(reason);
     }
 
@@ -199,8 +205,11 @@ sealed class JsonRpcConnection : IAsyncDisposable
             if (!hasId || id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var n) || !_pending.TryGetValue(n, out var pending)) return;
             if (m.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
             {
-                var code = error.TryGetProperty("code", out var c) && c.TryGetInt32(out var cv) ? cv : JsonRpcException.InternalError;
-                pending.Result.TrySetException(new JsonRpcException(code, Json.Str(error, "message") ?? L.T("Error de la extensión.")));
+                var code = error.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var cv) ? cv : JsonRpcException.InternalError;
+                string? message = null;
+                // Un texto que no es Unicode válido: el error se da igual, para que quien espera no se quede esperando.
+                try { message = Json.Str(error, "message"); } catch (InvalidOperationException) { }
+                pending.Result.TrySetException(new JsonRpcException(code, message ?? L.T("Error de la extensión.")));
             }
             else pending.Result.TrySetResult(m.TryGetProperty("result", out var result) ? result.Clone() : default);
             return;
@@ -209,7 +218,7 @@ sealed class JsonRpcConnection : IAsyncDisposable
         switch (method)
         {
             case "$/progress":
-                if (parameters.ValueKind == JsonValueKind.Object && parameters.TryGetProperty("id", out var pid) && pid.TryGetInt64(out var pn)
+                if (parameters.ValueKind == JsonValueKind.Object && parameters.TryGetProperty("id", out var pid) && pid.ValueKind == JsonValueKind.Number && pid.TryGetInt64(out var pn)
                     && _pending.TryGetValue(pn, out var target) && parameters.TryGetProperty("value", out var value))
                     target.Progress?.Invoke(value.Clone());
                 return;

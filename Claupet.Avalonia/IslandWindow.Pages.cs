@@ -974,7 +974,7 @@ sealed partial class IslandWindow
         }
         var footY = rowY + 2;
         var card = new Rect(x, top, width, footY + 30 + pad - top);
-        var chosen = _picks.TryGetValue(q.Question, out var list) ? list : [];
+        var chosen = _picks.TryGetValue(q.Key, out var list) ? list : [];
 
         if (dc is not null)
         {

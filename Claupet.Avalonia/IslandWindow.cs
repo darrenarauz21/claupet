@@ -1184,7 +1184,7 @@ sealed partial class IslandWindow : Window
     {
         if (_approval?.Questions is not { } questions || _questionIndex >= questions.Count) return;
         var q = questions[_questionIndex];
-        if (!_picks.TryGetValue(q.Question, out var list)) _picks[q.Question] = list = new List<string>();
+        if (!_picks.TryGetValue(q.Key, out var list)) _picks[q.Key] = list = new List<string>();
         if (q.MultiSelect)
         {
             if (!list.Remove(label)) list.Add(label);

@@ -7,7 +7,7 @@ sealed partial class ConsoleWindow
 {
     bool _phone;
     IReadOnlyList<OpenSession>? _phoneSent;
-    System.Text.Json.Nodes.JsonObject? _phoneStart;
+    System.Text.Json.Nodes.JsonObject? _phoneStart, _phoneChoices;
     /// <summary>Los planes y los canvas, para los teléfonos.</summary>
     readonly PhoneSheets _sheets;
 
@@ -45,17 +45,32 @@ sealed partial class ConsoleWindow
     {
         if (!_phone || !_connected) return;
         var sessions = _terminal.PhoneSessions();
-        if (_phoneSent is { } sent && sent.SequenceEqual(sessions) && _phoneStart == _terminal.PhoneStart) return;
+        if (_phoneSent is { } sent && sent.SequenceEqual(sessions) && _phoneStart == _terminal.PhoneStart && _phoneChoices == _terminal.PhoneChoices) return;
         if (_phoneStart != _terminal.PhoneStart) _sheets.Refresh(); // los proyectos pueden llamarse de otra forma
-        (_phoneSent, _phoneStart) = (sessions, _terminal.PhoneStart);
-        _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneSessions, Sessions = sessions, Start = _phoneStart });
+        (_phoneSent, _phoneStart, _phoneChoices) = (sessions, _terminal.PhoneStart, _terminal.PhoneChoices);
+        _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneSessions, Sessions = sessions, Start = _phoneStart, Choices = _phoneChoices });
     }
 
-    /// <summary>Lo de un plan o un canvas espera al disco; lo de una sesión se hace al momento.</summary>
+    /// <summary>
+    /// Lo de un plan o un canvas, y lo que trae archivos, espera al disco; los permisos, a que el agente los cambie. Lo demás
+    /// de una sesión se hace al momento.
+    /// </summary>
     async Task FromPhoneAsync(PhoneOrder order)
     {
-        var reply = order is { Move: null, Comment: null } ? _terminal.FromPhone(order) : await _sheets.DoAsync(order);
+        var reply = await (order is not { Move: null, Comment: null } ? _sheets.DoAsync(order)
+            : order.Files is null ? _terminal.FromPhoneAsync(order)
+            : WithFilesAsync(order));
         _client.Send(new ConsoleMessage { Type = ConsoleLink.PhoneOrdered, Token = order.Token, Value = reply });
+    }
+
+    async Task<string> WithFilesAsync(PhoneOrder order)
+    {
+        try { return _terminal.FromPhone(order, await PhoneFiles.LoadAsync(order.Files)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(ex);
+            return PhoneReply.Failed;
+        }
     }
 
     /// <summary>La lista sin ella va primero: cuando el teléfono oye que se cerró, ya no la ve.</summary>

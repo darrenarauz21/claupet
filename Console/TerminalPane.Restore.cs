@@ -6,7 +6,7 @@ using Avalonia.Threading;
 
 /// <summary>
 /// Las pestañas abiertas sobreviven a cerrar Claupet Console: se anotan (carpeta, cuenta, modelo, esfuerzo, la sesión de
-/// Claude Code y lo escrito en la caja) cada vez que se abre, se cierra o se elige una, al desvincular un proyecto y al
+/// Claude Code, su nombre y lo escrito en la caja) cada vez que se abre, se cierra o se elige una, al desvincular un proyecto y al
 /// cerrar la Console, y al abrirla vuelven en el mismo orden, en pausa: con lo de antes a la
 /// vista, pero sin abrir ningún agente (abrirlos todos juntos hacía lenta la Console). Cada una se retoma al pedirlo, como
 /// una sesión que terminó: Claude Code con --resume; los otros agentes, de nuevo en su carpeta. Las terminales abren.
@@ -26,7 +26,15 @@ sealed partial class TerminalPane
         public string? RoleEffort { get; init; }
         /// <summary>El equipo de la pestaña (los ids), si tenía dos o más especialistas.</summary>
         public List<string>? Team { get; init; }
+        /// <summary>El nombre que le puso la persona; NameUntold: su agente todavía no lo sabe (TerminalAgent.NameUntold).</summary>
+        public string? Name { get; init; }
+        public bool NameUntold { get; init; }
+        /// <summary>Los permisos que le puso un teléfono; Mode tiene los de antes.</summary>
+        public PhoneModePut? PhoneMode { get; init; }
     }
+
+    /// <summary>Los permisos que un teléfono le puso a una sesión y que dejan de preguntar, y los que tenía antes.</summary>
+    internal sealed record PhoneModePut(string Phone, string Mode, string Before);
 
     internal sealed record OpenTabs(List<OpenTab> Tabs, int Current);
 
@@ -63,12 +71,13 @@ sealed partial class TerminalPane
             var o = tab.Agent.Options;
             if (tab.Shell is { } shell)
             {
-                tabs.Add(new OpenTab(o.Folder, "", null, null, null, null, null, shell.Shell.Id, shell.Shell.Distro, ""));
+                tabs.Add(new OpenTab(o.Folder, "", null, null, null, null, null, shell.Shell.Id, shell.Shell.Distro, "") { Name = tab.Agent.Name });
                 continue;
             }
             tab.SavedSession = tab.Agent.Transcript.SessionId;
-            tabs.Add(new OpenTab(o.Folder, o.Kind, o.ConfigDir, o.Model, tab.Agent.Effort ?? o.Effort,
-                tab.FollowsSession ? null : tab.Agent.Transcript.PermissionMode ?? o.PermissionMode,
+            tab.SavedModel = tab.Agent.ChosenModel;
+            tabs.Add(new OpenTab(o.Folder, o.Kind, o.ConfigDir, tab.Agent.ChosenModel, tab.Agent.Effort ?? o.Effort,
+                ModeToReopen(tab),
                 tab.Agent.Transcript.SessionId ?? o.Resume, null, null, tab.Draft)
             {
                 Role = tab.Role?.Id,
@@ -76,6 +85,9 @@ sealed partial class TerminalPane
                 RoleModel = tab.RoleRestore?.Model,
                 RoleEffort = tab.RoleRestore?.Effort,
                 Team = tab.Team.Count > 1 ? [.. tab.Team.Select(s => s.Id)] : null,
+                Name = tab.Agent.Name,
+                NameUntold = tab.Agent.NameUntold,
+                PhoneMode = o.Kind == AgentKinds.Claude ? PhoneModeToKeep(tab) : null,
             });
         }
         try
@@ -152,7 +164,7 @@ sealed partial class TerminalPane
             var choices = Shells.Available();
             var choice = choices.FirstOrDefault(c => c.Id == shellId && c.Distro == saved.Distro) ?? choices.FirstOrDefault(c => c.Id == shellId);
             if (choice is null) return null;
-            OpenShell(choice, saved.Folder);
+            OpenShell(choice, saved.Folder, saved.Name);
             return _current;
         }
         if (agent is null) return null;
@@ -162,11 +174,14 @@ sealed partial class TerminalPane
         var tab = new Tab(agent, claude ? account?.Label ?? L.T("cuenta por defecto") : AgentKinds.Label(saved.Kind)) { Draft = saved.Draft };
         agent.Changed += changed => OnChanged(tab, changed);
         RestoreRole(tab, saved);
+        agent.RestoreName(saved.Name, saved.NameUntold);
         Add(tab);
         // Add deja la caja vacía: lo escrito de esta pestaña vuelve a ella (y se guarda bien al abrir la siguiente).
         _input.Text = tab.Draft;
         // En pausa: el agente abre al retomarla (ResumePaused), no ahora.
         agent.Pause();
+        tab.PhoneModeWas = saved.PhoneMode;
+        RestorePhoneMode(tab);
         SessionsChanged?.Invoke();
         return tab;
     }
@@ -179,11 +194,8 @@ sealed partial class TerminalPane
     /// </summary>
     void ResumePaused(Tab tab)
     {
-        var hibernated = tab.Hibernated;
         tab.Hibernated = false;
         tab.Agent.Resume();
-        if (!hibernated && tab.Agent.Running && tab.Agent.Options.Kind == AgentKinds.Claude && tab.Role is { Agent: AgentKinds.Claude, Model: { } model })
-            tab.Agent.SetModel(model);
         if (tab != _current) return;
         // Si después termina, la franja dice eso y no «en pausa».
         if (_ended.Children.OfType<TextBlock>().FirstOrDefault() is { } message)

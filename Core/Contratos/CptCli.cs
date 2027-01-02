@@ -86,11 +86,12 @@ sealed partial class CptCli
             return Contracts(rest[1].ToLowerInvariant(), rest.Skip(2).ToList(), cwd);
         }
         if (ProgressGroup.Contains(first)) return help ? PrintHelp("progress") : Progress(rest.Skip(1).ToList(), cwd);
+        if (AlertGroup.Contains(first)) return help ? PrintHelp("alert") : Alert(rest.Skip(1).ToList(), cwd);
         if (OtherGroups.Contains(first))
             return Fail(S($"«{rest[0]}» todavía no está en cpt: llega en una próxima versión.", $"«{rest[0]}» is not in cpt yet: it comes in a later version."), Usage);
         if (LooksLikePath(rest[0], cwd))
             return Fail(S("Abrir carpetas y archivos con «cpt .» llega con la integración en Claupet.", "Opening folders and files with «cpt .» comes with the Claupet integration."), Usage);
-        return Unknown(rest[0], ContractGroup.Concat(ProgressGroup).Concat(OtherGroups).Concat(["mcp", "help", "ayuda", "version"]), null);
+        return Unknown(rest[0], ContractGroup.Concat(ProgressGroup).Concat(AlertGroup).Concat(OtherGroups).Concat(["mcp", "help", "ayuda", "version"]), null);
     }
 
     string S(string es, string en) => _es ? es : en;
@@ -310,6 +311,7 @@ sealed partial class CptCli
     int PrintHelp(string? topic)
     {
         if (topic is not null && ProgressGroup.Contains(topic.ToLowerInvariant())) return ProgressHelp();
+        if (topic is not null && AlertGroup.Contains(topic.ToLowerInvariant())) return AlertHelp();
         if (topic is not null && ContractGroup.Contains(topic.ToLowerInvariant()))
         {
             Say(S("cpt contracts <acción>   (también: contratos, c)", "cpt contracts <action>   (also: contratos, c)"));
@@ -331,6 +333,7 @@ sealed partial class CptCli
         Say(S("Grupos", "Groups"));
         Say(S("  contracts | contratos | c   Contratos Claupet (cpt contracts --help)", "  contracts | contratos | c   Claupet Contracts (cpt contracts --help)"));
         Say(S("  progress | avance           Muestra el avance de un trabajo en Claupet (cpt progress --help)", "  progress | avance           Show a job's progress in Claupet (cpt progress --help)"));
+        Say(S("  alert | alerta              Avisa en el equipo y en el teléfono (cpt alert --help)", "  alert | alerta              Alert on the computer and the phone (cpt alert --help)"));
         Say(S("  mcp                         Servidor MCP de los contratos, para los agentes", "  mcp                         MCP server of the contracts, for agents"));
         Say("");
         Say(S("Opciones", "Options"));

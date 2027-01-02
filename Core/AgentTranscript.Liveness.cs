@@ -36,6 +36,8 @@ sealed partial class AgentTranscript
         public bool Background;
         /// <summary>La última noticia: cuando empezó, avanzó, cambió o escribió su subagente.</summary>
         public DateTimeOffset News;
+        /// <summary>Cuándo se supo de ella por primera vez.</summary>
+        public required DateTimeOffset Started;
     }
 
     readonly List<TrackedTask> _live = [];
@@ -47,11 +49,24 @@ sealed partial class AgentTranscript
     /// Cuántas tareas en segundo plano siguen vivas ahora. No cuenta las que llevan ForgetTasksAfter sin noticias si el
     /// turno terminó y background_tasks_changed no lista ninguna.
     /// </summary>
-    public int TrackedTasks(DateTimeOffset now)
+    public int TrackedTasks(DateTimeOffset now) => Tracked(now).Count();
+
+    /// <summary>Desde cuándo corre la más vieja de las que cuenta TrackedTasks; null si no hay ninguna.</summary>
+    public DateTimeOffset? TrackedSince(DateTimeOffset now) => Tracked(now).Min(t => (DateTimeOffset?)t.Started);
+
+    IEnumerable<TrackedTask> Tracked(DateTimeOffset now)
     {
         var forget = !Busy && BackgroundTasks == 0;
-        return _live.Count(t => t.Background && !(forget && now - t.News >= ForgetTasksAfter));
+        return _live.Where(t => t.Background && !(forget && now - t.News >= ForgetTasksAfter));
     }
+
+    /// <summary>Esa tarea en segundo plano sigue viva, según la misma cuenta.</summary>
+    public bool Alive(AgentTask task, DateTimeOffset now) => Tracked(now).Any(t => Matches(t, task.Id, task.StepId));
+
+    /// <summary>Los pasos que dejaron algo corriendo aparte y de lo que Claude Code no dijo nada más (BackgroundStep).</summary>
+    public IEnumerable<AgentBlock> QuietlyTracked(DateTimeOffset now) => Tracked(now)
+        .Where(t => !_tasks.Values.Any(known => Matches(t, known.Id, known.StepId)))
+        .Select(t => Step(t.ToolUseId)).OfType<AgentBlock>();
 
     /// <summary>
     /// El agente arrancó un proceso nuevo (al abrir la pestaña, retomarla o volver de una pausa): lo que corría aparte
@@ -88,7 +103,7 @@ sealed partial class AgentTranscript
         {
             case "task_started" when taskId is { Length: > 0 }:
                 var task = FindTask(taskId, toolUseId);
-                if (task is null) _live.Add(task = new TrackedTask());
+                if (task is null) _live.Add(task = new TrackedTask { Started = EventTime() });
                 task.TaskId = taskId;
                 task.ToolUseId ??= toolUseId;
                 // Como cuenta Claude Code las de segundo plano: todas, salvo las que dicen is_backgrounded false.
@@ -131,7 +146,7 @@ sealed partial class AgentTranscript
             known.Background = true;
             return;
         }
-        _live.Add(new TrackedTask { ToolUseId = toolUseId, Background = true, News = Clock() });
+        _live.Add(new TrackedTask { ToolUseId = toolUseId, Background = true, News = Clock(), Started = EventTime() });
     }
 
     /// <summary>

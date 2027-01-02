@@ -62,7 +62,7 @@ sealed partial class TerminalPane
     static string ShellDescribe(ShellSession shell) =>
         shell.Transcript.Cwd is { } cwd ? $"{shell.Shell.Label} · {ShortPath(cwd)}" : shell.Shell.Label;
 
-    void OpenShell(ShellChoice choice, string folder)
+    void OpenShell(ShellChoice choice, string folder, string? name = null)
     {
         if (!Directory.Exists(folder)) return;
         // Se recuerda la carpeta y la terminal; la cuenta, el modelo y lo demás quedan como estaban para Claude Code.
@@ -72,6 +72,7 @@ sealed partial class TerminalPane
         var shell = new ShellSession(choice, folder, action => Dispatcher.UIThread.Post(action));
         // El agente de la pestaña no se abre nunca: solo lleva la carpeta (la lista agrupa por ella).
         var tab = new Tab(new TerminalAgent(new AgentOptions(folder), _ => { }), choice.Label) { Shell = shell };
+        tab.Agent.RestoreName(name);
         shell.Changed += changed => OnShellChanged(tab, changed);
         // Lo que copia un programa (OSC 52: claude al seleccionar con el mouse, vim, tmux) va al portapapeles.
         shell.Screen.ClipboardWriteRequested += (_, e) =>

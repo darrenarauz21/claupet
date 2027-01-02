@@ -57,6 +57,7 @@ sealed partial class TrayController : IConsoleApp
             Palette = Theme.PaletteLabel(s.Palette),
             ThemeMode = ThemeModes.Label(s.ThemeMode),
             ThemeStatus = _themeStatus, ThemeProblem = _themeProblem, ThemeCreating = _themeCreating, CustomThemesHere = true,
+            ThemeAgent = ThemeAgentText, ThemeModel = ThemeModelText, ThemeByClaude = ThemeAgent == AgentKinds.Claude,
             ThemeQuality = ThemeQualityText, ThemeProvider = _extensions?.ProviderFor(ExtensionSlots.Assistant)?.Manifest.Name.Text,
             Mascot = _pet is { } pet ? pet.Name : Mascots.Label(Mascots.ChoiceOf(s)),
             DesktopMascot = s.DesktopMascot,

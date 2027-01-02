@@ -20,7 +20,7 @@ sealed partial class TrayController
     /// <summary>Lo que cada teléfono permitió «en esta sesión» (Approvals.SameKey → su id): al quitar el teléfono, se retira.</summary>
     readonly Dictionary<string, string> _phoneAllowed = [];
 
-    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order));
+    PhoneBridge PhoneBridge => _phoneBridge ??= new PhoneBridge(OnPhoneAnswered, key => ConsoleHost.CloseSession(key), order => ConsoleHost.PhoneOrder(order), OnPhoneReplied) { See = SeeAlertAsync, Themes = PhoneThemes.Handle };
 
     PhonePairing? _phonePairing;
     PhonePairing PhonePairing => _phonePairing ??= new PhonePairing(() => _phoneLink, OnPairingChanged, () => DateTimeOffset.Now);
@@ -79,9 +79,9 @@ sealed partial class TrayController
         UpdatePhone();
     }
 
-    void IConsoleApp.PhoneSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start)
+    void IConsoleApp.PhoneSessions(IReadOnlyList<OpenSession> sessions, JsonObject? start, JsonObject? choices)
     {
-        PhoneBridge.SetSessions(sessions, start);
+        PhoneBridge.SetSessions(sessions, start, choices);
         PublishPhone();
     }
 
@@ -118,17 +118,19 @@ sealed partial class TrayController
         {
             try
             {
-                var link = PhoneLink.Start(PhoneProgram.Install(), (phone, request) => Dispatcher.UIThread.InvokeAsync(() => PhoneBridge.Handle(phone, request)));
+                var link = PhoneLink.Start(PhoneProgram.Install(), (phone, request, files) => Dispatcher.UIThread.InvokeAsync(() => PhoneBridge.Handle(phone, request, files)));
                 link.Stopped += reason => Dispatcher.UIThread.Post(() => OnPhoneStopped(link, reason));
                 link.PhonesChanged += () => Dispatcher.UIThread.Post(() => _ = PhonesChangedAsync(link));
                 link.Candidate += candidate => Dispatcher.UIThread.Post(() => PhonePairing.Arrived(candidate));
                 link.CodeDigits += (code, digits) => Dispatcher.UIThread.Post(() => PhonePairing.Typed(code, digits));
                 link.Watched += sessions => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) ConsoleHost.WatchSessions(sessions); });
                 link.SheetsWatched += (kind, ids) => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) ConsoleHost.WatchSheets(kind, ids); });
+                link.GalleryWatched += watched => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) WatchGallery(watched); });
+                link.MakerWatched += watched => Dispatcher.UIThread.Post(() => { if (_phoneLink == link) WatchMaker(watched); });
                 link.CodeGone += code => Dispatcher.UIThread.Post(() => PhonePairing.Gone(code));
                 _phoneLink = link;
                 PublishPhone();
-                if (_settings.Phones) _ = PhonePairing.RefreshAsync();
+                if (_settings.Phones) _ = TellPhonesAsync(link);
             }
             catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
             {
@@ -138,11 +140,19 @@ sealed partial class TrayController
         UpdateApprovals();
     }
 
+    /// <summary>Al arrancar, la Console sabe cuáles siguen vinculados: los permisos que puso uno que ya no está no vuelven.</summary>
+    async Task TellPhonesAsync(PhoneLink link)
+    {
+        if (await PhonePairing.RefreshAsync() && _phoneLink == link) ConsoleHost.PhonesLeft([.. PhonePairing.Phones!.Select(p => p.Id)]);
+    }
+
     /// <summary>Sin claupet-link nadie mira nada: la Console deja de contar lo que se dice en sus sesiones, y los planes y canvas enteros.</summary>
     void ForgetPhone()
     {
         _phoneLink = null;
         _phoneState = null;
+        WatchGallery(false);
+        WatchMaker(false);
         ConsoleHost.WatchSessions([]);
         ConsoleHost.WatchSheets(PhoneSheet.Plan, []);
         ConsoleHost.WatchSheets(PhoneSheet.Canvas, []);
@@ -186,7 +196,17 @@ sealed partial class TrayController
         _toasts.Answered(item.Request);
     }
 
-    /// <summary>Cambió la lista: lo que permitió «en esta sesión» un teléfono que ya no está vuelve a preguntarse.</summary>
+    /// <summary>Una pregunta ya se contestó en su bloque: se quita de la isla sin decir nada a quien la hizo, que ya lo sabe.</summary>
+    void OnPhoneReplied(PendingApproval item)
+    {
+        _pendingApprovals?.Answer(item, null);
+        _toasts.Answered(item.Request);
+    }
+
+    /// <summary>
+    /// Cambió la lista: lo que permitió «en esta sesión» un teléfono que ya no está vuelve a preguntarse, y los permisos que
+    /// le puso a una sesión vuelven a los de antes.
+    /// </summary>
     async Task PhonesChangedAsync(PhoneLink link)
     {
         var read = await PhonePairing.RefreshAsync();
@@ -195,6 +215,7 @@ sealed partial class TrayController
         var left = read ? PhonePairing.Phones!.Select(p => p.Id).ToHashSet() : [];
         foreach (var key in _phoneAllowed.Where(a => !left.Contains(a.Value)).Select(a => a.Key).ToList())
             _phoneAllowed.Remove(key);
+        ConsoleHost.PhonesLeft([.. left]);
     }
 
     void StopPhone()

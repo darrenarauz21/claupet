@@ -38,6 +38,8 @@ sealed partial class TerminalPane
     Action? _paintModel;
     /// <summary>Repinta la etiqueta de permisos de la pestaña que se ve.</summary>
     Action? _paintMode;
+    /// <summary>Repinta la etiqueta del especialista de la pestaña que se ve.</summary>
+    Action? _paintRole;
     /// <summary>El puntero está sobre la flecha de enviar.</summary>
     bool _sendHover;
 
@@ -124,6 +126,11 @@ sealed partial class TerminalPane
         // El especialista con que trabaja esta misma sesión (TerminalPane.Specialists.cs).
         var (role, repaintRole) = RoleChip(tab, Fit);
         refit.Add(repaintRole);
+        _paintRole = () =>
+        {
+            repaintRole();
+            Fit();
+        };
         Put(role, 2);
 
         // El modelo y el esfuerzo: valen desde el turno siguiente.
@@ -158,6 +165,7 @@ sealed partial class TerminalPane
         {
             PaintModel(model!, model!.IsPointerOver);
             Fit();
+            SessionsChanged?.Invoke();
         }), PaintModel);
         _paintModel = () =>
         {
@@ -170,23 +178,21 @@ sealed partial class TerminalPane
         // Los permisos, con el ícono de su modo. OpenCode no tiene modos de permiso como Claude Code, Codex, Gemini o
         // Copilot: lo que anuncia por ACP (build, plan) son sus agentes, así que aquí no se ofrece el selector.
         _paintMode = null;
-        if (agent.Driver.Modes.Count > 0 && agent.Options.Kind != AgentKinds.OpenCode)
+        if (HasModes(agent))
         {
             var modeIcon = Ui.Icon(Icons.Shield, _ink.Secondary, 15, 1.8);
             var modeLabel = BarLabel(ModeText(tab));
             modeLabel.MaxWidth = 140; // «de la sesión · acepta ediciones» termina en «…» (el tooltip lo dice entero)
             var drawn = Icons.Shield;
-            // Recién elegido, lo que dice hasta que el agente cuente su modo (con el siguiente evento vuelve a ModeText).
-            (string? Mode, string Text)? picked = null;
             Border? mode = null;
             void PaintMode(Border b, bool hover)
             {
                 var ink = hover ? _ink.Text : _ink.Secondary;
                 b.Background = hover ? _ink.Pill : Brushes.Transparent;
-                var icon = ModeIcon(picked is { } p ? p.Mode : CurrentMode(tab));
+                var icon = ModeIcon(CurrentMode(tab));
                 if (icon != drawn) SetIcon(modeIcon, drawn = icon);
                 Stroke(modeIcon, ink);
-                var text = picked?.Text ?? ModeText(tab);
+                var text = ModeText(tab);
                 modeLabel.Text = text;
                 modeLabel.Foreground = ink;
                 modeLabel.IsVisible = !ComposerNarrow;
@@ -197,18 +203,13 @@ sealed partial class TerminalPane
             var followable = claude;
             mode = BarChip(BarRow(modeIcon, modeLabel), () =>
             {
-                var current = agent.Transcript.PermissionMode ?? agent.Options.PermissionMode ?? "default";
-                var modes = agent.Driver.Modes.Select(m => new DropList.Entry(m, ModeLabel(m), !tab.FollowsSession && m == current));
+                var current = ModeChoice(tab);
+                var modes = agent.Driver.Modes.Select(m => new DropList.Entry(m, ModeLabel(m), m == current));
                 DropList.Show(mode!, _ink,
                     (followable ? modes.Prepend(new DropList.Entry(SessionModeChoice, L.T("el de la sesión"), tab.FollowsSession)) : modes).ToList(), choice =>
                     {
                         if (choice is null) return;
-                        tab.FollowsSession = choice == SessionModeChoice;
-                        // Volver a la sesión es volver al modo con el que abrió; si aún no abrió, ya es ese.
-                        var send = tab.FollowsSession ? agent.Transcript.SessionMode : choice;
-                        if (send is not null) agent.SetPermissionMode(send);
-                        picked = (send, tab.FollowsSession && send is not null ? $"{L.T("de la sesión")} · {ModeLabel(send)}"
-                            : tab.FollowsSession ? L.T("el de la sesión") : ModeLabel(choice));
+                        ChooseMode(tab, choice);
                         PaintMode(mode!, mode!.IsPointerOver);
                         Fit();
                     });
@@ -216,7 +217,6 @@ sealed partial class TerminalPane
             // Llega con cada evento de la sesión: solo se vuelve a medir la barra si cambió lo que dice.
             _paintMode = () =>
             {
-                picked = null;
                 var before = modeLabel.Text;
                 PaintMode(mode, mode.IsPointerOver);
                 if (modeLabel.Text != before) Fit();
@@ -367,9 +367,44 @@ sealed partial class TerminalPane
         _ => Icons.Shield,
     };
 
-    /// <summary>El modo de permisos que rige: el que contó el agente o, sin seguir a la sesión, el elegido al abrir.</summary>
-    static string? CurrentMode(Tab tab) =>
-        tab.Agent.Transcript.PermissionMode ?? (tab.FollowsSession ? null : tab.Agent.Options.PermissionMode ?? "default");
+    /// <summary>El modo de permisos que rige; null, el de la sesión y todavía no se sabe cuál es.</summary>
+    static string? CurrentMode(Tab tab) => tab.Agent.PermissionMode ?? (tab.FollowsSession ? null : "default");
+
+    static bool HasModes(TerminalAgent agent) => agent.Driver.Modes.Count > 0 && agent.Options.Kind != AgentKinds.OpenCode;
+
+    /// <summary>La opción marcada en la lista de permisos.</summary>
+    static string ModeChoice(Tab tab) => tab.FollowsSession ? SessionModeChoice : tab.Agent.PermissionMode ?? "default";
+
+    /// <summary>
+    /// Qué se le pide al agente con esa opción. Volver a la sesión es volver al modo con el que abrió; sin el agente
+    /// abierto, no pedirle ninguno (null).
+    /// </summary>
+    static string? ModeFor(TerminalAgent agent, string choice) =>
+        choice != SessionModeChoice ? choice : agent.Running ? agent.Transcript.SessionMode : null;
+
+    /// <summary>
+    /// Con qué permisos abre la próxima vez; null, los de la sesión. Si los subió un teléfono, los de antes: los suyos van
+    /// aparte (PhoneModeWas) y vuelven solo si sigue vinculado.
+    /// </summary>
+    static string? ModeToReopen(Tab tab)
+    {
+        var choice = ModeChoice(tab);
+        if (tab.PhoneMode is { } put && put.Mode == choice) choice = put.Before;
+        return choice == SessionModeChoice ? null : tab.PhoneMode is null ? tab.Agent.PermissionMode : choice;
+    }
+
+    /// <summary>Los que le puso un teléfono y siguen puestos, o los que esperan a saber si sigue vinculado.</summary>
+    static PhoneModePut? PhoneModeToKeep(Tab tab) => tab.PhoneMode is { } put && put.Mode == ModeChoice(tab) ? put : tab.PhoneModeWas;
+
+    void ChooseMode(Tab tab, string choice)
+    {
+        tab.FollowsSession = choice == SessionModeChoice;
+        tab.PhoneMode = UnderPlan(tab, choice);
+        tab.PhoneModeWas = null;
+        tab.Agent.SetPermissionMode(ModeFor(tab.Agent, choice));
+        SaveOpen();
+        SessionsChanged?.Invoke();
+    }
 
     /// <summary>Adjuntar desde la caja: lo mismo que pegar archivos copiados (las imágenes con su marca, lo demás con su ruta).</summary>
     async Task AttachFilesAsync(Tab tab)

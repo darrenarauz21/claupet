@@ -42,6 +42,8 @@ en `L.Choices` y su formato en `L.Cultures`.
 | Configuración de la app | `%APPDATA%\Claupet\settings.json` | `~/.config/Claupet/settings.json` |
 | Historial diario (actividad) | `…\Claupet\history.json` | `…/Claupet/history.json` |
 | Eventos del hook | `…\Claupet\events.jsonl` | `…/Claupet/events.jsonl` |
+| Alertas de los agentes | `…\Claupet\alertas\alertas.json` | `…/Claupet/alertas/alertas.json` |
+| Nombres de las sesiones | `…\Claupet\historial-nombres.json` | `…/Claupet/historial-nombres.json` |
 | Sonidos | `…\Claupet\sonidos` | `…/Claupet/sonidos` |
 | Modelo de voz (Whisper) | `…\Claupet\voz\ggml-small.bin` | — |
 | Voz de Claupet (Supertonic 3) | `…\Claupet\voz\supertonic-3` | — |
@@ -370,7 +372,7 @@ con candado (`.candado`; leer no lo toma ni impide reemplazarlo, `SharedFile`) y
 al momento.
 
 - **Servidor MCP:** `Claupet --canvas-mcp` (`CanvasMcp`), por stdio. Claude Code, Codex y los agentes ACP lo reciben al
-  abrirse en la Terminal; también expone las herramientas de Planes (`PlanTools`).
+  abrirse en la Terminal; también expone las herramientas de Planes (`PlanTools`) y la de alertas (`AlertTools`).
 - **Ediciones:** por operaciones (`CanvasOps`), no reescribiendo todo. `base_version` rechaza una edición hecha sobre una
   versión vieja.
 - **Exportar:** Markdown, HTML, JSON, Word (`CanvasDocx`, Open XML directo) y PDF (`CanvasPdf`: la página HTML impresa por
@@ -422,6 +424,18 @@ proyecto; la carpeta de datos solo guarda dónde están los que se agregaron a m
   lo que cabe en una hoja no se parte, y una tabla más larga sigue en la siguiente con su encabezado. Si el diagrama no
   saldría legible, va como tabla. Se dibuja sobre `SKDocument`, sin navegador: vectorial y con la letra incrustada. La escala va en la `RenderTransform` de la página porque
   `DrawingContextHelper` reemplaza la matriz del lienzo. Lo que se mide al dibujarse no sirve aquí (nunca está en pantalla).
+
+## Claupet Terminal: nombres y mensajes en espera
+
+- **Nombre (F2 o clic derecho):** `TerminalAgent.Rename`. Se guarda con la pestaña y, por sesión, en `historial-nombres.json`
+  (`SessionTitles.Give`). Claude Code lo recibe por su canal de control y Codex con `thread/name/set`; si el agente todavía no
+  puede oírlo, se le dice apenas pueda. Lo que se cambie allá (`/rename`) vuelve a la pestaña: vale el último.
+- **Mensaje en espera (`Delivery`):** sale de lo que dice el agente; si no dice nada, no se muestra nada. Claude Code encola y
+  avisa con `command_lifecycle`. Codex y los de ACP esperan en `AskQueue`, en orden.
+- **Enviar ya (Ctrl+Intro, `IAgentDriver.SendNow`):** va con los que esperaban antes. Claude Code pasa a segundo plano el comando
+  o el subagente que lo demora; Codex (`turn/steer`) y OpenCode (`_session/steering`) lo suman al turno. Los demás, y Claude
+  Code si espera un permiso, una pregunta o una herramienta MCP, tienen que cortar el turno (`SendNowCuts`): se pregunta antes.
+- **Quitar (`Withdraw`):** sale de la conversación cuando se sabe que el agente no lo leyó.
 
 ## Pegar archivos
 
@@ -720,7 +734,7 @@ pasar a fonemas. La inferencia está adaptada de su ejemplo en C# (MIT); el mode
 | Qué | Cómo |
 |---|---|
 | Modelo | los 9 archivos que se usan (unos 400 MB), de una versión fija de Hugging Face y con su SHA-256, en `…\Claupet\voz\supertonic-3`; se bajan al elegir una voz de Claupet, retomando como el de Whisper |
-| Velocidad | 8 pasos, como el ejemplo: una frase de 5 s tarda unos 2 s en un Ryzen 7 5700U. Se habla frase por frase: la primera va sola (sale en menos de 1 s) y las demás se generan mientras suena la anterior |
+| Velocidad | 5 pasos (el ejemplo usa 8): una frase de 5 s tarda poco más de 1 s en un Ryzen 7 5700U. Se habla frase por frase: la primera va sola (sale en menos de 1 s) y las demás se generan mientras suena la anterior |
 | Memoria | unos 550 MB con el modelo cargado; se suelta a los 3 minutos sin hablar |
 | Sonido | `waveOut`, aparte de los sonidos de los avisos (que van por `PlaySound` y se cortarían entre sí) |
 | Expresiones | con la voz de Claupet, se le permite a Claude poner `<laugh>`, `<sigh>` o `<breath>`, como mucho una por respuesta: se oyen y no se muestran (`Expressions`, también cuando llegan partidas) |
@@ -1004,6 +1018,8 @@ ahora**. Con `DISABLE_UPDATES` no busca ni ofrece nada. Los fallos van a `errore
 | Uso al 80 % / 95 % | la sesión de 5 h o la semana cruzan ese umbral | a los 6 s |
 | Límite reiniciado | un límite que estaba en 95 % o más vuelve a bajar | a los 6 s |
 | Sesión vencida | el token de una cuenta venció | no |
+| Aviso | una alerta `info` de un agente o de un script | a los 6 s |
+| Alerta / Urgente | una alerta `warning` o `urgent` | no |
 
 Salen abajo a la derecha (en macOS, arriba, bajo la barra de menús), hasta cuatro a la vez. Con
 el mouse encima no se van. Al arrancar no se avisa de lo que ya había pasado. Con las
@@ -1016,6 +1032,18 @@ respaldo) y que solo guarda el evento y termina:
 ```json
 { "hooks": { "Notification": [ { "hooks": [ { "type": "command", "command": "\"<ruta de la app>\" --hook" } ] } ] } }
 ```
+
+### Alertas de los agentes
+
+`alert_send`, en el servidor MCP de Claupet (`Core/AlertTools.cs`), y `cpt alert` (`Core/Contratos/CptCli.Alert.cs`) anotan en
+`alertas/alertas.json` (`Core/Alerts.cs`, con candado). La bandeja lo mira con las sesiones, avisa las nuevas y las pasa a los
+teléfonos vinculados (`TrayController.Alerts.cs`); las que llegaron con ella cerrada salen al abrirla.
+
+- **Campos:** `title`, `message`, `level` (`info`, `warning`, `urgent`), `key` (la misma actualiza esa alerta) y `resolved`.
+- **Límites por sesión:** 5 cada 10 minutos, y 5 más para las urgentes. Una que cambia no vuelve a avisar antes de 5 minutos,
+  salvo que se agrave. Se guardan 100 por 30 días (`AlertsKept` y `AlertDays` en `settings.json`).
+- **Solo texto:** el título va hasta 80 caracteres y el mensaje hasta 400, sin los que no se ven. Qué sesión y qué agente la
+  mandó lo pone Claupet. Una alerta no permite ni ejecuta nada; tocarla lleva a su pestaña, si sigue abierta.
 
 ## Sonido
 

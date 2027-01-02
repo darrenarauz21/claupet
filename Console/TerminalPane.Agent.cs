@@ -170,7 +170,7 @@ sealed partial class TerminalPane
     static string ModelName(Tab tab) => KnownModel(tab) ?? L.T("modelo por defecto");
 
     static string? KnownModel(Tab tab) =>
-        (tab.Agent.Transcript.Model ?? tab.Agent.Options.Model) is { } model ? Format.ModelChoice(model) : null;
+        tab.Agent.Model is { } model ? Format.ModelChoice(model) : null;
 
     /// <summary>
     /// La cuenta de la pestaña: con otra, la misma conversación sigue con esa cuenta (se pasa a su carpeta y se retoma en
@@ -189,7 +189,7 @@ sealed partial class TerminalPane
                 var account = accounts.First(a => a.ConfigDir == picked);
                 if ((tab.Agent.Transcript.SessionId ?? tab.Agent.Options.Resume) is not { } id)
                 {
-                    OpenAgent(AgentKinds.Claude, tab.Agent.Options.Folder, account, tab.Agent.Options.Model, tab.Agent.Effort);
+                    OpenAgent(AgentKinds.Claude, tab.Agent.Options.Folder, account, tab.Agent.ChosenModel, tab.Agent.Effort);
                     return;
                 }
                 ContinueWith(tab, account, id);
@@ -211,14 +211,32 @@ sealed partial class TerminalPane
             t.Notice(L.T("No se pudo pasar la conversación a «{0}».", account.Label));
             return;
         }
-        var options = new AgentOptions(o.Folder, account.ConfigDir, o.Model, tab.Agent.Effort ?? o.Effort,
-            tab.FollowsSession ? null : t.PermissionMode ?? o.PermissionMode, AgentKinds.Claude, id, o.Specialist);
         var draft = _input.Text ?? "";
-        StartResumed(options, account.Label, past, opened =>
+        StartResumed(OptionsWith(tab, account, id), account.Label, past, opened =>
         {
             ReplaceEnded(tab, opened, draft);
             opened.Agent.Transcript.Notice(L.T("Sigue con la cuenta «{0}»: es la misma conversación.", account.Label));
         });
+    }
+
+    /// <summary>Con qué sigue la conversación de la pestaña en otra cuenta.</summary>
+    internal AgentOptions OptionsWith(Tab tab, global::Claupet.Account account, string id)
+    {
+        var o = tab.Agent.Options;
+        return new(o.Folder, account.ConfigDir, tab.Agent.ChosenModel, tab.Agent.Effort ?? o.Effort,
+            ModeToReopen(tab), AgentKinds.Claude, id, o.Specialist);
+    }
+
+    void ChooseModel(Tab tab, string? model)
+    {
+        tab.Agent.SetModel(model);
+        SaveOpen();
+    }
+
+    void ChooseEffort(Tab tab, string effort)
+    {
+        tab.Agent.SetEffort(effort);
+        SaveOpen();
     }
 
     /// <summary>Desde cuántos modelos el menú lleva buscador (OpenCode anuncia decenas).</summary>
@@ -241,7 +259,7 @@ sealed partial class TerminalPane
         Control? focus = null;
         Border? current = null;
         // Los de ACP traen el ID tal cual («opencode/claude-opus-5-5»); Claude Code, el modelo al que fue el alias elegido.
-        string? model = ClaudeModels.ChoiceFor(agent.Transcript.Model, choices, agent.Options.Model, agent.Transcript.Offered ?? ClaudeModels.Known);
+        var model = agent.ModelChoice;
 
         void Paint()
         {
@@ -252,14 +270,14 @@ sealed partial class TerminalPane
         void Choose(string? value)
         {
             model = value;
-            agent.SetModel(value);
+            ChooseModel(tab, value);
             Paint();
         }
 
         Control Efforts() => EffortSection([.. driver.Efforts], () => agent.Effort, e =>
         {
             if (e is null) return;
-            agent.SetEffort(e);
+            ChooseEffort(tab, e);
             Paint();
         }, paints);
 
@@ -450,15 +468,16 @@ sealed partial class TerminalPane
             view.FontWeight = FontWeight.SemiBold;
             return view;
         }, _openAsks.Contains(block), open => { if (open) _openAsks.Add(block); else _openAsks.Remove(block); });
-        Grid.SetColumn(text, 1);
-        row.Children.Add(text);
-        var copy = Tool(Icons.CopyText, L.T("Copiar"), () => CopyToClipboard(block.Text));
-        copy.Opacity = 0;
-        copy.VerticalAlignment = VerticalAlignment.Top;
-        copy.Margin = new Thickness(6, -4, 0, -4);
-        Grid.SetColumn(copy, 2);
-        row.Children.Add(copy);
-        ShowOnHover(row, copy);
+        var column = new StackPanel { Spacing = 2, Children = { text } };
+        if (DeliveryText(block) is { } delivery) column.Children.Add(Ui.Text(delivery, 11.5, _ink.Tertiary));
+        Grid.SetColumn(column, 1);
+        row.Children.Add(column);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Opacity = 0, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6, -4, 0, -4) };
+        tools.Children.AddRange(DeliveryTools(block));
+        tools.Children.Add(Tool(Icons.CopyText, L.T("Copiar"), () => CopyToClipboard(block.Text)));
+        Grid.SetColumn(tools, 2);
+        row.Children.Add(tools);
+        ShowOnHover(row, tools);
         return row;
     }
 
@@ -928,7 +947,7 @@ sealed partial class TerminalPane
             {
                 var row = new StackPanel { Spacing = 2 };
                 row.Children.Add(Wrapped(q.Question, 12.5, _ink.Secondary));
-                var chosen = block.Picks?.TryGetValue(q.Question, out var list) == true ? string.Join(", ", list) : "";
+                var chosen = block.Picks?.TryGetValue(q.Key, out var list) == true ? string.Join(", ", list) : "";
                 if (answer != PermissionAnswer.Deny && chosen.Length > 0) row.Children.Add(Wrapped("→ " + chosen, 13, _ink.Text, FontWeight.SemiBold));
                 panel.Children.Add(row);
             }
@@ -938,7 +957,7 @@ sealed partial class TerminalPane
             return panel;
         }
 
-        var picks = questions.ToDictionary(q => q.Question, _ => new List<string>());
+        var picks = questions.ToDictionary(q => q.Key, _ => new List<string>());
         var instant = questions.Count == 1 && !questions[0].MultiSelect;
         var refreshers = new List<Action>();
         Border? send = null;
@@ -956,7 +975,7 @@ sealed partial class TerminalPane
         for (var i = 0; i < questions.Count; i++)
         {
             var q = questions[i];
-            var chosen = picks[q.Question];
+            var chosen = picks[q.Key];
             var title = questions.Count > 1 ? L.T("Pregunta {0} de {1}", i + 1, questions.Count) : "";
             if (q.MultiSelect) title += (title.Length > 0 ? " · " : "") + L.T("puede elegir varias");
             if (title.Length > 0) panel.Children.Add(Ui.Text(title, 11.5, _ink.Tertiary));
@@ -1187,11 +1206,13 @@ sealed partial class TerminalPane
         _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(text);
     }
 
-    /// <summary>Lo que aparece solo al pasar el mouse (Copiar): ya ocupa su lugar, así nada se mueve.</summary>
+    /// <summary>Lo que aparece solo al pasar el mouse o al llegar con Tab (Copiar): ya ocupa su lugar, así nada se mueve.</summary>
     static void ShowOnHover(Panel area, Control shown)
     {
         area.Background ??= Brushes.Transparent;
         area.PointerEntered += (_, _) => shown.Opacity = 1;
         area.PointerExited += (_, _) => shown.Opacity = 0;
+        shown.GotFocus += (_, e) => { if (e.NavigationMethod == NavigationMethod.Tab) shown.Opacity = 1; };
+        shown.LostFocus += (_, _) => { if (!area.IsPointerOver) shown.Opacity = 0; };
     }
 }

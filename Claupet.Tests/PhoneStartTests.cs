@@ -114,5 +114,18 @@ public sealed class PhoneStartTests
         pane.Watch([opened.Key]);
         Assert.Contains("Ordene las notas", Assert.Single(talks));
         Assert.Contains("m-1", talks[0]);
+
+        // Solo con un adjunto, sin nada escrito.
+        var attached = new PhoneAttached([], "notas.pdf", "la nota", ["notas.pdf"]);
+        Assert.Equal(PhoneReply.Done, pane.FromPhone(new PhoneOrder(2, "", "m-2", "", new PhoneOpening(AgentKinds.Codex, PhoneId.Of(folder))), attached));
+        pane.Watch([Assert.Single(pane.PhoneSessions(), s => s.OpenedBy == "m-2").Key]);
+        Assert.Contains("\"names\":[\"notas.pdf\"]", talks[1]);
+        Assert.DoesNotContain("la nota", talks[1]);
+
+        // Un comando no lee lo adjunto: no se abre.
+        pane.ExtensionCommands = [new("boveda", "Cuántas claves hay")];
+        foreach (var command in new[] { "/clear", "/boveda" })
+            Assert.Equal(PhoneReply.NotSupported, pane.FromPhone(new PhoneOrder(3, "", "m-3", command, new PhoneOpening(AgentKinds.Codex, PhoneId.Of(folder))), attached));
+        Assert.DoesNotContain(pane.PhoneSessions(), s => s.OpenedBy == "m-3");
     });
 }

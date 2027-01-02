@@ -45,6 +45,53 @@ public class RpcTests
     }
 
     [Fact]
+    public async Task UnMensajeMalFormadoSeIgnoraYLosDemasSiguen()
+    {
+        var input = new AnonymousPipeServerStream(PipeDirection.Out);
+        var told = new List<string>();
+        var last = new TaskCompletionSource();
+        await using var claupet = new JsonRpcConnection(new AnonymousPipeClientStream(PipeDirection.In, input.ClientSafePipeHandle), new MemoryStream())
+        {
+            OnNotification = (method, p) =>
+            {
+                told.Add(method);
+                if (method == "rompe") throw new InvalidOperationException("quien lo atiende falló");
+                if (method == "fin") last.TrySetResult();
+            },
+        };
+        claupet.Start();
+        void Send(string json)
+        {
+            var body = Encoding.UTF8.GetBytes(json);
+            input.Write(Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n"));
+            input.Write(body);
+            input.Flush();
+        }
+
+        var failed = claupet.CallAsync("uno");
+        var unreadable = claupet.CallAsync("dos");
+        var progressed = claupet.CallAsync("tres", onProgress: _ => throw new InvalidOperationException("avance"));
+        foreach (var bad in new[]
+        {
+            "[]", "7", "null", """{"method":7}""", """{"method":"\ud800"}""", """{"id":"1"}""", """{"id":1.5,"result":1}""",
+            """{"method":"$/progress","params":{"id":"3","value":1}}""", """{"method":"$/progress","params":{"id":{},"value":1}}""",
+            """{"method":"$/progress","params":{"id":3,"value":1}}""", """{"method":"$/progress","params":[1]}""",
+            """{"method":"$/cancelRequest","params":{"id":[]}}""", """{"method":"rompe"}""",
+            """{"id":1,"error":{"code":"x","message":"mal"}}""", """{"id":2,"error":{"code":1,"message":"\ud800"}}""",
+        }) Send(bad);
+        Send("""{"id":3,"result":"bien"}""");
+        Send("""{"method":"fin"}""");
+
+        await last.Task.WaitAsync(Espera.Tope);
+        Assert.False(claupet.IsClosed);
+        var error = await Assert.ThrowsAsync<JsonRpcException>(() => failed.WaitAsync(Espera.Tope));
+        Assert.Equal((JsonRpcException.InternalError, "mal"), (error.Code, error.Message));
+        await Assert.ThrowsAsync<JsonRpcException>(() => unreadable.WaitAsync(Espera.Tope));
+        Assert.Equal("bien", (await progressed.WaitAsync(Espera.Tope)).GetString());
+        Assert.Equal(["rompe", "fin"], told);
+    }
+
+    [Fact]
     public async Task ErrorsAndCancelTravel()
     {
         var cancelled = new TaskCompletionSource();

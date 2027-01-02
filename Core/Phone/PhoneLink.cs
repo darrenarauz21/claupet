@@ -38,17 +38,19 @@ sealed class PhoneLink : IAsyncDisposable
     public event Action<IReadOnlyList<string>>? Watched;
     /// <summary>Lo mismo con los planes o los canvas (PhoneSheet.Plan o Canvas): se publican enteros con PublishSheetAsync.</summary>
     public event Action<string, IReadOnlyList<string>>? SheetsWatched;
+    /// <summary>Algún teléfono mira la galería de temas, o con qué se crean (PublishGalleryAsync y PublishMakerAsync).</summary>
+    public event Action<bool>? GalleryWatched, MakerWatched;
     /// <summary>El programa terminó sin que se le pidiera, con el motivo.</summary>
     public event Action<string>? Stopped;
 
     /// <summary>open recibe lo que atiende las peticiones y los avisos del programa, y lo arranca.</summary>
-    internal PhoneLink(Func<string, JsonElement, Task<string>> asked, Func<JsonRpcConnection.RequestHandler, Action<string, JsonElement>, IExtensionChannel> open)
+    internal PhoneLink(Func<string, JsonElement, IReadOnlyList<PhoneFile>?, Task<string>> asked, Func<JsonRpcConnection.RequestHandler, Action<string, JsonElement>, IExtensionChannel> open)
     {
         _channel = open(async (method, parameters, _) =>
         {
             if (method != "phone.request" || Json.Str(parameters, "phone") is not { } phone || !parameters.TryGetProperty("request", out var request))
                 throw new JsonRpcException(JsonRpcException.MethodNotFound, method);
-            return JsonValue.Create(await asked(phone, request));
+            return JsonValue.Create(await asked(phone, request, PhoneFiles.Read(parameters)));
         }, Told);
         _channel.Stopped += reason => Stopped?.Invoke(reason);
     }
@@ -59,8 +61,8 @@ sealed class PhoneLink : IAsyncDisposable
         return server is null ? [.. always, Nearby] : [.. always, Everywhere, server];
     }
 
-    /// <summary>asked atiende lo que pide un teléfono (su id y el pedido) y dice qué pasó (PhoneReply).</summary>
-    public static PhoneLink Start(string program, Func<string, JsonElement, Task<string>> asked)
+    /// <summary>asked atiende lo que pide un teléfono (su id, el pedido y lo que adjuntó) y dice qué pasó (PhoneReply).</summary>
+    public static PhoneLink Start(string program, Func<string, JsonElement, IReadOnlyList<PhoneFile>?, Task<string>> asked)
     {
         var folder = DataFolder.In("telefonos");
         return new PhoneLink(asked, (handler, told) => ExtensionProcess.Start(program,
@@ -72,8 +74,8 @@ sealed class PhoneLink : IAsyncDisposable
     {
         switch (method)
         {
-            case "candidate" when Number(p, "code") is { } code && Json.Str(p, "id") is { } id && p.TryGetProperty("words", out var words) && words.ValueKind == JsonValueKind.Array:
-                Candidate?.Invoke(new PhoneCandidate(code, id, Json.Str(p, "name") ?? "", [.. words.EnumerateArray().Select(w => w.GetString() ?? "")]));
+            case "candidate" when Number(p, "code") is { } code && Json.Str(p, "id") is { } id && Ids(p, "words") is { } words:
+                Candidate?.Invoke(new PhoneCandidate(code, id, Json.Str(p, "name") ?? "", words));
                 break;
             case "code.digits" when Number(p, "code") is { } typed && Json.Str(p, "digits") is { Length: 8 } digits: CodeDigits?.Invoke(typed, digits); break;
             case "code.gone" when Number(p, "code") is { } gone: CodeGone?.Invoke(gone); break;
@@ -81,12 +83,19 @@ sealed class PhoneLink : IAsyncDisposable
             case "sessions.watched" when Ids(p, "sessions") is { } sessions: Watched?.Invoke(sessions); break;
             case "plans.watched" when Ids(p, "plans") is { } plans: SheetsWatched?.Invoke(PhoneSheet.Plan, plans); break;
             case "canvases.watched" when Ids(p, "canvases") is { } canvases: SheetsWatched?.Invoke(PhoneSheet.Canvas, canvases); break;
+            case "gallery.watched" when Ids(p, "gallery") is { } gallery: GalleryWatched?.Invoke(gallery.Count > 0); break;
+            case "maker.watched" when Ids(p, "maker") is { } maker: MakerWatched?.Invoke(maker.Count > 0); break;
         }
     }
 
-    static IReadOnlyList<string>? Ids(JsonElement p, string name) =>
-        p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var ids) && ids.ValueKind == JsonValueKind.Array
-            ? [.. ids.EnumerateArray().Select(i => i.GetString() ?? "")] : null;
+    /// <summary>Una lista de textos; null si no lo es: con algo que no es un texto, el aviso se ignora entero.</summary>
+    static IReadOnlyList<string>? Ids(JsonElement p, string name)
+    {
+        if (p.ValueKind != JsonValueKind.Object || !p.TryGetProperty(name, out var ids) || ids.ValueKind != JsonValueKind.Array
+            || ids.EnumerateArray().Any(i => i.ValueKind != JsonValueKind.String)) return null;
+        try { return [.. ids.EnumerateArray().Select(i => i.GetString()!)]; }
+        catch (InvalidOperationException) { return null; } // no es Unicode válido
+    }
 
     static long? Number(JsonElement p, string name) =>
         p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
@@ -109,6 +118,12 @@ sealed class PhoneLink : IAsyncDisposable
         sheet["id"] = id;
         return CallAsync(kind + ".publish", sheet);
     }
+
+    /// <summary>Todos los temas del equipo (PhoneThemes.Gallery).</summary>
+    public Task PublishGalleryAsync(JsonObject gallery) => CallAsync("gallery.publish", gallery);
+
+    /// <summary>Con qué se crea un tema y cómo va el último (PhoneThemes.Maker).</summary>
+    public Task PublishMakerAsync(JsonObject maker) => CallAsync("maker.publish", maker);
 
     public async Task<PairingCode> ShowCodeAsync(TimeSpan life)
     {

@@ -113,6 +113,7 @@ sealed partial class TerminalPane
         var due = new List<Tab>();
         foreach (var tab in _tabs.Where(t => t.Shell is null).ToList())
         {
+            TellTasks(tab); // una que calló demasiado tiempo deja de contar sin que llegue nada
             // Mientras espera el reinicio del límite también se puede pausar: a la hora de seguir, se retoma primero.
             if (tab.ContinueAt is { } at && now >= at) ContinueAfterLimit(tab);
             else if (DueNow(tab, now)) due.Add(tab);

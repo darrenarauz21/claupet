@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>cpt</AssemblyName>
     <RootNamespace>Claupet</RootNamespace>
-    <Version>2.8.7</Version>
+    <Version>2.8.8</Version>
     <Product>Claupet</Product>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -19,7 +19,7 @@
 
   <ItemGroup>
     <Compile Include="..\Core\Contratos\**\*.cs" Link="Contratos\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\Core\Progress.cs;..\Core\DataFolder.cs;..\Core\ErrorLog.cs;..\Core\SessionShare.Rules.cs" Link="Core\%(Filename)%(Extension)" />
+    <Compile Include="..\Core\Progress.cs;..\Core\Alerts.cs;..\Core\SharedFile.cs;..\Core\Canvas\CanvasException.cs;..\Core\DataFolder.cs;..\Core\ErrorLog.cs;..\Core\SessionShare.Rules.cs" Link="Core\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Core\Contratos\Paquetes\**\*.md" LogicalName="contratos/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
