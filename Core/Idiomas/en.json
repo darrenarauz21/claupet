@@ -3122,5 +3122,12 @@
   "Esperar": "Wait",
   "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Couldn't confirm that {0} answers without tools. Update it or choose another agent.",
   "Agente que responde": "Agent that answers",
-  "Responde a este mensaje:": "Reply to this message:"
+  "Responde a este mensaje:": "Reply to this message:",
+  "{0} no puede leer archivos PDF. Elija otro agente en Ajustes › Asistente.": "{0} can't read PDF files. Choose another agent in Settings › Assistant.",
+  "No se pudo leer «{0}»: está vacío o pasa de {1} MB.": "Couldn't read “{0}”: it is empty or larger than {1} MB.",
+  "(va adjunto a este mensaje)": "(attached to this message)",
+  "{0} puede leer imágenes y archivos de texto de hasta 200 KB en total: «{1}» no entra.": "{0} can read images and text files of up to 200 KB in total: “{1}” doesn't fit.",
+  "De esta carpeta solo ves los nombres, no el contenido de sus archivos:": "You only see the names in this folder, not the contents of its files:",
+  "(vacía)": "(empty)",
+  "Los adjuntos están en tu carpeta; ábrelos con read_file antes de responder: {0}": "The attachments are in your folder; open them with read_file before answering: {0}"
 }

@@ -4,24 +4,29 @@ namespace Claupet;
 
 /// <summary>
 /// El asistente cuando responde otro agente instalado (Codex, Gemini CLI, Copilot CLI u OpenCode), con su cuenta y sin
-/// herramientas (AgentAsk): no busca en internet, no lee archivos ni corre comandos. Contesta de una vez, no por partes.
+/// herramientas (AgentAsk): no busca en internet, no lee archivos (se los entrega Claupet: AgentFiles) ni corre comandos.
+/// Contesta de una vez, no por partes.
 /// model null: los que convienen a una respuesta rápida, hasta uno que la cuenta tenga.
 /// </summary>
 sealed class AgentBrain(string kind, string? model) : IAssistantBrain
 {
     public string Name => AgentKinds.Label(kind);
+    public string Kind => kind;
 
     /// <summary>Qué clase de error fue el último; None si respondió.</summary>
     public AskProblem Problem { get; private set; }
 
-    public async Task<BrainReply> RespondAsync(BrainRequest request, Action<string>? onText, CancellationToken cancel)
+    public Task<BrainReply> RespondAsync(BrainRequest request, Action<string>? onText, CancellationToken cancel) => RespondAsync(request, [], onText, cancel);
+
+    /// <param name="files">Las imágenes y los PDF que van con el mensaje.</param>
+    public async Task<BrainReply> RespondAsync(BrainRequest request, IReadOnlyList<string> files, Action<string>? onText, CancellationToken cancel)
     {
         IReadOnlyList<AgentPick> picks = model is null ? await AgentAsk.PicksAsync(kind, 0, cancel).ConfigureAwait(false) : [new AgentPick(model)];
         var (reply, used) = (new AgentReply("", L.T("{0} no respondió.", Name), AskProblem.Other), picks[0]);
         var text = Text(request);
         foreach (var pick in picks)
         {
-            (reply, used) = (await AgentAsk.AskAsync(kind, text, pick, cancel: cancel).ConfigureAwait(false), pick);
+            (reply, used) = (await AgentAsk.AskAsync(kind, text, pick, files: files, cancel: cancel).ConfigureAwait(false), pick);
             if (reply.Problem != AskProblem.Model) break;
         }
         Problem = reply.Problem;

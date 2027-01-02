@@ -3122,5 +3122,12 @@
   "Esperar": "等待",
   "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "无法确认 {0} 会在不使用工具的情况下回答。请更新它或选择其他代理。",
   "Agente que responde": "负责回答的代理",
-  "Responde a este mensaje:": "请回复这条消息："
+  "Responde a este mensaje:": "请回复这条消息：",
+  "{0} no puede leer archivos PDF. Elija otro agente en Ajustes › Asistente.": "{0} 无法读取 PDF 文件。请在“设置 › 助手”中选择其他代理。",
+  "No se pudo leer «{0}»: está vacío o pasa de {1} MB.": "无法读取“{0}”：文件为空或超过 {1} MB。",
+  "(va adjunto a este mensaje)": "（已附在此消息中）",
+  "{0} puede leer imágenes y archivos de texto de hasta 200 KB en total: «{1}» no entra.": "{0} 可以读取图片和总计不超过 200 KB 的文本文件：“{1}”不符合。",
+  "De esta carpeta solo ves los nombres, no el contenido de sus archivos:": "你只能看到此文件夹中的名称，看不到文件内容：",
+  "(vacía)": "（空）",
+  "Los adjuntos están en tu carpeta; ábrelos con read_file antes de responder: {0}": "附件在你的文件夹中；回答前请用 read_file 打开：{0}"
 }

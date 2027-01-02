@@ -87,13 +87,14 @@ analysis or an error to Opus. **Answering account** picks which Claude Code acco
 
 ### Another agent that answers
 
-Without Claude Code, the chat, the text files you drop and the history titles are answered by Codex, Gemini CLI,
+Without Claude Code, the chat, the files you drop and the history titles are answered by Codex, Gemini CLI,
 Copilot CLI or OpenCode, with the account signed in there. If you have more than one, choose it in **Settings ›
 Assistant › Agent that answers**, and its **Model** below. On **Automatic**, Claude Code answers if it's installed;
 otherwise, the agent you used last.
 
-- It doesn't search the internet, run commands, or read or change files: from a dropped file it only gets the text
-  (up to 200 KB). Images, PDFs and folders need Claude Code.
+- It doesn't search the internet, run commands or change files. It only gets a copy of what you drop or attach: the text
+  (up to 200 KB in total) and the images (up to 10 MB each). Gemini CLI and OpenCode read PDFs, the latter depending on
+  its model. From a folder it sees the names and its README, not the contents of the other files.
 - The answer appears all at once, not as it's written.
 - If the agent is missing or asks you to sign in, the answer says which one and what to do.
 

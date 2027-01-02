@@ -151,7 +151,7 @@ public sealed class AgentAskTests : IDisposable
         Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.OpenCode, "x")).Text);
         Assert.Contains("\"effect\": \"deny\"", _written[0].Text);
         Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Text);
-        Assert.Contains("toolName = \"*\"\ndecision = \"deny\"\npriority = 999", _written[1].Text.ReplaceLineEndings("\n"));
+        Assert.Contains("toolName = \"*\"\ndecision = \"deny\"\npriority = 998", _written[1].Text.ReplaceLineEndings("\n"));
         Assert.Contains("mcpName = \"*\"", _written[1].Text);
     }
 
@@ -470,9 +470,108 @@ public sealed class AgentAskTests : IDisposable
         var text = await Assistant.AskAsync(new AssistantRequest { Prompt = "", Voice = AssistantVoice.Island, File = _dir.Write("lista.txt", "pan, leche, peras") });
         Assert.Null(text.Error);
         Assert.Contains("pan, leche, peras", _asked[0].Input);
-        File.WriteAllBytes(_dir["foto.png"], [0x89, 0x50, 0, 0]);
-        Assert.Contains("Gemini CLI", (await Assistant.AskAsync(new AssistantRequest { Prompt = "", File = _dir["foto.png"] })).Error);
+        File.WriteAllBytes(_dir["datos.xlsx"], [0x50, 0x4B, 0, 0]);
+        Assert.Contains("datos.xlsx", (await Assistant.AskAsync(new AssistantRequest { Prompt = "", File = _dir["datos.xlsx"] })).Error);
         Assert.Single(_asked); // no se le preguntó
+    }
+
+    string Binary(string name, int size = 4)
+    {
+        File.WriteAllBytes(_dir[name], [0x89, 0x50, .. new byte[size - 2]]);
+        return _dir[name];
+    }
+
+    /// <summary>Corre la pregunta y devuelve la carpeta de las copias y lo que tenía mientras el agente respondía.</summary>
+    async Task<(AssistantResult Result, string? Folder, string[] Names)> WithFiles(string kind, string answer, params string[] files)
+    {
+        Only((kind, [Ok(answer)]));
+        With(kind);
+        var (run, folder, names) = (AgentAsk.Run, (string?)null, Array.Empty<string>());
+        AgentAsk.Run = (start, input, limit, cancel) =>
+        {
+            folder = Directory.CreateDirectory(Assistant.WorkDir).EnumerateDirectories("adjuntos-*").SingleOrDefault()?.FullName;
+            if (folder is not null) names = [.. Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).Order()];
+            return run(start, input, limit, cancel);
+        };
+        var result = await Assistant.AskAsync(new AssistantRequest { Prompt = "¿qué ves?", Voice = AssistantVoice.Island, File = files[0], Files = files });
+        return (result, folder, names);
+    }
+
+    [Theory]
+    [MemberData(nameof(Recorded))]
+    public async Task UnaImagenVaComoCopiaConNombreFijoYSeBorra(string kind, string output)
+    {
+        var (result, folder, names) = await WithFiles(kind, output, Binary("mi foto & calc 100%.PNG"));
+        Assert.Null(result.Error);
+        Assert.Equal(["adjunto-1.png"], names);
+        Assert.False(Directory.Exists(folder));
+        var (start, input) = Assert.Single(_asked);
+        var copy = Path.Combine(folder!, "adjunto-1.png");
+        Assert.DoesNotContain(start.ArgumentList, a => a.Contains("calc"));
+        if (kind == AgentKinds.Gemini)
+        {
+            // Lee, y solo de la carpeta donde corre.
+            Assert.Equal(folder, start.WorkingDirectory);
+            Assert.Contains("adjunto-1.png", input);
+            var policy = Assert.Single(_written).Text;
+            Assert.Contains("toolName = \"read_file\"", policy);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(policy, "\"allow\""));
+            Assert.Contains("toolName = \"*\"", policy);
+        }
+        else
+        {
+            Assert.NotEqual(folder, start.WorkingDirectory);
+            Assert.Contains(start.ArgumentList, a => a == copy || a == "--image=" + copy);
+        }
+    }
+
+    [Fact]
+    public async Task SinAdjuntosGeminiNoPuedeNiLeer()
+    {
+        await WithFiles(AgentKinds.Gemini, GeminiSays("Listo."), _dir.Write("nota.txt", "hola"));
+        Assert.DoesNotContain("allow", Assert.Single(_written).Text);
+    }
+
+    [Theory]
+    [InlineData(AgentKinds.Codex, false)]
+    [InlineData(AgentKinds.Copilot, false)]
+    [InlineData(AgentKinds.Gemini, true)]
+    [InlineData(AgentKinds.OpenCode, true)]
+    public async Task UnPdfSoloAQuienLoLee(string kind, bool reads)
+    {
+        var output = kind == AgentKinds.Gemini ? GeminiSays("Es un contrato.") : OpenCodeSays("Es un contrato.");
+        var (result, _, _) = await WithFiles(kind, output, Binary("doc.pdf"));
+        Assert.Equal(reads ? 1 : 0, _asked.Count);
+        if (reads) Assert.Null(result.Error);
+        else Assert.Contains(AgentKinds.Label(kind) + " no puede leer archivos PDF", result.Error);
+    }
+
+    [Fact]
+    public async Task VariosAdjuntosVanTodosYElDemasiadoGrandeSeDice()
+    {
+        var (_, _, names) = await WithFiles(AgentKinds.Copilot, "Dos cosas.", Binary("a.png"), _dir.Write("b.txt", "peras"), Binary("c.jpg"));
+        Assert.Equal(["adjunto-1.png", "adjunto-2.jpg"], names);
+        Assert.Contains("peras", _asked[0].Input);
+        _asked.Clear();
+        var (big, _, _) = await WithFiles(AgentKinds.Copilot, "x", Binary("grande.png", (int)AgentFiles.MaxBytes + 1));
+        Assert.Contains("grande.png", big.Error);
+        Assert.Empty(_asked);
+    }
+
+    [Fact]
+    public async Task DeUnaCarpetaVanLosNombresYSuLeeme()
+    {
+        _dir.Write("proyecto/README.md", "Un juego de naves.");
+        _dir.Write("proyecto/src/nave.cs", "class Secreto { }");
+        _dir.Write("proyecto/node_modules/x/index.js", "");
+        _dir.Write("proyecto/.env", "CLAVE=1");
+        var (result, folder, _) = await WithFiles(AgentKinds.Codex, CodexSays("Es un juego."), _dir["proyecto"]);
+        Assert.Null(result.Error);
+        Assert.Null(folder);
+        var input = _asked[0].Input;
+        Assert.Contains("src/nave.cs", input);
+        Assert.Contains("Un juego de naves.", input);
+        foreach (var hidden in new[] { "Secreto", ".env", "CLAVE", "index.js" }) Assert.DoesNotContain(hidden, input);
     }
 
     /// <summary>Con Claude Code instalado nada cambia, aunque otro agente se use más.</summary>

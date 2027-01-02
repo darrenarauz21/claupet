@@ -3122,5 +3122,12 @@
   "Esperar": "Warten",
   "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Es ließ sich nicht prüfen, ob {0} ohne Werkzeuge antwortet. Aktualisieren Sie ihn oder wählen Sie einen anderen Agenten.",
   "Agente que responde": "Agent, der antwortet",
-  "Responde a este mensaje:": "Antworte auf diese Nachricht:"
+  "Responde a este mensaje:": "Antworte auf diese Nachricht:",
+  "{0} no puede leer archivos PDF. Elija otro agente en Ajustes › Asistente.": "{0} kann keine PDF-Dateien lesen. Wählen Sie einen anderen Agenten unter Einstellungen › Assistent.",
+  "No se pudo leer «{0}»: está vacío o pasa de {1} MB.": "„{0}“ konnte nicht gelesen werden: Die Datei ist leer oder größer als {1} MB.",
+  "(va adjunto a este mensaje)": "(an diese Nachricht angehängt)",
+  "{0} puede leer imágenes y archivos de texto de hasta 200 KB en total: «{1}» no entra.": "{0} kann Bilder und Textdateien bis insgesamt 200 KB lesen: „{1}“ passt nicht.",
+  "De esta carpeta solo ves los nombres, no el contenido de sus archivos:": "Von diesem Ordner siehst du nur die Namen, nicht den Inhalt der Dateien:",
+  "(vacía)": "(leer)",
+  "Los adjuntos están en tu carpeta; ábrelos con read_file antes de responder: {0}": "Die Anhänge liegen in deinem Ordner; öffne sie mit read_file, bevor du antwortest: {0}"
 }

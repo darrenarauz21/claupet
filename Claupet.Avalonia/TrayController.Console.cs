@@ -507,6 +507,7 @@ sealed partial class TrayController : IConsoleApp
         {
             Prompt = ChatAttachments.Prompt(text, files),
             File = ChatAttachments.Target(files),
+            Files = files,
             Voice = chat.Voice,
             Model = _settings.IslandModel,
             ConfigDir = AssistantAccounts.ConfigDir(_settings),
