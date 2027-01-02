@@ -119,6 +119,12 @@ interface IAgentDriver
     /// <summary>Los comandos de barra («/») que ofrece el agente: los últimos que dijo o, si aún no habló, los guardados.</summary>
     IReadOnlyList<AgentCommand> Commands { get; }
 
+    /// <summary>El agente ya dio la sesión (nueva o retomada).</summary>
+    bool InSession => true;
+
+    /// <summary>Por qué no pudo retomar la conversación con AgentOptions.ResumeOnly; null si pudo o si todavía no se sabe.</summary>
+    string? CannotResume => null;
+
     /// <summary>La clave de esta sesión para Claupet Canvas (CanvasAgentModel): con ella cada cambio lleva el modelo.</summary>
     string CanvasKey { get; }
 }

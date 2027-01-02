@@ -3120,5 +3120,12 @@
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} 必须中断当前的工作才能读取。后台运行的任务会继续。",
   "Cortar y enviar": "中断并发送",
   "Esperar": "等待",
-  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "无法确认 {0} 会在不使用工具的情况下回答。请更新它或选择其他代理。"
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "无法确认 {0} 会在不使用工具的情况下回答。请更新它或选择其他代理。",
+  "{0} no sabe retomar conversaciones": "{0} 不支持恢复对话",
+  "{0} necesita iniciar sesión: ejecute «{1}» una vez en una terminal": "{0} 需要登录：请在终端中运行一次“{1}”",
+  "No se pudo retomar la conversación de antes: {0}.": "无法恢复之前的对话：{0}。",
+  "{0} se cerró antes de abrirla": "{0} 在打开它之前已关闭",
+  "Abrir una nueva": "打开新会话",
+  "No se pudo retomar la conversación de antes. Lo escrito en la caja se queda.": "无法恢复之前的对话。输入框中的内容会保留。",
+  "En pausa desde que se cerró Claupet Console: al retomarla vuelve la conversación de antes.": "自 Claupet Console 关闭后已暂停：恢复后会显示之前的对话。"
 }

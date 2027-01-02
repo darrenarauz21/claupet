@@ -62,6 +62,10 @@ sealed partial class TerminalPane : Grid
         public bool Unseen { get; set; }
         /// <summary>La sesión con que quedó anotada entre las pestañas abiertas (al cambiar, se vuelve a anotar).</summary>
         public string? SavedSession { get; set; }
+        /// <summary>La conversación a la que vuelve, como quedó anotada (SessionToKeep).</summary>
+        public string? SavedResume { get; set; }
+        /// <summary>El primer pedido de una conversación que guarda otro agente: le da nombre hasta que la retoma y la repite.</summary>
+        public string? TitleWas { get; set; }
         /// <summary>El modelo que se anotó por última vez.</summary>
         public string? SavedModel { get; set; }
         /// <summary>Las imágenes pegadas en la caja («[Imagen #1]»…): van con el pedido si su marca sigue en el texto.</summary>
@@ -415,7 +419,7 @@ sealed partial class TerminalPane : Grid
     static string AutoTitle(Tab tab) => tab.Shell is { } shell ? ShellTitle(shell) :
         tab.Agent.Transcript.Blocks.FirstOrDefault(b => b.Kind == AgentBlockKind.Ask)?.Text is { Length: > 0 } ask
             && (ask.Length > 200 ? ask[..200] : ask).ReplaceLineEndings(" ") is { Length: > 0 } first
-            ? first : "Claude Code";
+            ? first : tab.TitleWas ?? "Claude Code";
 
     static string Describe(Tab tab) => tab.Shell is { } shell ? ShellDescribe(shell) :
         string.Join(" · ", new[] { tab.Account, ModelLabel(tab.Agent.Options.Model), tab.Agent.Options.Effort }.Where(s => !string.IsNullOrEmpty(s)));
@@ -759,6 +763,7 @@ sealed partial class TerminalPane : Grid
             SaveOpen();
             SessionsChanged?.Invoke(); // con ella se reconocen sus permisos
         }
+        else if (tab.SavedResume != SessionToKeep(tab)) SaveOpen();
         // Cambió de modelo con /model en la caja.
         else if (tab.SavedModel != tab.Agent.ChosenModel && changed.Any(b => b.Kind == AgentBlockKind.Done)) SaveOpen();
         // Al terminar un turno pudo cambiar el repositorio (archivos editados, un commit).

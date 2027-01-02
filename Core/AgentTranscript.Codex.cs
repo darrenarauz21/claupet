@@ -80,7 +80,7 @@ sealed partial class AgentTranscript
                 case "text" when Json.Str(part, "text") is { } text: parts.Add(text); break;
                 case "image" or "localImage": parts.Add(L.T("[Imagen]")); break;
             }
-        return string.Join("\n", parts).Trim();
+        return Workspace.Strip(string.Join("\n", parts)).Trim();
     }
 
     internal void CodexModel(string? model) => SaysModel(model);
