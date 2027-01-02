@@ -259,6 +259,13 @@ static class Assistant
         if (request.Model == AssistantModels.Local)
             return Local?.Invoke() is { } local ? await AskBrainAsync(local, request, onText, onStage, cancel)
                 : new AssistantResult("", null, null, null, L.T("El modelo local no está descargado: descárguelo en Claupet Console › Asistente."));
+        // Crear un tema (NoTools) ya eligió con quién.
+        if (!request.NoTools && Agent?.Invoke() is { } agent)
+        {
+            var reply = await AskBrainAsync(agent, request, onText, onStage, cancel);
+            if (!reply.Failed || cancel.IsCancellationRequested) return reply;
+            return agent.Problem == AskProblem.Other && !await Connectivity.IsOnlineAsync() ? Offline(request) : reply with { Problem = agent.Problem };
+        }
         string? claude = FindClaude();
         if (claude is null)
             return new AssistantResult("", null, null, null, L.T("No encontré Claude Code. ¿Está instalado y en el PATH?"), Problem: AskProblem.Missing);
@@ -490,6 +497,9 @@ static class Assistant
 
     /// <summary>El asistente de una extensión que ocupa la ranura (Ajustes › Extensiones); null: Claude Code. Lo pone la app.</summary>
     public static Func<IAssistantBrain?>? External { get; set; }
+
+    /// <summary>El agente que responde si no es Claude Code (AssistantAgents); null: Claude Code. Lo pone la app.</summary>
+    public static Func<AgentBrain?>? Agent { get; set; }
 
     /// <summary>El modelo local, cuando se eligió «local» como modelo; null si no está descargado. Lo pone la app.</summary>
     public static Func<IAssistantBrain?>? Local { get; set; }

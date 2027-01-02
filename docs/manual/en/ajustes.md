@@ -135,6 +135,8 @@ The chat with the pet, the answers, the voice and the keys.
 | **Graphics card** | *Windows.* Automatic, Always or Never. |
 | **Free the memory after** | *Windows.* Minutes without use before the local model frees the memory. |
 | **Cloud** | The cloud model to use. |
+| **Agent that answers** | Claude Code, Codex, Gemini CLI, Copilot CLI or OpenCode. Shown when one other than Claude Code is installed. |
+| **Model** | That agent's model, when it isn't Claude Code. |
 | **Who answers first › Mode** | Default, Token saver, Only on this computer or Custom (with a row per type of question). |
 | **If it doesn't understand › Pass to the next engine** | How far a question goes when it isn't understood. |
 | **Show who answered** | A chip below each answer. |
