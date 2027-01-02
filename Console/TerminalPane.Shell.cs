@@ -1,5 +1,6 @@
 namespace Claupet;
 
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -26,6 +27,8 @@ sealed partial class TerminalPane
     readonly Dictionary<ShellBlock, Border> _shellViews = [];
     /// <summary>La salida de los comandos que corren: se rellena en su lugar, sin rehacer el bloque (ni su giro).</summary>
     readonly Dictionary<ShellBlock, Action> _shellLive = [];
+    /// <summary>Cuándo se pintó por última vez lo que escribe un comando.</summary>
+    long _shellPainted;
     /// <summary>Los bloques abiertos con «… N líneas más».</summary>
     readonly HashSet<ShellBlock> _shellOpen = [];
     /// <summary>Si cada shell estaba corriendo un comando, para rehacer la lista solo cuando cambia.</summary>
@@ -373,7 +376,7 @@ sealed partial class TerminalPane
     }
 
     /// <summary>Llegó salida de un shell: se cambian solo sus bloques; la lista, si empezó o terminó un comando.</summary>
-    void OnShellChanged(Tab tab, IReadOnlyList<ShellBlock> changed)
+    internal void OnShellChanged(Tab tab, IReadOnlyList<ShellBlock> changed)
     {
         var shell = tab.Shell!;
         var state = (shell.Transcript.Busy, shell.Running);
@@ -398,7 +401,17 @@ sealed partial class TerminalPane
         {
             if (block.Running && _shellLive.TryGetValue(block, out var fill))
             {
-                fill();
+                // Lo primero, y lo que llega de a poco, se ve al instante; con mucha salida, junto cada LiveEvery.
+                if (_liveTimer is null && Stopwatch.GetElapsedTime(_shellPainted) >= LiveEvery)
+                {
+                    fill();
+                    _shellPainted = Stopwatch.GetTimestamp();
+                }
+                else
+                {
+                    _shellPending.Add(block);
+                    _liveTimer ??= DispatcherTimer.RunOnce(FlushLive, LiveEvery);
+                }
                 continue;
             }
             _shellLive.Remove(block);
