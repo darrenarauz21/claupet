@@ -139,10 +139,9 @@ sealed partial class PlanPanel
     }
 
     /// <summary>El punteado corre hacia lo que espera, como en el cronograma.</summary>
-    static void RunDashes(Shape line) => Loop(line, new Animation
+    static void RunDashes(Shape line) => Motion.Repeat(line, new Animation
     {
         Duration = TimeSpan.FromMilliseconds(1200),
-        IterationCount = IterationCount.Infinite,
         Children =
         {
             new KeyFrame { Cue = new Cue(0), Setters = { new Setter(Shape.StrokeDashOffsetProperty, 0d) } },

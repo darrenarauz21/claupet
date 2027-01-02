@@ -1125,7 +1125,7 @@ sealed partial class CanvasPane : Grid
         foreach (var author in authors)
         {
             var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = AuthorColor(author), VerticalAlignment = VerticalAlignment.Center };
-            if (live && author == summary.LastAuthor) Pulse(dot, AuthorColor(author));
+            if (live && author == summary.LastAuthor && TerminalPane.Animate) Pulse(dot, AuthorColor(author));
             dots.Children.Add(dot);
         }
         meta.Children.Add(dots);

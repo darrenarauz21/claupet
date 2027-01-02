@@ -293,22 +293,16 @@ sealed partial class TerminalPane
         };
         trace.Children.Add(run);
         if (Animate)
-            run.AttachedToVisualTree += (_, _) =>
+            Claupet.Motion.Repeat(run, new Animation
             {
-                var stop = new CancellationTokenSource();
-                run.DetachedFromVisualTree += (_, _) => stop.Cancel();
-                _ = new Animation
+                Duration = TimeSpan.FromMilliseconds(1400),
+                Children =
                 {
-                    Duration = TimeSpan.FromMilliseconds(1400),
-                    IterationCount = IterationCount.Infinite,
-                    Children =
-                    {
-                        // Subir el desfase lo lleva hacia atrás en el borde: gira como el reloj.
-                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(Avalonia.Controls.Shapes.Shape.StrokeDashOffsetProperty, length * TraceStart) } },
-                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Avalonia.Controls.Shapes.Shape.StrokeDashOffsetProperty, length * (TraceStart + 1)) } },
-                    },
-                }.RunAsync(run, stop.Token);
-            };
+                    // Subir el desfase lo lleva hacia atrás en el borde: gira como el reloj.
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(Avalonia.Controls.Shapes.Shape.StrokeDashOffsetProperty, length * TraceStart) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Avalonia.Controls.Shapes.Shape.StrokeDashOffsetProperty, length * (TraceStart + 1)) } },
+                },
+            });
         return trace;
     }
 

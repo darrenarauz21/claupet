@@ -543,11 +543,10 @@ sealed partial class TerminalPane
         {
             var dot = new Border { Width = 4, Height = 4, CornerRadius = new CornerRadius(2), Background = _ink.Accent, VerticalAlignment = VerticalAlignment.Center };
             if (Animate)
-                Loop(dot, new Avalonia.Animation.Animation
+                Claupet.Motion.Repeat(dot, new Avalonia.Animation.Animation
                 {
                     Duration = TimeSpan.FromMilliseconds(1100),
                     Delay = TimeSpan.FromMilliseconds(150 * i),
-                    IterationCount = Avalonia.Animation.IterationCount.Infinite,
                     Children =
                     {
                         new Avalonia.Animation.KeyFrame { Cue = new Avalonia.Animation.Cue(0), Setters = { new Avalonia.Styling.Setter(Visual.OpacityProperty, 0.35) } },
