@@ -1,5 +1,6 @@
 namespace Claupet;
 
+using System.Diagnostics;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Animation;
@@ -172,6 +173,8 @@ sealed partial class TerminalPane : Grid
     readonly Dictionary<AgentBlock, SelectableTextBlock> _live = [];
     /// <summary>Las respuestas que recibieron pedazos desde el último repintado (FlushLive).</summary>
     readonly HashSet<AgentBlock> _livePending = [];
+    /// <summary>Lo mismo, los comandos del shell que siguen escribiendo.</summary>
+    readonly HashSet<ShellBlock> _shellPending = [];
     IDisposable? _liveTimer;
     /// <summary>Cada cuánto se repinta lo que va llegando (unas 10 veces por segundo se lee igual de fluido).</summary>
     static readonly TimeSpan LiveEvery = TimeSpan.FromMilliseconds(100);
@@ -186,6 +189,13 @@ sealed partial class TerminalPane : Grid
         foreach (var block in _livePending)
             if (block.Open && _live.TryGetValue(block, out var text)) text.Text = LongText.LiveText(block.Text);
         _livePending.Clear();
+        foreach (var block in _shellPending)
+            if (block.Running && _shellLive.TryGetValue(block, out var fill))
+            {
+                fill();
+                _shellPainted = Stopwatch.GetTimestamp();
+            }
+        _shellPending.Clear();
     }
 
     readonly StackPanel _blocks = new() { Spacing = 6 };
