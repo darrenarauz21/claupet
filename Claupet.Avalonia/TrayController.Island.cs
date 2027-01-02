@@ -157,8 +157,9 @@ sealed partial class TrayController
 
     void PushIslandModel()
     {
-        var label = _settings.IslandModel is { } model ? ModelLabel(model) : _defaultModel ?? AssistantModels.Label(null);
-        var account = AssistantAccounts.ConfigDir(_settings) is { } dir
+        var other = AssistantAgents.ModelLabel(_settings) is not null;
+        var label = _settings.IslandModel is { } model ? ModelLabel(model) : (other ? null : _defaultModel) ?? ModelLabel(null);
+        var account = other ? "" : AssistantAccounts.ConfigDir(_settings) is { } dir
             ? _settings.Accounts.FirstOrDefault(a => Account.SamePath(a.ConfigDir, dir))?.Label ?? "" : "";
         _island?.SetModel(label, account, IslandModelChoices(), _settings.IslandModel ?? "");
     }
@@ -277,7 +278,7 @@ sealed partial class TrayController
             return;
         }
         island?.FinishAnalysis(result.Text, result.Error, result.Model is { } m ? Format.Model(m) : null);
-        if (result.Model is { } used && _settings.IslandModel is null)
+        if (result.Model is { } used && _settings.IslandModel is null && AssistantAgents.ModelLabel(_settings) is null)
         {
             _defaultModel = Format.Model(used);
             PushIslandModel();

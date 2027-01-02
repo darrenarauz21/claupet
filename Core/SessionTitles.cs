@@ -134,7 +134,7 @@ static partial class SessionTitles
 
     /// <summary>
     /// Le pide el título al asistente elegido en Claupet: el de una extensión (Gemini, Codex, OpenRouter…), si no el
-    /// modelo local (si está listo) y si no Claude (Haiku), salvo que las respuestas no deban salir del equipo
+    /// modelo local (si está listo) y si no Claude (Haiku) o el agente que responde, salvo que las respuestas no deban salir del equipo
     /// (cloud = false). null si nadie pudo.
     /// </summary>
     public static async Task<string?> AskAsync(string prompt, IAssistantBrain? external, IAssistantBrain? local, bool cloud,

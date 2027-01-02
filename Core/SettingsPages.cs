@@ -73,6 +73,10 @@ sealed record SettingsState
     public bool Chat { get; init; }
     public string MascotModel { get; init; } = "";
     public string AssistantAccount { get; init; } = "";
+    /// <summary>El agente que responde; vacío: solo está Claude Code y no hay qué elegir.</summary>
+    public string AssistantAgent { get; init; } = "";
+    /// <summary>El modelo de ese agente; vacío si es Claude Code, que tiene el de la mascota y el de la isla.</summary>
+    public string AssistantAgentModel { get; init; } = "";
     public string TaskFolder { get; init; } = "";
     public bool AnalyzeDrops { get; init; }
     public bool Mic { get; init; }
@@ -380,11 +384,8 @@ static class SettingsPages
         if (s.Chat && s.Has(PlatformFeatures.MascotChat))
         {
             rows.Add(Choice(L.T("Modelo de la mascota"), "mmodel", s.MascotModel));
-            rows.AddRange(new[]
-            {
-                Choice(L.T("Cuenta que responde"), "account", s.AssistantAccount),
-                Choice(L.T("Carpeta de las tareas"), "folder", s.TaskFolder),
-            }.Select(Full));
+            if (s.AssistantAgentModel.Length == 0) rows.Add(Full(Choice(L.T("Cuenta que responde"), "account", s.AssistantAccount)));
+            rows.Add(Full(Choice(L.T("Carpeta de las tareas"), "folder", s.TaskFolder)));
             if (s.Has(PlatformFeatures.FileDrops)) rows.Add(Full(Switch(L.T("Analizar los archivos que le suelte"), "drops", s.AnalyzeDrops)));
         }
         rows.AddRange(AnswerRows(s).Select(Full));
@@ -441,6 +442,8 @@ static class SettingsPages
             if (s.LocalReady) rows.Add(Choice(L.T("Liberar la memoria tras"), "localidle", s.LocalIdle));
         }
         rows.Add(Info(L.T("Nube"), s.CloudModel));
+        if (s.AssistantAgent.Length > 0) rows.Add(Choice(L.T("Agente que responde"), "assistant-agent", s.AssistantAgent));
+        if (s.AssistantAgentModel.Length > 0) rows.Add(Choice(L.T("Modelo"), "assistant-model", s.AssistantAgentModel));
         rows.Add(Caption(L.T("Quién responde primero")));
         rows.Add(Choice(L.T("Modo"), "answerpreset", s.AnswerPreset));
         rows.Add(Note(s.AnswerPresetHint));

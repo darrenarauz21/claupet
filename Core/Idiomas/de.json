@@ -3120,5 +3120,7 @@
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} kann sie nur lesen, wenn die aktuelle Arbeit unterbrochen wird. Was im Hintergrund läuft, läuft weiter.",
   "Cortar y enviar": "Unterbrechen und senden",
   "Esperar": "Warten",
-  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Es ließ sich nicht prüfen, ob {0} ohne Werkzeuge antwortet. Aktualisieren Sie ihn oder wählen Sie einen anderen Agenten."
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Es ließ sich nicht prüfen, ob {0} ohne Werkzeuge antwortet. Aktualisieren Sie ihn oder wählen Sie einen anderen Agenten.",
+  "Agente que responde": "Agent, der antwortet",
+  "Responde a este mensaje:": "Antworte auf diese Nachricht:"
 }

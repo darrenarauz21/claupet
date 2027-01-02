@@ -3120,5 +3120,7 @@
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} não consegue ler sem interromper o que está fazendo. O que roda em segundo plano continua.",
   "Cortar y enviar": "Interromper e enviar",
   "Esperar": "Esperar",
-  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Não foi possível confirmar que {0} responde sem ferramentas. Atualize-o ou escolha outro agente."
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Não foi possível confirmar que {0} responde sem ferramentas. Atualize-o ou escolha outro agente.",
+  "Agente que responde": "Agente que responde",
+  "Responde a este mensaje:": "Responda a esta mensagem:"
 }
