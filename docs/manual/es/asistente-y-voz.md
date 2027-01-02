@@ -87,6 +87,8 @@ Copilot CLI u OpenCode, con la cuenta que tenga iniciada en él. Si tiene varios
 Agente que responde**, y debajo, su **Modelo**. En **Automático** responde Claude Code si está instalado; si no, el
 agente que usó por última vez.
 
+- Con el **Modelo** en **Automático**, cada pregunta se mide: a Codex y Copilot CLI les pide más o menos esfuerzo, Gemini
+  CLI responde con Flash o Pro, y OpenCode usa siempre el modelo que tenga elegido ahí.
 - No busca en internet, no corre comandos ni cambia archivos. De lo que suelte o adjunte recibe solo una copia: el texto
   (hasta 200 KB en total) y las imágenes (hasta 10 MB cada una). Los PDF los leen Gemini CLI y OpenCode, este según su
   modelo. De una carpeta ve los nombres y su README, no el contenido de los demás archivos.

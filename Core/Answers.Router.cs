@@ -121,11 +121,11 @@ static class Answers
     {
         // En «Automático» el chip dice también el esfuerzo que se eligió («Opus 5.5 · esfuerzo alto»).
         AutoChoice? auto = null;
-        // Los modelos y el modo automático son los de Claude Code: otro agente usa el suyo.
+        // Los modelos elegidos en el chat son los de Claude Code: otro agente usa el suyo, y en su «Automático» mide la pregunta igual.
         if (Assistant.External?.Invoke() is null && Assistant.Agent?.Invoke() is { } agent)
         {
             var reply = await Assistant.AskAsync(request, onText, onStage, cancel);
-            return reply with { By = new AnswerSource(Engine.Cloud, reply.Model ?? agent.Name) };
+            return reply with { By = new AnswerSource(Engine.Cloud, (reply.Model ?? agent.Name) + (reply.Effort is { } effort ? " · " + AutoModel.EffortLabel(effort) : "")) };
         }
         if (request.Model == AutoModel.Id)
         {

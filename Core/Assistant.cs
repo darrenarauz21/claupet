@@ -153,9 +153,10 @@ sealed record AssistantRequest
 /// primera línea de un análisis, para la nubecita. Model: el modelo que respondió (para el chip de la
 /// isla). Action: lo que pidió hacer en el equipo; lo ejecuta la app (SystemActions). Spoken: lo que se
 /// lee en voz alta, con las expresiones. By: quién respondió (Ajustes › Respuestas). Problem: qué clase de error es, si Claude Code lo dijo.
+/// Effort: el que se le pidió a otro agente en «Automático» (AgentBrain).
 /// </summary>
 sealed record AssistantResult(string Text, string? Short, string? Model, TaskProposal? Task, string? Error, AssistantAction? Action = null, string? Spoken = null,
-    AnswerSource? By = null, AskProblem Problem = AskProblem.None)
+    AnswerSource? By = null, AskProblem Problem = AskProblem.None, AutoLevel? Effort = null)
 {
     public bool Failed => Error is not null;
 }
@@ -265,7 +266,7 @@ static class Assistant
         if (!request.NoTools && Agent?.Invoke() is { } agent)
         {
             var reply = await AskBrainAsync(agent, request, onText, onStage, cancel);
-            if (!reply.Failed || cancel.IsCancellationRequested) return reply;
+            if (!reply.Failed || cancel.IsCancellationRequested) return reply with { Effort = agent.Effort };
             return agent.Problem == AskProblem.Other && !await Connectivity.IsOnlineAsync() ? Offline(request) : reply with { Problem = agent.Problem };
         }
         string? claude = FindClaude();
@@ -412,7 +413,7 @@ static class Assistant
                 shown.Push(piece);
             }
             var ask = new BrainRequest(system, messages, null);
-            var reply = await (brain is AgentBrain agent ? agent.RespondAsync(ask, attached, Show, cancel) : brain.RespondAsync(ask, Show, cancel));
+            var reply = await (brain is AgentBrain agent ? agent.RespondAsync(ask, AutoModel.Pick(request.Prompt, request.History, request.File is not null).Level, attached, Show, cancel) : brain.RespondAsync(ask, Show, cancel));
             shown.Flush();
             var answer = reply.Text.Replace("**", "").Trim();
             return answer.Length == 0

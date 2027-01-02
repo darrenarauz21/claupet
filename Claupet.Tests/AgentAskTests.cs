@@ -475,6 +475,37 @@ public sealed class AgentAskTests : IDisposable
         Assert.Single(_asked); // no se le preguntó
     }
 
+    /// <summary>«Automático» mide la pregunta, como con Claude Code, y se lo pide a cada uno a su manera.</summary>
+    [Theory]
+    [InlineData("hola", "low", "efficiency", "flash", "esfuerzo bajo")]
+    [InlineData("explica qué es un puntero", "medium", "balance", "pro", "esfuerzo medio")]
+    [InlineData("diseña la arquitectura de una tienda", "high", "intelligence", "pro", "esfuerzo alto")]
+    public async Task ElAutomaticoMideLaPregunta(string prompt, string effort, string tier, string gemini, string label)
+    {
+        async Task<(IList<string> Args, string By)> AskAsync(string kind, string output, string? model = null)
+        {
+            _asked.Clear();
+            Only((kind, [Ok(output)]));
+            var reply = await Answers.AskAsync(Chat(prompt), With(kind, model));
+            Assert.Null(reply.Error);
+            return (Assert.Single(_asked).Start.ArgumentList, reply.By!.Label);
+        }
+        var codex = await AskAsync(AgentKinds.Codex, CodexSays("listo"));
+        Assert.EndsWith(label, codex.By);
+        if (effort != "low") Assert.Contains("model_reasoning_effort=" + effort, codex.Args);
+        var copilot = await AskAsync(AgentKinds.Copilot, "listo");
+        Assert.Contains(tier, copilot.Args);
+        Assert.EndsWith(label, copilot.By);
+        var google = await AskAsync(AgentKinds.Gemini, GeminiSays("listo"));
+        Assert.Contains(gemini, google.Args);
+        Assert.DoesNotContain("esfuerzo", google.By);
+        Assert.DoesNotContain("esfuerzo", (await AskAsync(AgentKinds.OpenCode, OpenCodeSays("listo"))).By);
+        // Con un modelo elegido, ese y sin tocar el esfuerzo.
+        var chosen = await AskAsync(AgentKinds.Codex, CodexSays("listo"), "best");
+        Assert.DoesNotContain(chosen.Args, a => a.StartsWith("model_reasoning_effort"));
+        Assert.DoesNotContain("esfuerzo", chosen.By);
+    }
+
     string Binary(string name, int size = 4)
     {
         File.WriteAllBytes(_dir[name], [0x89, 0x50, .. new byte[size - 2]]);

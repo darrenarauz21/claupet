@@ -6,7 +6,7 @@ namespace Claupet;
 /// El asistente cuando responde otro agente instalado (Codex, Gemini CLI, Copilot CLI u OpenCode), con su cuenta y sin
 /// herramientas (AgentAsk): no busca en internet, no lee archivos (se los entrega Claupet: AgentFiles) ni corre comandos.
 /// Contesta de una vez, no por partes.
-/// model null: los que convienen a una respuesta rápida, hasta uno que la cuenta tenga.
+/// model null: «Automático», los que convienen a lo que pide la pregunta (AutoModel), hasta uno que la cuenta tenga.
 /// </summary>
 sealed class AgentBrain(string kind, string? model) : IAssistantBrain
 {
@@ -16,12 +16,16 @@ sealed class AgentBrain(string kind, string? model) : IAssistantBrain
     /// <summary>Qué clase de error fue el último; None si respondió.</summary>
     public AskProblem Problem { get; private set; }
 
-    public Task<BrainReply> RespondAsync(BrainRequest request, Action<string>? onText, CancellationToken cancel) => RespondAsync(request, [], onText, cancel);
+    /// <summary>En «Automático», el esfuerzo con que respondió, si se le pudo pedir; null si no (Gemini CLI cambia de modelo, y OpenCode usa el suyo).</summary>
+    public AutoLevel? Effort { get; private set; }
 
+    public Task<BrainReply> RespondAsync(BrainRequest request, Action<string>? onText, CancellationToken cancel) => RespondAsync(request, AutoLevel.Light, [], onText, cancel);
+
+    /// <param name="level">Cuánto pide la pregunta. Con un modelo elegido no cuenta.</param>
     /// <param name="files">Las imágenes y los PDF que van con el mensaje.</param>
-    public async Task<BrainReply> RespondAsync(BrainRequest request, IReadOnlyList<string> files, Action<string>? onText, CancellationToken cancel)
+    public async Task<BrainReply> RespondAsync(BrainRequest request, AutoLevel level, IReadOnlyList<string> files, Action<string>? onText, CancellationToken cancel)
     {
-        IReadOnlyList<AgentPick> picks = model is null ? await AgentAsk.PicksAsync(kind, 0, cancel).ConfigureAwait(false) : [new AgentPick(model)];
+        IReadOnlyList<AgentPick> picks = model is null ? await AgentAsk.PicksAsync(kind, (int)level, cancel).ConfigureAwait(false) : [new AgentPick(model)];
         var (reply, used) = (new AgentReply("", L.T("{0} no respondió.", Name), AskProblem.Other), picks[0]);
         var text = Text(request);
         foreach (var pick in picks)
@@ -30,6 +34,7 @@ sealed class AgentBrain(string kind, string? model) : IAssistantBrain
             if (reply.Problem != AskProblem.Model) break;
         }
         Problem = reply.Problem;
+        Effort = model is null && (used.Effort ?? used.Tier) is not null ? level : null;
         if (reply.Failed) throw new ExtensionUnavailableException(reply.Error!);
         onText?.Invoke(reply.Text);
         return new BrainReply(reply.Text, Label(kind, used.Model));
