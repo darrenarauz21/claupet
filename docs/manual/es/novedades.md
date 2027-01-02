@@ -7,6 +7,7 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 
 | Versión | Fecha | En una línea |
 |---|---|---|
+| [2.8.8](#288) | 1 de enero de 2027 | Alertas de los agentes, mensajes al momento y sesiones con nombre. |
 | [2.8.7](#287) | 31 de diciembre de 2026 | Claude Code siempre al día y permisos más precisos. |
 | [2.8.6](#286) | 24 de diciembre de 2026 | Más fluida, y los planes y canvas no pierden cambios. |
 | [2.8.5](#285) | 23 de diciembre de 2026 | Box de extensiones y modo claro u oscuro en Temas. |
@@ -40,6 +41,18 @@ Lo que trajo cada versión, de la más nueva a la primera. Las notas completas y
 | [2.1.0](#210) | 24 de octubre de 2026 | La mascota habla, busca en internet y tiene su voz. |
 | [2.0.0](#200) | 22 de octubre de 2026 | Chibi, la mascota en el escritorio y apariencia a su gusto. |
 | [1.0.0](#100) | 12 de octubre de 2026 | La primera versión. |
+
+## 2.8.8
+
+*1 de enero de 2027.* Los agentes pueden avisarle, los mensajes no esperan y cada sesión lleva el nombre que usted quiera.
+
+- **Alertas:** pídale a un agente que vigile algo y le avise; Claupet muestra el aviso y lleva a su sesión. Un script también puede con `cpt alert`.
+- **Mensajes en espera:** lo que escribe mientras el agente trabaja se puede enviar ya, con **Ctrl+Intro**, o quitar.
+- **Sesiones:** se les cambia el nombre con **F2** o con clic derecho.
+- **Temas:** los puede crear cualquier agente instalado, no solo Claude Code, con el modelo y la calidad que elija.
+- **Voz:** empieza a hablar antes.
+- **Modelo y permisos:** lo que elige en la caja vale desde ese momento, también con la sesión en pausa.
+- **Preguntas y permisos:** los avisos comunes ya no los tapan, y dos preguntas con el mismo texto reciben cada una su respuesta.
 
 ## 2.8.7
 
