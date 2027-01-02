@@ -148,8 +148,15 @@ public sealed class MedirTerminal
     static (string, double)[] Frames(string name, List<double> times)
     {
         times.Sort();
-        return [(name + "_mediana_ms", times[times.Count / 2]), (name + "_p95_ms", times[times.Count * 95 / 100]), (name + "_max_ms", times[^1]),
+        return [(name + "_media_ms", times.Average()), (name + "_mediana_ms", times[times.Count / 2]), (name + "_p95_ms", times[times.Count * 95 / 100]), (name + "_max_ms", times[^1]),
             (name + "_mas_de_16ms", times.Count(t => t > 16.7) * 100.0 / times.Count)];
+    }
+
+    /// <summary>Espera al cuadro siguiente, a 60 por segundo: lo que se pinta cada tanto tiempo se pinta tantas veces como en la app.</summary>
+    static void Pace(long start)
+    {
+        var left = 1000 / 60.0 - Ms(start);
+        if (left > 0) Thread.Sleep(TimeSpan.FromMilliseconds(left));
     }
 
     /// <summary>
@@ -199,6 +206,7 @@ public sealed class MedirTerminal
                 }
                 Headless.Frame(window);
                 busy.Add(Ms(start));
+                Pace(start);
             }
             Assert.Contains("299", tab.Agent.Transcript.Blocks[^1].Text);
             Save("cuadros", [("abrir_250_turnos_ms", opened), .. Frames("quieto", still), .. Frames("respuesta", busy)]);
@@ -221,7 +229,7 @@ public sealed class MedirTerminal
             shell.Transcript.Apply("compilar\r\n\x1b]133;C\a");
             Headless.Frame(window);
             List<double> busy = [], read = [];
-            for (var i = 0; i < 40; i++)
+            for (var i = 0; i < 120; i++)
             {
                 var text = string.Concat(Enumerable.Range(i * 200, 200).Select(n => $"{n:00000} \x1b[33mcompilando\x1b[0m Componente{n % 97}.cs con un texto de relleno\r\n"));
                 var start = Stopwatch.GetTimestamp();
@@ -230,9 +238,10 @@ public sealed class MedirTerminal
                 pane.OnShellChanged(tab, changed);
                 Headless.Frame(window);
                 busy.Add(Ms(start));
+                Pace(start);
             }
-            Assert.Contains("07999", shell.Transcript.Blocks[^1].Output);
-            Save("cuadros-shell", [("leer_mediana_ms", read.Order().ElementAt(20)), .. Frames("salida", busy)]);
+            Assert.Contains("23999", shell.Transcript.Blocks[^1].Output);
+            Save("cuadros-shell", [("leer_mediana_ms", read.Order().ElementAt(60)), .. Frames("salida", busy)]);
         });
     }
 
