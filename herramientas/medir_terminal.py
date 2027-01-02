@@ -20,6 +20,7 @@ Qué mide:
 Los cuadros van a 60 por segundo, uno cada 16,7 ms: «media» es lo que se trabaja en cada uno y «mas_de_16ms», el
 porcentaje que no llega. Se dibuja con Skia en memoria, sin tarjeta gráfica ni ventana: sirve para comparar un antes y
 un después en el mismo equipo, no como lo que se ve en pantalla.
+Cuenta la segunda vez, con el código ya compilado; «en_frio» es la primera en un proceso nuevo.
 Las animaciones van apagadas: sin pantalla, el círculo que gira obliga a dibujar muchas veces por cuadro y tapa lo demás.
 El arranque de la app lo mide medir_arranque.py.
 

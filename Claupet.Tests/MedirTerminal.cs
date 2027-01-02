@@ -176,72 +176,81 @@ public sealed class MedirTerminal
         finally { TerminalPane.Animate = animate; pane.CloseAll(); window.Close(); }
     });
 
-    /// <summary>Abrir una conversación larga, y cada cuadro mientras llega una respuesta: 200 letras por cuadro, unas 12 000 por segundo.</summary>
+    /// <summary>Abrir una conversación larga, y cada cuadro mientras llega una respuesta: 200 letras por cuadro, unas 12 000 por segundo.
+    /// Se hace dos veces y cuenta la segunda: en la primera, .NET todavía compila el código y todo tarda el triple.</summary>
     [Fact]
     public void Cuadros()
     {
         if (Output is null) return;
         In((pane, window, dir) =>
         {
-            var tab = Conversation(dir.Path, 250);
-            var start = Stopwatch.GetTimestamp();
-            pane.Add(tab);
-            Headless.Frame(window);
-            var opened = Ms(start);
-
-            List<double> still = [], busy = [];
-            for (var i = 0; i < 30; i++) { start = Stopwatch.GetTimestamp(); Headless.Frame(window); still.Add(Ms(start)); }
-            tab.Agent.Changed += changed => pane.OnChanged(tab, changed);
-            tab.Agent.Transcript.Ask("explica todo");
-            tab.Agent.Received("""{"type":"stream_event","event":{"type":"message_start","message":{"id":"larga"}}}""");
-            tab.Agent.Received("""{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}""");
-            for (var i = 0; i < 300; i++)
+            var cold = 0d;
+            foreach (var warm in new[] { false, true })
             {
-                start = Stopwatch.GetTimestamp();
-                for (var j = 0; j < 5; j++)
-                {
-                    var end = j < 4 ? " " : i % 10 == 9 ? ".\n\n- " : ".\n";
-                    var delta = new { type = "stream_event", @event = new { type = "content_block_delta", index = 0, delta = new { type = "text_delta", text = $"palabras **{i}** de una respuesta larga{end}" } } };
-                    tab.Agent.Received(JsonSerializer.Serialize(delta));
-                }
+                var tab = Conversation(dir.Path, 250);
+                var start = Stopwatch.GetTimestamp();
+                pane.Add(tab);
                 Headless.Frame(window);
-                busy.Add(Ms(start));
-                Pace(start);
+                var opened = Ms(start);
+
+                List<double> still = [], busy = [];
+                for (var i = 0; i < 30; i++) { start = Stopwatch.GetTimestamp(); Headless.Frame(window); still.Add(Ms(start)); }
+                tab.Agent.Changed += changed => pane.OnChanged(tab, changed);
+                tab.Agent.Transcript.Ask("explica todo");
+                tab.Agent.Received("""{"type":"stream_event","event":{"type":"message_start","message":{"id":"larga"}}}""");
+                tab.Agent.Received("""{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}""");
+                for (var i = 0; i < 300; i++)
+                {
+                    start = Stopwatch.GetTimestamp();
+                    for (var j = 0; j < 5; j++)
+                    {
+                        var end = j < 4 ? " " : i % 10 == 9 ? ".\n\n- " : ".\n";
+                        var delta = new { type = "stream_event", @event = new { type = "content_block_delta", index = 0, delta = new { type = "text_delta", text = $"palabras **{i}** de una respuesta larga{end}" } } };
+                        tab.Agent.Received(JsonSerializer.Serialize(delta));
+                    }
+                    Headless.Frame(window);
+                    busy.Add(Ms(start));
+                    Pace(start);
+                }
+                Assert.Contains("299", tab.Agent.Transcript.Blocks[^1].Text);
+                if (!warm) { cold = opened; continue; }
+                Save("cuadros", [("abrir_250_turnos_en_frio_ms", cold), ("abrir_250_turnos_ms", opened), .. Frames("quieto", still), .. Frames("respuesta", busy)]);
             }
-            Assert.Contains("299", tab.Agent.Transcript.Blocks[^1].Text);
-            Save("cuadros", [("abrir_250_turnos_ms", opened), .. Frames("quieto", still), .. Frames("respuesta", busy)]);
         });
     }
 
-    /// <summary>Cada cuadro mientras un comando escribe: 200 líneas por cuadro, unas 12 000 por segundo.</summary>
+    /// <summary>Cada cuadro mientras un comando escribe: 200 líneas por cuadro, unas 12 000 por segundo. También cuenta la segunda vez.</summary>
     [Fact]
     public void CuadrosDelShell()
     {
         if (Output is null) return;
         In((pane, window, dir) =>
         {
-            var shell = new ShellSession(new ShellChoice(ShellKind.PowerShell, "PowerShell", "pwsh.exe"), dir.Path, a => a());
-            var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(dir.Path), _ => { }), "PowerShell") { Shell = shell };
-            pane.Add(tab);
-            // Las marcas que pinta el shell con la integración: el prompt, el eco del comando y el comienzo de su salida.
-            shell.Transcript.Apply("\x1b]133;A\aPS> \x1b]133;B\a");
-            pane.OnShellChanged(tab, [shell.Transcript.Begin("compilar")]);
-            shell.Transcript.Apply("compilar\r\n\x1b]133;C\a");
-            Headless.Frame(window);
-            List<double> busy = [], read = [];
-            for (var i = 0; i < 120; i++)
+            foreach (var warm in new[] { false, true })
             {
-                var text = string.Concat(Enumerable.Range(i * 200, 200).Select(n => $"{n:00000} \x1b[33mcompilando\x1b[0m Componente{n % 97}.cs con un texto de relleno\r\n"));
-                var start = Stopwatch.GetTimestamp();
-                var changed = shell.Transcript.Apply(text);
-                read.Add(Ms(start));
-                pane.OnShellChanged(tab, changed);
+                var shell = new ShellSession(new ShellChoice(ShellKind.PowerShell, "PowerShell", "pwsh.exe"), dir.Path, a => a());
+                var tab = new TerminalPane.Tab(new TerminalAgent(new AgentOptions(dir.Path), _ => { }), "PowerShell") { Shell = shell };
+                pane.Add(tab);
+                // Las marcas que pinta el shell con la integración: el prompt, el eco del comando y el comienzo de su salida.
+                shell.Transcript.Apply("\x1b]133;A\aPS> \x1b]133;B\a");
+                pane.OnShellChanged(tab, [shell.Transcript.Begin("compilar")]);
+                shell.Transcript.Apply("compilar\r\n\x1b]133;C\a");
                 Headless.Frame(window);
-                busy.Add(Ms(start));
-                Pace(start);
+                List<double> busy = [], read = [];
+                for (var i = 0; i < 120; i++)
+                {
+                    var text = string.Concat(Enumerable.Range(i * 200, 200).Select(n => $"{n:00000} \x1b[33mcompilando\x1b[0m Componente{n % 97}.cs con un texto de relleno\r\n"));
+                    var start = Stopwatch.GetTimestamp();
+                    var changed = shell.Transcript.Apply(text);
+                    read.Add(Ms(start));
+                    pane.OnShellChanged(tab, changed);
+                    Headless.Frame(window);
+                    busy.Add(Ms(start));
+                    Pace(start);
+                }
+                Assert.Contains("23999", shell.Transcript.Blocks[^1].Output);
+                if (warm) Save("cuadros-shell", [("leer_mediana_ms", read.Order().ElementAt(60)), .. Frames("salida", busy)]);
             }
-            Assert.Contains("23999", shell.Transcript.Blocks[^1].Output);
-            Save("cuadros-shell", [("leer_mediana_ms", read.Order().ElementAt(60)), .. Frames("salida", busy)]);
         });
     }
 
