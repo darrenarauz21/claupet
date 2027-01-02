@@ -1130,8 +1130,12 @@ static class AgentProtocol
 }
 
 /// <summary>Con qué se abre una sesión de la Terminal: el agente (AgentKinds), la carpeta, la cuenta, el modelo, el esfuerzo y el modo de permisos.</summary>
-/// <summary>Resume: el id de una sesión de Claude Code para retomarla (--resume), con su conversación.</summary>
-sealed record AgentOptions(string Folder, string? ConfigDir = null, string? Model = null, string? Effort = null, string? PermissionMode = null, string Kind = AgentKinds.Claude, string? Resume = null, Specialist? Specialist = null);
+/// <summary>Resume: el id de una sesión para retomarla, con su conversación.</summary>
+sealed record AgentOptions(string Folder, string? ConfigDir = null, string? Model = null, string? Effort = null, string? PermissionMode = null, string Kind = AgentKinds.Claude, string? Resume = null, Specialist? Specialist = null)
+{
+    /// <summary>Solo esa conversación: si el agente no puede retomarla, no abre otra (TerminalAgent.ResumeProblem). Claude Code ya lo hace así.</summary>
+    public bool ResumeOnly { get; init; }
+}
 
 /// <summary>
 /// Una sesión de agente de la Terminal (Claude Code, Codex, Gemini CLI o Copilot CLI): abre el proceso que dice su
@@ -1263,6 +1267,18 @@ sealed class TerminalAgent : IDisposable
     /// </summary>
     public bool Paused { get; private set; }
 
+    /// <summary>Por qué no se pudo retomar la conversación; queda en pausa, para intentarlo otra vez o abrir una nueva.</summary>
+    public string? ResumeProblem { get; private set; }
+
+    /// <summary>El agente no retomó la conversación: su proceso se cierra y la pestaña vuelve a la pausa, con la sesión que tenía.</summary>
+    void ResumeFailed(string why)
+    {
+        CloseProcess();
+        ResumeProblem = why;
+        Paused = Ended = true;
+        Notice(L.T("No se pudo retomar la conversación de antes: {0}.", why.Trim().TrimEnd('.')));
+    }
+
     /// <summary>La deja en pausa sin abrir el agente (las pestañas que vuelven al abrir la Console).</summary>
     public void Pause()
     {
@@ -1281,18 +1297,27 @@ sealed class TerminalAgent : IDisposable
     /// </summary>
     public bool Hibernate(bool followsSession, string notice)
     {
-        if (_process is not { } process || !KeepForResume(followsSession)) return false;
-        foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
-        Unregister();
-        // Sin _process, su salida ya no cuenta como «la sesión terminó» (ReadAsync lo mira).
-        _process = null;
-        try { process.StandardInput.Close(); } catch (Exception) { }
-        Assistant.Kill(process);
-        Transcript.NotRead();
-        Delivered();
+        if (_process is null || !KeepForResume(followsSession)) return false;
+        CloseProcess();
         Paused = Ended = true;
         Notice(notice);
         return true;
+    }
+
+    /// <summary>Cierra el agente sin que cuente como que la sesión terminó: ReadAsync mira si sigue siendo _process.</summary>
+    void CloseProcess()
+    {
+        foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
+        Unregister();
+        var process = _process;
+        _process = null;
+        if (process is not null)
+        {
+            try { process.StandardInput.Close(); } catch (Exception) { }
+            Assistant.Kill(process);
+        }
+        Transcript.NotRead();
+        Delivered();
     }
 
     /// <summary>Con qué se retoma: su conversación y lo que tenía puesto. False si no se puede.</summary>
@@ -1320,8 +1345,8 @@ sealed class TerminalAgent : IDisposable
     /// </summary>
     (string? Model, bool Set) _modelWhileRunning;
 
-    /// <summary>El modelo con que se retoma; null, el de la cuenta. En los otros agentes, el de al abrirla.</summary>
-    public string? ChosenModel => _options.Kind == AgentKinds.Claude && _modelWhileRunning.Set ? _modelWhileRunning.Model : _options.Model;
+    /// <summary>El modelo con que se retoma; null, el de la cuenta.</summary>
+    public string? ChosenModel => _modelWhileRunning.Set ? _modelWhileRunning.Model : _options.Model;
 
     /// <summary>
     /// Con qué opciones se retoma una sesión pausada sola: su conversación (--resume), el modelo elegido con ella abierta
@@ -1362,6 +1387,7 @@ sealed class TerminalAgent : IDisposable
     {
         if (!Paused) return;
         Paused = Ended = false;
+        ResumeProblem = null;
         Start();
         Changed?.Invoke([]);
     }
@@ -1396,9 +1422,7 @@ sealed class TerminalAgent : IDisposable
         if (Wire is not null) return;
         if (_driver.Start(_options) is not { } start)
         {
-            Ended = true;
-            Transcript.EndedWith(TurnStop.Failed);
-            Notice(L.T("No encontré {0}. ¿Está instalado y en el PATH?", _driver.Name));
+            CannotOpen(L.T("No encontré {0}. ¿Está instalado y en el PATH?", _driver.Name));
             return;
         }
         start.WorkingDirectory = _options.Folder;
@@ -1406,15 +1430,24 @@ sealed class TerminalAgent : IDisposable
         try { process.Start(); }
         catch (Exception ex)
         {
-            Ended = true;
-            Transcript.EndedWith(TurnStop.Failed);
-            Notice(L.T("No se pudo abrir {0}: {1}", _driver.Name, ex.Message));
+            CannotOpen(L.T("No se pudo abrir {0}: {1}", _driver.Name, ex.Message));
             return;
         }
         _process = process;
         if (Coordinate) _registered = Task.Run(RegisterAsync);
         Write(_driver.Opening(_options));
         _ = Task.Run(() => ReadAsync(process));
+    }
+
+    /// <summary>El agente no abrió. Una conversación que se iba a retomar no se pierde: vuelve a la pausa.</summary>
+    void CannotOpen(string why)
+    {
+        Transcript.EndedWith(TurnStop.Failed);
+        Notice(why);
+        Ended = true;
+        if (!_options.ResumeOnly) return;
+        ResumeProblem = why;
+        Paused = true;
     }
 
     /// <summary>
@@ -1426,7 +1459,7 @@ sealed class TerminalAgent : IDisposable
     {
         if (string.IsNullOrWhiteSpace(text) || !Running) return null;
         // /model cambia el modelo de la sesión: con él se retoma si después se pausa sola (Hibernate).
-        if (ModelCommand(text) is { } picked) _modelWhileRunning = picked;
+        if (_options.Kind == AgentKinds.Claude && ModelCommand(text) is { } picked) _modelWhileRunning = picked;
         // El bloque se crea aunque nadie escuche (una prueba): Changed solo avisa.
         var ask = Transcript.Ask(text, images?.Count ?? 0);
         Changed?.Invoke([ask]);
@@ -1611,7 +1644,8 @@ sealed class TerminalAgent : IDisposable
         else
         {
             var lines = _driver.SetModel(model).ToList();
-            if (lines.Count == 0) return Transcript.ModelTold != picked.ModelTold; // Codex lo anota y va con el próximo turno
+            // Codex lo anota y va con el próximo turno.
+            if (lines.Count == 0 && Transcript.ModelTold == picked.ModelTold) return false;
             Write(lines);
             _modelWhileRunning = (model, true);
         }
@@ -1783,8 +1817,13 @@ sealed class TerminalAgent : IDisposable
     /// <summary>Su proceso se cerró: la sesión terminó y, si estaba en un turno, se detuvo sola (salvo que la detuviera la persona).</summary>
     internal void Closed(int code, string problem)
     {
-        foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
         var said = code != 0 && problem.Length > 0;
+        if (_options.ResumeOnly && !_driver.InSession)
+        {
+            ResumeFailed(said ? problem.Split('\n')[0] : L.T("{0} se cerró antes de abrirla", _driver.Name));
+            return;
+        }
+        foreach (var permission in _island.Keys.ToList()) StopIsland(permission);
         if (Transcript.Busy) Transcript.EndedWith(_stopping ? null : said ? TurnStop.Failed : TurnStop.Unknown);
         Ended = true;
         Unregister();
@@ -1816,6 +1855,11 @@ sealed class TerminalAgent : IDisposable
         foreach (var ask in Transcript.TakeDelivered())
             if (!changed.Contains(ask)) changed.Add(ask);
         Write(replies);
+        if (_options.ResumeOnly && !Paused && _driver.CannotResume is { } why)
+        {
+            ResumeFailed(why);
+            return;
+        }
         TellName();
         NoteModel();
         foreach (var permission in changed.Where(b => b.Kind == AgentBlockKind.Permission && b.Answer is null)) CheckRisky(permission);

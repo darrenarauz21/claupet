@@ -122,8 +122,12 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
         return start;
     }
 
+    public bool InSession => _thread is not null;
+    public string? CannotResume { get; private set; }
+
     public IEnumerable<string> Opening(AgentOptions options)
     {
+        Reset();
         _options = options;
         _model = options.Model;
         _effort = options.Effort;
@@ -135,6 +139,20 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
             // Lo experimental hace falta para el modo plan (collaborationMode).
             ["capabilities"] = new JsonObject { ["experimentalApi"] = true, ["requestAttestation"] = false },
         })];
+    }
+
+    /// <summary>Abre otro proceso: lo que se sabía del anterior ya no vale.</summary>
+    void Reset()
+    {
+        _pending.Clear();
+        _models.Clear();
+        _queue.Clear();
+        _steered.Clear();
+        _thread = _turn = null;
+        _starting = _steering = null;
+        _saved = _resumeTried = _active = _interruptPending = _echoes = _modelChanged = _modeChanged = _planned = false;
+        _writeSandbox = null;
+        CannotResume = null;
     }
 
     public IReadOnlyList<AgentBlock> Apply(string line, List<string> replies)
@@ -185,6 +203,10 @@ sealed class CodexDriver(AgentTranscript transcript) : IAgentDriver
                     Next(replies);
                     break;
                 case "turn/interrupt" or "thread/name/set":
+                    break;
+                case "thread/resume" or "initialize" when _options is { ResumeOnly: true }:
+                    Drop();
+                    CannotResume = message;
                     break;
                 case "thread/resume":
                     // No se pudo retomar: un hilo nuevo en la misma carpeta, y el aviso.

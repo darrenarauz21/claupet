@@ -130,7 +130,7 @@ sealed partial class TerminalPane
         _interrupt.IsVisible = t.Busy && tab.Agent.Running;
         _send.Opacity = tab.Agent.Running ? 1 : 0.45;
         if (tab.Shell is null) PaintSend();
-        _ended.IsVisible = tab.Shell?.Ended ?? tab.Agent.Ended;
+        PaintEnded(tab);
     }
 
     // ── Abajo ───────────────────────────────────────────────────────────────────────────────

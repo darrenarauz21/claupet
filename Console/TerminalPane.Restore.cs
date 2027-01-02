@@ -5,11 +5,12 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 
 /// <summary>
-/// Las pestañas abiertas sobreviven a cerrar Claupet Console: se anotan (carpeta, cuenta, modelo, esfuerzo, la sesión de
-/// Claude Code, su nombre y lo escrito en la caja) cada vez que se abre, se cierra o se elige una, al desvincular un proyecto y al
+/// Las pestañas abiertas sobreviven a cerrar Claupet Console: se anotan (carpeta, cuenta, modelo, esfuerzo, permisos, la
+/// sesión del agente, su nombre y lo escrito en la caja) cada vez que se abre, se cierra o se elige una, al desvincular un proyecto y al
 /// cerrar la Console, y al abrirla vuelven en el mismo orden, en pausa: con lo de antes a la
 /// vista, pero sin abrir ningún agente (abrirlos todos juntos hacía lenta la Console). Cada una se retoma al pedirlo, como
-/// una sesión que terminó: Claude Code con --resume; los otros agentes, de nuevo en su carpeta. Las terminales abren.
+/// una sesión que terminó: Claude Code con --resume; los otros agentes, con lo suyo (thread/resume, session/load). La
+/// conversación de estos la guarda cada uno: se ve al retomarla. Las terminales abren.
 /// </summary>
 sealed partial class TerminalPane
 {
@@ -29,6 +30,8 @@ sealed partial class TerminalPane
         /// <summary>El nombre que le puso la persona; NameUntold: su agente todavía no lo sabe (TerminalAgent.NameUntold).</summary>
         public string? Name { get; init; }
         public bool NameUntold { get; init; }
+        /// <summary>El primer pedido, si la conversación la guarda otro agente (Tab.TitleWas).</summary>
+        public string? Title { get; init; }
         /// <summary>Los permisos que le puso un teléfono; Mode tiene los de antes.</summary>
         public PhoneModePut? PhoneMode { get; init; }
     }
@@ -75,10 +78,11 @@ sealed partial class TerminalPane
                 continue;
             }
             tab.SavedSession = tab.Agent.Transcript.SessionId;
+            tab.SavedResume = SessionToKeep(tab);
             tab.SavedModel = tab.Agent.ChosenModel;
             tabs.Add(new OpenTab(o.Folder, o.Kind, o.ConfigDir, tab.Agent.ChosenModel, tab.Agent.Effort ?? o.Effort,
                 ModeToReopen(tab),
-                tab.Agent.Transcript.SessionId ?? o.Resume, null, null, tab.Draft)
+                tab.SavedResume, null, null, tab.Draft)
             {
                 Role = tab.Role?.Id,
                 RoleBack = tab.RoleRestore is not null,
@@ -87,7 +91,8 @@ sealed partial class TerminalPane
                 Team = tab.Team.Count > 1 ? [.. tab.Team.Select(s => s.Id)] : null,
                 Name = tab.Agent.Name,
                 NameUntold = tab.Agent.NameUntold,
-                PhoneMode = o.Kind == AgentKinds.Claude ? PhoneModeToKeep(tab) : null,
+                PhoneMode = PhoneModeToKeep(tab),
+                Title = o.Kind != AgentKinds.Claude && tab.SavedResume is not null && FirstAsk(tab) is { } first ? first : null,
             });
         }
         try
@@ -105,6 +110,41 @@ sealed partial class TerminalPane
         catch (Exception) { }
     }
 
+    /// <summary>
+    /// A qué conversación vuelve la pestaña. Los otros agentes dan la sesión al abrir, pero solo guardan la que tuvo algún
+    /// pedido: sin ninguno, no hay a qué volver.
+    /// </summary>
+    static string? SessionToKeep(Tab tab)
+    {
+        var (o, t) = (tab.Agent.Options, tab.Agent.Transcript);
+        return o.Kind == AgentKinds.Claude || t.Blocks.Any(b => b.Kind == AgentBlockKind.Ask) ? t.SessionId ?? o.Resume : o.Resume;
+    }
+
+    /// <summary>
+    /// Una conversación no se abre en dos pestañas (dos agentes escribirían en ella): si quedó anotada dos veces, vale la
+    /// primera, con lo que había escrito en la caja de cualquiera de las dos.
+    /// </summary>
+    internal static OpenTabs Once(OpenTabs saved)
+    {
+        var tabs = new List<OpenTab>();
+        var current = 0;
+        for (var i = 0; i < saved.Tabs.Count; i++)
+        {
+            var tab = saved.Tabs[i];
+            var at = tab.Session is null ? -1 : tabs.FindIndex(t => t.Session == tab.Session && t.Kind == tab.Kind
+                && global::Claupet.Account.SamePath(t.ConfigDir ?? global::Claupet.Account.DefaultDir, tab.ConfigDir ?? global::Claupet.Account.DefaultDir));
+            if (at < 0)
+            {
+                at = tabs.Count;
+                tabs.Add(tab);
+            }
+            else if (tab.Draft is { Length: > 0 } draft && draft != tabs[at].Draft)
+                tabs[at] = tabs[at] with { Draft = tabs[at].Draft is { Length: > 0 } before ? before + "\n" + draft : draft };
+            if (i <= saved.Current) current = at;
+        }
+        return new OpenTabs(tabs, current);
+    }
+
     /// <summary>Vuelve a abrir las pestañas de la última vez (una vez, al abrir la Console).</summary>
     public void RestoreOpen()
     {
@@ -116,6 +156,7 @@ sealed partial class TerminalPane
         }
         catch (Exception) { }
         if (saved is not { Tabs.Count: > 0 }) return;
+        saved = Once(saved);
         _restoring = true;
         // Leer las conversaciones puede tardar: se hace aparte y las pestañas se arman después, todas juntas y en orden.
         _ = Task.Run(() =>
@@ -145,7 +186,7 @@ sealed partial class TerminalPane
         var resume = path is not null && File.Exists(path);
         var options = claude
             ? new AgentOptions(saved.Folder, saved.ConfigDir, saved.Model, saved.Effort, saved.Mode, AgentKinds.Claude, resume ? saved.Session : null)
-            : new AgentOptions(saved.Folder, Kind: saved.Kind);
+            : new AgentOptions(saved.Folder, null, saved.Model, saved.Effort, saved.Mode, saved.Kind, saved.Session) { ResumeOnly = saved.Session is not null };
         var agent = NewAgent(options, askIsland: true);
         if (resume)
         {
@@ -171,7 +212,7 @@ sealed partial class TerminalPane
         var claude = saved.Kind == AgentKinds.Claude;
         var configDir = saved.ConfigDir ?? global::Claupet.Account.DefaultDir;
         var account = claude ? Accounts().FirstOrDefault(a => global::Claupet.Account.SamePath(a.ConfigDir, configDir)) : null;
-        var tab = new Tab(agent, claude ? account?.Label ?? L.T("cuenta por defecto") : AgentKinds.Label(saved.Kind)) { Draft = saved.Draft };
+        var tab = new Tab(agent, claude ? account?.Label ?? L.T("cuenta por defecto") : AgentKinds.Label(saved.Kind)) { Draft = saved.Draft, TitleWas = saved.Title };
         agent.Changed += changed => OnChanged(tab, changed);
         RestoreRole(tab, saved);
         agent.RestoreName(saved.Name, saved.NameUntold);
@@ -187,7 +228,7 @@ sealed partial class TerminalPane
     }
 
     /// <summary>
-    /// Retoma una pestaña en pausa: abre su agente en la misma pestaña (Claude Code con --resume) y, si volvió al abrir la
+    /// Retoma una pestaña en pausa: abre su agente en la misma pestaña, con su conversación, y, si volvió al abrir la
     /// Console, con Claude Code vuelve también el modelo del especialista (el esfuerzo ya quedó anotado como el de la
     /// pestaña). Si se pausó sola (TerminalPane.Idle.cs), ya abre con el modelo que tenía: el del especialista pisaría uno
     /// que la persona eligió después.
@@ -196,11 +237,7 @@ sealed partial class TerminalPane
     {
         tab.Hibernated = false;
         tab.Agent.Resume();
-        if (tab != _current) return;
-        // Si después termina, la franja dice eso y no «en pausa».
-        if (_ended.Children.OfType<TextBlock>().FirstOrDefault() is { } message)
-            message.Text = L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla.");
-        FocusInput();
+        if (tab == _current) FocusInput();
     }
 
     /// <summary>

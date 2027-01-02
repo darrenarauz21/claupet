@@ -302,14 +302,7 @@ sealed partial class TerminalPane
         PaintSend();
         PaintDictation();
 
-        var resumable = agent.Transcript.SessionId is not null || agent.Options.Resume is not null;
-        _ended = EndedBar(agent.Paused
-                ? tab.Hibernated
-                    ? L.T("En pausa por estar quieta: se retoma al abrirla.")
-                    : L.T("En pausa desde que se cerró Claupet Console: lo que escriba no llega hasta retomarla.")
-                : L.T("Esta sesión terminó: lo que escriba no llega hasta retomarla."),
-            claude && resumable ? L.T("Retomar la sesión") : L.T("Abrir de nuevo"), () => Reopen(tab));
-        _ended.IsVisible = agent.Ended;
+        (_ended, _endedFor) = (EndedOf(tab), EndedState(tab));
         var holder = new StackPanel();
         holder.Children.Add(_ended);
         // Arriba de la caja: cuándo se le pedirá que siga después del límite de uso, las corridas de los especialistas que
@@ -340,8 +333,7 @@ sealed partial class TerminalPane
         _send.Background = ready ? _sendHover ? Ui.Translucent(_ink.Accent, 0.85) : _ink.Accent : _sendHover ? _ink.Pill : Brushes.Transparent;
         if (_send.Child is Viewbox arrow) Stroke(arrow, ready ? Ink.On(_ink.Accent) : _sendHover ? _ink.Accent : _ink.Tertiary);
         var resumes = _current is { Shell: null } tab && tab.Agent.Ended
-            ? tab.Agent.Options.Kind == AgentKinds.Claude && (tab.Agent.Transcript.SessionId ?? tab.Agent.Options.Resume) is not null
-                ? L.T("Retomar la sesión") : L.T("Abrir de nuevo")
+            ? Resumes(tab.Agent) ? L.T("Retomar la sesión") : L.T("Abrir de nuevo")
             : null;
         ToolTip.SetTip(_send, resumes ?? L.T("Enviar (Intro)"));
     }
