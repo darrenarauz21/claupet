@@ -124,6 +124,8 @@ sealed record AssistantRequest
     public string Context { get; init; } = "";
     public IReadOnlyList<ChatTurn> History { get; init; } = [];
     public string? File { get; init; }
+    /// <summary>Con varios adjuntos, cuáles son (File es su carpeta): un agente sin herramientas los recibe uno por uno (AgentFiles).</summary>
+    public IReadOnlyList<string>? Files { get; init; }
     /// <summary>Sin ninguna herramienta, ni buscar en internet: solo se usa el texto que responde (crear un tema).</summary>
     public bool NoTools { get; init; }
     /// <summary>La mascota que responde (Mascots.Classic o el id de un personaje), para quién es y su tono.</summary>
@@ -151,9 +153,10 @@ sealed record AssistantRequest
 /// primera línea de un análisis, para la nubecita. Model: el modelo que respondió (para el chip de la
 /// isla). Action: lo que pidió hacer en el equipo; lo ejecuta la app (SystemActions). Spoken: lo que se
 /// lee en voz alta, con las expresiones. By: quién respondió (Ajustes › Respuestas). Problem: qué clase de error es, si Claude Code lo dijo.
+/// Effort: el que se le pidió a otro agente en «Automático» (AgentBrain).
 /// </summary>
 sealed record AssistantResult(string Text, string? Short, string? Model, TaskProposal? Task, string? Error, AssistantAction? Action = null, string? Spoken = null,
-    AnswerSource? By = null, AskProblem Problem = AskProblem.None)
+    AnswerSource? By = null, AskProblem Problem = AskProblem.None, AutoLevel? Effort = null)
 {
     public bool Failed => Error is not null;
 }
@@ -259,6 +262,13 @@ static class Assistant
         if (request.Model == AssistantModels.Local)
             return Local?.Invoke() is { } local ? await AskBrainAsync(local, request, onText, onStage, cancel)
                 : new AssistantResult("", null, null, null, L.T("El modelo local no está descargado: descárguelo en Claupet Console › Asistente."));
+        // Crear un tema (NoTools) ya eligió con quién.
+        if (!request.NoTools && Agent?.Invoke() is { } agent)
+        {
+            var reply = await AskBrainAsync(agent, request, onText, onStage, cancel);
+            if (!reply.Failed || cancel.IsCancellationRequested) return reply with { Effort = agent.Effort };
+            return agent.Problem == AskProblem.Other && !await Connectivity.IsOnlineAsync() ? Offline(request) : reply with { Problem = agent.Problem };
+        }
         string? claude = FindClaude();
         if (claude is null)
             return new AssistantResult("", null, null, null, L.T("No encontré Claude Code. ¿Está instalado y en el PATH?"), Problem: AskProblem.Missing);
@@ -373,7 +383,14 @@ static class Assistant
         Action<AssistantStage>? onStage, CancellationToken cancel)
     {
         var prompt = request.Prompt;
-        if (request.File is { } file)
+        IReadOnlyList<string> attached = [];
+        if (request.File is { } && brain is AgentBrain reader)
+        {
+            (var read, attached, var error) = await Task.Run(() => AgentFiles.Read(reader.Kind, request.Files is { Count: > 0 } files ? files : [request.File]), cancel);
+            if (error is not null) return new AssistantResult("", null, brain.Name, null, error);
+            prompt = read + (request.Prompt.Length > 0 ? $"\n\n{request.Prompt}" : "");
+        }
+        else if (request.File is { } file)
         {
             if (TextFile(file) is not { } content)
                 return new AssistantResult("", null, brain.Name, null, L.T("{0} solo puede leer archivos de texto de hasta 200 KB.", brain.Name));
@@ -390,11 +407,13 @@ static class Assistant
             // El modelo lo elige la extensión (sus ajustes): los alias de Claude (haiku, sonnet…) no le sirven. Un
             // modelo chico (el local) con la lista de acciones las inventa o las arma mal: solo conversa.
             var system = SystemPrompt(request, brain.Name, tools: false, actions: brain is not ISmallBrain);
-            var reply = await brain.RespondAsync(new BrainRequest(system, messages, null), piece =>
+            void Show(string piece)
             {
                 if (!writing) { writing = true; onStage?.Invoke(AssistantStage.Writing); }
                 shown.Push(piece);
-            }, cancel);
+            }
+            var ask = new BrainRequest(system, messages, null);
+            var reply = await (brain is AgentBrain agent ? agent.RespondAsync(ask, AutoModel.Pick(request.Prompt, request.History, request.File is not null).Level, attached, Show, cancel) : brain.RespondAsync(ask, Show, cancel));
             shown.Flush();
             var answer = reply.Text.Replace("**", "").Trim();
             return answer.Length == 0
@@ -476,7 +495,7 @@ static class Assistant
     }
 
     /// <summary>El contenido de un archivo de texto (UTF-8, sin bytes nulos) de hasta 200 KB; null si no lo es.</summary>
-    static string? TextFile(string path)
+    internal static string? TextFile(string path)
     {
         try
         {
@@ -490,6 +509,9 @@ static class Assistant
 
     /// <summary>El asistente de una extensión que ocupa la ranura (Ajustes › Extensiones); null: Claude Code. Lo pone la app.</summary>
     public static Func<IAssistantBrain?>? External { get; set; }
+
+    /// <summary>El agente que responde si no es Claude Code (AssistantAgents); null: Claude Code. Lo pone la app.</summary>
+    public static Func<AgentBrain?>? Agent { get; set; }
 
     /// <summary>El modelo local, cuando se eligió «local» como modelo; null si no está descargado. Lo pone la app.</summary>
     public static Func<IAssistantBrain?>? Local { get; set; }

@@ -136,6 +136,8 @@ El chat con la mascota, las respuestas, la voz y las teclas.
 | **Tarjeta gráfica** | *Windows.* Automático, Siempre o Nunca. |
 | **Liberar la memoria tras** | *Windows.* Los minutos sin uso tras los que el modelo local suelta la memoria. |
 | **Nube** | El modelo de la nube que se usa. |
+| **Agente que responde** | Claude Code, Codex, Gemini CLI, Copilot CLI u OpenCode. Sale si tiene instalado otro además de Claude Code. |
+| **Modelo** | El de ese agente, si no es Claude Code. |
 | **Quién responde primero › Modo** | Por defecto, Ahorro de tokens, Solo en este equipo o Personalizado (con una fila por tipo de pregunta). |
 | **Si no entiende › Pasar al siguiente motor** | Hasta dónde sigue una pregunta que no se entendió. |
 | **Mostrar quién respondió** | Un chip debajo de cada respuesta. |

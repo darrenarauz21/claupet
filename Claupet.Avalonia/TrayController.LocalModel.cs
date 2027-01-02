@@ -26,13 +26,18 @@ sealed partial class TrayController
     string LocalLabel() => L.T("Local: {0}", LocalChoice.Name);
 
     /// <summary>El nombre de un modelo para mostrar: el local con su nombre («Local: Qwen3.5 2B»).</summary>
-    string ModelLabel(string? id) => id == AssistantModels.Local ? LocalLabel() : AssistantModels.Label(id);
+    string ModelLabel(string? id) => id == AssistantModels.Local ? LocalLabel() : AssistantAgents.ModelLabel(_settings) ?? AssistantModels.Label(id);
 
     IReadOnlyList<(string Id, string Label)> MascotModelChoices() =>
-        HasLocal ? [.. AssistantModels.Choices, (AssistantModels.Local, LocalLabel())] : AssistantModels.Choices;
+        WithLocal(AssistantAgents.ModelLabel(_settings) is { } other
+            ? [(_settings.MascotModel == AssistantModels.Local ? AssistantModels.Choices[0].Id : _settings.MascotModel, other)] : AssistantModels.Choices);
 
     IReadOnlyList<(string Id, string Label)> IslandModelChoices() =>
-        HasLocal ? [.. AssistantModels.IslandChoices, (AssistantModels.Local, LocalLabel())] : AssistantModels.IslandChoices;
+        WithLocal(AssistantAgents.ModelLabel(_settings) is { } other
+            ? [(_settings.IslandModel is null or AssistantModels.Local ? "" : _settings.IslandModel, other)] : AssistantModels.IslandChoices);
+
+    /// <summary>Los de Claude Code no le sirven a otro agente: con él se elige entre ese agente y el modelo local.</summary>
+    IReadOnlyList<(string Id, string Label)> WithLocal((string Id, string Label)[] models) => HasLocal ? [.. models, (AssistantModels.Local, LocalLabel())] : models;
 
     void StartLocalModel()
     {

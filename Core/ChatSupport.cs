@@ -45,6 +45,32 @@ static class TaskFolders
     }
 }
 
+/// <summary>Qué agente responde en el chat, la isla y los títulos del historial: el elegido en Ajustes o el que usa la persona.</summary>
+static class AssistantAgents
+{
+    /// <summary>
+    /// El elegido, aunque ya no esté (la respuesta dice que falta). Si no se eligió, Claude Code si está instalado; si no, el
+    /// que trabajó hace menos. Sin ninguno, Claude Code, que dice que falta.
+    /// </summary>
+    public static string For(AppSettings settings) => settings.AssistantAgent is { } chosen && AgentKinds.All.Contains(chosen) ? chosen
+        : AgentAsk.Installed().Contains(AgentKinds.Claude) ? AgentKinds.Claude : AgentAsk.Order(settings).FirstOrDefault() ?? AgentKinds.Claude;
+
+    /// <summary>El que responde si no es Claude Code, con su modelo; null si es Claude Code.</summary>
+    public static AgentBrain? Brain(AppSettings settings) => For(settings) is var kind && kind == AgentKinds.Claude ? null : new AgentBrain(kind, settings.AssistantAgentModel);
+
+    /// <summary>Lo que dice su fila de Ajustes; vacío (sin fila) si solo está Claude Code.</summary>
+    public static string Label(AppSettings settings) =>
+        settings.AssistantAgent is null && AgentAsk.Installed().All(k => k == AgentKinds.Claude) ? ""
+        : settings.AssistantAgent is { } chosen ? AgentKinds.Label(chosen) : $"{L.T("Automático")} · {AgentKinds.Label(For(settings))}";
+
+    /// <summary>«Codex · gpt-5.5», o null si responde Claude Code (el suyo lo dice AssistantModels).</summary>
+    public static string? ModelLabel(AppSettings settings) =>
+        For(settings) is var kind && kind == AgentKinds.Claude ? null : AgentBrain.Label(kind, settings.AssistantAgentModel);
+
+    public static IEnumerable<(string Id, string Label)> Choices() =>
+        AgentAsk.Installed().Select(k => (k, AgentKinds.Label(k))).Prepend(("", L.T("Automático")));
+}
+
 /// <summary>
 /// La cuenta de Claude Code que responde al asistente: la elegida en Ajustes o, si no, la de Uso. Y cómo está cada cuenta,
 /// para elegirla al abrir una sesión (cada sesión va con la suya).

@@ -3120,5 +3120,14 @@
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} は現在の作業を中断しないと読めません。バックグラウンドの処理は続きます。",
   "Cortar y enviar": "中断して送信",
   "Esperar": "待つ",
-  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "{0} がツールなしで応答するか確認できませんでした。更新するか、別のエージェントを選んでください。"
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "{0} がツールなしで応答するか確認できませんでした。更新するか、別のエージェントを選んでください。",
+  "Agente que responde": "回答するエージェント",
+  "Responde a este mensaje:": "このメッセージに返信してください:",
+  "{0} no puede leer archivos PDF. Elija otro agente en Ajustes › Asistente.": "{0} は PDF ファイルを読めません。設定 › アシスタントで別のエージェントを選んでください。",
+  "No se pudo leer «{0}»: está vacío o pasa de {1} MB.": "「{0}」を読めませんでした。空か、{1} MB を超えています。",
+  "(va adjunto a este mensaje)": "（このメッセージに添付）",
+  "{0} puede leer imágenes y archivos de texto de hasta 200 KB en total: «{1}» no entra.": "{0} が読めるのは画像と、合計 200 KB までのテキスト ファイルです。「{1}」は読めません。",
+  "De esta carpeta solo ves los nombres, no el contenido de sus archivos:": "このフォルダーは名前だけが見えます。ファイルの中身は見えません:",
+  "(vacía)": "（空）",
+  "Los adjuntos están en tu carpeta; ábrelos con read_file antes de responder: {0}": "添付ファイルはあなたのフォルダーにあります。答える前に read_file で開いてください: {0}"
 }

@@ -47,7 +47,17 @@ public sealed class AgentAskTests : IDisposable
           {"slug":"--mal","display_name":"Mal","visibility":"list","priority":0}]}
         """;
 
+    // Gemini CLI 0.74 sin sesión: el aviso y, por la salida de error, el JSON.
+    const string GeminiSignedOut = """
+        Warning: True color (24-bit) support not detected. Using a terminal with true color enabled will result in a better visual experience.
+        {
+          "session_id": "aae7e311-e1d5-4c0e-9d94-e8e0a6ab6003",
+          "error": { "type": "Error", "message": "Invalid auth method selected.", "code": 41 }
+        }
+        """;
+
     readonly TempDir _dir = new();
+    readonly Func<AgentBrain?>? _agent = Assistant.Agent;
     readonly string _folder = CustomThemes.Folder;
     readonly (Func<string, string?>, Func<ProcessStartInfo, string, TimeSpan, CancellationToken, Task<ProcessRun.Result?>>, Func<IReadOnlyList<string>>) _before =
         (AgentAsk.Find, AgentAsk.Run, AgentAsk.Installed);
@@ -66,6 +76,7 @@ public sealed class AgentAskTests : IDisposable
     {
         (AgentAsk.Find, AgentAsk.Run, AgentAsk.Installed) = _before;
         CustomThemes.Folder = _folder;
+        Assistant.Agent = _agent;
         AgentAsk.Forget();
         _dir.Dispose();
     }
@@ -84,8 +95,8 @@ public sealed class AgentAskTests : IDisposable
             if (args == "debug models") return Task.FromResult<ProcessRun.Result?>(Ok(CodexCatalog));
             if (args == "features list") return Task.FromResult<ProcessRun.Result?>(_features);
             _asked.Add((start, input));
-            foreach (var name in new[] { "OPENCODE_CONFIG", "GEMINI_CLI_SYSTEM_SETTINGS_PATH" })
-                if (start.Environment.TryGetValue(name, out var path) && File.Exists(path)) _written.Add((path, File.ReadAllText(path)));
+            foreach (var path in start.ArgumentList.Where(a => a.EndsWith(".toml", StringComparison.Ordinal)).Distinct().Append(start.Environment.TryGetValue("OPENCODE_CONFIG", out var own) ? own : null))
+                if (File.Exists(path)) _written.Add((path, File.ReadAllText(path)));
             var answers = agents.Single(a => a.Kind == kind).Answers;
             var turn = count[kind] = count.GetValueOrDefault(kind) + 1;
             return Task.FromResult<ProcessRun.Result?>(answers[Math.Min(turn, answers.Length) - 1]);
@@ -115,7 +126,7 @@ public sealed class AgentAskTests : IDisposable
         {
             (AgentKinds.Codex, CodexSays(Theme), ["--sandbox read-only", "approval_policy=never", "web_search=disabled", "--disable shell_tool", "--disable unified_exec", "--disable multi_agent", "--ignore-user-config", "--ephemeral"]),
             (AgentKinds.Copilot, Theme, ["--available-tools=claupet-ninguna", "--disable-builtin-mcps", "--no-custom-instructions"]),
-            (AgentKinds.Gemini, GeminiSays(Theme), ["--approval-mode default", "-e none"]),
+            (AgentKinds.Gemini, GeminiSays(Theme), ["--approval-mode default", "-e none", "--skip-trust", "--policy", "--admin-policy"]),
             (AgentKinds.OpenCode, OpenCodeSays(Theme), ["--agent claupet-respuesta", "--standalone"]),
         })
         {
@@ -140,14 +151,15 @@ public sealed class AgentAskTests : IDisposable
         Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.OpenCode, "x")).Text);
         Assert.Contains("\"effect\": \"deny\"", _written[0].Text);
         Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Text);
-        Assert.Contains("\"core\": []", _written[1].Text);
+        Assert.Contains("toolName = \"*\"\ndecision = \"deny\"\npriority = 998", _written[1].Text.ReplaceLineEndings("\n"));
+        Assert.Contains("mcpName = \"*\"", _written[1].Text);
     }
 
     [Fact]
     public async Task LosAjustesDeUnSoloUsoSeBorranAlTerminarTambienSiFalla()
     {
         Only((AgentKinds.Gemini, [Ok(GeminiSays("hola"))]), (AgentKinds.OpenCode, [Fail(OpenCodeLimit)]));
-        var left = Path.Combine(Assistant.WorkDir, "gemini.json"); // de un cierre a medias
+        var left = Path.Combine(Assistant.WorkDir, "gemini.toml"); // de un cierre a medias
         Directory.CreateDirectory(Assistant.WorkDir);
         File.WriteAllText(left, "{}");
         File.SetLastWriteTimeUtc(left, DateTime.UtcNow.AddDays(-1));
@@ -191,25 +203,18 @@ public sealed class AgentAskTests : IDisposable
         finally { Environment.SetEnvironmentVariable("COPILOT_ALLOW_ALL", before); }
     }
 
+    /// <summary>Gemini CLI solo acepta ajustes de sistema de un administrador: los de la empresa se dejan como están.</summary>
     [Fact]
-    public async Task LosAjustesDeLaEmpresaParaGeminiSiguenYNoLeDevuelvenLasHerramientas()
+    public async Task LosAjustesDeLaEmpresaParaGeminiNoSeCambian()
     {
         const string variable = "GEMINI_CLI_SYSTEM_SETTINGS_PATH";
         var before = Environment.GetEnvironmentVariable(variable);
         try
         {
-            var company = _dir.Write("empresa.json", """{ /* la empresa */ "tools": { "core": ["run_shell_command"], "sandbox": true }, "telemetry": { "enabled": false }, }""");
-            Environment.SetEnvironmentVariable(variable, company);
+            Environment.SetEnvironmentVariable(variable, "/empresa/settings.json");
             Only((AgentKinds.Gemini, [Ok(GeminiSays("hola"))]));
             Assert.Equal("hola", (await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Text);
-            var used = System.Text.Json.Nodes.JsonNode.Parse(_written[0].Text)!;
-            Assert.Empty(used["tools"]!["core"]!.AsArray());
-            Assert.Equal((true, false, false), ((bool)used["tools"]!["sandbox"]!, (bool)used["telemetry"]!["enabled"]!, (bool)used["admin"]!["mcp"]!["enabled"]!));
-            Assert.Contains("run_shell_command", File.ReadAllText(company)); // el suyo no se toca
-
-            File.WriteAllText(company, "{ roto");
-            Assert.True((await AgentAsk.AskAsync(AgentKinds.Gemini, "x")).Failed);
-            Assert.Single(_asked);
+            Assert.Equal("/empresa/settings.json", _asked[0].Start.Environment[variable]);
         }
         finally { Environment.SetEnvironmentVariable(variable, before); }
     }
@@ -379,5 +384,250 @@ public sealed class AgentAskTests : IDisposable
         Assert.DoesNotContain(rows, r => r.Key == SettingsPages.ThemeAgentKey && r.Kind != RowKind.Choice);
         // Con Claude Code solo, no hay agente que elegir.
         Assert.DoesNotContain(SettingsPages.Build(new SettingsState { CustomThemesHere = true }).Single(p => p.Id == "apariencia").Rows, r => r.Key == SettingsPages.ThemeAgentKey);
+    }
+
+    // ── El asistente (chat, isla y títulos) con otro agente ──────────────────────────────────
+
+    static AppSettings With(string? agent, string? model = null)
+    {
+        var settings = new AppSettings { AssistantAgent = agent, AssistantAgentModel = model };
+        Assistant.Agent = () => AssistantAgents.Brain(settings);
+        return settings;
+    }
+
+    static AssistantRequest Chat(string prompt) => new() { Prompt = prompt, Voice = AssistantVoice.Mascot, Model = "haiku" };
+
+    public static TheoryData<string, string> Recorded => new()
+    {
+        { AgentKinds.Codex, CodexSays("El Nilo **mide** 6650 km.") },
+        { AgentKinds.Gemini, GeminiSays("El Nilo **mide** 6650 km.") },
+        { AgentKinds.Copilot, "El Nilo **mide** 6650 km.\n" },
+        { AgentKinds.OpenCode, OpenCodeSays("El Nilo ", "**mide** 6650 km.") },
+    };
+
+    [Theory]
+    [MemberData(nameof(Recorded))]
+    public async Task SinClaudeCodeElChatLoRespondeElAgenteInstalado(string kind, string output)
+    {
+        Only((kind, [Ok(output)]));
+        var shown = "";
+        var result = await Answers.AskAsync(Chat("¿cuál es el río más largo & caudaloso?") with { History = [new(true, "hola"), new(false, "¡Hola!")] }, With(null), t => shown += t);
+        Assert.Null(result.Error);
+        Assert.Equal(("El Nilo mide 6650 km.", "El Nilo mide 6650 km."), (result.Text, shown.Trim()));
+        Assert.Equal(Engine.Cloud, result.By!.Engine);
+        Assert.StartsWith("Nube · " + AgentKinds.Label(kind), result.By.Label);
+        // Todo por la entrada: las instrucciones, lo anterior y la pregunta. El modelo de Claude Code no se le pasa.
+        var (start, input) = Assert.Single(_asked);
+        Assert.Contains("<user>\nhola\n</user>\n<assistant>\n¡Hola!\n</assistant>", input.ReplaceLineEndings("\n"));
+        Assert.EndsWith("¿cuál es el río más largo & caudaloso?", input);
+        Assert.DoesNotContain(start.ArgumentList, a => a.Contains("haiku") || a.Contains("caudaloso"));
+    }
+
+    [Fact]
+    public async Task LasTareasYLasAccionesSiguenLasMismasReglas()
+    {
+        Only((AgentKinds.Codex, [Ok(CodexSays("[TAREA] Instala Node\nVa, lo abro."))]));
+        With(AgentKinds.Codex);
+        Assert.Equal("Instala Node", (await Assistant.AskAsync(Chat("instala node"))).Task?.Prompt);
+    }
+
+    [Fact]
+    public async Task SiFaltaOPideSesionDiceCualYQueHacer()
+    {
+        Only((AgentKinds.Codex, [Fail(CodexSignedOut)]), (AgentKinds.Gemini, [Fail("", GeminiSignedOut)]));
+        foreach (var (kind, command) in new[] { (AgentKinds.Codex, "codex login"), (AgentKinds.Gemini, "gemini") })
+        {
+            var signedOut = await Answers.AskAsync(Chat("¿quién pintó Las Meninas?"), With(kind));
+            Assert.Equal(AskProblem.SignIn, signedOut.Problem);
+            Assert.Contains(AgentKinds.Label(kind), signedOut.Error);
+            Assert.Contains($"«{command}»", signedOut.Error);
+        }
+        var missing = await Answers.AskAsync(Chat("¿quién pintó Las Meninas?"), With(AgentKinds.Copilot));
+        Assert.Equal(AskProblem.Missing, missing.Problem);
+        Assert.Contains("Copilot CLI", missing.Error);
+    }
+
+    [Fact]
+    public async Task UsaElModeloElegidoOElSiguienteQueLaCuentaTenga()
+    {
+        Only((AgentKinds.Codex, [Ok(CodexSays("hola"))]));
+        With(AgentKinds.Codex, "best");
+        Assert.Equal("Codex · best", (await Assistant.AskAsync(Chat("di algo"))).Model);
+        Assert.Contains("best", _asked[0].Start.ArgumentList);
+
+        _asked.Clear();
+        Only((AgentKinds.Codex, [Fail("""{"type":"turn.failed","error":{"message":"The requested model is not available for your account."}}"""), Ok(CodexSays("hola"))]));
+        With(AgentKinds.Codex);
+        Assert.Equal("Codex · lite", (await Assistant.AskAsync(Chat("di algo"))).Model);
+        Assert.Equal(2, _asked.Count);
+    }
+
+    [Fact]
+    public async Task DeUnArchivoSoloElTexto()
+    {
+        Only((AgentKinds.Gemini, [Ok(GeminiSays("Es una lista.\n\nTiene tres cosas."))]));
+        With(AgentKinds.Gemini);
+        var text = await Assistant.AskAsync(new AssistantRequest { Prompt = "", Voice = AssistantVoice.Island, File = _dir.Write("lista.txt", "pan, leche, peras") });
+        Assert.Null(text.Error);
+        Assert.Contains("pan, leche, peras", _asked[0].Input);
+        File.WriteAllBytes(_dir["datos.xlsx"], [0x50, 0x4B, 0, 0]);
+        Assert.Contains("datos.xlsx", (await Assistant.AskAsync(new AssistantRequest { Prompt = "", File = _dir["datos.xlsx"] })).Error);
+        Assert.Single(_asked); // no se le preguntó
+    }
+
+    /// <summary>«Automático» mide la pregunta, como con Claude Code, y se lo pide a cada uno a su manera.</summary>
+    [Theory]
+    [InlineData("hola", "low", "efficiency", "flash", "esfuerzo bajo")]
+    [InlineData("explica qué es un puntero", "medium", "balance", "pro", "esfuerzo medio")]
+    [InlineData("diseña la arquitectura de una tienda", "high", "intelligence", "pro", "esfuerzo alto")]
+    public async Task ElAutomaticoMideLaPregunta(string prompt, string effort, string tier, string gemini, string label)
+    {
+        async Task<(IList<string> Args, string By)> AskAsync(string kind, string output, string? model = null)
+        {
+            _asked.Clear();
+            Only((kind, [Ok(output)]));
+            var reply = await Answers.AskAsync(Chat(prompt), With(kind, model));
+            Assert.Null(reply.Error);
+            return (Assert.Single(_asked).Start.ArgumentList, reply.By!.Label);
+        }
+        var codex = await AskAsync(AgentKinds.Codex, CodexSays("listo"));
+        Assert.EndsWith(label, codex.By);
+        if (effort != "low") Assert.Contains("model_reasoning_effort=" + effort, codex.Args);
+        var copilot = await AskAsync(AgentKinds.Copilot, "listo");
+        Assert.Contains(tier, copilot.Args);
+        Assert.EndsWith(label, copilot.By);
+        var google = await AskAsync(AgentKinds.Gemini, GeminiSays("listo"));
+        Assert.Contains(gemini, google.Args);
+        Assert.DoesNotContain("esfuerzo", google.By);
+        Assert.DoesNotContain("esfuerzo", (await AskAsync(AgentKinds.OpenCode, OpenCodeSays("listo"))).By);
+        // Con un modelo elegido, ese y sin tocar el esfuerzo.
+        var chosen = await AskAsync(AgentKinds.Codex, CodexSays("listo"), "best");
+        Assert.DoesNotContain(chosen.Args, a => a.StartsWith("model_reasoning_effort"));
+        Assert.DoesNotContain("esfuerzo", chosen.By);
+    }
+
+    string Binary(string name, int size = 4)
+    {
+        File.WriteAllBytes(_dir[name], [0x89, 0x50, .. new byte[size - 2]]);
+        return _dir[name];
+    }
+
+    /// <summary>Corre la pregunta y devuelve la carpeta de las copias y lo que tenía mientras el agente respondía.</summary>
+    async Task<(AssistantResult Result, string? Folder, string[] Names)> WithFiles(string kind, string answer, params string[] files)
+    {
+        Only((kind, [Ok(answer)]));
+        With(kind);
+        var (run, folder, names) = (AgentAsk.Run, (string?)null, Array.Empty<string>());
+        AgentAsk.Run = (start, input, limit, cancel) =>
+        {
+            folder = Directory.CreateDirectory(Assistant.WorkDir).EnumerateDirectories("adjuntos-*").SingleOrDefault()?.FullName;
+            if (folder is not null) names = [.. Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).Order()];
+            return run(start, input, limit, cancel);
+        };
+        var result = await Assistant.AskAsync(new AssistantRequest { Prompt = "¿qué ves?", Voice = AssistantVoice.Island, File = files[0], Files = files });
+        return (result, folder, names);
+    }
+
+    [Theory]
+    [MemberData(nameof(Recorded))]
+    public async Task UnaImagenVaComoCopiaConNombreFijoYSeBorra(string kind, string output)
+    {
+        var (result, folder, names) = await WithFiles(kind, output, Binary("mi foto & calc 100%.PNG"));
+        Assert.Null(result.Error);
+        Assert.Equal(["adjunto-1.png"], names);
+        Assert.False(Directory.Exists(folder));
+        var (start, input) = Assert.Single(_asked);
+        var copy = Path.Combine(folder!, "adjunto-1.png");
+        Assert.DoesNotContain(start.ArgumentList, a => a.Contains("calc"));
+        if (kind == AgentKinds.Gemini)
+        {
+            // Lee, y solo de la carpeta donde corre.
+            Assert.Equal(folder, start.WorkingDirectory);
+            Assert.Contains("adjunto-1.png", input);
+            var policy = Assert.Single(_written).Text;
+            Assert.Contains("toolName = \"read_file\"", policy);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(policy, "\"allow\""));
+            Assert.Contains("toolName = \"*\"", policy);
+        }
+        else
+        {
+            Assert.NotEqual(folder, start.WorkingDirectory);
+            Assert.Contains(start.ArgumentList, a => a == copy || a == "--image=" + copy);
+        }
+    }
+
+    [Fact]
+    public async Task SinAdjuntosGeminiNoPuedeNiLeer()
+    {
+        await WithFiles(AgentKinds.Gemini, GeminiSays("Listo."), _dir.Write("nota.txt", "hola"));
+        Assert.DoesNotContain("allow", Assert.Single(_written).Text);
+    }
+
+    [Theory]
+    [InlineData(AgentKinds.Codex, false)]
+    [InlineData(AgentKinds.Copilot, false)]
+    [InlineData(AgentKinds.Gemini, true)]
+    [InlineData(AgentKinds.OpenCode, true)]
+    public async Task UnPdfSoloAQuienLoLee(string kind, bool reads)
+    {
+        var output = kind == AgentKinds.Gemini ? GeminiSays("Es un contrato.") : OpenCodeSays("Es un contrato.");
+        var (result, _, _) = await WithFiles(kind, output, Binary("doc.pdf"));
+        Assert.Equal(reads ? 1 : 0, _asked.Count);
+        if (reads) Assert.Null(result.Error);
+        else Assert.Contains(AgentKinds.Label(kind) + " no puede leer archivos PDF", result.Error);
+    }
+
+    [Fact]
+    public async Task VariosAdjuntosVanTodosYElDemasiadoGrandeSeDice()
+    {
+        var (_, _, names) = await WithFiles(AgentKinds.Copilot, "Dos cosas.", Binary("a.png"), _dir.Write("b.txt", "peras"), Binary("c.jpg"));
+        Assert.Equal(["adjunto-1.png", "adjunto-2.jpg"], names);
+        Assert.Contains("peras", _asked[0].Input);
+        _asked.Clear();
+        var (big, _, _) = await WithFiles(AgentKinds.Copilot, "x", Binary("grande.png", (int)AgentFiles.MaxBytes + 1));
+        Assert.Contains("grande.png", big.Error);
+        Assert.Empty(_asked);
+    }
+
+    [Fact]
+    public async Task DeUnaCarpetaVanLosNombresYSuLeeme()
+    {
+        _dir.Write("proyecto/README.md", "Un juego de naves.");
+        _dir.Write("proyecto/src/nave.cs", "class Secreto { }");
+        _dir.Write("proyecto/node_modules/x/index.js", "");
+        _dir.Write("proyecto/.env", "CLAVE=1");
+        var (result, folder, _) = await WithFiles(AgentKinds.Codex, CodexSays("Es un juego."), _dir["proyecto"]);
+        Assert.Null(result.Error);
+        Assert.Null(folder);
+        var input = _asked[0].Input;
+        Assert.Contains("src/nave.cs", input);
+        Assert.Contains("Un juego de naves.", input);
+        foreach (var hidden in new[] { "Secreto", ".env", "CLAVE", "index.js" }) Assert.DoesNotContain(hidden, input);
+    }
+
+    /// <summary>Con Claude Code instalado nada cambia, aunque otro agente se use más.</summary>
+    [Fact]
+    public void ClaudeCodeSigueRespondiendoSiEstaInstalado()
+    {
+        AgentAsk.Installed = () => [AgentKinds.Claude];
+        Assert.Equal((AgentKinds.Claude, ""), (AssistantAgents.For(new()), AssistantAgents.Label(new())));
+        AgentAsk.Installed = () => [AgentKinds.Claude, AgentKinds.Codex];
+        Assert.Null(AssistantAgents.Brain(new()));
+        Assert.Null(AssistantAgents.ModelLabel(new()));
+        Assert.Equal("Codex · best", AssistantAgents.ModelLabel(new() { AssistantAgent = AgentKinds.Codex, AssistantAgentModel = "best" }));
+        AgentAsk.Installed = () => [];
+        Assert.Equal(AgentKinds.Claude, AssistantAgents.For(new()));
+        Assert.Equal(AgentKinds.Claude, AssistantAgents.For(new() { AssistantAgent = "otro" }));
+    }
+
+    [Fact]
+    public void LosAjustesOfrecenElAgenteSoloSiHayOtro()
+    {
+        string[] Keys(SettingsState s) => [.. SettingsPages.Build(s).Single(p => p.Id == "asistente").Rows.Select(r => r.Key)];
+        Assert.DoesNotContain("assistant-agent", Keys(new() { Chat = true }));
+        var other = Keys(new() { Chat = true, AssistantAgent = "Codex", AssistantAgentModel = "best" });
+        Assert.Contains("assistant-agent", other);
+        Assert.Contains("assistant-model", other);
+        Assert.DoesNotContain("account", other); // la cuenta es de Claude Code
     }
 }
