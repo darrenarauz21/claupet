@@ -74,6 +74,8 @@ sealed partial class TrayController : IConsoleApp
             Chat = s.Chat,
             MascotModel = ExternalLabel(ExtensionSlots.Assistant) ?? ModelLabel(MascotModel),
             AssistantAccount = AssistantAccounts.Label(s),
+            AssistantAgent = Handling(ExtensionSlots.Assistant) is null ? AssistantAgents.Label(s) : "",
+            AssistantAgentModel = Handling(ExtensionSlots.Assistant) is null && AssistantAgents.For(s) != AgentKinds.Claude ? s.AssistantAgentModel ?? L.T("Automático") : "",
             TaskFolder = TaskFolders.Label(s),
             AnalyzeDrops = s.AnalyzeDrops,
             Mic = s.Mic,
@@ -105,7 +107,7 @@ sealed partial class TrayController : IConsoleApp
             DesktopShortcut = s.DesktopShortcut,
             Accounts = s.Accounts.Count,
             Language = L.Label,
-            CloudModel = "Claude · " + AssistantModels.Label(s.IslandModel),
+            CloudModel = AssistantAgents.ModelLabel(s) ?? "Claude · " + AssistantModels.Label(s.IslandModel),
             GeneralLocal = AnswerTopics.First(s, AnswerTopics.General) == Engine.Local,
             Fallback = FallbackLabel(s.AnswerFallback),
             FallbackHint = s.AnswerFallback switch
@@ -240,6 +242,17 @@ sealed partial class TrayController : IConsoleApp
                     SettingsStore.Save(_settings);
                 });
                 break;
+            case "assistant-agent":
+                Choose(AssistantAgents.Choices(), _settings.AssistantAgent ?? "", id =>
+                {
+                    var agent = id.Length == 0 ? null : id;
+                    if (agent != _settings.AssistantAgent) _settings.AssistantAgentModel = null; // el modelo es de un agente
+                    _settings.AssistantAgent = agent;
+                    SettingsStore.Save(_settings);
+                    PushIslandModel();
+                });
+                break;
+            case "assistant-model": _ = ChooseAssistantModelAsync(); break;
             case "folder": Choose(TaskFolders.Choices(_settings, _lastSessions), _settings.TaskFolder ?? "", f => _ = PickTaskFolderAsync(f)); break;
             case "imodel":
                 if (ExternalIn(ExtensionSlots.Assistant)) break;
@@ -387,11 +400,27 @@ sealed partial class TrayController : IConsoleApp
 
     /// <summary>
     /// El título de una sesión del historial, con el asistente que esté elegido: el de una extensión, el modelo local o
-    /// Claude (Haiku, con la cuenta del asistente). Si las respuestas no deben salir del equipo, Claude no se usa.
+    /// Claude (Haiku, con la cuenta del asistente) o el agente que responde. Si las respuestas no deben salir del equipo, no se usan.
     /// </summary>
     Task<string?> IConsoleApp.SessionTitleAsync(string prompt, CancellationToken cancel) =>
         SessionTitles.AskAsync(prompt, Assistant.External?.Invoke(), Assistant.Local?.Invoke(), cloud: _settings.AnswerFallback != Engine.Local,
-            async (text, c) => (await Assistant.AskPlainAsync(text, "haiku", AssistantAccounts.ConfigDir(_settings), c)).Text, cancel);
+            async (text, c) => AssistantAgents.Brain(_settings) is { } agent
+                ? (await agent.RespondAsync(new BrainRequest("", [new BrainMessage("user", text)], null), null, c)).Text
+                : (await Assistant.AskPlainAsync(text, "haiku", AssistantAccounts.ConfigDir(_settings), c)).Text, cancel);
+
+    /// <summary>Los modelos los dice el agente: la primera vez, la lista tarda un momento en salir.</summary>
+    async Task ChooseAssistantModelAsync()
+    {
+        var agent = AssistantAgents.For(_settings);
+        var models = await AgentAsk.ModelsAsync(agent);
+        if (agent != AssistantAgents.For(_settings)) return;
+        Choose([("", L.T("Automático")), .. models.Select(m => (m.Id, m.Label))], _settings.AssistantAgentModel ?? "", id =>
+        {
+            _settings.AssistantAgentModel = id.Length == 0 ? null : id;
+            SettingsStore.Save(_settings);
+            PushIslandModel();
+        });
+    }
 
     void IConsoleApp.ClearQuick()
     {
@@ -478,6 +507,7 @@ sealed partial class TrayController : IConsoleApp
         {
             Prompt = ChatAttachments.Prompt(text, files),
             File = ChatAttachments.Target(files),
+            Files = files,
             Voice = chat.Voice,
             Model = _settings.IslandModel,
             ConfigDir = AssistantAccounts.ConfigDir(_settings),
@@ -552,7 +582,7 @@ sealed partial class TrayController : IConsoleApp
         });
     }
 
-    string IConsoleApp.ChatModel => AssistantModels.Label(_settings.IslandModel);
+    string IConsoleApp.ChatModel => ModelLabel(_settings.IslandModel);
     bool IConsoleApp.ReadAloud => _settings.ReadAloud;
     void IConsoleApp.Post(Action action) => Dispatcher.UIThread.Post(action);
 }

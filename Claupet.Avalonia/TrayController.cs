@@ -179,6 +179,7 @@ sealed partial class TrayController
             if (ArgAfter("--drop") is { } drop) _ = DemoDropAsync(drop);
             StartActions();
             StartLocalModel();
+            Assistant.Agent = () => AssistantAgents.Brain(_settings);
             if (OperatingSystem.IsWindows()) WeatherService.WindowsLocation = WindowsLocation.GetAsync;
             if (OwnsShortcuts && OperatingSystem.IsWindows())
             {

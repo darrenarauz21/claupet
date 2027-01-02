@@ -42,10 +42,10 @@ sealed record AgentReply(string Text, string? Error = null, AskProblem Problem =
 /// entrada estándar (nada de la persona pasa por la línea de comandos), corre en una carpeta vacía y sin herramientas: solo
 /// se usa el texto que responde, que nunca se ejecuta. Cada agente las quita a su manera:
 /// Claude Code, --tools "" con --safe-mode; Codex, sin las funciones que las traen, con el sandbox de solo lectura y sin
-/// aprobaciones; Copilot CLI, --available-tools con una que no existe (vacío no quita ninguna); Gemini CLI, tools.core vacío
-/// en los ajustes de sistema de ese proceso; OpenCode, un agente propio con todo denegado. Comprobado con un modelo falso que
-/// pide leer y escribir un archivo, en Codex 0.179, Copilot 1.0.105 y OpenCode 2.2.7; lo de Gemini CLI sale de su
-/// documentación y su código, sin comprobar.
+/// aprobaciones; Copilot CLI, --available-tools con una que no existe (vacío no quita ninguna); Gemini CLI, una política que las
+/// niega todas; OpenCode, un agente propio con todo denegado. Comprobado con un modelo falso que anota las que recibe (ninguna)
+/// y pide escribir un archivo, en Codex 0.180, Copilot 1.0.129, Gemini CLI 0.74 y OpenCode 2.6.7. Una imagen o un PDF los
+/// adjunta el agente al mensaje; Gemini CLI no puede, y entonces se le deja leer solo la carpeta con las copias.
 /// </summary>
 static class AgentAsk
 {
@@ -178,8 +178,9 @@ static class AgentAsk
 
     // ── Preguntar ────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Pregunta y espera la respuesta entera. configDir: la cuenta de Claude Code. Al cancelar, cierra el proceso y lanza OperationCanceledException.</summary>
-    public static async Task<AgentReply> AskAsync(string kind, string prompt, AgentPick? pick = null, string? configDir = null, CancellationToken cancel = default)
+    /// <summary>Pregunta y espera la respuesta entera. configDir: la cuenta de Claude Code.
+    /// files: imágenes y PDF que van con el pedido (AgentFiles.Attaches; con Claude Code no se usa: lee con sus herramientas). Al cancelar, cierra el proceso y lanza OperationCanceledException.</summary>
+    public static async Task<AgentReply> AskAsync(string kind, string prompt, AgentPick? pick = null, string? configDir = null, IReadOnlyList<string>? files = null, CancellationToken cancel = default)
     {
         pick ??= new AgentPick();
         var name = AgentKinds.Label(kind);
@@ -193,16 +194,23 @@ static class AgentAsk
         if (Find(kind) is not { } path) return new("", L.T("No encontré {0}. ¿Está instalado y en el PATH?", name), AskProblem.Missing);
         var start = Prepare(kind, path);
         var once = new List<string>();
-        try { return await AskAsync(kind, name, prompt, pick, start, once, cancel).ConfigureAwait(false); }
+        try { return await AskAsync(kind, name, prompt, pick, files ?? [], start, once, cancel).ConfigureAwait(false); }
         finally { foreach (var file in once) Delete(file); }
     }
 
     /// <param name="once">Aquí quedan los archivos de un solo uso que se escribieron para él, para borrarlos al terminar.</param>
-    static async Task<AgentReply> AskAsync(string kind, string name, string prompt, AgentPick pick, ProcessStartInfo start, List<string> once, CancellationToken cancel)
+    static async Task<AgentReply> AskAsync(string kind, string name, string prompt, AgentPick pick, IReadOnlyList<string> files, ProcessStartInfo start, List<string> once, CancellationToken cancel)
     {
         try
         {
-            if (!await ArgumentsAsync(kind, pick, start, once, cancel).ConfigureAwait(false))
+            var copies = Copy(files, once);
+            // Gemini CLI no adjunta: lee, y solo de la carpeta donde corre, que es la de las copias (GeminiReadOnly).
+            if (kind == AgentKinds.Gemini && copies.Count > 0)
+            {
+                start.WorkingDirectory = Path.GetDirectoryName(copies[0])!;
+                prompt += "\n\n" + L.T("Los adjuntos están en tu carpeta; ábrelos con read_file antes de responder: {0}", string.Join(", ", copies.Select(Path.GetFileName)));
+            }
+            if (!await ArgumentsAsync(kind, pick, copies, start, once, cancel).ConfigureAwait(false))
                 return new("", L.T("No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.", name), AskProblem.Other);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("", L.T("No se pudo abrir {0}.", name), AskProblem.Other); }
@@ -223,7 +231,7 @@ static class AgentAsk
     }
 
     /// <summary>Las opciones de cada uno. false: no se le pueden quitar las herramientas, y así no se le pregunta.</summary>
-    static async Task<bool> ArgumentsAsync(string kind, AgentPick pick, ProcessStartInfo start, List<string> once, CancellationToken cancel)
+    static async Task<bool> ArgumentsAsync(string kind, AgentPick pick, IReadOnlyList<string> copies, ProcessStartInfo start, List<string> once, CancellationToken cancel)
     {
         void Add(params string[] args)
         {
@@ -241,6 +249,7 @@ static class AgentAsk
                 foreach (var tool in CodexTools.Where(has.Contains)) Add("--disable", tool);
                 if (pick.Model is { } codexModel) Add("-m", codexModel);
                 if (pick.Effort is { } effort && ValidModel(effort)) Add("-c", "model_reasoning_effort=" + effort);
+                Add([.. copies.Select(c => "--image=" + c)]);
                 Add("-");
                 break;
             case AgentKinds.Copilot:
@@ -248,20 +257,23 @@ static class AgentAsk
                 start.Environment.Remove("COPILOT_ALLOW_ALL"); // permite todo sin preguntar
                 if (pick.Model is { } copilotModel) Add("--model", copilotModel);
                 if (pick.Tier is { } tier && ValidModel(tier)) Add("--auto-tier", tier);
+                foreach (var copy in copies) Add("--attachment", copy);
                 break;
             case AgentKinds.Gemini:
-                Add("--output-format", "json", "--approval-mode", "default", "-e", "none", "--allowed-mcp-server-names", "claupet-ninguno");
+                // La carpeta es la vacía de Claupet: sin --skip-trust no responde en una que la persona no marcó como de confianza.
+                Add("--output-format", "json", "--approval-mode", "default", "-e", "none", "--allowed-mcp-server-names", "claupet-ninguno", "--skip-trust");
                 if (pick.Model is { } geminiModel) Add("--model", geminiModel);
-                // Los ajustes de sistema mandan sobre los demás. Los que ya tenga el equipo (los de una empresa) siguen, sin las herramientas.
-                var system = start.Environment.TryGetValue(GeminiSettingsVariable, out var own) && own is { Length: > 0 } ? own : GeminiSystemSettings;
-                if (GeminiNoTools(File.Exists(system) ? await File.ReadAllTextAsync(system, cancel).ConfigureAwait(false) : "{}") is not { } settings) return false;
-                start.Environment[GeminiSettingsVariable] = await WriteAsync("gemini", settings, once, cancel).ConfigureAwait(false);
+                // Una herramienta negada ni se le ofrece al modelo. Como política de administrador manda sobre las de la persona;
+                // si la empresa tiene las suyas, Gemini CLI no mira esa y queda la otra.
+                var policy = await WriteAsync("gemini", copies.Count > 0 ? GeminiReadOnly + GeminiNoTools : GeminiNoTools, ".toml", once, cancel).ConfigureAwait(false);
+                Add("--policy", policy, "--admin-policy", policy);
                 break;
             case AgentKinds.OpenCode:
                 // Con su propio servidor: el que ya corre en segundo plano no leería este agente. Archivada: no queda entre sus sesiones.
                 Add("run", "--standalone", "--archived", "--format", "json", "--agent", OpenCodeAgent);
                 if (pick.Model is { } openCodeModel) Add("--model", openCodeModel);
-                start.Environment["OPENCODE_CONFIG"] = await WriteAsync("opencode", OpenCodeNoTools, once, cancel).ConfigureAwait(false);
+                foreach (var copy in copies) Add("--file", copy);
+                start.Environment["OPENCODE_CONFIG"] = await WriteAsync("opencode", OpenCodeNoTools, ".json", once, cancel).ConfigureAwait(false);
                 break;
         }
         return true;
@@ -282,52 +294,79 @@ static class AgentAsk
         return has.Count == 0 ? has : Keep("funciones", has, Fresh);
     }
 
-    const string GeminiSettingsVariable = "GEMINI_CLI_SYSTEM_SETTINGS_PATH";
+    const string GeminiNoTools = """
+        [[rule]]
+        toolName = "*"
+        decision = "deny"
+        priority = 998
 
-    static string GeminiSystemSettings => OperatingSystem.IsWindows() ? @"C:\ProgramData\gemini-cli\settings.json"
-        : OperatingSystem.IsMacOS() ? "/Library/Application Support/GeminiCli/settings.json" : "/etc/gemini-cli/settings.json";
+        [[rule]]
+        toolName = "*"
+        mcpName = "*"
+        decision = "deny"
+        priority = 998
+        """;
 
-    /// <summary>Esos ajustes, sin herramientas, hooks, servidores MCP, extensiones ni habilidades; null si no se entienden.</summary>
-    static string? GeminiNoTools(string system)
-    {
-        static JsonObject In(JsonObject at, string name)
-        {
-            if (at[name] is not JsonObject inside) at[name] = inside = [];
-            return inside;
-        }
-        try
-        {
-            if (JsonNode.Parse(system, documentOptions: new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) is not JsonObject settings) return null;
-            In(settings, "tools")["core"] = new JsonArray();
-            In(settings, "hooksConfig")["enabled"] = false;
-            foreach (var extra in new[] { "mcp", "extensions", "skills" }) In(In(settings, "admin"), extra)["enabled"] = false;
-            return settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        }
-        // Una clave repetida no se nota al leer, solo al pedirla (ArgumentException).
-        catch (Exception ex) when (ex is JsonException or ArgumentException) { return null; }
-    }
+    /// <summary>
+    /// Con adjuntos, lo único que puede hacer: leer. Gemini CLI no deja leer fuera de la carpeta donde corre. (Nombrarlos con @
+    /// en el pedido no sirve: la 0.74 descarta las imágenes y los PDF.)
+    /// </summary>
+    const string GeminiReadOnly = """
+        [[rule]]
+        toolName = "read_file"
+        decision = "allow"
+        priority = 999
+
+
+        """;
 
     const string OpenCodeAgent = "claupet-respuesta";
 
     const string OpenCodeNoTools = $$$"""{ "agents": { "{{{OpenCodeAgent}}}": { "mode": "primary", "system": "Responda solo con lo que se le pide, en texto.", "permissions": [{ "action": "*", "resource": "*", "effect": "deny" }] } } }""";
 
     /// <summary>
-    /// Los ajustes de un solo uso de un agente, fuera de la carpeta donde corre (que queda vacía) y uno por pregunta: los de
-    /// Gemini CLI son una copia de los de la empresa, así que no se quedan. Borra los que dejó un cierre a medias.
+    /// Los ajustes de un solo uso de un agente, fuera de la carpeta donde corre (que queda vacía) y uno por pregunta. Borra
+    /// los que dejó un cierre a medias.
     /// </summary>
-    static async Task<string> WriteAsync(string name, string content, List<string> once, CancellationToken cancel)
+    static async Task<string> WriteAsync(string name, string content, string extension, List<string> once, CancellationToken cancel)
     {
         var folder = Directory.CreateDirectory(Assistant.WorkDir);
-        foreach (var old in folder.EnumerateFiles(name + "*.json").Where(f => DateTime.UtcNow - f.LastWriteTimeUtc > 2 * Limit)) Delete(old.FullName);
-        var path = Path.Combine(folder.FullName, $"{name}-{Guid.NewGuid():N}.json");
+        foreach (var old in folder.EnumerateFiles(name + "*").Where(f => f.Extension is ".json" or ".toml").Where(f => DateTime.UtcNow - f.LastWriteTimeUtc > 2 * Limit)) Delete(old.FullName);
+        var path = Path.Combine(folder.FullName, $"{name}-{Guid.NewGuid():N}{extension}");
         once.Add(path);
         await File.WriteAllTextAsync(path, content, new UTF8Encoding(false), cancel).ConfigureAwait(false);
         return path;
     }
 
+    /// <summary>
+    /// Copias de lo que se adjunta, solas en una carpeta de un solo uso y con nombres fijos: el agente no ve la carpeta de la
+    /// persona y ningún nombre de archivo llega a la línea de comandos.
+    /// </summary>
+    static IReadOnlyList<string> Copy(IReadOnlyList<string> files, List<string> once)
+    {
+        if (files.Count == 0) return [];
+        var root = Directory.CreateDirectory(Assistant.WorkDir);
+        foreach (var old in root.EnumerateDirectories("adjuntos-*").Where(d => DateTime.UtcNow - d.CreationTimeUtc > 2 * Limit)) Delete(old.FullName);
+        var folder = root.CreateSubdirectory($"adjuntos-{Guid.NewGuid():N}").FullName;
+        once.Add(folder);
+        var copies = new List<string>();
+        foreach (var file in files)
+        {
+            var copy = Path.Combine(folder, $"adjunto-{copies.Count + 1}{Path.GetExtension(file).ToLowerInvariant()}");
+            File.Copy(file, copy);
+            File.SetAttributes(copy, FileAttributes.Normal); // de solo lectura no se podría borrar
+            copies.Add(copy);
+        }
+        return copies;
+    }
+
     static void Delete(string path)
     {
-        try { File.Delete(path); }
+        try
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            else File.Delete(path);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 

@@ -3120,5 +3120,14 @@
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} não consegue ler sem interromper o que está fazendo. O que roda em segundo plano continua.",
   "Cortar y enviar": "Interromper e enviar",
   "Esperar": "Esperar",
-  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Não foi possível confirmar que {0} responde sem ferramentas. Atualize-o ou escolha outro agente."
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Não foi possível confirmar que {0} responde sem ferramentas. Atualize-o ou escolha outro agente.",
+  "Agente que responde": "Agente que responde",
+  "Responde a este mensaje:": "Responda a esta mensagem:",
+  "{0} no puede leer archivos PDF. Elija otro agente en Ajustes › Asistente.": "{0} não consegue ler arquivos PDF. Escolha outro agente em Configurações › Assistente.",
+  "No se pudo leer «{0}»: está vacío o pasa de {1} MB.": "Não foi possível ler “{0}”: está vazio ou passa de {1} MB.",
+  "(va adjunto a este mensaje)": "(vai anexado a esta mensagem)",
+  "{0} puede leer imágenes y archivos de texto de hasta 200 KB en total: «{1}» no entra.": "{0} pode ler imagens e arquivos de texto de até 200 KB no total: “{1}” não entra.",
+  "De esta carpeta solo ves los nombres, no el contenido de sus archivos:": "Desta pasta você só vê os nomes, não o conteúdo dos arquivos:",
+  "(vacía)": "(vazia)",
+  "Los adjuntos están en tu carpeta; ábrelos con read_file antes de responder: {0}": "Os anexos estão na sua pasta; abra-os com read_file antes de responder: {0}"
 }

@@ -10,8 +10,8 @@ answers each question and how to save tokens.
 [Actions on your computer](#actions-on-your-computer) · [Voice](#voice) · [Keys](#keys)
 
 > [!IMPORTANT]
-> Questions that go to the cloud go through Claude Code with the account you choose, and count against your
-> plan like any message. What the app answers on its own or with the local model costs no tokens.
+> Questions that go to the cloud go through Claude Code with the account you choose, or through
+> [another agent](#another-agent-that-answers), and count against your plan like any message. What the app answers on its own or with the local model costs no tokens.
 
 ## How to talk to Claupet
 
@@ -54,7 +54,7 @@ In Claupet Console, **Settings › Assistant › Answers** splits questions amon
 |---|---|:---:|
 | **No AI** | The app on its own: it recognizes short, clear phrases ("turn up the volume", "what time is it in Tokyo?"). Always on. | No |
 | **Local model** | A small model on your computer *(Windows)*. | No |
-| **Cloud** | Claude Code with the chosen model. | Yes |
+| **Cloud** | Claude Code or another agent, with the chosen model. | Yes |
 
 **Mode** sets how they're split:
 
@@ -84,6 +84,19 @@ Below that:
 **Settings › Island**; "Same as your sessions" by default) choose the cloud model. **Automatic** picks the
 model and effort to fit the question: short things go to Haiku, explaining or writing to Sonnet, deep
 analysis or an error to Opus. **Answering account** picks which Claude Code account to use.
+
+### Another agent that answers
+
+Without Claude Code, the chat, the files you drop and the history titles are answered by Codex, Gemini CLI,
+Copilot CLI or OpenCode, with the account signed in there. If you have more than one, choose it in **Settings ›
+Assistant › Agent that answers**, and its **Model** below. On **Automatic**, Claude Code answers if it's installed;
+otherwise, the agent you used last.
+
+- It doesn't search the internet, run commands or change files. It only gets a copy of what you drop or attach: the text
+  (up to 200 KB in total) and the images (up to 10 MB each). Gemini CLI and OpenCode read PDFs, the latter depending on
+  its model. From a folder it sees the names and its README, not the contents of the other files.
+- The answer appears all at once, not as it's written.
+- If the agent is missing or asks you to sign in, the answer says which one and what to do.
 
 ## The local model
 

@@ -146,6 +146,10 @@ sealed class AppSettings
     public string? WeatherCity { get; set; }
     /// <summary>Cuenta que responde el chat (su carpeta de configuración); null: la elegida en Uso.</summary>
     public string? AssistantAccount { get; set; }
+    /// <summary>El agente que responde (AgentKinds); null: Claude Code si está, si no el que usa la persona (AssistantAgents).</summary>
+    public string? AssistantAgent { get; set; }
+    /// <summary>El modelo de ese agente si no es Claude Code; null: uno rápido que su cuenta tenga.</summary>
+    public string? AssistantAgentModel { get; set; }
     /// <summary>Carpeta donde se abren las tareas que se le piden a la mascota; null: la última de «Nueva sesión».</summary>
     public string? TaskFolder { get; set; }
     /// <summary>Un archivo soltado sobre la mascota o la isla se analiza.</summary>

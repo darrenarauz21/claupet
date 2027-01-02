@@ -3120,5 +3120,14 @@
   "{0} no puede leerlo sin cortar lo que está haciendo. Lo que corre en segundo plano sigue.": "{0} ne peut pas le lire sans interrompre ce qu'il fait. Ce qui tourne en arrière-plan continue.",
   "Cortar y enviar": "Interrompre et envoyer",
   "Esperar": "Attendre",
-  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Impossible de vérifier que {0} répond sans outils. Mettez-le à jour ou choisissez un autre agent."
+  "No se pudo comprobar que {0} responda sin herramientas. Actualícelo o elija otro agente.": "Impossible de vérifier que {0} répond sans outils. Mettez-le à jour ou choisissez un autre agent.",
+  "Agente que responde": "Agent qui répond",
+  "Responde a este mensaje:": "Réponds à ce message :",
+  "{0} no puede leer archivos PDF. Elija otro agente en Ajustes › Asistente.": "{0} ne peut pas lire les fichiers PDF. Choisissez un autre agent dans Réglages › Assistant.",
+  "No se pudo leer «{0}»: está vacío o pasa de {1} MB.": "Impossible de lire « {0} » : il est vide ou dépasse {1} Mo.",
+  "(va adjunto a este mensaje)": "(joint à ce message)",
+  "{0} puede leer imágenes y archivos de texto de hasta 200 KB en total: «{1}» no entra.": "{0} peut lire des images et des fichiers texte de 200 Ko au total maximum : « {1} » ne convient pas.",
+  "De esta carpeta solo ves los nombres, no el contenido de sus archivos:": "De ce dossier, tu ne vois que les noms, pas le contenu des fichiers :",
+  "(vacía)": "(vide)",
+  "Los adjuntos están en tu carpeta; ábrelos con read_file antes de responder: {0}": "Les pièces jointes sont dans ton dossier ; ouvre-les avec read_file avant de répondre : {0}"
 }
