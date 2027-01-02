@@ -138,6 +138,8 @@ sealed partial class TerminalPane : Grid
     const int ShownBlocks = 150;
     /// <summary>Cuántos bloques de más se juntan antes de dejar de dibujar los de arriba (para no hacerlo en cada cambio).</summary>
     const int TrimSlack = 50;
+    /// <summary>Cuántos se dibujan al abrir una sesión, y cuántos más cada vez que se sube hasta cerca de los primeros.</summary>
+    internal const int BlockBatch = 40;
 
     /// <summary>
     /// Desde dónde dibujar para que se vean los últimos count bloques sueltos antes de end (sin end, hasta el final). Los
@@ -165,6 +167,9 @@ sealed partial class TerminalPane : Grid
     /// <summary>El primer bloque de la sesión elegida que se dibuja; arriba de él, el botón de los anteriores.</summary>
     int _shownFrom;
     Control? _earlier;
+    TextBlock? _earlierLabel;
+    /// <summary>Ya se pidió mirar si hacen falta más bloques de arriba.</summary>
+    bool _earlierQueued;
     /// <summary>Lo que muestra la lista de cada pestaña, para rehacerla solo cuando cambia (no con cada pedazo de texto).</summary>
     readonly Dictionary<Tab, (bool Busy, bool Waiting, bool Running, bool Background, string Title, TurnStop? Stopped)> _tabState = [];
     readonly Dictionary<AgentBlock, Border> _views = [];
@@ -218,6 +223,13 @@ sealed partial class TerminalPane : Grid
     {
         _zoom.Child = _blocks;
         _scroll.Content = new Border { Child = _zoom, Padding = new Thickness(20, 12, 20, 16) };
+        _scroll.ScrollChanged += (_, e) =>
+        {
+            if (_earlier is null) return;
+            // Se subió hasta cerca del primero (no es que el contenido haya cambiado de alto), o la ventana se agrandó.
+            var up = e.OffsetDelta.Y < 0 && e.ExtentDelta.Y == 0 && e.ViewportDelta.Y == 0 && _scroll.Offset.Y < _scroll.Viewport.Height;
+            if (up || e.ViewportDelta.Y != 0) QueueEarlier(up);
+        };
         WatchMcpNames();
         _input.AddHandler(KeyDownEvent, OnInputKey, RoutingStrategies.Tunnel);
         // Pegar desde el menú de la caja pasa por lo mismo que Ctrl+V: un texto largo entra como «[Texto #1 · 240 líneas]».
@@ -556,11 +568,15 @@ sealed partial class TerminalPane : Grid
         Grid.SetRow(composer, 2);
         Children.Add(composer);
         var blocks = _current.Agent.Transcript.Blocks;
-        _shownFrom = StartFor(blocks, ShownBlocks);
+        _shownFrom = StartFor(blocks, BlockBatch);
         ShowBlocks(blocks);
         PaintStatus();
         AddPreview(_current);
-        Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() =>
+        {
+            _scroll.ScrollToEnd();
+            FillWithEarlier();
+        }, DispatcherPriority.Background);
     }
 
     /// <summary>Dibuja los bloques desde _shownFrom y, si hay de antes, el botón para verlos.</summary>
@@ -576,16 +592,67 @@ sealed partial class TerminalPane : Grid
         if (blocks.Count == 0) _blocks.Children.Add(Starting());
     }
 
-    /// <summary>«Ver los N anteriores» (los sueltos, los que se ven): dibuja otros tantos de arriba.</summary>
+    void QueueEarlier(bool near)
+    {
+        if (_earlierQueued) return;
+        _earlierQueued = true;
+        // Después de acomodar: agregar bloques mientras el contenido avisa que se movió lo acomodaría dos veces.
+        Dispatcher.UIThread.Post(() =>
+        {
+            _earlierQueued = false;
+            if (near) ShowEarlier();
+            FillWithEarlier();
+        }, DispatcherPriority.Background);
+    }
+
+    /// <summary>Si los bloques dibujados no llenan la vista (no habría cómo subir), dibuja más.</summary>
+    void FillWithEarlier()
+    {
+        while (_earlier is not null && _scroll.Viewport.Height > 0 && _scroll.Extent.Height <= _scroll.Viewport.Height && ShowEarlier()) { }
+    }
+
+    /// <summary>
+    /// Dibuja otra tanda de bloques de arriba sin tocar los que ya están (siguen su selección y lo desplegado) y sin mover lo
+    /// que se está leyendo.
+    /// </summary>
+    bool ShowEarlier()
+    {
+        if (_earlier is null || _creating || _current is not { Shell: null } tab) return false;
+        var blocks = tab.Agent.Transcript.Blocks;
+        var before = _shownFrom;
+        if (before <= 0 || before >= blocks.Count) return false;
+        _scroll.UpdateLayout();
+        var (extent, offset) = (_scroll.Extent.Height, _scroll.Offset);
+        _shownFrom = StartFor(blocks, BlockBatch, before);
+        var more = new List<Control>();
+        for (var i = _shownFrom; i < before; i++)
+            if (blocks[i].Parent is null) more.Add(View(blocks[i], appear: false));
+        _blocks.Children.InsertRange(_blocks.Children.IndexOf(_earlier) + 1, more);
+        // Un grupo de pasos MCP que estaba cortado: su encabezado ahora es otro, más arriba.
+        if (McpRun(blocks[before]) is { } run && run[0] != blocks[before])
+        {
+            Redraw(blocks[before]);
+            RefreshMcpRun(run, appear: false);
+        }
+        // El botón sigue siendo el mismo, así no pierde el foco; sin más de antes, se va.
+        if (Loose(blocks, 0, _shownFrom) is var left and > 0) _earlierLabel!.Text = EarlierText(left);
+        else
+        {
+            _blocks.Children.Remove(_earlier);
+            _earlier = null;
+        }
+        _scroll.UpdateLayout();
+        _scroll.Offset = offset.WithY(offset.Y + _scroll.Extent.Height - extent);
+        return true;
+    }
+
+    static string EarlierText(int count) => L.T("Ver los {0} bloques anteriores", count);
+
+    /// <summary>«Ver los N anteriores» (los sueltos, los que se ven): dibuja otra tanda de arriba. Al subir también se ven solos.</summary>
     Control Earlier(IReadOnlyList<AgentBlock> blocks)
     {
-        var label = Ui.Text(L.T("Ver los {0} bloques anteriores", Loose(blocks, 0, _shownFrom)), 12, _ink.Tertiary);
-        var press = Ui.Press(label, () =>
-        {
-            if (_current is not { Shell: null } tab) return;
-            _shownFrom = StartFor(tab.Agent.Transcript.Blocks, ShownBlocks, _shownFrom);
-            ShowBlocks(tab.Agent.Transcript.Blocks);
-        }, (b, on) => label.Foreground = on ? _ink.Secondary : _ink.Tertiary, L.T("Ver los bloques anteriores"));
+        var label = _earlierLabel = Ui.Text(EarlierText(Loose(blocks, 0, _shownFrom)), 12, _ink.Tertiary);
+        var press = Ui.Press(label, () => ShowEarlier(), (b, on) => label.Foreground = on ? _ink.Secondary : _ink.Tertiary, L.T("Ver los bloques anteriores"));
         press.HorizontalAlignment = HorizontalAlignment.Center;
         press.Padding = new Thickness(10, 4);
         press.Margin = new Thickness(0, 2, 0, 6);
