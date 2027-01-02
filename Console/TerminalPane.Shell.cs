@@ -373,7 +373,7 @@ sealed partial class TerminalPane
     }
 
     /// <summary>Llegó salida de un shell: se cambian solo sus bloques; la lista, si empezó o terminó un comando.</summary>
-    void OnShellChanged(Tab tab, IReadOnlyList<ShellBlock> changed)
+    internal void OnShellChanged(Tab tab, IReadOnlyList<ShellBlock> changed)
     {
         var shell = tab.Shell!;
         var state = (shell.Transcript.Busy, shell.Running);
