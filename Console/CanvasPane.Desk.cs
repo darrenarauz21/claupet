@@ -422,10 +422,9 @@ sealed partial class CanvasPane
         arc.RenderTransformOrigin = RelativePoint.Center;
         arc.RenderTransform = turn;
         if (!TerminalPane.Animate) return arc;
-        Loop(arc, new Animation
+        Motion.Repeat(arc, new Animation
         {
             Duration = TimeSpan.FromSeconds(0.8),
-            IterationCount = IterationCount.Infinite,
             Children =
             {
                 new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(RotateTransform.AngleProperty, 0d) } },
@@ -433,16 +432,5 @@ sealed partial class CanvasPane
             },
         });
         return arc;
-    }
-
-    /// <summary>
-    /// Corre una animación sin fin mientras host está en pantalla. Sus fotogramas cambian la transformación que ya tiene
-    /// (RotateTransform, TranslateTransform): Avalonia la busca en host.RenderTransform.
-    /// </summary>
-    static void Loop(Control host, Animation animation)
-    {
-        var stop = new CancellationTokenSource();
-        host.AttachedToVisualTree += (_, _) => _ = animation.RunAsync(host, stop.Token);
-        host.DetachedFromVisualTree += (_, _) => { stop.Cancel(); stop = new CancellationTokenSource(); };
     }
 }

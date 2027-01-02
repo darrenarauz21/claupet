@@ -466,16 +466,7 @@ sealed partial class PlanPanel(Ink ink)
             };
             // Las líneas «corren» hacia la tarea que espera (como las del diagrama de Canvas).
             if (Moving)
-                Loop(line, new Animation
-                {
-                    Duration = TimeSpan.FromMilliseconds(1200),
-                    IterationCount = IterationCount.Infinite,
-                    Children =
-                    {
-                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(Shape.StrokeDashOffsetProperty, 0d) } },
-                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Shape.StrokeDashOffsetProperty, -6.5d) } },
-                    },
-                });
+                RunDashes(line);
             canvas.Children.Add(line);
             canvas.Children.Add(new Polyline
             {
@@ -700,19 +691,5 @@ sealed partial class PlanPanel(Ink ink)
 
     // ── Piezas comunes ──────────────────────────────────────────────────────────────────────
 
-
     internal IBrush Added => _ink.Dark ? new SolidColorBrush(Color.FromRgb(0xA8, 0xC7, 0xA0)) : new SolidColorBrush(Color.FromRgb(0x3F, 0x6B, 0x3A));
-
-    /// <summary>Repite una animación mientras el control está en pantalla.</summary>
-    static void Loop(Control control, Animation animation)
-    {
-        CancellationTokenSource? stop = null;
-        control.AttachedToVisualTree += (_, _) =>
-        {
-            stop?.Cancel();
-            stop = new CancellationTokenSource();
-            _ = animation.RunAsync(control, stop.Token);
-        };
-        control.DetachedFromVisualTree += (_, _) => stop?.Cancel();
-    }
 }

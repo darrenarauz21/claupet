@@ -4,6 +4,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 
 namespace Claupet;
 
@@ -50,13 +51,28 @@ static class Motion
         };
     }
 
-    /// <summary>Corre sin fin mientras la vista está en pantalla.</summary>
+    /// <summary>Corre sin fin mientras la vista está en pantalla, si las animaciones se ven.</summary>
     public static void Loop(Visual view, Animation animation)
     {
-        if (!On) return;
+        if (On) Repeat(view, animation);
+    }
+
+    /// <summary>
+    /// Lo mismo sin mirar si las animaciones se ven (lo decide quien la llama): se detiene al salir de la pantalla y vuelve a
+    /// empezar al entrar. Una transformación (RotateTransform…) se anima en el RenderTransform que la vista ya tiene.
+    /// </summary>
+    public static void Repeat(Visual view, Animation animation)
+    {
         animation.IterationCount = IterationCount.Infinite;
         CancellationTokenSource? stop = null;
-        view.AttachedToVisualTree += (_, _) => _ = animation.RunAsync(view, (stop = new CancellationTokenSource()).Token);
+        void Start()
+        {
+            stop?.Cancel();
+            stop = new CancellationTokenSource();
+            _ = animation.RunAsync(view, stop.Token);
+        }
+        if (view.IsAttachedToVisualTree()) Start();
+        view.AttachedToVisualTree += (_, _) => Start();
         view.DetachedFromVisualTree += (_, _) => stop?.Cancel();
     }
 

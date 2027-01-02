@@ -900,21 +900,15 @@ sealed partial class CanvasPane
     }
 
     /// <summary>El trazo punteado corre por la flecha, sin fin, mientras se ve.</summary>
-    static void Flow(Shape path)
+    internal static void Flow(Shape path) => Motion.Loop(path, new Animation
     {
-        var stop = new CancellationTokenSource();
-        path.AttachedToVisualTree += (_, _) => _ = new Animation
+        Duration = TimeSpan.FromSeconds(0.9),
+        Children =
         {
-            Duration = TimeSpan.FromSeconds(0.9),
-            IterationCount = IterationCount.Infinite,
-            Children =
-            {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(Shape.StrokeDashOffsetProperty, 0d) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(Shape.StrokeDashOffsetProperty, -6d) } },
-            },
-        }.RunAsync(path, stop.Token);
-        path.DetachedFromVisualTree += (_, _) => stop.Cancel();
-    }
+            new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(Shape.StrokeDashOffsetProperty, 0d) } },
+            new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(Shape.StrokeDashOffsetProperty, -6d) } },
+        },
+    });
 
     // ── Mover con el asa ────────────────────────────────────────────────────────────────
 
@@ -1052,20 +1046,15 @@ sealed partial class CanvasPane
     static void Pulse(Border target, IBrush color)
     {
         var c = (color as ISolidColorBrush)?.Color ?? Avalonia.Media.Colors.Gray;
-        var stop = new CancellationTokenSource();
-        void Run() => _ = new Animation
+        Motion.Repeat(target, new Animation
         {
             Duration = TimeSpan.FromSeconds(1.4),
-            IterationCount = IterationCount.Infinite,
             Children =
             {
                 new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(Border.BoxShadowProperty, new BoxShadows(new BoxShadow { Spread = 0, Color = Color.FromArgb(0x90, c.R, c.G, c.B) })) } },
                 new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(Border.BoxShadowProperty, new BoxShadows(new BoxShadow { Spread = 7, Color = Color.FromArgb(0, c.R, c.G, c.B) })) } },
             },
-        }.RunAsync(target, stop.Token);
-        if (target.IsAttachedToVisualTree()) Run();
-        target.AttachedToVisualTree += (_, _) => Run();
-        target.DetachedFromVisualTree += (_, _) => { stop.Cancel(); stop = new CancellationTokenSource(); };
+        });
     }
 
     /// <summary>Entra subiendo un poco y apareciendo (o creciendo, con scale), después de delay ms.</summary>

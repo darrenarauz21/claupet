@@ -872,10 +872,9 @@ sealed partial class TerminalPane : Grid
     static void Pulse(Control control)
     {
         if (!Animate) return;
-        Loop(control, new Animation
+        Claupet.Motion.Repeat(control, new Animation
         {
             Duration = TimeSpan.FromMilliseconds(1100),
-            IterationCount = IterationCount.Infinite,
             PlaybackDirection = PlaybackDirection.Alternate,
             Easing = new Avalonia.Animation.Easings.SineEaseInOut(),
             Children =
@@ -902,36 +901,16 @@ sealed partial class TerminalPane : Grid
         };
         var box = new Viewbox { Width = 13, Height = 13, Child = arc };
         if (Animate)
-            box.AttachedToVisualTree += (_, _) =>
+            Claupet.Motion.Repeat(arc, new Animation
             {
-                var stop = new CancellationTokenSource();
-                box.DetachedFromVisualTree += (_, _) => stop.Cancel();
-                _ = new Animation
+                Duration = TimeSpan.FromMilliseconds(900),
+                Children =
                 {
-                    Duration = TimeSpan.FromMilliseconds(900),
-                    IterationCount = IterationCount.Infinite,
-                    Children =
-                    {
-                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(RotateTransform.AngleProperty, 0d) } },
-                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(RotateTransform.AngleProperty, 360d) } },
-                    },
-                    // Se anima el arco (un Visual): Avalonia aplica el ángulo a su RenderTransform.
-                }.RunAsync(arc, stop.Token);
-            };
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(RotateTransform.AngleProperty, 0d) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(RotateTransform.AngleProperty, 360d) } },
+                },
+            });
         return box;
-    }
-
-    static void Loop(Control control, Animation animation)
-    {
-        CancellationTokenSource? stop = null;
-        void Start()
-        {
-            stop?.Cancel();
-            stop = new CancellationTokenSource();
-            _ = animation.RunAsync(control, stop.Token);
-        }
-        control.AttachedToVisualTree += (_, _) => Start();
-        control.DetachedFromVisualTree += (_, _) => stop?.Cancel();
     }
 
     /// <summary>En la lista de permisos, la opción de seguir a la sesión (no es un modo de Claude Code).</summary>
